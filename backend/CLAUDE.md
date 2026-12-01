@@ -52,6 +52,14 @@ Decision `local-db`: development uses the PostgreSQL 16 installed natively on Wi
 - `AuthGuard` is global (`APP_GUARD` in `AuthModule`): **every route needs a session unless it's `@Public()`** (`src/auth/decorators.ts`). Health, register, login and logout are public. `@CurrentClient()` gives the `AuthClient` on protected routes.
 - Never log passwords, hashes, tokens or the cookie.
 
+## Rate limits (step 04, `src/rate-limit/`)
+
+- Decision `rate-limits`, opt-in per route: `@RateLimit('auth')` (register, login) applies `auth-ip-email` (5/min per IP + email) and `auth-ip` (20/min per IP); `@RateLimit('generation')` applies 10/hour per logged-in client (IP when logged out). Step 07 puts `@RateLimit('generation')` on `/api/generate-site`. Rules live in `RATE_LIMIT_RULES`. Counters are shared by every route of a group. Over the limit: 429 with a French `message` and `Retry-After`.
+- `RateLimitGuard` is a global guard registered in `AppModule` **after** `AuthGuard` (APP_GUARDs run in that order), so it can key on `request.client`.
+- Fixed-window counters in memory (`RateLimitStore`, one per app instance): fine for one process; several instances would need a shared store.
+- Why not `@nestjs/throttler`: its 6.x package is CommonJS and `require()`s the ESM-only `@nestjs/common` 12, which Jest's ESM mode can't load on Node 22 (only from Node 24.9). The Node build would run, but the tests couldn't.
+- `TRUST_PROXY` (default `loopback`, set in `configureApp()`) is Express `trust proxy`: `req.ip` comes from X-Forwarded-For only when the proxy is on the same machine. Revisit when Caddy runs in its own container (step 15).
+
 ## Non-obvious choices
 
 - **TypeScript ~6.0**, not 7: the Nest CLI and ts-jest need the TypeScript JS API (ts-jest supports TS < 7, Nest CLI 12 bundles TS 6.0), and decorators need `experimentalDecorators` + `emitDecoratorMetadata`.

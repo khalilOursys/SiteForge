@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
+import { RateLimit } from '../rate-limit/rate-limit';
 import { AuthService } from './auth.service';
 import type { AuthClient } from './auth.types';
 import { CurrentClient, Public } from './decorators';
@@ -16,8 +17,9 @@ export class AuthController {
     private readonly config: ConfigService,
   ) {}
 
-  /** 201 with the new client, logged in at once. 409 when the email is taken. */
+  /** 201 with the new client, logged in at once. 409 when the email is taken. 429 when throttled. */
   @Public()
+  @RateLimit('auth')
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
@@ -29,8 +31,9 @@ export class AuthController {
     return client;
   }
 
-  /** 200 with the client, or 401 with a generic message. */
+  /** 200 with the client, or 401 with a generic message. 429 when throttled. */
   @Public()
+  @RateLimit('auth')
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
