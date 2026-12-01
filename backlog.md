@@ -7,7 +7,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 |---|---|---|
 | MVP | 42 | 47.5 |
 | V1 | 13 | 26.0 |
-| Plus tard | 7 | 21.0 |
+| Plus tard | 10 | 27.5 |
 
 ## E01 Fondations
 
@@ -396,3 +396,23 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Description :** Exporter le backend, la base initialisée et le frontend pour un site.
 - **Critères d'acceptation :** L'export démarre avec docker compose up.
 - **Dépendances :** T046
+
+## E09 Nouveau template frontend
+
+### T063 : Choisir le nouveau template frontend et le plan de migration
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Choisir le nouveau template (framework, licence). Décider s'il remplace le code dans frontend/ sur une branche, ou s'il passe par un dossier temporaire frontend-v2/. Lister les écrans à migrer.
+- **Critères d'acceptation :** Décision consignée : template, licence, dossier, liste des écrans.
+- **Dépendances :** T029
+
+### T064 : Migrer le créateur vers le nouveau template
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 5.0 jours | **Statut :** À faire
+- **Description :** Refaire les écrans du créateur avec le nouveau template (connexion, formulaire, aperçu, tableau de bord, boutique), en gardant la logique métier, les types partagés et les appels API existants.
+- **Critères d'acceptation :** Tous les écrans de la liste fonctionnent avec l'API ; npm run build et le lint réussissent ; aucune logique métier n'est dupliquée dans les composants.
+- **Dépendances :** T063
+
+### T065 : Retirer l'ancien frontend et refaire le test complet
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Supprimer l'ancien frontend (et la version vanilla s'il en reste une), mettre à jour la documentation, refaire le test manuel complet.
+- **Critères d'acceptation :** Un seul frontend dans le dépôt ; le test manuel complet passe ; l'affichage à 375 px et l'accessibilité sont vérifiés.
+- **Dépendances :** T064
