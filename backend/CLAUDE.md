@@ -8,14 +8,40 @@ npm run build      # nest build → dist/ (main: dist/main.js)
 npm run start:prod # node dist/main
 npm test           # Jest: unit specs in src/**/*.spec.ts, e2e specs in test/**/*.e2e-spec.ts
 npm run lint       # tsc --noEmit (ESLint runs from the repo root)
+npm run db:migrate # prisma migrate dev: apply migrations, create a new one after a schema change
+npm run db:reset   # prisma migrate reset: drop the dev database and re-apply every migration
+npm run db:seed    # prisma db seed: local dev data (prisma/seed.ts, run with tsx)
+npm run db:studio  # Prisma Studio
+npm run db:generate # regenerate the Prisma Client (also runs on postinstall and build)
 ```
 
 ## Setup
 
 - Copy `.env.example` to `.env`. `ConfigModule` is global and reads `.env` **from the current working directory**, which is `backend/` for every npm script and for Jest. Run `node dist/main` from `backend/` too.
 - Every route is under the global prefix `/api` (`src/app.setup.ts`). `configureApp()` also installs the global `ValidationPipe` (`whitelist`, `transform`). `main.ts` and the e2e tests both call it, so new global setup goes there.
-- `GET /api/health` → `{ "status": "ok" }`.
+- `GET /api/health` runs `SELECT 1`: 200 `{ "status": "ok", "db": "up" }`, or 503 `{ "status": "error", "db": "down" }`.
 - Secrets (`GEMINI_API_KEY`, later DB credentials) live only here, never in `frontend/`. `@google/genai` is installed but unused until step 07.
+
+## Local database (PostgreSQL 16, no Docker)
+
+Decision `local-db`: development uses the PostgreSQL 16 installed natively on Windows until the MVP features are done. Docker Compose comes in step 03 (deferred), and `DATABASE_URL` will then point to the container.
+
+- The server is the Windows service `postgresql-x64-16` (port 5432). Check it with `Get-Service postgresql*` and `& "C:\Program Files\PostgreSQL\16\bin\pg_isready.exe"`. Start it with `Start-Service postgresql-x64-16` (admin shell) or from `services.msc`. `psql` isn't on the PATH: use `C:\Program Files\PostgreSQL\16\bin\psql.exe`.
+- One-time setup: at minimum `CREATE DATABASE siteforge;` as `postgres`. This machine's `.env` connects as `postgres` itself (decision `db-role`). For a dedicated role instead (needs `CREATEDB` for Prisma's shadow database), as `postgres` (`psql -U postgres`) with a password you choose:
+  ```sql
+  CREATE ROLE siteforge LOGIN PASSWORD '<password>' CREATEDB;  -- CREATEDB: Prisma's shadow database
+  CREATE DATABASE siteforge OWNER siteforge;
+  ```
+- `DATABASE_URL=postgresql://siteforge:<password>@localhost:5432/siteforge?schema=public` in `backend/.env` (never committed). The tests use it too, so `npm test` needs the service running.
+
+## Prisma
+
+- **Prisma 7** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`). Schema in `prisma/schema.prisma`, migrations in `prisma/migrations/`, CLI config in `prisma.config.ts`. Prisma 7 doesn't read `.env` itself, so `prisma.config.ts` loads it with `process.loadEnvFile` (cwd = `backend/`). It uses `process.env.DATABASE_URL` rather than `env()`, which throws when unset, so that `prisma generate` works without a database.
+- Generator `prisma-client` (not the old `prisma-client-js`) writes TypeScript to `src/generated/prisma/` (gitignored, excluded from ESLint and Prettier). Import from `../generated/prisma/client`. `moduleFormat = "cjs"` matches the CommonJS build, and `importFileExtension = ""` keeps the generated relative imports resolvable under Jest's ESM mode.
+- **Schema** (`prisma/schema.prisma`, v1 in migration `prisma/migrations/*_init`): `Client`, `Site`, `Page`, `Section`, `DomainCheck`. Naming rule (decision `db-naming`): English model and field names in code, mapped to the French table names (`client`, `site`, `page`, `section`, `verification_domaine`) with `@@map` and to snake_case columns with `@map`. Enum values are English (`showcase | ecommerce`, `draft | published`, `available | taken | unknown`; decision `enum-values`), and the frontend shows French labels. Ids are `uuid`, timestamps `timestamptz(3)`, and every model has `createdAt`/`updatedAt`. Deleting a client cascades to its sites, pages and sections. Change the schema, then run `npm run db:migrate -- --name <change>` and commit the new migration folder. Never edit an applied migration.
+- **Seed**: `prisma/seed.ts` (local dev only, idempotent with fixed ids) creates `demo@siteforge.local` and one draft site. It's registered as `migrations.seed` in `prisma.config.ts`; Prisma 7 reads it there, not from `package.json`.
+- **DB tests**: `test/prisma.e2e-spec.ts` writes to the dev database (unique email per run, removed by the cascade delete it checks).
+- No Rust query engine: `PrismaService` (`src/prisma/`, global `PrismaModule`) extends `PrismaClient` with the `PrismaPg` driver adapter (node-postgres, 5 s connection timeout). A failed connection at boot is only logged, so the API still starts and `/api/health` reports `db: 'down'`.
 
 ## Non-obvious choices
 
