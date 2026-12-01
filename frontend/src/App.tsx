@@ -8,23 +8,25 @@ import type {
   PackType,
   SiteProject,
   StoreOrder,
-  UserAccount,
-  UserSession,
 } from './types/builder';
+import {
+  ApiError,
+  type AuthClient,
+  fetchCurrentClient,
+  login as apiLogin,
+  logout as apiLogout,
+  PASSWORD_MIN_LENGTH,
+  register as apiRegister,
+} from './lib/api';
 import {
   createEmptySite,
   exportUserDataGdpr,
   generateId,
-  hashPasswordSha256,
   loadAllSites,
   loadCarts,
-  loadSession,
-  loadUsers,
   measureStorageUsage,
   saveAllSites,
   saveCarts,
-  saveSession,
-  saveUsers,
 } from './lib/storage';
 import { createDefaultRoute } from './lib/storefront';
 import {
@@ -75,19 +77,16 @@ export default function App() {
     restDelta: 0.001,
   });
 
-  const [users, setUsers] = useState<UserAccount[]>(() => loadUsers());
-  const [session, setSession] = useState<UserSession | null>(() => loadSession());
+  // The session is a server-side cookie (step 04): the client comes from GET /api/auth/me.
+  // Sites stay in localStorage, keyed by the API client id, until step 12.
+  const [currentUser, setCurrentUser] = useState<AuthClient | null>(null);
+  const [authStatus, setAuthStatus] = useState<'loading' | 'ready'>('loading');
   const [sites, setSites] = useState<SiteProject[]>(() => loadAllSites());
   const [carts, setCarts] = useState<Record<string, CartItem[]>>(() => loadCarts());
 
   const [view, setView] = useState<AppView>('home');
-  const [wizardStep, setWizardStep] = useState<number>(() => (loadSession() ? 2 : 1));
-  const [activeSiteId, setActiveSiteId] = useState<string | null>(() => {
-    const sess = loadSession();
-    if (!sess) return null;
-    const first = loadAllSites().find((s) => s.userId === sess.userId);
-    return first ? first.id : null;
-  });
+  const [wizardStep, setWizardStep] = useState<number>(1);
+  const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
 
   const [domainSimMode, setDomainSimMode] = useState<DomainSimMode>('live');
   const [previewRoute, setPreviewRoute] = useState<GeneratedRoute>(() => createDefaultRoute());
@@ -101,11 +100,6 @@ export default function App() {
     ...measureStorageUsage(),
     quotaExceeded: false,
   }));
-
-  const currentUser = useMemo(
-    () => (session ? users.find((u) => u.id === session.userId) || null : null),
-    [session, users],
-  );
 
   const userSites = useMemo(
     () =>
@@ -143,6 +137,28 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
   }, []);
+
+  // Restore the session from the API cookie on load.
+  useEffect(() => {
+    let cancelled = false;
+    fetchCurrentClient()
+      .then((client) => {
+        if (cancelled) return;
+        setCurrentUser(client);
+        if (client) setWizardStep((step) => (step === 1 ? 2 : step));
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setCurrentUser(null);
+        showToast(error instanceof ApiError ? error.message : 'Session indisponible.', 'error');
+      })
+      .finally(() => {
+        if (!cancelled) setAuthStatus('ready');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showToast]);
 
   // Ensure logged-in user always has at least one active site project
   useEffect(() => {
@@ -228,85 +244,58 @@ export default function App() {
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return 'Veuillez saisir une adresse e-mail valide.';
       }
-      if (password.length < 6) {
-        return 'Le mot de passe doit contenir au moins 6 caractères.';
-      }
-
-      const passwordHash = await hashPasswordSha256(password);
-
       if (mode === 'signup') {
         if (name.length < 2) {
           return 'Veuillez indiquer votre nom complet.';
         }
-        if (users.some((u) => u.email.toLowerCase() === email)) {
-          return 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
+        if (password.length < PASSWORD_MIN_LENGTH) {
+          return `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`;
         }
-
-        const newUser: UserAccount = {
-          id: generateId('usr'),
-          name,
-          email,
-          passwordHash,
-          createdAt: new Date().toISOString(),
-        };
-        const nextUsers = [...users, newUser];
-        const uRes = saveUsers(nextUsers);
-        if (uRes.quotaExceeded) {
-          refreshQuota(true);
-          return 'Stockage local saturé : impossible de créer le compte.';
-        }
-        setUsers(nextUsers);
-
-        const newSess: UserSession = { userId: newUser.id };
-        saveSession(newSess);
-        setSession(newSess);
-
-        const firstSite = createEmptySite(newUser.id);
-        const nextSites = [...sites, firstSite];
-        saveAllSites(nextSites);
-        setSites(nextSites);
-        setActiveSiteId(firstSite.id);
-        setPreviewRoute(createDefaultRoute());
-        setWizardStep(2);
-        setView('wizard');
-        refreshQuota(false);
-        showToast(`Compte créé. Bienvenue ${newUser.name} !`, 'success');
-        return null;
+      } else if (!password) {
+        return 'Veuillez saisir votre mot de passe.';
       }
 
-      const found = users.find((u) => u.email.toLowerCase() === email);
-      if (!found || found.passwordHash !== passwordHash) {
-        return 'Identifiants incorrects. Vérifiez votre e-mail et votre mot de passe.';
+      let client: AuthClient;
+      try {
+        client =
+          mode === 'signup'
+            ? await apiRegister({ name, email, password })
+            : await apiLogin({ email, password });
+      } catch (error) {
+        return error instanceof ApiError
+          ? error.message
+          : 'Une erreur est survenue. Veuillez réessayer.';
       }
 
-      const newSess: UserSession = { userId: found.id };
-      saveSession(newSess);
-      setSession(newSess);
-
-      const owned = sites.filter((s) => s.userId === found.id);
-      if (owned.length === 0) {
-        const fresh = createEmptySite(found.id);
-        const nextSites = [...sites, fresh];
-        saveAllSites(nextSites);
-        setSites(nextSites);
-        setActiveSiteId(fresh.id);
-      } else {
-        setActiveSiteId(owned[0].id);
-      }
-
+      setCurrentUser(client);
+      // The effect above selects the client's first site, or creates one.
+      setActiveSiteId(null);
       setPreviewRoute(createDefaultRoute());
+      setLastOrderConfirmation(null);
       setWizardStep(2);
       setView('wizard');
-      refreshQuota(false);
-      showToast(`Content de vous revoir, ${found.name}.`, 'success');
+      showToast(
+        mode === 'signup'
+          ? `Compte créé. Bienvenue ${client.name} !`
+          : `Content de vous revoir, ${client.name}.`,
+        'success',
+      );
       return null;
     },
-    [users, sites, refreshQuota, showToast],
+    [showToast],
   );
 
-  const handleLogout = useCallback(() => {
-    saveSession(null);
-    setSession(null);
+  const handleLogout = useCallback(async () => {
+    try {
+      await apiLogout();
+    } catch (error) {
+      showToast(
+        error instanceof ApiError ? error.message : 'La déconnexion a échoué. Veuillez réessayer.',
+        'error',
+      );
+      return;
+    }
+    setCurrentUser(null);
     setActiveSiteId(null);
     setPublishedSiteId(null);
     setView('wizard');
@@ -526,6 +515,7 @@ export default function App() {
   );
 
   const isLandingDark = view === 'home';
+  const isAuthGated = (view === 'wizard' || view === 'sites') && !currentUser;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -753,7 +743,7 @@ export default function App() {
           >
             <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2.5 sm:px-6">
               {WIZARD_STEPS.map(({ step, label }) => {
-                const isCurrent = wizardStep === step;
+                const isCurrent = (currentUser ? wizardStep : 1) === step;
                 const isLocked = !currentUser && step > 1;
                 const isDone =
                   Boolean(currentUser) &&
@@ -873,7 +863,13 @@ export default function App() {
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
           <AnimatePresence mode="wait">
             <motion.div
-              key={view === 'wizard' ? `wizard-${wizardStep}` : view}
+              key={
+                isAuthGated
+                  ? `auth-${authStatus}`
+                  : view === 'wizard'
+                    ? `wizard-${wizardStep}`
+                    : view
+              }
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
@@ -891,7 +887,27 @@ export default function App() {
                 />
               )}
 
-              {view === 'sites' && (
+              {/* Builder views need a session: logged out, they show the sign-up / login form. */}
+              {isAuthGated && authStatus === 'loading' && (
+                <p role="status" className="py-16 text-center text-sm text-slate-500">
+                  Vérification de votre session…
+                </p>
+              )}
+
+              {isAuthGated && authStatus === 'ready' && (
+                <Step1Account
+                  user={null}
+                  userSitesCount={0}
+                  totalGenerations={0}
+                  onAuthSubmit={handleAuthSubmit}
+                  onLogout={handleLogout}
+                  onExportGdpr={handleExportGdpr}
+                  onGoToStep={handleGoToStep}
+                  onGoToSites={() => setView('sites')}
+                />
+              )}
+
+              {view === 'sites' && currentUser && (
                 <SitesDashboard
                   user={currentUser}
                   sites={userSites}
@@ -918,7 +934,7 @@ export default function App() {
                 <LegalPage type={view} onBack={() => setView('home')} />
               )}
 
-              {view === 'wizard' && wizardStep === 1 && (
+              {view === 'wizard' && wizardStep === 1 && currentUser && (
                 <Step1Account
                   user={currentUser}
                   userSitesCount={userSites.length}

@@ -38,7 +38,7 @@ The frontend has no automated tests; `frontend/README.md` has a manual test chec
 
 - AI generation: `generateSitePlan()` in `frontend/src/lib/aiGenerator.ts` (and its copy in `frontend/vanilla/app.js`) should call `POST /api/generate-site`. The AI API key must stay on the server and never reach the browser.
 - Persistence: `localStorage` with images stored as data URLs should become PostgreSQL plus file storage (a `/data` volume, then S3-style object storage).
-- Passwords: client-side SHA-256 should become server-side salted hashing (Argon2id or bcrypt).
+- Passwords and sessions: done in step 04 (`/api/auth`, Argon2id, httpOnly session cookie, rate limits; see `backend/CLAUDE.md`). The React app no longer hashes anything client-side.
 - Publishing and hosting are simulated. Online payment is out of scope for v1.
 
 The data shapes the server will need to accept are in `frontend/src/types/builder.ts`.
