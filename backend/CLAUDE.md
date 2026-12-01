@@ -52,6 +52,12 @@ Decision `local-db`: development uses the PostgreSQL 16 installed natively on Wi
 - `AuthGuard` is global (`APP_GUARD` in `AuthModule`): **every route needs a session unless it's `@Public()`** (`src/auth/decorators.ts`). Health, register, login and logout are public. `@CurrentClient()` gives the `AuthClient` on protected routes.
 - Never log passwords, hashes, tokens or the cookie.
 
+## Sites (step 05, `src/sites/`)
+
+- `POST /api/sites` (`pack` required: `showcase | ecommerce`; `name` default « Nouveau site »; `style` default `moderne`) → 201 draft, palette from the style preset (`STYLE_PALETTES`, copied from the frontend). `GET /api/sites` (the client's sites, latest update first), `GET /api/sites/:id`, `PATCH /api/sites/:id`. Responses are `SiteResponse` (`sites.types.ts`). A site of another client, or a malformed id, answers 404 « Site introuvable. » (`SitesService.findOwned()`, reuse it for any route under a site).
+- PATCH is partial (field left out = unchanged; `''` or `null` on an optional contact field clears it). Business info rule (decision `business-required-fields`): as soon as a PATCH sends any of activity, description, email, phone, address, city, postalCode, the **merged** site must have name, activity, description and at least one of email or phone, else 400 with every French message (`missingBusinessInfo()`, exported for step 07's generation check). Name, pack, style and logoAlt alone can change on a draft. A style change resets the palette to the preset (until step 08).
+- Validation: `dto.ts` (`MESSAGES`), description 20–1500 chars, email lowercased, postal code 5 digits, lenient phone (`phone.ts`: French formats with separators, or any `+`/`00` international number). The frontend copies these rules in `frontend/src/lib/businessInfo.ts`.
+
 ## Rate limits (step 04, `src/rate-limit/`)
 
 - Decision `rate-limits`, opt-in per route: `@RateLimit('auth')` (register, login) applies `auth-ip-email` (5/min per IP + email) and `auth-ip` (20/min per IP); `@RateLimit('generation')` applies 10/hour per logged-in client (IP when logged out). Step 07 puts `@RateLimit('generation')` on `/api/generate-site`. Rules live in `RATE_LIMIT_RULES`. Counters are shared by every route of a group. Over the limit: 429 with a French `message` and `Retry-After`.

@@ -1,3 +1,5 @@
+import type { PackType, StylePreset } from '../types/builder';
+
 /**
  * Client for the SiteForge API (NestJS, under /api; Vite proxies it to :3001 in dev).
  * The session lives in an httpOnly cookie set by the API, so the browser never sees the token:
@@ -40,7 +42,11 @@ function messageOf(body: unknown): string | null {
   return null;
 }
 
-async function apiRequest<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function apiRequest<T>(
+  method: 'GET' | 'POST' | 'PATCH',
+  path: string,
+  body?: unknown,
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -94,4 +100,57 @@ export async function fetchCurrentClient(): Promise<AuthClient | null> {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
+}
+
+/* Sites (step 05). The wizard mirrors its local site on the API; the rest stays local until step 12. */
+
+/** Pack values on the API (decision `enum-values`); the prototype keeps its French values. */
+export type ApiPack = 'showcase' | 'ecommerce';
+
+export function toApiPack(pack: PackType): ApiPack {
+  return pack === 'vitrine' ? 'showcase' : 'ecommerce';
+}
+
+/** A site as the API returns it (backend `src/sites/sites.types.ts`). */
+export interface ApiSite {
+  id: string;
+  name: string;
+  pack: ApiPack;
+  status: 'draft' | 'published';
+  style: StylePreset;
+  palette: { primary: string; secondary: string; accent: string };
+  activity: string | null;
+  description: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  postalCode: string | null;
+  logoAlt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** PATCH body: a field left out is unchanged; an empty optional field is cleared by the API. */
+export interface ApiSitePatch {
+  name?: string;
+  pack?: ApiPack;
+  style?: StylePreset;
+  activity?: string;
+  description?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  postalCode?: string;
+  logoAlt?: string;
+}
+
+export function createSite(data: { name?: string; pack: ApiPack; style?: StylePreset }) {
+  return apiRequest<ApiSite>('POST', '/sites', data);
+}
+
+/** 400 with French messages when the business info is incomplete; 404 if the site is gone. */
+export function updateSite(id: string, patch: ApiSitePatch) {
+  return apiRequest<ApiSite>('PATCH', `/sites/${encodeURIComponent(id)}`, patch);
 }

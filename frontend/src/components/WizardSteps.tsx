@@ -2,12 +2,23 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 import type {
   AiSimMode,
+  BusinessInfo,
   DomainSimMode,
   PackType,
   SiteProject,
   StylePreset,
 } from '../types/builder';
 import { type AuthClient, PASSWORD_MIN_LENGTH } from '../lib/api';
+import {
+  ACTIVITY_MAX_LENGTH,
+  ADDRESS_MAX_LENGTH,
+  CITY_MAX_LENGTH,
+  DESCRIPTION_MAX_LENGTH,
+  LOGO_ALT_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  PHONE_MAX_LENGTH,
+  validateBusinessInfo,
+} from '../lib/businessInfo';
 import {
   DOMAIN_TLDS,
   formatDateTimeFr,
@@ -345,11 +356,24 @@ export function Step2Pack({
   site,
   onSelectPack,
   onGoToStep,
+  onContinue,
 }: {
   site: SiteProject;
   onSelectPack: (pack: PackType) => void;
   onGoToStep: (step: number) => void;
+  /** Saves the site on the API, then moves to step 3 (errors are shown as a toast). */
+  onContinue: () => Promise<void>;
 }) {
+  const [saving, setSaving] = useState(false);
+  const handleContinue = async () => {
+    setSaving(true);
+    try {
+      await onContinue();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-7">
       <MotionBlock variant="hero" className="space-y-2">
@@ -489,10 +513,13 @@ export function Step2Pack({
         </button>
         <button
           type="button"
-          onClick={() => onGoToStep(3)}
-          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          onClick={handleContinue}
+          disabled={saving}
+          aria-busy={saving}
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
         >
-          Continuer vers le nom de domaine →
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {saving ? 'Enregistrement…' : 'Continuer vers le nom de domaine →'}
         </button>
       </MotionBlock>
     </div>
@@ -783,16 +810,43 @@ export function Step3Domain({
 export function Step4Brand({
   site,
   onUpdateSite,
+  onSave,
   onGoToStep,
   onToast,
 }: {
   site: SiteProject;
   onUpdateSite: (next: SiteProject) => void;
+  /** Saves the business info on the API; resolves to the French error, or null. */
+  onSave: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
   onToast: (msg: string, tone?: 'success' | 'error') => void;
 }) {
   const [logoError, setLogoError] = useState('');
-  const maxChars = 1500;
+  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const maxChars = DESCRIPTION_MAX_LENGTH;
+
+  const setBusiness = (field: keyof BusinessInfo, value: string) =>
+    onUpdateSite({ ...site, business: { ...site.business, [field]: value } });
+
+  const handleContinue = async () => {
+    const errors = validateBusinessInfo(site);
+    setFormErrors(errors);
+    if (errors.length > 0) {
+      onToast(errors[0], 'error');
+      return;
+    }
+    setSaving(true);
+    const error = await onSave(site);
+    setSaving(false);
+    if (error) {
+      setFormErrors([error]);
+      onToast(error, 'error');
+      return;
+    }
+    onToast('Informations de l’entreprise enregistrées.', 'success');
+    onGoToStep(5);
+  };
 
   const handleLogoFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -819,18 +873,39 @@ export function Step4Brand({
     const map = {
       food: {
         name: 'Boulangerie Martin',
+        activity: 'Boulangerie-pâtisserie artisanale',
+        city: 'Bordeaux',
+        postalCode: '33000',
         desc: 'Boulangerie et pâtisserie artisanale située à Bordeaux. Nous pétrissons chaque matin des pains au levain naturel, viennoiseries pur beurre et tartes de saison à partir de farines françaises locales.',
       },
       fashion: {
         name: 'Atelier Valois',
+        activity: 'Boutique de vêtements et accessoires',
+        city: 'Lyon',
+        postalCode: '69002',
         desc: 'Boutique française indépendante de vêtements essentiels et d’accessoires durables basée à Lyon. Nous proposons des t-shirts en coton biologique, des robes en lin naturel, des sacs cabas et des montres classiques.',
       },
       craft: {
         name: 'Menuiserie Moreau',
+        activity: 'Menuiserie et rénovation',
+        city: 'Toulouse',
+        postalCode: '31000',
         desc: 'Entreprise artisanale de menuiserie intérieure et de rénovation basée près de Toulouse. Nous réalisons des bibliothèques sur mesure, dressings, escaliers bois et poses de parquets avec devis gratuit.',
       },
     };
-    onUpdateSite({ ...site, name: map[key].name, description: map[key].desc });
+    const example = map[key];
+    onUpdateSite({
+      ...site,
+      name: example.name,
+      description: example.desc,
+      business: {
+        ...site.business,
+        activity: example.activity,
+        city: example.city,
+        postalCode: example.postalCode,
+      },
+    });
+    setFormErrors([]);
   };
 
   return (
@@ -914,6 +989,7 @@ export function Step4Brand({
                 onUpdateSite({ ...site, logo: { ...site.logo, alt: e.target.value } })
               }
               placeholder="Logo de la Boulangerie Martin"
+              maxLength={LOGO_ALT_MAX_LENGTH}
               className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
@@ -922,13 +998,31 @@ export function Step4Brand({
 
           <div className="space-y-1">
             <label htmlFor="rsite-name" className="text-xs font-semibold">
-              Nom commercial de l’entreprise
+              Nom commercial de l’entreprise *
             </label>
             <input
               id="rsite-name"
               value={site.name === 'Nouveau site' ? '' : site.name}
               onChange={(e) => onUpdateSite({ ...site, name: e.target.value || 'Nouveau site' })}
               placeholder="Ex. : Atelier Valois"
+              required
+              maxLength={NAME_MAX_LENGTH}
+              autoComplete="organization"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="rsite-activity" className="text-xs font-semibold">
+              Activité *
+            </label>
+            <input
+              id="rsite-activity"
+              value={site.business.activity}
+              onChange={(e) => setBusiness('activity', e.target.value)}
+              placeholder="Ex. : Boulangerie-pâtisserie artisanale"
+              required
+              maxLength={ACTIVITY_MAX_LENGTH}
               className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
@@ -1008,6 +1102,110 @@ export function Step4Brand({
       </div>
 
       <MotionBlock
+        variant="scale"
+        delay={0.16}
+        className="studio-surface space-y-4 rounded-2xl p-6"
+      >
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold text-slate-950">Coordonnées</h2>
+          <p className="text-xs text-slate-500">
+            Affichées sur la page Contact de votre site. Indiquez au moins une adresse e-mail ou un
+            numéro de téléphone.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label htmlFor="rbiz-email" className="text-xs font-semibold">
+              Adresse e-mail de contact
+            </label>
+            <input
+              id="rbiz-email"
+              type="email"
+              value={site.business.email}
+              onChange={(e) => setBusiness('email', e.target.value)}
+              placeholder="contact@boulangerie-martin.fr"
+              maxLength={254}
+              autoComplete="email"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="rbiz-phone" className="text-xs font-semibold">
+              Téléphone
+            </label>
+            <input
+              id="rbiz-phone"
+              type="tel"
+              value={site.business.phone}
+              onChange={(e) => setBusiness('phone', e.target.value)}
+              placeholder="05 56 00 12 34"
+              maxLength={PHONE_MAX_LENGTH}
+              autoComplete="tel"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <label htmlFor="rbiz-address" className="text-xs font-semibold">
+              Adresse
+            </label>
+            <input
+              id="rbiz-address"
+              value={site.business.address}
+              onChange={(e) => setBusiness('address', e.target.value)}
+              placeholder="12 rue Sainte-Catherine"
+              maxLength={ADDRESS_MAX_LENGTH}
+              autoComplete="street-address"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="rbiz-postal" className="text-xs font-semibold">
+              Code postal
+            </label>
+            <input
+              id="rbiz-postal"
+              value={site.business.postalCode}
+              onChange={(e) => setBusiness('postalCode', e.target.value)}
+              placeholder="33000"
+              inputMode="numeric"
+              maxLength={5}
+              autoComplete="postal-code"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="rbiz-city" className="text-xs font-semibold">
+              Ville
+            </label>
+            <input
+              id="rbiz-city"
+              value={site.business.city}
+              onChange={(e) => setBusiness('city', e.target.value)}
+              placeholder="Bordeaux"
+              maxLength={CITY_MAX_LENGTH}
+              autoComplete="address-level2"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+            />
+          </div>
+        </div>
+        <p className="text-xs text-slate-500">* Champs obligatoires.</p>
+      </MotionBlock>
+
+      {formErrors.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          <p className="font-semibold">Veuillez corriger les points suivants :</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {formErrors.map((err) => (
+              <li key={err}>{err}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <MotionBlock
         delay={0.18}
         className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
       >
@@ -1020,19 +1218,13 @@ export function Step4Brand({
         </button>
         <button
           type="button"
-          onClick={() => {
-            if (site.description.trim().length < 20) {
-              onToast(
-                'Veuillez décrire votre activité en français (au moins 20 caractères).',
-                'error',
-              );
-              return;
-            }
-            onGoToStep(5);
-          }}
-          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          onClick={handleContinue}
+          disabled={saving}
+          aria-busy={saving}
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
         >
-          Continuer vers la génération IA →
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {saving ? 'Enregistrement…' : 'Continuer vers la génération IA →'}
         </button>
       </MotionBlock>
     </div>
@@ -1072,6 +1264,7 @@ export function Step5Generate({
       style: site.style,
       siteName: site.name,
       domainName: site.domain.name,
+      business: site.business,
       _simMode: aiSimMode,
     };
 
@@ -1096,7 +1289,8 @@ export function Step5Generate({
         }
       }
 
-      if (site.domain.fullDomain) {
+      // A sample address on the chosen domain, unless the client gave their own e-mail.
+      if (site.domain.fullDomain && !site.business.email.trim()) {
         result.pages.contact.email = `contact@${site.domain.fullDomain}`;
       }
 
@@ -1289,7 +1483,9 @@ export function Step5Generate({
                 },
                 {
                   label: '04 · Contact',
-                  detail: `${plan.pages.contact.email} · ${plan.pages.contact.phone}`,
+                  detail: [plan.pages.contact.email, plan.pages.contact.phone]
+                    .filter(Boolean)
+                    .join(' · '),
                 },
               ].map((pg, idx) => (
                 <MotionBlock

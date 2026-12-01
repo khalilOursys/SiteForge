@@ -18,3 +18,6 @@ A step asks only for the keys not listed here. Edit a line to change a decision;
 - **password-hash**: Argon2id with the `argon2` package. (step 04, 2026-12-01)
 - **password-min-length**: 8 characters, enforced by the API and the sign-up form. (step 04, 2026-12-01)
 - **rate-limits**: Auth: 5 per minute per IP+email and 20 per minute per IP. Generation: 10 per hour per client. (step 04, 2026-12-01)
+- **logo-max-size**: 2 MB, as in the prototype. (step 05, 2026-12-01)
+- **business-required-fields**: Name, activity and description are required, plus at least one of email or phone. (step 05, 2026-12-01)
+- **svg-policy**: Accept SVG and sanitize it server-side (strip scripts, event handlers and external references). (step 05, 2026-12-01)

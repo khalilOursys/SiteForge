@@ -11,13 +11,18 @@ import type {
 } from './types/builder';
 import {
   ApiError,
+  type ApiSitePatch,
   type AuthClient,
+  createSite as apiCreateSite,
   fetchCurrentClient,
   login as apiLogin,
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
   register as apiRegister,
+  toApiPack,
+  updateSite as apiUpdateSite,
 } from './lib/api';
+import { businessInfoPatch } from './lib/businessInfo';
 import {
   createEmptySite,
   exportUserDataGdpr,
@@ -390,6 +395,64 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [currentUser, showToast],
+  );
+
+  /**
+   * Saves a site on the API (step 05): creates it there on the first save, and again if the API no
+   * longer has it (404, e.g. a reset database), then applies `patch`. The API id is kept in the
+   * local site as `remoteId`. Returns the French error to show, or null on success.
+   */
+  const saveSiteToApi = useCallback(
+    async (site: SiteProject, patch: ApiSitePatch): Promise<string | null> => {
+      const rememberRemoteId = (remoteId: string) => {
+        // Read the latest sites: local edits may have happened while the request was in flight.
+        const latest = loadAllSites();
+        persistSites(latest.map((s) => (s.id === site.id ? { ...s, remoteId } : s)));
+      };
+      try {
+        if (site.remoteId) {
+          try {
+            await apiUpdateSite(site.remoteId, patch);
+            return null;
+          } catch (error) {
+            if (!(error instanceof ApiError && error.status === 404)) throw error;
+          }
+        }
+        const created = await apiCreateSite({
+          name: site.name.trim() || undefined,
+          pack: toApiPack(site.pack),
+          style: site.style,
+        });
+        rememberRemoteId(created.id);
+        await apiUpdateSite(created.id, patch);
+        return null;
+      } catch (error) {
+        return error instanceof ApiError
+          ? error.message
+          : 'L’enregistrement a échoué. Veuillez réessayer.';
+      }
+    },
+    [persistSites],
+  );
+
+  /** Step 2 → 3: the site exists on the API with its pack from here on. */
+  const handlePackContinue = useCallback(async () => {
+    if (!activeSite) return;
+    const error = await saveSiteToApi(activeSite, {
+      pack: toApiPack(activeSite.pack),
+      style: activeSite.style,
+    });
+    if (error) {
+      showToast(error, 'error');
+      return;
+    }
+    handleGoToStep(3);
+  }, [activeSite, saveSiteToApi, showToast, handleGoToStep]);
+
+  /** Step 4 → 5: the whole business info form, validated by the API. */
+  const handleSaveBusinessInfo = useCallback(
+    (site: SiteProject) => saveSiteToApi(site, businessInfoPatch(site)),
+    [saveSiteToApi],
   );
 
   // Cart & Order handlers (bound to a specific siteId so both preview & published overlay work)
@@ -952,6 +1015,7 @@ export default function App() {
                   site={activeSite}
                   onSelectPack={handleSelectPack}
                   onGoToStep={handleGoToStep}
+                  onContinue={handlePackContinue}
                 />
               )}
 
@@ -970,6 +1034,7 @@ export default function App() {
                 <Step4Brand
                   site={activeSite}
                   onUpdateSite={handleUpdateSite}
+                  onSave={handleSaveBusinessInfo}
                   onGoToStep={handleGoToStep}
                   onToast={showToast}
                 />

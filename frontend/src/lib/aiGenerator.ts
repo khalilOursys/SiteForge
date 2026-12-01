@@ -1,4 +1,11 @@
-import type { AiSimMode, LogoInfo, PackType, SitePlan, StylePreset } from '../types/builder';
+import type {
+  AiSimMode,
+  BusinessInfo,
+  LogoInfo,
+  PackType,
+  SitePlan,
+  StylePreset,
+} from '../types/builder';
 import { sanitizeDomainLabel, STYLE_PALETTES } from './storage';
 
 interface GenerateInput {
@@ -8,6 +15,8 @@ interface GenerateInput {
   style: StylePreset;
   siteName?: string;
   domainName?: string;
+  /** Contact details from wizard step 4; when given, they replace the sample ones. */
+  business?: BusinessInfo;
   _attemptNumber?: number;
   _simMode?: AiSimMode;
 }
@@ -16,6 +25,27 @@ interface GenerateInput {
  * Mock AI site plan generator designed to be swapped directly with a
  * server-side endpoint (POST /api/generate-site). The browser never holds an API key.
  */
+/** The client's own contact details, or sample ones for a site saved before step 05. */
+function contactDetails(
+  business: BusinessInfo | undefined,
+  inferredName: string,
+): { address: string; phone: string; email: string } {
+  if (business && (business.email.trim() || business.phone.trim())) {
+    const town = [business.postalCode.trim(), business.city.trim()].filter(Boolean).join(' ');
+    return {
+      address: [business.address.trim(), town].filter(Boolean).join(', '),
+      phone: business.phone.trim(),
+      // Lowercased, as the API stores it.
+      email: business.email.trim().toLowerCase(),
+    };
+  }
+  return {
+    address: '14 rue des Artisans, 69002 Lyon, France',
+    phone: '04 72 00 12 34',
+    email: `contact@${sanitizeDomainLabel(inferredName) || 'entreprise'}.fr`,
+  };
+}
+
 export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
   await new Promise((resolve) => setTimeout(resolve, 680));
 
@@ -384,9 +414,7 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         title: 'Nous contacter',
         intro:
           'Une question, un besoin précis ou une demande de devis ? Écrivez-nous ou appelez-nous directement.',
-        address: '14 rue des Artisans, 69002 Lyon, France',
-        phone: '04 72 00 12 34',
-        email: `contact@${sanitizeDomainLabel(inferredName) || 'entreprise'}.fr`,
+        ...contactDetails(input.business, inferredName),
         hours: 'Du lundi au vendredi, 9h00 – 18h30 · Samedi 9h30 – 13h00',
       },
     },

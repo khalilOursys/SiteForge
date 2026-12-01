@@ -1,4 +1,5 @@
 import type {
+  BusinessInfo,
   CartItem,
   SitePalette,
   SiteProject,
@@ -122,8 +123,21 @@ export function measureStorageUsage(): {
   return { bytes, label, pct, nearLimit: ratio >= STORAGE_WARN_RATIO };
 }
 
+export const EMPTY_BUSINESS_INFO: BusinessInfo = {
+  activity: '',
+  email: '',
+  phone: '',
+  address: '',
+  city: '',
+  postalCode: '',
+};
+
+/** Sites saved before step 05 (or by the vanilla demo) have no `business` block: filled in empty. */
 export function loadAllSites(): SiteProject[] {
-  return readStorage<SiteProject[]>(STORAGE_KEYS.sites, []);
+  return readStorage<SiteProject[]>(STORAGE_KEYS.sites, []).map((site) => ({
+    ...site,
+    business: { ...EMPTY_BUSINESS_INFO, ...site.business },
+  }));
 }
 
 export function saveAllSites(sites: SiteProject[]) {
@@ -162,6 +176,7 @@ export function createEmptySite(userId: string): SiteProject {
       sizeBytes: 0,
     },
     description: '',
+    business: { ...EMPTY_BUSINESS_INFO },
     style: 'moderne',
     generationCount: 0,
     plan: null,
