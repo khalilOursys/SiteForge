@@ -1,0 +1,859 @@
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import type { CatalogueCategory, CatalogueProduct, ProductImage, SiteProject } from '../types/builder';
+import { formatDateTimeFr, formatEur, generateId, readUploadedImageFile } from '../lib/storage';
+import {
+  createSampleCatalogueData,
+  getActiveProducts,
+  getLevel1Categories,
+  getSubcategoriesOf,
+  getVisibleLevel1Categories,
+} from '../lib/storefront';
+import { MotionBlock } from './MotionBlock';
+
+interface Step7CatalogueProps {
+  site: SiteProject;
+  onUpdateSite: (next: SiteProject) => void;
+  onGoToStep: (step: number) => void;
+  onOpenStorePreview: () => void;
+  onToast: (message: string, tone?: 'success' | 'error') => void;
+  onConfirmAction: (opts: {
+    title: string;
+    body: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  }) => void;
+}
+
+export function Step7Catalogue({
+  site,
+  onUpdateSite,
+  onGoToStep,
+  onOpenStorePreview,
+  onToast,
+  onConfirmAction,
+}: Step7CatalogueProps) {
+  const [tab, setTab] = useState<'categories' | 'produits' | 'commandes'>('categories');
+
+  // Category form state
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [catName, setCatName] = useState('');
+  const [catParentId, setCatParentId] = useState('');
+  const [catDesc, setCatDesc] = useState('');
+  const [catOrder, setCatOrder] = useState(1);
+  const [catVisible, setCatVisible] = useState(true);
+  const [catImage, setCatImage] = useState('');
+  const [catImageAlt, setCatImageAlt] = useState('');
+
+  // Product form state
+  const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [prodName, setProdName] = useState('');
+  const [prodCatId, setProdCatId] = useState('');
+  const [prodPrice, setProdPrice] = useState('');
+  const [prodCompare, setProdCompare] = useState('');
+  const [prodStock, setProdStock] = useState('10');
+  const [prodStatus, setProdStatus] = useState<'actif' | 'brouillon'>('actif');
+  const [prodDesc, setProdDesc] = useState('');
+  const [prodImages, setProdImages] = useState<ProductImage[]>([]);
+  const [prodImgAltDraft, setProdImgAltDraft] = useState('');
+
+  if (site.pack !== 'ecommerce') {
+    return (
+      <div className="space-y-6">
+        <MotionBlock variant="hero" className="space-y-2">
+          <p className="font-mono text-xs text-slate-500">Étape 7 sur 8 · Catalogue e-commerce</p>
+          <h1 className="text-3xl font-bold text-slate-950">Réservé au Pack 2 : Site e-commerce</h1>
+          <p className="max-w-2xl text-sm text-slate-600">
+            Votre site utilise actuellement le Pack 1 (Site vitrine). Vous pouvez passer directement à la publication ou activer le Pack 2.
+          </p>
+        </MotionBlock>
+        <MotionBlock className="flex flex-wrap gap-3 rounded-2xl border border-slate-900/10 bg-white p-6 shadow-sm">
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateSite({ ...site, pack: 'ecommerce' });
+              onToast('Pack 2 (Site e-commerce) activé.', 'success');
+            }}
+            className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          >
+            Passer au Pack 2 : Site e-commerce
+          </button>
+          <button
+            type="button"
+            onClick={() => onGoToStep(8)}
+            className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          >
+            Passer à la publication (Étape 8) →
+          </button>
+        </MotionBlock>
+      </div>
+    );
+  }
+
+  const level1 = getLevel1Categories(site);
+  const visibleL1Ids = new Set(getVisibleLevel1Categories(site).map((c) => c.id));
+  const activeProducts = getActiveProducts(site);
+  const catsById = new Map(site.categories.map((c) => [c.id, c]));
+
+  const resetCatForm = () => {
+    setEditingCatId(null);
+    setCatName('');
+    setCatParentId('');
+    setCatDesc('');
+    setCatOrder(level1.length + 1);
+    setCatVisible(true);
+    setCatImage('');
+    setCatImageAlt('');
+  };
+
+  const startEditCat = (c: CatalogueCategory) => {
+    setEditingCatId(c.id);
+    setCatName(c.name);
+    setCatParentId(c.parentId || '');
+    setCatDesc(c.description);
+    setCatOrder(c.order);
+    setCatVisible(c.visible);
+    setCatImage(c.image);
+    setCatImageAlt(c.imageAlt);
+  };
+
+  const handleCatImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const res = await readUploadedImageFile(file);
+      setCatImage(res.dataUrl);
+      if (!catImageAlt) setCatImageAlt(res.fileName);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Image invalide.', 'error');
+    }
+  };
+
+  const handleCategorySubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = catName.trim();
+    if (!trimmed) {
+      onToast('Le nom de la catégorie est obligatoire.', 'error');
+      return;
+    }
+    const parentId = catParentId || null;
+    if (parentId) {
+      const parentCat = site.categories.find((c) => c.id === parentId);
+      if (!parentCat || parentCat.parentId) {
+        onToast('Une sous-catégorie ne peut être rattachée qu’à une catégorie de niveau 1.', 'error');
+        return;
+      }
+    }
+    if (editingCatId && parentId && getSubcategoriesOf(site, editingCatId).length > 0) {
+      onToast('Cette catégorie contient déjà des sous-catégories et ne peut pas devenir une sous-catégorie.', 'error');
+      return;
+    }
+
+    const record: CatalogueCategory = {
+      id: editingCatId || generateId('cat'),
+      name: trimmed,
+      description: catDesc.trim(),
+      image: catImage,
+      imageAlt: catImageAlt.trim() || trimmed,
+      order: Number(catOrder) || 0,
+      visible: catVisible,
+      parentId,
+    };
+
+    const nextCategories = editingCatId
+      ? site.categories.map((c) => (c.id === editingCatId ? record : c))
+      : [...site.categories, record];
+
+    onUpdateSite({ ...site, categories: nextCategories });
+    onToast(editingCatId ? 'Catégorie mise à jour.' : 'Catégorie ajoutée.', 'success');
+    resetCatForm();
+  };
+
+  const resetProdForm = () => {
+    setEditingProdId(null);
+    setProdName('');
+    setProdCatId('');
+    setProdPrice('');
+    setProdCompare('');
+    setProdStock('10');
+    setProdStatus('actif');
+    setProdDesc('');
+    setProdImages([]);
+    setProdImgAltDraft('');
+  };
+
+  const startEditProd = (p: CatalogueProduct) => {
+    setEditingProdId(p.id);
+    setProdName(p.name);
+    setProdCatId(p.categoryId);
+    setProdPrice(Number(p.price).toFixed(2));
+    setProdCompare(p.compareAtPrice !== null ? Number(p.compareAtPrice).toFixed(2) : '');
+    setProdStock(String(p.stock));
+    setProdStatus(p.status);
+    setProdDesc(p.description);
+    setProdImages(p.images.map((i) => ({ ...i })));
+  };
+
+  const handleProdImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const res = await readUploadedImageFile(file);
+      setProdImages((prev) => [...prev, { dataUrl: res.dataUrl, alt: prodImgAltDraft.trim() || res.fileName }]);
+      setProdImgAltDraft('');
+      e.target.value = '';
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Image invalide.', 'error');
+    }
+  };
+
+  const handleProductSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const name = prodName.trim();
+    const price = Math.round(parseFloat(prodPrice) * 100) / 100;
+    const compareAtPrice =
+      prodCompare !== '' && Number.isFinite(parseFloat(prodCompare))
+        ? Math.round(parseFloat(prodCompare) * 100) / 100
+        : null;
+    const stock = Math.max(0, parseInt(prodStock, 10) || 0);
+
+    if (!name || !prodCatId || !Number.isFinite(price) || price < 0) {
+      onToast('Veuillez renseigner le nom, la catégorie et un prix valide en euros.', 'error');
+      return;
+    }
+    if (compareAtPrice !== null && compareAtPrice <= price) {
+      onToast('Le prix barré doit être strictement supérieur au prix de vente.', 'error');
+      return;
+    }
+
+    const existing = editingProdId ? site.products.find((p) => p.id === editingProdId) : null;
+    const record: CatalogueProduct = {
+      id: editingProdId || generateId('prod'),
+      name,
+      categoryId: prodCatId,
+      price,
+      compareAtPrice,
+      images: prodImages,
+      description: prodDesc.trim(),
+      stock,
+      status: prodStatus,
+      createdAt: existing ? existing.createdAt : new Date().toISOString(),
+    };
+
+    const nextProducts = editingProdId
+      ? site.products.map((p) => (p.id === editingProdId ? record : p))
+      : [...site.products, record];
+
+    onUpdateSite({ ...site, products: nextProducts });
+    onToast(editingProdId ? 'Produit mis à jour.' : 'Produit ajouté au catalogue.', 'success');
+    resetProdForm();
+  };
+
+  return (
+    <div className="space-y-6">
+      <MotionBlock variant="hero" className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="font-mono text-xs text-slate-500">Étape 7 sur 8 · Catalogue Pack 2</p>
+          <h1 className="text-3xl font-bold text-slate-950">
+            Gérez vos catégories, produits et commandes
+          </h1>
+          <p className="max-w-2xl text-sm text-slate-600">
+            Maximum 2 niveaux (catégorie puis sous-catégorie optionnelle). Les catégories vides ou masquées n’apparaissent pas sur la boutique.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const sample = createSampleCatalogueData();
+              onUpdateSite({
+                ...site,
+                categories: [...site.categories, ...sample.categories],
+                products: [...site.products, ...sample.products],
+              });
+              onToast('Catégories et produits d’exemple ajoutés.', 'success');
+            }}
+            className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+          >
+            Ajouter des exemples (Vêtements & Accessoires)
+          </button>
+          <button
+            type="button"
+            onClick={onOpenStorePreview}
+            className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+          >
+            Tester la boutique en aperçu
+          </button>
+        </div>
+      </MotionBlock>
+
+      <MotionBlock delay={0.04} className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1" role="tablist">
+          {(
+            [
+              { id: 'categories', label: `Catégories (${site.categories.length})` },
+              { id: 'produits', label: `Produits (${site.products.length})` },
+              { id: 'commandes', label: `Commandes (${site.orders.length})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                tab === t.id ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600 hover:text-slate-950'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-slate-500">
+          Paiement en ligne : <strong>Bientôt disponible</strong> · Variantes hors v1
+        </span>
+      </MotionBlock>
+
+      {tab === 'categories' && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <MotionBlock variant="slide-left" delay={0.08} className="studio-surface rounded-2xl p-6 lg:col-span-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-950">
+                {editingCatId ? 'Modifier la catégorie' : 'Nouvelle catégorie ou sous-catégorie'}
+              </h2>
+              {editingCatId && (
+                <button type="button" onClick={resetCatForm} className="text-xs font-semibold text-slate-600 underline cursor-pointer">
+                  Annuler
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleCategorySubmit} className="space-y-3.5">
+              <div className="space-y-1">
+                <label htmlFor="rcat-name" className="text-xs font-semibold">Nom *</label>
+                <input
+                  id="rcat-name"
+                  required
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="Ex. : Vêtements"
+                  className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="rcat-parent" className="text-xs font-semibold">Niveau / Catégorie parente</label>
+                <select
+                  id="rcat-parent"
+                  value={catParentId}
+                  onChange={(e) => setCatParentId(e.target.value)}
+                  className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                >
+                  <option value="">Aucune — Catégorie (niveau 1)</option>
+                  {level1
+                    .filter((c) => c.id !== editingCatId)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Sous-catégorie de : {c.name} (niveau 2)
+                      </option>
+                    ))}
+                </select>
+                <p className="text-xs text-slate-500">
+                  2 niveaux maximum : une sous-catégorie ne peut pas avoir ses propres sous-catégories.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="rcat-desc" className="text-xs font-semibold">Description courte</label>
+                <textarea
+                  id="rcat-desc"
+                  rows={3}
+                  value={catDesc}
+                  onChange={(e) => setCatDesc(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 p-3 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 items-end gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="rcat-order" className="text-xs font-semibold">Ordre d’affichage</label>
+                  <input
+                    id="rcat-order"
+                    type="number"
+                    min={0}
+                    value={catOrder}
+                    onChange={(e) => setCatOrder(parseInt(e.target.value, 10) || 0)}
+                    className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                  />
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={catVisible}
+                    onChange={(e) => setCatVisible(e.target.checked)}
+                    className="h-4 w-4 accent-blue-700"
+                  />
+                  <span>Visible</span>
+                </label>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="rcat-img" className="text-xs font-semibold">Image (optionnelle, 2 Mo max)</label>
+                <input
+                  id="rcat-img"
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                  onChange={handleCatImageUpload}
+                  className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                />
+                {catImage && (
+                  <div className="flex items-center gap-3">
+                    <img src={catImage} alt={catImageAlt || 'Aperçu'} className="h-11 w-11 rounded-md border object-cover" />
+                    <button type="button" onClick={() => setCatImage('')} className="text-xs text-red-700 underline cursor-pointer">
+                      Retirer
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="rcat-alt" className="text-xs font-semibold">Texte alternatif de l’image</label>
+                <input
+                  id="rcat-alt"
+                  value={catImageAlt}
+                  onChange={(e) => setCatImageAlt(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+              >
+                {editingCatId ? 'Enregistrer la catégorie' : 'Ajouter la catégorie'}
+              </button>
+            </form>
+          </MotionBlock>
+
+          <MotionBlock variant="slide-right" delay={0.14} className="studio-surface overflow-hidden rounded-2xl lg:col-span-7">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h2 className="text-lg font-bold text-slate-950">Arborescence du catalogue</h2>
+            </div>
+
+            {level1.length === 0 ? (
+              <div className="p-10 text-center text-sm text-slate-500">
+                Aucune catégorie créée. Ajoutez une catégorie de niveau 1 ou utilisez le bouton d’exemples.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200">
+                {level1.map((cat) => {
+                  const subs = getSubcategoriesOf(site, cat.id);
+                  const activeDirect = activeProducts.filter((p) => p.categoryId === cat.id).length;
+                  const shown = visibleL1Ids.has(cat.id);
+                  return (
+                    <div key={cat.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-500">
+                            {cat.image ? (
+                              <img src={cat.image} alt={cat.imageAlt || cat.name} className="h-full w-full object-cover" />
+                            ) : (
+                              'N1'
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-950">{cat.name}</div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                              <span>Ordre {cat.order}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{activeDirect} actif{activeDirect > 1 ? 's' : ''}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className={`font-semibold ${shown ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                {!cat.visible ? 'Masquée' : shown ? 'Affichée sur la boutique' : 'Vide (non affichée)'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateSite({
+                                ...site,
+                                categories: site.categories.map((c) =>
+                                  c.id === cat.id ? { ...c, visible: !c.visible } : c
+                                ),
+                              })
+                            }
+                            className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                          >
+                            {cat.visible ? 'Masquer' : 'Afficher'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEditCat(cat)}
+                            className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                          >
+                            Modifier
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onConfirmAction({
+                                title: `Supprimer la catégorie « ${cat.name} » ?`,
+                                body: 'Les éventuelles sous-catégories rattachées seront également supprimées. Les produits existants resteront dans le catalogue.',
+                                confirmLabel: 'Supprimer',
+                                onConfirm: () => {
+                                  onUpdateSite({
+                                    ...site,
+                                    categories: site.categories.filter(
+                                      (c) => c.id !== cat.id && c.parentId !== cat.id
+                                    ),
+                                  });
+                                  onToast('Catégorie supprimée.', 'success');
+                                },
+                              })
+                            }
+                            className="min-h-[34px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      </div>
+
+                      {subs.map((sub) => {
+                        const subActive = activeProducts.filter((p) => p.categoryId === sub.id).length;
+                        const subShown = cat.visible && sub.visible && subActive > 0;
+                        return (
+                          <div
+                            key={sub.id}
+                            className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 py-3 pl-10 pr-5"
+                          >
+                            <div>
+                              <div className="text-sm font-semibold text-slate-900">↳ {sub.name}</div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                                <span>Niveau 2</span>
+                                <span aria-hidden="true">·</span>
+                                <span>Ordre {sub.order}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{subActive} actif{subActive > 1 ? 's' : ''}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className={`font-semibold ${subShown ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                  {!sub.visible ? 'Masquée' : subShown ? 'Affichée' : 'Non affichée'}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateSite({
+                                    ...site,
+                                    categories: site.categories.map((c) =>
+                                      c.id === sub.id ? { ...c, visible: !c.visible } : c
+                                    ),
+                                  })
+                                }
+                                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                              >
+                                {sub.visible ? 'Masquer' : 'Afficher'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => startEditCat(sub)}
+                                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                              >
+                                Modifier
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateSite({
+                                    ...site,
+                                    categories: site.categories.filter((c) => c.id !== sub.id),
+                                  })
+                                }
+                                className="min-h-[34px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                Supprimer
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </MotionBlock>
+        </div>
+      )}
+
+      {tab === 'produits' && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <MotionBlock variant="slide-left" delay={0.08} className="studio-surface rounded-2xl p-6 lg:col-span-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-950">
+                {editingProdId ? 'Modifier le produit' : 'Nouveau produit'}
+              </h2>
+              {editingProdId && (
+                <button type="button" onClick={resetProdForm} className="text-xs font-semibold text-slate-600 underline cursor-pointer">
+                  Annuler
+                </button>
+              )}
+            </div>
+
+            {site.categories.length === 0 ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                Créez d’abord au moins une catégorie dans l’onglet « Catégories ».
+              </div>
+            ) : (
+              <form onSubmit={handleProductSubmit} className="space-y-3.5">
+                <div className="space-y-1">
+                  <label htmlFor="rp-name" className="text-xs font-semibold">Nom du produit *</label>
+                  <input id="rp-name" required value={prodName} onChange={(e) => setProdName(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm" placeholder="Ex. : T-shirt coton lourd" />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="rp-cat" className="text-xs font-semibold">Catégorie ou sous-catégorie (une seule) *</label>
+                  <select id="rp-cat" required value={prodCatId} onChange={(e) => setProdCatId(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                    <option value="">Sélectionnez une catégorie…</option>
+                    {level1.map((cat) => (
+                      <optgroup key={cat.id} label={cat.name}>
+                        <option value={cat.id}>{cat.name}</option>
+                        {getSubcategoriesOf(site, cat.id).map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            ↳ {cat.name} / {sub.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="rp-price" className="text-xs font-semibold">Prix en EUR *</label>
+                    <input id="rp-price" type="number" step="0.01" min={0} required value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums" placeholder="49.90" />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="rp-compare" className="text-xs font-semibold">Prix barré (optionnel)</label>
+                    <input id="rp-compare" type="number" step="0.01" min={0} value={prodCompare} onChange={(e) => setProdCompare(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums" placeholder="69.90" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="rp-stock" className="text-xs font-semibold">Stock *</label>
+                    <input id="rp-stock" type="number" min={0} step={1} required value={prodStock} onChange={(e) => setProdStock(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums" />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="rp-status" className="text-xs font-semibold">Statut *</label>
+                    <select id="rp-status" value={prodStatus} onChange={(e) => setProdStatus(e.target.value as 'actif' | 'brouillon')} className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                      <option value="actif">Actif (visible)</option>
+                      <option value="brouillon">Brouillon (masqué)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="rp-desc" className="text-xs font-semibold">Description</label>
+                  <textarea id="rp-desc" rows={3} value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} className="w-full rounded-lg border border-slate-300 p-3 text-sm" />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="rp-img-alt" className="text-xs font-semibold">Texte alternatif de la prochaine image</label>
+                  <input id="rp-img-alt" value={prodImgAltDraft} onChange={(e) => setProdImgAltDraft(e.target.value)} placeholder="Vue de face du produit" className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm" />
+                  <label htmlFor="rp-img" className="block text-xs font-semibold">Ajouter une image (PNG/JPG/SVG, 2 Mo max)</label>
+                  <input id="rp-img" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" onChange={handleProdImageUpload} className="w-full rounded-lg border border-slate-300 p-2 text-xs" />
+                  {prodImages.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {prodImages.map((img, idx) => (
+                        <div key={idx} className="w-20 overflow-hidden rounded-lg border border-slate-200">
+                          <img src={img.dataUrl} alt={img.alt} className="h-14 w-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => setProdImages((prev) => prev.filter((_, i) => i !== idx))}
+                            className="w-full border-t border-slate-200 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+                          >
+                            Retirer
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <button type="submit" className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer">
+                  {editingProdId ? 'Enregistrer le produit' : 'Ajouter le produit'}
+                </button>
+              </form>
+            )}
+          </MotionBlock>
+
+          <MotionBlock variant="slide-right" delay={0.14} className="studio-surface overflow-hidden rounded-2xl lg:col-span-7">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h2 className="text-lg font-bold text-slate-950">Produits ({site.products.length})</h2>
+            </div>
+
+            {site.products.length === 0 ? (
+              <div className="p-10 text-center text-sm text-slate-500">Aucun produit ajouté pour le moment.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Produit</th>
+                      <th className="px-4 py-3 font-semibold">Catégorie</th>
+                      <th className="px-4 py-3 text-right font-semibold">Prix</th>
+                      <th className="px-4 py-3 text-right font-semibold">Stock</th>
+                      <th className="px-4 py-3 font-semibold">Statut</th>
+                      <th className="px-4 py-3"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {site.products.map((p) => {
+                      const cat = catsById.get(p.categoryId);
+                      return (
+                        <tr key={p.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 font-semibold text-slate-950">{p.name}</td>
+                          <td className="px-4 py-3 text-slate-600">{cat ? cat.name : '—'}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            <div>{formatEur(p.price)}</div>
+                            {p.compareAtPrice !== null && p.compareAtPrice > p.price && (
+                              <div className="text-xs text-slate-400 line-through">{formatEur(p.compareAtPrice)}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums">{p.stock}</td>
+                          <td className="px-4 py-3">
+                            <span className={`text-xs font-semibold ${p.status === 'actif' ? 'text-emerald-700' : 'text-slate-500'}`}>
+                              {p.status === 'actif' ? 'Actif' : 'Brouillon'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex gap-1.5">
+                              <button type="button" onClick={() => startEditProd(p)} className="min-h-[32px] rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+                                Modifier
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdateSite({
+                                    ...site,
+                                    products: site.products.filter((item) => item.id !== p.id),
+                                  });
+                                  onToast('Produit supprimé.', 'success');
+                                }}
+                                className="min-h-[32px] rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                Suppr.
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </MotionBlock>
+        </div>
+      )}
+
+      {tab === 'commandes' && (
+        <div className="space-y-4">
+          {site.orders.length === 0 ? (
+            <MotionBlock className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+              <h2 className="text-lg font-bold">Aucune commande enregistrée</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Les commandes soumises depuis le panier de la boutique apparaissent ici avec le statut « nouvelle ».
+              </p>
+              <button
+                type="button"
+                onClick={onOpenStorePreview}
+                className="mt-4 min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                Tester la boutique et passer une commande
+              </button>
+            </MotionBlock>
+          ) : (
+            [...site.orders]
+              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+              .map((ord, idx) => (
+                <MotionBlock
+                  key={ord.id}
+                  delay={idx * 0.06}
+                  className="space-y-3 rounded-2xl border border-slate-900/10 bg-white p-5 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <strong className="font-mono text-sm text-slate-950">{ord.id}</strong>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-semibold text-emerald-700">Statut : {ord.status}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">{formatDateTimeFr(ord.createdAt)}</span>
+                    </div>
+                    <strong className="text-base tabular-nums text-slate-950">{formatEur(ord.total)}</strong>
+                  </div>
+                  <div className="text-sm text-slate-600">
+                    <strong className="text-slate-900">Client :</strong> {ord.customer.name} · {ord.customer.email} · {ord.customer.phone}
+                    <br />
+                    <strong className="text-slate-900">Adresse :</strong> {ord.customer.address}, {ord.customer.postalCode} {ord.customer.city}
+                    {ord.customer.notes && (
+                      <>
+                        <br />
+                        <strong className="text-slate-900">Note :</strong> {ord.customer.notes}
+                      </>
+                    )}
+                  </div>
+                  <div className="overflow-x-auto rounded-lg border border-slate-200">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="px-3 py-2 font-semibold">Article</th>
+                          <th className="px-3 py-2 text-right font-semibold">Qté</th>
+                          <th className="px-3 py-2 text-right font-semibold">Prix unitaire</th>
+                          <th className="px-3 py-2 text-right font-semibold">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {ord.items.map((it, i) => (
+                          <tr key={i}>
+                            <td className="px-3 py-2">{it.name}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{it.quantity}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{formatEur(it.unitPrice)}</td>
+                            <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatEur(it.lineTotal)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </MotionBlock>
+              ))
+          )}
+        </div>
+      )}
+
+      <MotionBlock delay={0.12} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+        <button
+          type="button"
+          onClick={() => onGoToStep(6)}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
+          ← Retour à l’aperçu
+        </button>
+        <button
+          type="button"
+          onClick={() => onGoToStep(8)}
+          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+        >
+          Continuer vers la publication →
+        </button>
+      </MotionBlock>
+    </div>
+  );
+}

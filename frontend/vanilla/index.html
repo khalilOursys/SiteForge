@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atelier Web (HTML/CSS/JS) — Créateur de site web IA pour entreprises françaises</title>
+    <meta
+      name="description"
+      content="Version autonome HTML, CSS et JavaScript sans framework d'Atelier Web — créateur de site web IA pour petites entreprises françaises."
+    />
+    <meta property="og:title" content="Atelier Web — Version HTML / CSS / JS" />
+    <meta
+      property="og:description"
+      content="Créez votre site vitrine ou e-commerce sans coder, en pur HTML, CSS et JavaScript."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="scroll-progress-bar" class="scroll-progress-bar" aria-hidden="true"></div>
+    <a class="skip-link" href="#main-content">Aller au contenu principal</a>
+
+    <div id="app-shell" class="app-shell">
+      <header id="studio-header" class="studio-header" role="banner">
+        <div class="header-inner">
+          <a href="#accueil" class="brand-mark" data-nav="home" aria-label="Atelier Web — Accueil">
+            Atelier Web
+          </a>
+
+          <nav class="header-nav" aria-label="Navigation principale">
+            <button type="button" class="nav-link" data-nav="home">Accueil</button>
+            <button type="button" class="nav-link" data-nav="wizard">Créateur</button>
+            <button type="button" class="nav-link" data-nav="sites">Mes sites</button>
+            <a href="/" class="nav-link nav-link-switch">Version ReactJS</a>
+          </nav>
+
+          <div id="header-actions" class="header-actions"></div>
+        </div>
+      </header>
+
+      <div id="quota-warning" class="quota-warning" role="alert" hidden></div>
+      <nav id="wizard-nav" class="wizard-nav" aria-label="Étapes de création du site" hidden></nav>
+
+      <main id="main-content" class="main-content" tabindex="-1"></main>
+
+      <footer id="studio-footer" class="studio-footer" role="contentinfo">
+        <div class="footer-inner">
+          <div class="footer-links">
+            <button type="button" class="link-btn" data-nav="mentions">Mentions légales</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" class="link-btn" data-nav="cgu">Conditions d'utilisation</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" class="link-btn" data-nav="confidentialite">Politique de confidentialité</button>
+            <span aria-hidden="true">·</span>
+            <span>© Nom de votre société</span>
+          </div>
+          <div class="footer-meta">
+            <span id="storage-usage-text" class="mono-inline"></span>
+            <a href="/" class="link-btn">Version ReactJS</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <div id="published-viewer" class="published-viewer" hidden></div>
+    <div id="modal-root" class="modal-backdrop" hidden></div>
+    <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

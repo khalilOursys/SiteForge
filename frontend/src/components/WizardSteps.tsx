@@ -1,0 +1,1347 @@
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { Loader2 } from 'lucide-react';
+import type {
+  AiSimMode,
+  DomainSimMode,
+  PackType,
+  SiteProject,
+  StylePreset,
+  UserAccount,
+} from '../types/builder';
+import {
+  DOMAIN_TLDS,
+  formatDateTimeFr,
+  isValidDomainLabel,
+  readUploadedImageFile,
+  sanitizeDomainLabel,
+  sanitizeHexColor,
+} from '../lib/storage';
+import { checkDomainAvailability, DOMAIN_RATE_MAX, getRemainingDomainChecks } from '../lib/rdap';
+import { generateSitePlan, validateSitePlan } from '../lib/aiGenerator';
+import { getActiveProducts } from '../lib/storefront';
+import { MotionBlock } from './MotionBlock';
+
+/* ==========================================================================
+   Step 1: Account (Sign up, Log in, GDPR JSON Download)
+   ========================================================================== */
+
+interface Step1AccountProps {
+  user: UserAccount | null;
+  userSitesCount: number;
+  totalGenerations: number;
+  onAuthSubmit: (mode: 'signup' | 'login', data: { name: string; email: string; password: string }) => Promise<string | null>;
+  onLogout: () => void;
+  onExportGdpr: () => void;
+  onGoToStep: (step: number) => void;
+  onGoToSites: () => void;
+}
+
+export function Step1Account({
+  user,
+  userSitesCount,
+  totalGenerations,
+  onAuthSubmit,
+  onLogout,
+  onExportGdpr,
+  onGoToStep,
+  onGoToSites,
+}: Step1AccountProps) {
+  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  if (user) {
+    return (
+      <div className="space-y-6">
+        <MotionBlock variant="hero" className="space-y-2">
+          <p className="font-mono text-xs text-slate-500">Étape 1 sur 8 · Compte client</p>
+          <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Bonjour {user.name}</h1>
+          <p className="max-w-2xl text-sm text-slate-600">
+            Votre compte est actif. Votre mot de passe est enregistré uniquement sous forme de hachage SHA-256.
+          </p>
+        </MotionBlock>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <MotionBlock variant="slide-left" delay={0.06} className="studio-surface space-y-4 rounded-2xl p-6">
+            <h2 className="text-lg font-bold text-slate-950">Informations du compte</h2>
+            <dl className="space-y-2 text-sm text-slate-700">
+              <div><dt className="inline font-semibold text-slate-950">Nom : </dt><dd className="inline">{user.name}</dd></div>
+              <div><dt className="inline font-semibold text-slate-950">E-mail : </dt><dd className="inline">{user.email}</dd></div>
+              <div><dt className="inline font-semibold text-slate-950">Créé le : </dt><dd className="inline tabular-nums">{formatDateTimeFr(user.createdAt)}</dd></div>
+              <div><dt className="inline font-semibold text-slate-950">Sites créés : </dt><dd className="inline tabular-nums">{userSitesCount}</dd></div>
+              <div><dt className="inline font-semibold text-slate-950">Générations IA : </dt><dd className="inline tabular-nums">{totalGenerations}</dd></div>
+            </dl>
+            <div className="flex flex-wrap gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={onExportGdpr}
+                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-50 active:scale-[0.985] cursor-pointer"
+              >
+                Télécharger mes données
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
+              >
+                Se déconnecter
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Conformité RGPD : exporte vos informations personnelles, sites, produits et commandes au format JSON (sans mot de passe).
+            </p>
+          </MotionBlock>
+
+          <MotionBlock variant="slide-right" delay={0.12} className="studio-dark-panel flex flex-col justify-between gap-5 rounded-2xl p-6 text-slate-100">
+            <div className="space-y-2">
+              <p className="font-mono text-xs text-blue-300">Espace créateur prêt</p>
+              <h2 className="text-xl font-bold text-white">Poursuivre la création</h2>
+              <p className="text-sm leading-relaxed text-slate-300">
+                Reprenez la conception de votre site ou gérez plusieurs projets indépendants depuis votre espace.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => onGoToStep(2)}
+                className="min-h-[42px] rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985] cursor-pointer"
+              >
+                Continuer vers le choix du pack →
+              </button>
+              <button
+                type="button"
+                onClick={onGoToSites}
+                className="min-h-[42px] rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/10 cursor-pointer"
+              >
+                Gérer mes sites ({userSitesCount})
+              </button>
+            </div>
+          </MotionBlock>
+        </div>
+      </div>
+    );
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    const err = await onAuthSubmit(mode, { name, email, password });
+    setSubmitting(false);
+    if (err) setError(err);
+  };
+
+  return (
+    <div className="space-y-6">
+      <MotionBlock variant="hero" className="space-y-2">
+        <p className="font-mono text-xs text-slate-500">Étape 1 sur 8 · Compte</p>
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">
+          Créez le site de votre entreprise sans coder
+        </h1>
+        <p className="max-w-2xl text-base text-slate-600">
+          Commencez par créer un compte ou vous connecter pour enregistrer vos sites et vos réglages localement.
+        </p>
+      </MotionBlock>
+
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+        <MotionBlock variant="slide-left" delay={0.07} className="studio-surface space-y-5 rounded-2xl p-6 sm:p-7 lg:col-span-7">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              onClick={() => { setMode('signup'); setError(''); }}
+              className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
+                mode === 'signup' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Créer un compte
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              onClick={() => { setMode('login'); setError(''); }}
+              className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
+                mode === 'login' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Se connecter
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {mode === 'signup' && (
+              <div className="space-y-1">
+                <label htmlFor="rauth-name" className="text-sm font-semibold text-slate-900">Nom complet *</label>
+                <input
+                  id="rauth-name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Sophie Laurent"
+                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label htmlFor="rauth-email" className="text-sm font-semibold text-slate-900">Adresse e-mail *</label>
+              <input
+                id="rauth-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="sophie@mon-entreprise.fr"
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="rauth-pw" className="text-sm font-semibold text-slate-900">Mot de passe *</label>
+              <input
+                id="rauth-pw"
+                type="password"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'signup' ? '6 caractères minimum' : 'Votre mot de passe'}
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm"
+              />
+              <p className="text-xs text-slate-500">
+                Haché localement via SubtleCrypto SHA-256 (jamais stocké en clair).
+              </p>
+            </div>
+
+            {error && (
+              <p role="alert" className="text-sm font-medium text-red-700">{error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[44px] rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
+            >
+              {mode === 'signup' ? 'Créer mon compte et continuer' : 'Se connecter'}
+            </button>
+          </form>
+        </MotionBlock>
+
+        <MotionBlock variant="slide-right" delay={0.14} className="studio-dark-panel space-y-5 rounded-2xl p-6 sm:p-7 text-slate-100 lg:col-span-5">
+          <div className="space-y-1">
+            <p className="font-mono text-xs text-blue-300">Parcours guidé · TPE / PME françaises</p>
+            <h2 className="text-xl font-bold text-white">Votre site en 8 étapes</h2>
+          </div>
+          <ol className="space-y-2.5 text-sm text-slate-300">
+            {[
+              ['01', 'Compte sécurisé', 'inscription rapide et export RGPD en un clic.'],
+              ['02', 'Pack Vitrine ou E-commerce', 'adapté aux besoins des TPE/PME françaises.'],
+              ['03', 'Nom de domaine', 'vérification en direct via le protocole RDAP.'],
+              ['04', 'Logo et description', 'présentez votre activité en français.'],
+              ['05', 'Génération IA', 'plan de site, textes et palette de couleurs.'],
+              ['06', 'Aperçu en direct', 'modifiez textes, images et couleurs instantanément.'],
+              ['07', 'Catalogue (Pack 2)', 'catégories, produits, panier et commandes sans paiement.'],
+              ['08', 'Publication', 'nouvelle vérification du domaine et mise en ligne simulée.'],
+            ].map(([num, title, desc], idx) => (
+              <MotionBlock
+                key={num}
+                variant="item"
+                delay={0.14 + idx * 0.04}
+                className="flex gap-3 rounded-lg border border-white/6 bg-white/[0.03] px-3 py-2 transition-colors hover:border-white/15 hover:bg-white/[0.06]"
+              >
+                <span className="font-mono text-xs font-medium text-blue-300 pt-0.5 tabular-nums">{num}</span>
+                <span className="leading-snug"><strong className="text-white">{title}</strong> — {desc}</span>
+              </MotionBlock>
+            ))}
+          </ol>
+        </MotionBlock>
+      </div>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   Step 2: Pack Choice
+   ========================================================================== */
+
+export function Step2Pack({
+  site,
+  onSelectPack,
+  onGoToStep,
+}: {
+  site: SiteProject;
+  onSelectPack: (pack: PackType) => void;
+  onGoToStep: (step: number) => void;
+}) {
+  return (
+    <div className="space-y-7">
+      <MotionBlock variant="hero" className="space-y-2">
+        <p className="font-mono text-xs text-slate-500">Étape 2 sur 8 · Choix du pack</p>
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">
+          Choisissez le pack adapté à votre activité
+        </h1>
+        <p className="max-w-2xl text-sm text-slate-600">
+          Le pack 2 inclut l’intégralité du pack 1 ainsi que les outils e-commerce complets.
+          Le paiement en ligne est indiqué comme « Bientôt disponible » en version 1.
+        </p>
+      </MotionBlock>
+
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {(
+          [
+            {
+              key: 'vitrine' as const,
+              title: 'Pack 1 : Site vitrine',
+              lead: 'Pour les artisans, indépendants, cabinets et commerces locaux souhaitant présenter leur activité.',
+              points: [
+                'Pages générées : Accueil, À propos, Services, Contact',
+                'Téléversement du logo et palette de couleurs IA',
+                'Textes en français rédigés à partir de votre description',
+                'Aperçu en direct et édition des textes, images et couleurs',
+                'Vérification du nom de domaine (RDAP) et publication',
+              ],
+            },
+            {
+              key: 'ecommerce' as const,
+              title: 'Pack 2 : Site e-commerce',
+              lead: 'Pour les commerçants souhaitant un catalogue structuré, un panier localStorage et un formulaire de commande.',
+              points: [
+                'Toutes les fonctionnalités du Pack 1 incluses',
+                'Catalogue produits avec catégories et sous-catégories (2 niveaux)',
+                'Tri (prix, nouveauté) et filtres sur les pages boutique',
+                'Panier d’achat conservé dans le navigateur (localStorage)',
+                'Formulaire de commande sans paiement en v1',
+                'Paiement en ligne : Bientôt disponible',
+              ],
+            },
+          ] as const
+        ).map((card, idx) => {
+          const selected = site.pack === card.key;
+          return (
+            <MotionBlock
+              key={card.key}
+              variant={idx === 0 ? 'slide-left' : 'slide-right'}
+              interactive
+              delay={idx * 0.08}
+              className={`flex flex-col gap-4 rounded-2xl border p-6 transition-all ${
+                selected
+                  ? 'border-blue-700 bg-gradient-to-b from-blue-50/70 to-white ring-1 ring-blue-700 shadow-md'
+                  : 'studio-surface hover:border-blue-600/35 hover:shadow-md'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xl font-bold text-slate-950">{card.title}</h2>
+                {selected && <span className="text-xs font-semibold text-emerald-700">Sélectionné</span>}
+              </div>
+              <p className="text-sm text-slate-600">{card.lead}</p>
+              <ul className="space-y-2 text-sm text-slate-700">
+                {card.points.map((pt) => (
+                  <li key={pt} className="flex gap-2">
+                    <span className="text-blue-700" aria-hidden="true">—</span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => onSelectPack(card.key)}
+                className={`mt-auto min-h-[42px] w-full rounded-lg px-4 py-2 text-sm font-semibold transition-all active:scale-[0.985] cursor-pointer ${
+                  selected
+                    ? 'bg-blue-700 text-white hover:bg-blue-800'
+                    : 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                {selected ? `${card.title.split(':')[0]} sélectionné` : `Choisir le ${card.title.split(':')[0]}`}
+              </button>
+            </MotionBlock>
+          );
+        })}
+      </div>
+
+      <MotionBlock variant="scale" delay={0.14} className="space-y-3">
+        <h2 className="text-lg font-bold text-slate-950">Comparatif détaillé</h2>
+        <div className="overflow-x-auto rounded-2xl border border-slate-900/10 bg-white shadow-xs">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Fonctionnalité</th>
+                <th className="px-4 py-3 font-semibold">Pack 1 : Site vitrine</th>
+                <th className="px-4 py-3 font-semibold">Pack 2 : Site e-commerce</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {[
+                ['Pages : Accueil, À propos, Services, Contact', 'Oui', 'Oui'],
+                ['Logo et palette de couleurs IA', 'Oui', 'Oui'],
+                ['Textes générés par l’IA à partir de la description', 'Oui', 'Oui'],
+                ['Prévisualisation en direct et édition', 'Oui', 'Oui'],
+                ['Vérification du domaine (RDAP) et publication', 'Oui', 'Oui'],
+                ['Catalogue produits (données locales en v1)', 'Non', 'Oui'],
+                ['Catégories, sous-catégories et filtres', 'Non', 'Oui'],
+                ['Panier d’achat (localStorage)', 'Non', 'Oui'],
+                ['Formulaire de commande (sans paiement en v1)', 'Non', 'Oui'],
+                ['Paiement en ligne', 'Non', 'Bientôt disponible'],
+              ].map(([feat, p1, p2]) => (
+                <tr key={feat} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3 text-slate-800">{feat}</td>
+                  <td className="px-4 py-3 text-slate-600">{p1}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">{p2}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </MotionBlock>
+
+      <MotionBlock delay={0.18} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+        <button type="button" onClick={() => onGoToStep(1)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+          ← Retour au compte
+        </button>
+        <button type="button" onClick={() => onGoToStep(3)} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer">
+          Continuer vers le nom de domaine →
+        </button>
+      </MotionBlock>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   Step 3: Domain Check (RDAP)
+   ========================================================================== */
+
+export function Step3Domain({
+  site,
+  domainSimMode,
+  onDomainSimModeChange,
+  onUpdateSite,
+  onGoToStep,
+  onToast,
+}: {
+  site: SiteProject;
+  domainSimMode: DomainSimMode;
+  onDomainSimModeChange: (m: DomainSimMode) => void;
+  onUpdateSite: (next: SiteProject) => void;
+  onGoToStep: (step: number) => void;
+  onToast: (msg: string, tone?: 'success' | 'error') => void;
+}) {
+  const [nameInput, setNameInput] = useState(site.domain.name || '');
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState('');
+
+  const dom = site.domain;
+  const isFr = dom.tld === '.fr';
+  const remaining = getRemainingDomainChecks();
+
+  const runCheck = async (rawLabel: string, tld: string, bypassCache: boolean) => {
+    const clean = sanitizeDomainLabel(rawLabel);
+    if (!isValidDomainLabel(clean)) {
+      setError('Nom de domaine invalide : utilisez uniquement des lettres, chiffres et tirets.');
+      return;
+    }
+    setError('');
+    const fullDomain = `${clean}${tld}`;
+    setChecking(true);
+    const result = await checkDomainAvailability(fullDomain, {
+      bypassCache,
+      simMode: domainSimMode,
+    });
+    setChecking(false);
+
+    if (result.rateLimited) {
+      setError(result.message);
+      return;
+    }
+
+    onUpdateSite({
+      ...site,
+      domain: {
+        ...dom,
+        name: clean,
+        tld,
+        fullDomain,
+        status: result.status,
+        checkedAt: result.checkedAt,
+        message: result.message,
+        fromCache: Boolean(result.fromCache),
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <MotionBlock variant="hero" className="space-y-2">
+        <p className="font-mono text-xs text-slate-500">Étape 3 sur 8 · Nom de domaine</p>
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">
+          Vérifiez la disponibilité de votre nom de domaine
+        </h1>
+        <p className="max-w-2xl text-sm text-slate-600">
+          Vérification via <span className="font-mono text-xs">https://rdap.org/domain/{'{domaine}'}</span> sans clé d’API.
+          Cache ~10 minutes, limite ~10 vérifications par minute.
+        </p>
+      </MotionBlock>
+
+      <MotionBlock variant="card" delay={0.07} className="studio-surface space-y-5 rounded-2xl p-6">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runCheck(nameInput, dom.tld, false);
+          }}
+          className="space-y-3"
+          noValidate
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1">
+              <label htmlFor="rdom-name" className="text-sm font-semibold">Nom de domaine souhaité</label>
+              <input
+                id="rdom-name"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="boulangerie-martin"
+                autoComplete="off"
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3.5 font-mono text-sm"
+              />
+            </div>
+
+            <div className="w-full space-y-1 sm:w-36">
+              <label htmlFor="rdom-tld" className="text-sm font-semibold">Extension</label>
+              <select
+                id="rdom-tld"
+                value={dom.tld}
+                onChange={(e) =>
+                  onUpdateSite({
+                    ...site,
+                    domain: { ...dom, tld: e.target.value, name: sanitizeDomainLabel(nameInput) },
+                  })
+                }
+                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
+              >
+                {DOMAIN_TLDS.map((tld) => (
+                  <option key={tld} value={tld}>{tld}</option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              disabled={checking}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            >
+              {checking && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{checking ? 'Vérification…' : 'Vérifier la disponibilité'}</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
+            <span>Vérifications restantes cette minute : <strong className="text-slate-800">{remaining} / {DOMAIN_RATE_MAX}</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Cache local : 10 minutes</span>
+          </div>
+
+          {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+        </form>
+
+        {isFr && (
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-bold">[Règles d'éligibilité AFNIC — à compléter]</p>
+            <p>
+              L’enregistrement d’un nom de domaine en <strong>.fr</strong> est géré par le registre AFNIC et soumis à des règles d’éligibilité.
+              Confirmez avoir lu ce bloc avant de choisir un nom en .fr.
+            </p>
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={dom.afnicAcknowledged}
+                onChange={(e) =>
+                  onUpdateSite({
+                    ...site,
+                    domain: { ...dom, afnicAcknowledged: e.target.checked },
+                  })
+                }
+                className="mt-0.5 h-4 w-4 accent-blue-700"
+              />
+              <span>J’ai pris connaissance des règles d’éligibilité AFNIC avant de choisir un nom en .fr.</span>
+            </label>
+          </div>
+        )}
+
+        {dom.fullDomain && dom.status && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`space-y-2 rounded-xl border p-4 ${
+              dom.status === 'libre'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                : dom.status === 'pris'
+                ? 'border-red-200 bg-red-50 text-red-950'
+                : 'border-amber-200 bg-amber-50 text-amber-950'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-mono text-base font-semibold">{dom.fullDomain}</div>
+                <div className="text-sm font-bold">
+                  Statut :{' '}
+                  {dom.status === 'libre'
+                    ? 'Libre (à confirmer)'
+                    : dom.status === 'pris'
+                    ? 'Pris'
+                    : 'Inconnu'}
+                </div>
+              </div>
+              <div className="text-xs opacity-80 tabular-nums">
+                Vérifié le {formatDateTimeFr(dom.checkedAt)}
+                {dom.fromCache ? ' · En cache (10 min)' : ''}
+              </div>
+            </div>
+            <p className="text-sm">{dom.message}</p>
+            {dom.status === 'inconnu' && (
+              <button
+                type="button"
+                onClick={() => runCheck(dom.name, dom.tld, true)}
+                className="min-h-[36px] rounded-lg border border-amber-400 bg-white px-3.5 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                Réessayer
+              </button>
+            )}
+          </div>
+        )}
+
+        <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-slate-700">
+            Options de test RDAP (prototype)
+          </summary>
+          <div className="mt-3 space-y-2">
+            <label htmlFor="rdom-sim" className="block text-xs font-semibold text-slate-700">
+              Mode de consultation RDAP
+            </label>
+            <select
+              id="rdom-sim"
+              value={domainSimMode}
+              onChange={(e) => onDomainSimModeChange(e.target.value as DomainSimMode)}
+              className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+            >
+              <option value="live">Réel — API RDAP (rdap.org)</option>
+              <option value="sim-404">Simuler HTTP 404 → libre (à confirmer)</option>
+              <option value="sim-200">Simuler HTTP 200 → pris</option>
+              <option value="sim-error">Simuler erreur réseau / 503 → inconnu</option>
+            </select>
+          </div>
+        </details>
+      </MotionBlock>
+
+      <MotionBlock delay={0.14} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+        <button type="button" onClick={() => onGoToStep(2)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+          ← Retour au pack
+        </button>
+        <button
+          type="button"
+          disabled={isFr && Boolean(dom.fullDomain) && !dom.afnicAcknowledged}
+          onClick={() => {
+            if (isFr && dom.fullDomain && !dom.afnicAcknowledged) {
+              onToast('Veuillez confirmer les règles d’éligibilité AFNIC pour un domaine .fr.', 'error');
+              return;
+            }
+            onGoToStep(4);
+          }}
+          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+        >
+          Continuer vers le logo et l’activité →
+        </button>
+      </MotionBlock>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   Step 4: Logo & Business Description
+   ========================================================================== */
+
+export function Step4Brand({
+  site,
+  onUpdateSite,
+  onGoToStep,
+  onToast,
+}: {
+  site: SiteProject;
+  onUpdateSite: (next: SiteProject) => void;
+  onGoToStep: (step: number) => void;
+  onToast: (msg: string, tone?: 'success' | 'error') => void;
+}) {
+  const [logoError, setLogoError] = useState('');
+  const maxChars = 1500;
+
+  const handleLogoFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoError('');
+    try {
+      const res = await readUploadedImageFile(file);
+      onUpdateSite({
+        ...site,
+        logo: {
+          dataUrl: res.dataUrl,
+          fileName: res.fileName,
+          sizeBytes: res.sizeBytes,
+          alt: site.logo.alt || `Logo de ${site.name || 'l’entreprise'}`,
+        },
+      });
+      onToast('Logo téléversé avec succès.', 'success');
+    } catch (err) {
+      setLogoError(err instanceof Error ? err.message : 'Fichier invalide.');
+    }
+  };
+
+  const applyExample = (key: 'food' | 'fashion' | 'craft') => {
+    const map = {
+      food: {
+        name: 'Boulangerie Martin',
+        desc: 'Boulangerie et pâtisserie artisanale située à Bordeaux. Nous pétrissons chaque matin des pains au levain naturel, viennoiseries pur beurre et tartes de saison à partir de farines françaises locales.',
+      },
+      fashion: {
+        name: 'Atelier Valois',
+        desc: 'Boutique française indépendante de vêtements essentiels et d’accessoires durables basée à Lyon. Nous proposons des t-shirts en coton biologique, des robes en lin naturel, des sacs cabas et des montres classiques.',
+      },
+      craft: {
+        name: 'Menuiserie Moreau',
+        desc: 'Entreprise artisanale de menuiserie intérieure et de rénovation basée près de Toulouse. Nous réalisons des bibliothèques sur mesure, dressings, escaliers bois et poses de parquets avec devis gratuit.',
+      },
+    };
+    onUpdateSite({ ...site, name: map[key].name, description: map[key].desc });
+  };
+
+  return (
+    <div className="space-y-6">
+      <MotionBlock variant="hero" className="space-y-2">
+        <p className="font-mono text-xs text-slate-500">Étape 4 sur 8 · Identité et activité</p>
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">
+          Ajoutez votre logo et décrivez votre entreprise
+        </h1>
+        <p className="max-w-2xl text-sm text-slate-600">
+          Ces éléments permettent à l’IA de proposer un plan de site en français, des textes adaptés et une palette de couleurs cohérente.
+        </p>
+      </MotionBlock>
+
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+        <MotionBlock variant="slide-left" delay={0.07} className="studio-surface space-y-4 rounded-2xl p-6">
+          <h2 className="text-lg font-bold text-slate-950">Logo de l’entreprise</h2>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3">
+              {site.logo.dataUrl ? (
+                <img src={site.logo.dataUrl} alt={site.logo.alt || 'Aperçu du logo'} className="max-h-full max-w-full object-contain" />
+              ) : (
+                <span className="text-center text-xs text-slate-400">Aucun logo</span>
+              )}
+            </div>
+            <div className="flex-1 min-w-[200px] space-y-2">
+              <label htmlFor="rlogo-file" className="block text-xs font-semibold">
+                Téléverser un logo (PNG, JPG ou SVG — max 2 Mo)
+              </label>
+              <input
+                id="rlogo-file"
+                type="file"
+                accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                onChange={handleLogoFile}
+                className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+              />
+              {site.logo.fileName && (
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+                  <span className="truncate">{site.logo.fileName} · {Math.max(1, Math.round(site.logo.sizeBytes / 1024))} Ko</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSite({ ...site, logo: { dataUrl: '', alt: '', fileName: '', sizeBytes: 0 } })
+                    }
+                    className="font-semibold text-red-700 underline cursor-pointer"
+                  >
+                    Supprimer
+                  </button>
+                </div>
+              )}
+              {logoError && <p role="alert" className="text-xs font-medium text-red-700">{logoError}</p>}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="rlogo-alt" className="text-xs font-semibold">Texte alternatif du logo</label>
+            <input
+              id="rlogo-alt"
+              value={site.logo.alt}
+              onChange={(e) => onUpdateSite({ ...site, logo: { ...site.logo, alt: e.target.value } })}
+              placeholder="Logo de la Boulangerie Martin"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+            />
+          </div>
+
+          <hr className="border-slate-200" />
+
+          <div className="space-y-1">
+            <label htmlFor="rsite-name" className="text-xs font-semibold">Nom commercial de l’entreprise</label>
+            <input
+              id="rsite-name"
+              value={site.name === 'Nouveau site' ? '' : site.name}
+              onChange={(e) => onUpdateSite({ ...site, name: e.target.value || 'Nouveau site' })}
+              placeholder="Ex. : Atelier Valois"
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="rsite-style" className="text-xs font-semibold">Style visuel souhaité</label>
+            <select
+              id="rsite-style"
+              value={site.style}
+              onChange={(e) => onUpdateSite({ ...site, style: e.target.value as StylePreset })}
+              className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+            >
+              <option value="moderne">Moderne et structuré</option>
+              <option value="editorial">Éditorial et contrasté</option>
+              <option value="chaleureux">Chaleureux et artisanal</option>
+              <option value="minimaliste">Minimaliste et épuré</option>
+            </select>
+          </div>
+        </MotionBlock>
+
+        <MotionBlock variant="slide-right" delay={0.14} className="studio-surface space-y-4 rounded-2xl p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-950">Description en français *</h2>
+            <span className="font-mono text-xs text-slate-500 tabular-nums">
+              {site.description.length} / {maxChars} caractères
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="rbiz-desc" className="text-xs font-semibold text-slate-700">
+              Présentez vos produits ou services, votre clientèle et votre ville
+            </label>
+            <textarea
+              id="rbiz-desc"
+              maxLength={maxChars}
+              rows={8}
+              value={site.description}
+              onChange={(e) => onUpdateSite({ ...site, description: e.target.value })}
+              placeholder="Exemple : Boutique indépendante de vêtements durables basée à Lyon…"
+              className="w-full rounded-lg border border-slate-300 p-3.5 text-sm leading-relaxed"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs text-slate-500">Remplir rapidement un exemple :</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => applyExample('food')} className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+                Boulangerie artisanale
+              </button>
+              <button type="button" onClick={() => applyExample('fashion')} className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+                Boutique mode & accessoires
+              </button>
+              <button type="button" onClick={() => applyExample('craft')} className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+                Artisan menuisier
+              </button>
+            </div>
+          </div>
+        </MotionBlock>
+      </div>
+
+      <MotionBlock delay={0.18} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+        <button type="button" onClick={() => onGoToStep(3)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+          ← Retour au domaine
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (site.description.trim().length < 20) {
+              onToast('Veuillez décrire votre activité en français (au moins 20 caractères).', 'error');
+              return;
+            }
+            onGoToStep(5);
+          }}
+          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+        >
+          Continuer vers la génération IA →
+        </button>
+      </MotionBlock>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   Step 5: AI Generation (with Schema Validation & Single Retry)
+   ========================================================================== */
+
+export function Step5Generate({
+  site,
+  onUpdateSite,
+  onGoToStep,
+  onToast,
+}: {
+  site: SiteProject;
+  onUpdateSite: (next: SiteProject) => void;
+  onGoToStep: (step: number) => void;
+  onToast: (msg: string, tone?: 'success' | 'error') => void;
+}) {
+  const [aiSimMode, setAiSimMode] = useState<AiSimMode>('normal');
+  const [loading, setLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const handleGenerate = async () => {
+    if (loading) return;
+    setLoading(true);
+    setErrorMessage('');
+    setStatusMessage('Analyse de votre activité et création du plan de site…');
+
+    const payload = {
+      logo: site.logo,
+      description: site.description,
+      pack: site.pack,
+      style: site.style,
+      siteName: site.name,
+      domainName: site.domain.name,
+      _simMode: aiSimMode,
+    };
+
+    try {
+      let attempt = 1;
+      let result = await generateSitePlan({ ...payload, _attemptNumber: 1 });
+
+      if (!validateSitePlan(result)) {
+        attempt = 2;
+        setStatusMessage(
+          'La réponse IA était invalide (schéma non conforme). Nouvelle tentative automatique en cours (1/1)…'
+        );
+        result = await generateSitePlan({ ...payload, _attemptNumber: 2 });
+
+        if (!validateSitePlan(result)) {
+          setLoading(false);
+          setStatusMessage('');
+          setErrorMessage(
+            'Impossible de générer un plan de site valide après une nouvelle tentative automatique. Vérifiez votre description et réessayez.'
+          );
+          return;
+        }
+      }
+
+      if (site.domain.fullDomain) {
+        result.pages.contact.email = `contact@${site.domain.fullDomain}`;
+      }
+
+      onUpdateSite({
+        ...site,
+        name: !site.name || site.name === 'Nouveau site' ? result.businessName : site.name,
+        plan: result,
+        generationCount: (site.generationCount || 0) + 1,
+      });
+
+      setLoading(false);
+      setStatusMessage(
+        attempt === 2
+          ? 'Plan généré avec succès après la nouvelle tentative automatique.'
+          : 'Plan de site généré et validé avec succès.'
+      );
+      onToast('Plan de site généré avec succès.', 'success');
+    } catch {
+      setLoading(false);
+      setStatusMessage('');
+      setErrorMessage('Une erreur inattendue est survenue pendant la génération du site.');
+    }
+  };
+
+  const plan = site.plan;
+
+  return (
+    <div className="space-y-6">
+      <MotionBlock variant="hero" className="space-y-2">
+        <p className="font-mono text-xs text-slate-500">Étape 5 sur 8 · Génération IA</p>
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">
+          Générez le plan complet de votre site
+        </h1>
+        <p className="max-w-2xl text-sm text-slate-600">
+          La fonction <span className="font-mono text-xs">generateSitePlan()</span> renvoie un plan structuré JSON validé par schéma.
+          En cas de réponse invalide, une nouvelle tentative automatique est exécutée avant d’afficher une erreur. Aucune clé d’API n’est présente dans le navigateur.
+        </p>
+      </MotionBlock>
+
+      <MotionBlock variant="card" delay={0.07} className="studio-surface space-y-5 rounded-2xl p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-slate-950">Paramètres envoyés au générateur</h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span>Pack : <strong className="text-slate-800">{site.pack === 'ecommerce' ? 'Site e-commerce' : 'Site vitrine'}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Style : <strong className="text-slate-800">{site.style}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Logo : <strong className="text-slate-800">{site.logo.dataUrl ? 'Fourni' : 'Non fourni'}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">Générations : <strong className="text-slate-800">{site.generationCount || 0}</strong></span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleGenerate}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            <span>{loading ? 'Génération en cours…' : plan ? 'Régénérer le plan' : 'Générer mon site avec l’IA'}</span>
+          </button>
+        </div>
+
+        {loading && (
+          <MotionBlock variant="item" className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+            <span>{statusMessage}</span>
+          </MotionBlock>
+        )}
+
+        {!loading && statusMessage && (
+          <MotionBlock variant="item" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+            {statusMessage}
+          </MotionBlock>
+        )}
+
+        {!loading && errorMessage && (
+          <MotionBlock variant="item" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+            <div role="alert">
+              <p className="font-bold">Échec de la génération IA</p>
+              <p className="mt-1">{errorMessage}</p>
+            </div>
+          </MotionBlock>
+        )}
+
+        <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-slate-700">
+            Simulation de validation et reprise sur erreur IA (prototype)
+          </summary>
+          <div className="mt-3 space-y-2">
+            <label htmlFor="rai-sim" className="block text-xs font-semibold text-slate-700">
+              Comportement du générateur
+            </label>
+            <select
+              id="rai-sim"
+              value={aiSimMode}
+              onChange={(e) => setAiSimMode(e.target.value as AiSimMode)}
+              className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+            >
+              <option value="normal">Normal — JSON valide dès la 1re tentative</option>
+              <option value="invalid-once">Sortie invalide (1er essai) → nouvelle tentative auto réussie</option>
+              <option value="invalid-always">Sortie invalide persistante → 1 tentative puis message d’erreur</option>
+            </select>
+          </div>
+        </details>
+
+        {plan && (
+          <MotionBlock variant="scale" className="studio-dark-panel space-y-5 rounded-2xl p-6 text-slate-100">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1">
+                <p className="font-mono text-xs text-blue-300">Plan JSON validé</p>
+                <h2 className="text-xl font-bold text-white">{plan.businessName}</h2>
+                <p className="text-sm text-slate-300">{plan.tagline}</p>
+              </div>
+
+              <div className="flex flex-wrap gap-3 text-xs">
+                {(
+                  [
+                    ['Principale', plan.palette.primary],
+                    ['Secondaire', plan.palette.secondary],
+                    ['Accent', plan.palette.accent],
+                  ] as const
+                ).map(([label, hex], idx) => (
+                  <MotionBlock
+                    key={label}
+                    variant="item"
+                    delay={idx * 0.05}
+                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5"
+                  >
+                    <span
+                      className="h-5 w-5 rounded border border-white/25"
+                      style={{ backgroundColor: sanitizeHexColor(hex, '#1d4ed8') }}
+                    />
+                    <span className="text-slate-300">{label} : <span className="font-mono text-white">{hex}</span></span>
+                  </MotionBlock>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[
+                { label: '01 · Accueil', detail: plan.pages.accueil.title },
+                { label: '02 · À propos', detail: plan.pages.apropos.title },
+                { label: '03 · Services', detail: `${plan.pages.services.title} (${plan.pages.services.items.length} prestations)` },
+                { label: '04 · Contact', detail: `${plan.pages.contact.email} · ${plan.pages.contact.phone}` },
+              ].map((pg, idx) => (
+                <MotionBlock
+                  key={pg.label}
+                  variant="item"
+                  delay={0.08 + idx * 0.05}
+                  className="rounded-xl border border-white/10 bg-white/[0.04] p-4 text-sm"
+                >
+                  <p className="font-mono text-xs text-blue-300">{pg.label}</p>
+                  <p className="mt-1 font-medium text-white">{pg.detail}</p>
+                </MotionBlock>
+              ))}
+            </div>
+          </MotionBlock>
+        )}
+      </MotionBlock>
+
+      <MotionBlock delay={0.14} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+        <button type="button" onClick={() => onGoToStep(4)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+          ← Retour au logo et à l’activité
+        </button>
+        <button
+          type="button"
+          disabled={!plan}
+          onClick={() => onGoToStep(6)}
+          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+        >
+          Ouvrir l’aperçu en direct →
+        </button>
+      </MotionBlock>
+    </div>
+  );
+}
+
+/* ==========================================================================
+   Step 8: Publish & Simulated Hosting
+   ========================================================================== */
+
+export function Step8Publish({
+  site,
+  domainSimMode,
+  onUpdateSite,
+  onGoToStep,
+  onGoToSites,
+  onOpenPublishedViewer,
+  onToast,
+}: {
+  site: SiteProject;
+  domainSimMode: DomainSimMode;
+  onUpdateSite: (next: SiteProject) => void;
+  onGoToStep: (step: number) => void;
+  onGoToSites: () => void;
+  onOpenPublishedViewer: () => void;
+  onToast: (msg: string, tone?: 'success' | 'error') => void;
+}) {
+  const [checking, setChecking] = useState(false);
+
+  const dom = site.domain;
+  const hasDomain = Boolean(dom.fullDomain);
+  const hasPlan = Boolean(site.plan);
+  const isFrBlocked = dom.tld === '.fr' && !dom.afnicAcknowledged;
+  const isDomainReady = hasDomain && dom.status === 'libre' && !isFrBlocked;
+
+  const recheckDomain = async (bypassCache: boolean) => {
+    if (!dom.fullDomain) return null;
+    setChecking(true);
+    const res = await checkDomainAvailability(dom.fullDomain, {
+      bypassCache,
+      simMode: domainSimMode,
+    });
+    setChecking(false);
+    if (!res.rateLimited) {
+      const updated: SiteProject = {
+        ...site,
+        domain: {
+          ...dom,
+          status: res.status,
+          checkedAt: res.checkedAt,
+          message: res.message,
+          fromCache: Boolean(res.fromCache),
+        },
+      };
+      onUpdateSite(updated);
+      return updated;
+    }
+    onToast(res.message, 'error');
+    return null;
+  };
+
+  const handlePublish = async () => {
+    const checkedSite = await recheckDomain(false);
+    if (!checkedSite) return;
+    if (checkedSite.domain.status !== 'libre') {
+      onToast(
+        checkedSite.domain.status === 'pris'
+          ? 'Publication annulée : ce domaine est désormais pris.'
+          : 'Publication en attente : la vérification RDAP est incertaine (« inconnu »). Réessayez.',
+        'error'
+      );
+      return;
+    }
+    onUpdateSite({
+      ...checkedSite,
+      status: 'publie',
+      publishedAt: new Date().toISOString(),
+    });
+    onToast(`Site publié sur https://${checkedSite.domain.fullDomain} (simulation).`, 'success');
+  };
+
+  return (
+    <div className="space-y-6">
+      <MotionBlock variant="hero" className="space-y-2">
+        <p className="font-mono text-xs text-slate-500">Étape 8 sur 8 · Publication</p>
+        <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Publiez votre site web</h1>
+        <p className="max-w-2xl text-sm text-slate-600">
+          Re-vérifiez le nom de domaine via RDAP puis publiez ou dépubliez votre site sur son URL simulée.
+        </p>
+      </MotionBlock>
+
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+        <MotionBlock variant="slide-left" delay={0.07} className="studio-surface space-y-4 rounded-2xl p-6">
+          <h2 className="text-lg font-bold text-slate-950">Contrôle avant publication</h2>
+          <div className="space-y-2.5 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600">Plan de site généré</span>
+              <span className={`font-semibold ${hasPlan ? 'text-emerald-700' : 'text-red-700'}`}>
+                {hasPlan ? 'Prêt' : 'Manquant (étape 5)'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600">Nom de domaine</span>
+              <span className="font-mono text-xs">{hasDomain ? dom.fullDomain : 'Non configuré'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600">Statut RDAP</span>
+              <span
+                className={`font-semibold ${
+                  dom.status === 'libre'
+                    ? 'text-emerald-700'
+                    : dom.status === 'pris'
+                    ? 'text-red-700'
+                    : 'text-amber-700'
+                }`}
+              >
+                {dom.status === 'libre'
+                  ? 'Libre (à confirmer)'
+                  : dom.status === 'pris'
+                  ? 'Pris'
+                  : dom.status === 'inconnu'
+                  ? 'Inconnu'
+                  : 'Non vérifié'}
+              </span>
+            </div>
+            {dom.tld === '.fr' && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-600">Éligibilité AFNIC (.fr)</span>
+                <span className={`font-semibold ${dom.afnicAcknowledged ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {dom.afnicAcknowledged ? 'Confirmée' : 'À valider à l’étape 3'}
+                </span>
+              </div>
+            )}
+            {site.pack === 'ecommerce' && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-600">Catalogue e-commerce</span>
+                <span className="tabular-nums">{getActiveProducts(site).length} produit(s) actif(s)</span>
+              </div>
+            )}
+          </div>
+
+          {hasDomain ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={checking}
+                onClick={() => recheckDomain(true)}
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                <span>{checking ? 'Vérification…' : 'Re-vérifier le domaine maintenant'}</span>
+              </button>
+              {dom.status === 'inconnu' && (
+                <button
+                  type="button"
+                  onClick={() => recheckDomain(true)}
+                  className="min-h-[38px] rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-950 cursor-pointer"
+                >
+                  Réessayer
+                </button>
+              )}
+            </div>
+          ) : (
+            <button type="button" onClick={() => onGoToStep(3)} className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer">
+              Configurer un domaine
+            </button>
+          )}
+        </MotionBlock>
+
+        <MotionBlock
+          variant="slide-right"
+          delay={0.14}
+          className={`space-y-4 rounded-2xl p-6 ${
+            site.status === 'publie' ? 'studio-dark-panel text-slate-100' : 'studio-surface'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className={`text-lg font-bold ${site.status === 'publie' ? 'text-white' : 'text-slate-950'}`}>
+              Statut de publication
+            </h2>
+            <span className={`text-xs font-semibold ${site.status === 'publie' ? 'text-emerald-400' : 'text-slate-600'}`}>
+              {site.status === 'publie' ? 'Publié' : 'Brouillon'}
+            </span>
+          </div>
+
+          {site.status === 'publie' ? (
+            <>
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-white/[0.05] p-4 text-sm text-slate-200">
+                <p className="font-bold text-white">Votre site est en ligne (hébergement simulé)</p>
+                <p>URL simulée : <strong className="font-mono text-blue-300">https://{dom.fullDomain}</strong></p>
+                <p className="text-xs text-slate-400 tabular-nums">Publié le {formatDateTimeFr(site.publishedAt)}</p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenPublishedViewer}
+                  className="min-h-[42px] rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985] cursor-pointer"
+                >
+                  Ouvrir le site publié
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateSite({ ...site, status: 'brouillon' });
+                    onToast('Le site a été dépublié et repassé en brouillon.', 'success');
+                  }}
+                  className="min-h-[42px] rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20 cursor-pointer"
+                >
+                  Dépublier
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">
+                Lors de la publication, une vérification RDAP est contrôlée puis le site devient accessible sur son URL simulée.
+              </p>
+              <button
+                type="button"
+                disabled={!hasPlan || !isDomainReady || checking}
+                onClick={handlePublish}
+                className="min-h-[44px] w-full rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
+              >
+                Publier mon site sur {hasDomain ? dom.fullDomain : 'mon domaine'}
+              </button>
+            </>
+          )}
+        </MotionBlock>
+      </div>
+
+      <MotionBlock delay={0.18} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+        <button type="button" onClick={() => onGoToStep(site.pack === 'ecommerce' ? 7 : 6)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+          ← Retour
+        </button>
+        <button type="button" onClick={onGoToSites} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+          Voir tous mes sites
+        </button>
+      </MotionBlock>
+    </div>
+  );
+}
