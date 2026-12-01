@@ -13,3 +13,140 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Values match the frontend types in frontend/src/types/builder.ts (PackType, SiteStatus, DomainStatus).
+
+enum PackType {
+  vitrine
+  ecommerce
+
+  @@map("pack_type")
+}
+
+enum SiteStatus {
+  brouillon
+  publie
+
+  @@map("site_status")
+}
+
+enum DomainStatus {
+  libre
+  pris
+  inconnu
+
+  @@map("domain_status")
+}
+
+/// A customer account (UserAccount in the prototype).
+model Client {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Stored lowercased: the application lowercases it before every write and lookup.
+  email        String   @unique
+  name         String
+  /// Placeholder until step 04 adds server-side salted hashing (Argon2id or bcrypt).
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sites Site[]
+
+  @@map("client")
+}
+
+/// A site being built or published (SiteProject in the prototype).
+model Site {
+  id       String     @id @default(uuid()) @db.Uuid
+  clientId String     @map("client_id") @db.Uuid
+  name     String
+  pack     PackType
+  status   SiteStatus @default(brouillon)
+  /// Style preset (moderne | editorial | chaleureux | minimaliste), validated by the shared schema.
+  style    String
+  /// { primary, secondary, accent } hex colors.
+  palette  Json
+
+  // Business info (wizard step 2). All optional while the site is a draft.
+  activity    String?
+  description String?
+  phone       String?
+  email       String?
+  address     String?
+  city        String?
+  postalCode  String? @map("postal_code")
+
+  // Chosen domain (DomainInfo): label + tld = fullDomain, e.g. "boulangerie-martin" + ".fr".
+  domainLabel       String? @map("domain_label")
+  domainTld         String? @map("domain_tld")
+  fullDomain        String? @map("full_domain")
+  afnicAcknowledged Boolean @default(false) @map("afnic_acknowledged")
+
+  /// Path of the uploaded logo in file storage (not a data URL).
+  logoPath        String?   @map("logo_path")
+  logoAlt         String?   @map("logo_alt")
+  /// Publication subdomain (step 13), unique across all sites.
+  subdomain       String?   @unique
+  generationCount Int       @default(0) @map("generation_count")
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  pages  Page[]
+
+  @@index([clientId])
+  @@map("site")
+}
+
+/// A page of a generated site.
+model Page {
+  id        String   @id @default(uuid()) @db.Uuid
+  siteId    String   @map("site_id") @db.Uuid
+  slug      String
+  title     String
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site     Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  sections Section[]
+
+  // Also serves as the index on the site_id foreign key (leading column).
+  @@unique([siteId, slug])
+  @@map("page")
+}
+
+/// A block of a page. Its content shape depends on `type`.
+model Section {
+  id        String   @id @default(uuid()) @db.Uuid
+  pageId    String   @map("page_id") @db.Uuid
+  /// Section type (hero, text, services...), validated by the shared schema (step 06).
+  type      String
+  position  Int
+  content   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+  @@map("section")
+}
+
+/// Cached result of an RDAP availability check (step 09).
+model DomainCheck {
+  id         String       @id @default(uuid()) @db.Uuid
+  /// Full domain, lowercased, e.g. "boulangerie-martin.fr".
+  domain     String
+  status     DomainStatus
+  /// HTTP status of the RDAP answer (404 = libre, 200 = pris); null on a network error.
+  httpStatus Int?         @map("http_status")
+  checkedAt  DateTime     @default(now()) @map("checked_at") @db.Timestamptz(3)
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // Cache lookup: WHERE domain = ? AND expires_at > now(). Also serves lookups by domain alone.
+  @@index([domain, expiresAt])
+  @@map("verification_domaine")
+}
