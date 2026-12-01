@@ -3,7 +3,7 @@
 Run a step with `/step NN`. Resume it in a new chat with `/step NN continue`. Show this table with `/step`.
 Statuses: `todo`, `in progress`, `blocked`, `done`. The `/step` skill updates this file.
 
-Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused.
+Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP.
 
 | Step | Title | Tickets | Phase | Depends on | Prototype coverage | Status |
 |---|---|---|---|---|---|---|
@@ -39,3 +39,4 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 | 30 | English interface | T060 | Later | none | None | todo |
 | 31 | React export for Pack 1 | T061 | Later | 06, 22 | None | todo |
 | 32 | Pack 2 export with Docker Compose | T062 | Later | 24, 31 | None | todo |
+| 33 | New frontend template | T063, T064, T065 | Later | 19 | Current UI to replace; logic in `src/lib/` | todo |

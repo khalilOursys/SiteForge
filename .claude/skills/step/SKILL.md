@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Arguments: `$ARGUMENTS`
 
-The backlog (`backlog.md`, 62 tickets T001–T062) is split into 32 steps. Each step is one file under `.claude/skills/step/steps/NN.md`, and each step file is divided into **parts**. **One invocation completes at most one part.** This keeps each chat small, and the next part runs in a new chat with `/step NN continue`.
+The backlog (`backlog.md`, 65 tickets T001–T065) is split into 33 steps. Each step is one file under `.claude/skills/step/steps/NN.md`, and each step file is divided into **parts**. **One invocation completes at most one part.** This keeps each chat small, and the next part runs in a new chat with `/step NN continue`.
 
 All paths below are relative to the repo root (`git rev-parse --show-toplevel`).
 
