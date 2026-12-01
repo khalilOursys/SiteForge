@@ -14,26 +14,28 @@ datasource db {
   provider = "postgresql"
 }
 
-// Values match the frontend types in frontend/src/types/builder.ts (PackType, SiteStatus, DomainStatus).
+// Enum values are English (decision `enum-values`). The frontend maps them to French labels for display:
+// showcase = « vitrine » (Pack 1), ecommerce = « e-commerce » (Pack 2), draft = « brouillon »,
+// published = « publié », available = « libre », taken = « pris », unknown = « inconnu ».
 
 enum PackType {
-  vitrine
+  showcase
   ecommerce
 
   @@map("pack_type")
 }
 
 enum SiteStatus {
-  brouillon
-  publie
+  draft
+  published
 
   @@map("site_status")
 }
 
 enum DomainStatus {
-  libre
-  pris
-  inconnu
+  available
+  taken
+  unknown
 
   @@map("domain_status")
 }
@@ -60,7 +62,7 @@ model Site {
   clientId String     @map("client_id") @db.Uuid
   name     String
   pack     PackType
-  status   SiteStatus @default(brouillon)
+  status   SiteStatus @default(draft)
   /// Style preset (moderne | editorial | chaleureux | minimaliste), validated by the shared schema.
   style    String
   /// { primary, secondary, accent } hex colors.
@@ -139,7 +141,7 @@ model DomainCheck {
   /// Full domain, lowercased, e.g. "boulangerie-martin.fr".
   domain     String
   status     DomainStatus
-  /// HTTP status of the RDAP answer (404 = libre, 200 = pris); null on a network error.
+  /// HTTP status of the RDAP answer (404 = available, 200 = taken); null on a network error.
   httpStatus Int?         @map("http_status")
   checkedAt  DateTime     @default(now()) @map("checked_at") @db.Timestamptz(3)
   expiresAt  DateTime     @map("expires_at") @db.Timestamptz(3)
