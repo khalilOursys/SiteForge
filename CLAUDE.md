@@ -8,22 +8,26 @@ SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `
 
 - `frontend/` (`@siteforge/frontend`): **Atelier Web**, a front-end prototype of an AI website builder for small French businesses. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the frozen vanilla version, the `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
 - `shared/` (`@siteforge/shared`): TypeScript package for the types and schemas shared by frontend and backend. Empty until step 06. Built with `tsc` into `shared/dist/`.
-- `backend/`: empty for now. The NestJS server arrives in step 01, part B.
+- `backend/` (`@siteforge/backend`): NestJS 12 API, every route under `/api` (only `GET /api/health` so far). Config in `backend/.env` (copy `backend/.env.example`). Its own `backend/CLAUDE.md` explains the non-obvious setup (TypeScript 6.0, ESM-only Nest compiled to CommonJS, Jest in ESM mode).
 - `docs/`: step workflow state (`docs/steps/`) and the original product spec (`docs/spec/01_product_spec_FR.pdf`).
 
 ## Commands
 
 ```bash
-npm install                  # at the repo root
-npm run dev -w frontend      # http://localhost:3000 (React at /, frozen vanilla demo at /vanilla/index.html)
-npm run build -w frontend
+npm install                  # at the repo root; then cp backend/.env.example backend/.env
+npm run dev                  # backend (:3001, watch) + Vite (:3000) together; Vite proxies /api to the backend
+npm run build                # shared → backend → frontend
+npm test                     # backend Jest tests (unit + e2e)
 npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
 npm run format               # Prettier (format:check to verify only)
+npm run dev -w frontend      # one workspace only (same for build, lint)
 ```
 
-Lint and format are shared at the root (`eslint.config.mjs`, `.prettierrc`, `.editorconfig`). `frontend/vanilla/`, `backlog.md`, `docs/` and `.claude/` are excluded from Prettier, and `frontend/vanilla/` from ESLint. TypeScript versions differ on purpose: the root (ESLint, `shared`) uses TS 6.0 because typescript-eslint supports only TS < 6.1, while `frontend` keeps TS 7 for its own `tsc`. Line endings are LF everywhere (`.gitattributes`).
+React is at http://localhost:3000/, the frozen vanilla demo at `/vanilla/index.html`, and the API at http://localhost:3000/api/… in dev (proxied to :3001).
 
-There is no automated test suite. `frontend/README.md` has a manual test checklist (in French).
+Lint and format are shared at the root (`eslint.config.mjs`, `.prettierrc`, `.editorconfig`). `frontend/vanilla/`, `backlog.md`, `docs/` and `.claude/` are excluded from Prettier, and `frontend/vanilla/` from ESLint. TypeScript versions differ on purpose: the root (ESLint, `shared`, `backend`) uses TS 6.0 because typescript-eslint supports only TS < 6.1 and the Nest CLI and ts-jest need the TS JS API, while `frontend` keeps TS 7 for its own `tsc`. Node ≥ 22. Line endings are LF everywhere (`.gitattributes`).
+
+The frontend has no automated tests; `frontend/README.md` has a manual test checklist (in French). Backend tests run with `npm test`.
 
 ## What the backend is meant to replace
 

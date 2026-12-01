@@ -7,7 +7,7 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 
 | Step | Title | Tickets | Phase | Depends on | Prototype coverage | Status |
 |---|---|---|---|---|---|---|
-| 01 | Monorepo foundations and NestJS backend | T001 | MVP | none | Template present; no backend, lint or format | in progress |
+| 01 | Monorepo foundations and NestJS backend | T001 | MVP | none | Template present; no backend, lint or format | done |
 | 02 | Local PostgreSQL with Docker Compose and Prisma setup | T034 | MVP | 01 | None (Docker isn't installed locally) | todo |
 | 03 | Prisma schema v1 and first migration | T002 | MVP | 02 | Data shapes in `builder.ts` only | todo |
 | 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 03 | Client-side SHA-256 auth UI | todo |

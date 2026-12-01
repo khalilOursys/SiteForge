@@ -57,6 +57,6 @@ Most features exist twice: once in `src/` and once in the single IIFE in `vanill
 ### Build/config notes
 
 - The `copy-unbundled-src-assets` plugin in `vite.config.ts` copies `vanilla/` and `src/assets/` into `dist/`. The vanilla version is not bundled, so removing this plugin breaks it in production.
-- The project was scaffolded from Google AI Studio. The `DISABLE_HMR` handling in `vite.config.ts` is required by that environment and should be left as is. The unused `express`, `dotenv` and `@google/genai` dependencies were removed in step 01; the AI SDK and the API key belong to the backend (`backend/`). `frontend/.env.example` is an AI Studio leftover.
+- The project was scaffolded from Google AI Studio. The `DISABLE_HMR` handling in `vite.config.ts` is required by that environment and should be left as is. The unused `express`, `dotenv` and `@google/genai` dependencies were removed in step 01; the AI SDK and the API key belong to the backend (`backend/`), and the AI Studio `frontend/.env.example` (with `GEMINI_API_KEY`) was deleted. In dev, `vite.config.ts` proxies `/api` to the NestJS backend on `http://localhost:3001`; start both with `npm run dev` at the repo root.
 - Path alias `@/*` points to the repo root.
 - Fonts (Urbanist for display, Plus Jakarta Sans for body, IBM Plex Mono for code) are loaded in `index.html` and mapped in the Tailwind `@theme` block in `src/index.css`.
