@@ -1,6 +1,7 @@
 import type {
   BusinessInfo,
   CartItem,
+  LogoInfo,
   SitePalette,
   SiteProject,
   StylePreset,
@@ -226,17 +227,37 @@ export function exportUserDataGdpr(
   URL.revokeObjectURL(url);
 }
 
+/** The image source of a logo: its API URL, or the data URL of an older local logo ('' if none). */
+export function logoSrc(logo: LogoInfo | undefined): string {
+  return logo?.url || logo?.dataUrl || '';
+}
+
+/**
+ * Quick check before uploading (the API checks the real content again): the French message to show,
+ * or null when the file can be sent.
+ */
+export function checkImageFile(file: File): string | null {
+  const allowed = ['image/png', 'image/jpeg', 'image/svg+xml'];
+  if (!allowed.includes(file.type)) {
+    return 'Format non pris en charge. Formats acceptés : PNG, JPG ou SVG.';
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return 'Le fichier dépasse la taille maximale autorisée de 2 Mo.';
+  }
+  return null;
+}
+
+/**
+ * Page and product images, still kept as data URLs in the browser until step 12 (the logo goes to
+ * the API since step 05).
+ */
 export function readUploadedImageFile(
   file: File,
 ): Promise<{ dataUrl: string; fileName: string; sizeBytes: number }> {
   return new Promise((resolve, reject) => {
-    const allowed = ['image/png', 'image/jpeg', 'image/svg+xml'];
-    if (!allowed.includes(file.type)) {
-      reject(new Error('Format non pris en charge. Formats acceptés : PNG, JPG ou SVG.'));
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      reject(new Error('Le fichier dépasse la taille maximale autorisée de 2 Mo.'));
+    const error = checkImageFile(file);
+    if (error) {
+      reject(new Error(error));
       return;
     }
     const reader = new FileReader();

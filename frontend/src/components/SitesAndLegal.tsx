@@ -1,6 +1,6 @@
 import type { AuthClient } from '../lib/api';
 import type { SiteProject } from '../types/builder';
-import { formatDateTimeFr } from '../lib/storage';
+import { formatDateTimeFr, logoSrc } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
 
 interface SitesDashboardProps {
@@ -102,9 +102,9 @@ export function SitesDashboard({
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-600">
-                    {site.logo.dataUrl ? (
+                    {logoSrc(site.logo) ? (
                       <img
-                        src={site.logo.dataUrl}
+                        src={logoSrc(site.logo)}
                         alt={site.logo.alt || site.name}
                         className="h-full w-full object-contain p-1"
                       />

@@ -9,7 +9,7 @@ import type {
   StoreFilters,
   StoreOrder,
 } from '../types/builder';
-import { formatEur, sanitizeHexColor } from '../lib/storage';
+import { formatEur, logoSrc, sanitizeHexColor } from '../lib/storage';
 import {
   applyStoreFiltersAndSort,
   createDefaultRoute,
@@ -356,9 +356,9 @@ export function GeneratedSiteView({
           className="flex items-center gap-3 text-left font-bold tracking-tight cursor-pointer"
           style={{ color: secondary, fontFamily: 'var(--font-display)' }}
         >
-          {site.logo?.dataUrl && (
+          {logoSrc(site.logo) && (
             <img
-              src={site.logo.dataUrl}
+              src={logoSrc(site.logo)}
               alt={site.logo.alt || plan.businessName}
               className="h-9 w-auto max-w-[120px] object-contain"
             />

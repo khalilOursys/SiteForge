@@ -43,7 +43,7 @@ function messageOf(body: unknown): string | null {
 }
 
 async function apiRequest<T>(
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -52,8 +52,12 @@ async function apiRequest<T>(
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'include',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // FormData sets its own multipart Content-Type (with the boundary).
+      headers:
+        body === undefined || body instanceof FormData
+          ? undefined
+          : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, NETWORK_ERROR_MESSAGE);
@@ -127,6 +131,8 @@ export interface ApiSite {
   city: string | null;
   postalCode: string | null;
   logoAlt: string | null;
+  /** `/api/files/logos/…`, or null. */
+  logoUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -153,4 +159,19 @@ export function createSite(data: { name?: string; pack: ApiPack; style?: StylePr
 /** 400 with French messages when the business info is incomplete; 404 if the site is gone. */
 export function updateSite(id: string, patch: ApiSitePatch) {
   return apiRequest<ApiSite>('PATCH', `/sites/${encodeURIComponent(id)}`, patch);
+}
+
+/**
+ * Uploads the logo (multipart `file` + `alt`). The API checks the real type, sanitizes SVG and
+ * refuses with a French message: 413 over 2 MB, 415 wrong type, 400 broken file.
+ */
+export function uploadLogo(siteId: string, file: File, alt: string) {
+  const form = new FormData();
+  form.append('alt', alt);
+  form.append('file', file);
+  return apiRequest<ApiSite>('POST', `/sites/${encodeURIComponent(siteId)}/logo`, form);
+}
+
+export function deleteLogo(siteId: string) {
+  return apiRequest<ApiSite>('DELETE', `/sites/${encodeURIComponent(siteId)}/logo`);
 }

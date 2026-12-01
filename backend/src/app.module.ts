@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
+import { FilesModule } from './files/files.module';
 import { HealthController } from './health/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard';
@@ -17,6 +18,7 @@ import { SitesModule } from './sites/sites.module';
     AuthModule,
     RateLimitModule,
     SitesModule,
+    FilesModule,
   ],
   controllers: [HealthController],
   providers: [

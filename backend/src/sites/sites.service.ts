@@ -1,5 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
 import type { Prisma, Site } from '../generated/prisma/client';
+import { FilesService } from '../files/files.service';
+import { detectLogoKind, LOGO_MAX_BYTES, LOGO_MESSAGES, sanitizeSvg } from '../files/logo-file';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSiteDto, MESSAGES, UpdateSiteDto } from './dto';
 import {
@@ -57,6 +65,7 @@ export function toSiteResponse(site: Site): SiteResponse {
     city: site.city,
     postalCode: site.postalCode,
     logoAlt: site.logoAlt,
+    logoUrl: site.logoPath ? `/api/files/${site.logoPath}` : null,
     createdAt: site.createdAt,
     updatedAt: site.updatedAt,
   };
@@ -64,7 +73,10 @@ export function toSiteResponse(site: Site): SiteResponse {
 
 @Injectable()
 export class SitesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FilesService,
+  ) {}
 
   async create(clientId: string, dto: CreateSiteDto): Promise<SiteResponse> {
     const style: StylePreset = dto.style ?? 'moderne';
@@ -114,6 +126,54 @@ export class SitesService {
     }
 
     const site = await this.prisma.site.update({ where: { id: current.id }, data });
+    return toSiteResponse(site);
+  }
+
+  /**
+   * Stores a new logo (T006): type from the magic bytes, SVG sanitized (decision `svg-policy`),
+   * then the database points to it and the previous file is deleted.
+   */
+  async setLogo(
+    clientId: string,
+    siteId: string,
+    file: Express.Multer.File | undefined,
+    alt: string | undefined,
+  ): Promise<SiteResponse> {
+    if (!file?.buffer?.length) throw new BadRequestException(LOGO_MESSAGES.missingFile);
+    const current = await this.findOwned(clientId, siteId);
+    // Multer already stops at the limit; this guards any other path in.
+    if (file.buffer.length > LOGO_MAX_BYTES) {
+      throw new PayloadTooLargeException(LOGO_MESSAGES.tooLarge);
+    }
+    const kind = detectLogoKind(file.buffer);
+    if (!kind) throw new UnsupportedMediaTypeException(LOGO_MESSAGES.unsupportedType);
+    const data = kind === 'svg' ? sanitizeSvg(file.buffer) : file.buffer;
+    if (!data) throw new BadRequestException(LOGO_MESSAGES.invalidSvg);
+
+    const logoPath = await this.files.saveLogo(current.id, kind, data);
+    let site: Site;
+    try {
+      site = await this.prisma.site.update({
+        where: { id: current.id },
+        data: { logoPath, logoAlt: alt || current.logoAlt || `Logo de ${current.name}` },
+      });
+    } catch (error) {
+      await this.files.remove(logoPath);
+      throw error;
+    }
+    if (current.logoPath && current.logoPath !== logoPath)
+      await this.files.remove(current.logoPath);
+    return toSiteResponse(site);
+  }
+
+  /** Removes the logo and its file. */
+  async removeLogo(clientId: string, siteId: string): Promise<SiteResponse> {
+    const current = await this.findOwned(clientId, siteId);
+    const site = await this.prisma.site.update({
+      where: { id: current.id },
+      data: { logoPath: null, logoAlt: null },
+    });
+    if (current.logoPath) await this.files.remove(current.logoPath);
     return toSiteResponse(site);
   }
 

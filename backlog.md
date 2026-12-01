@@ -62,13 +62,13 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E02 Créateur
 
 ### T006 : Téléversement du logo
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** Terminé
 - **Description :** Stocker le fichier dans /data ; enregistrer le chemin en base ; accepter PNG, JPG, SVG dans une limite de taille.
 - **Critères d'acceptation :** Type non pris en charge ou fichier trop lourd refusé avec un message en français.
 - **Dépendances :** T004
 
 ### T007 : Formulaire des informations de l'entreprise (français)
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Nom, activité, description, coordonnées.
 - **Critères d'acceptation :** Champs obligatoires vérifiés ; valeurs enregistrées dans la fiche du site.
 - **Dépendances :** T004

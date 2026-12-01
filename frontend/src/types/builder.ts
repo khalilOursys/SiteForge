@@ -30,6 +30,12 @@ export interface DomainInfo {
 }
 
 export interface LogoInfo {
+  /**
+   * Where the API serves the uploaded logo (`/api/files/logos/…`, step 05). Empty or absent for a
+   * logo saved before that, which only has `dataUrl`. Read either through `logoSrc()`.
+   */
+  url?: string;
+  /** Data URL of a logo stored in the browser before step 05; empty for an uploaded one. */
   dataUrl: string;
   alt: string;
   fileName: string;

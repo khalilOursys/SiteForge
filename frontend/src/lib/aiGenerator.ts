@@ -386,7 +386,7 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
       generatedAt: new Date().toISOString(),
       pack: input.pack,
       style: input.style,
-      usedLogo: Boolean(input.logo?.dataUrl),
+      usedLogo: Boolean(input.logo?.url || input.logo?.dataUrl),
       source: 'mock-generator-v1',
     },
     pages: {

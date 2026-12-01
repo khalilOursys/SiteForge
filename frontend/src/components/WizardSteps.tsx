@@ -22,8 +22,9 @@ import {
 import {
   DOMAIN_TLDS,
   formatDateTimeFr,
+  checkImageFile,
   isValidDomainLabel,
-  readUploadedImageFile,
+  logoSrc,
   sanitizeDomainLabel,
   sanitizeHexColor,
 } from '../lib/storage';
@@ -811,6 +812,8 @@ export function Step4Brand({
   site,
   onUpdateSite,
   onSave,
+  onUploadLogo,
+  onRemoveLogo,
   onGoToStep,
   onToast,
 }: {
@@ -818,10 +821,14 @@ export function Step4Brand({
   onUpdateSite: (next: SiteProject) => void;
   /** Saves the business info on the API; resolves to the French error, or null. */
   onSave: (site: SiteProject) => Promise<string | null>;
+  /** Uploads the logo to the API; resolves to the French error, or null. */
+  onUploadLogo: (site: SiteProject, file: File) => Promise<string | null>;
+  onRemoveLogo: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
   onToast: (msg: string, tone?: 'success' | 'error') => void;
 }) {
   const [logoError, setLogoError] = useState('');
+  const [logoBusy, setLogoBusy] = useState(false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const maxChars = DESCRIPTION_MAX_LENGTH;
@@ -849,24 +856,34 @@ export function Step4Brand({
   };
 
   const handleLogoFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     setLogoError('');
-    try {
-      const res = await readUploadedImageFile(file);
-      onUpdateSite({
-        ...site,
-        logo: {
-          dataUrl: res.dataUrl,
-          fileName: res.fileName,
-          sizeBytes: res.sizeBytes,
-          alt: site.logo.alt || `Logo de ${site.name || 'l’entreprise'}`,
-        },
-      });
-      onToast('Logo téléversé avec succès.', 'success');
-    } catch (err) {
-      setLogoError(err instanceof Error ? err.message : 'Fichier invalide.');
+    // Quick check here; the API checks the real content (type, size, SVG sanitizing).
+    const localError = checkImageFile(file);
+    if (localError) {
+      setLogoError(localError);
+      input.value = '';
+      return;
     }
+    setLogoBusy(true);
+    const error = await onUploadLogo(site, file);
+    setLogoBusy(false);
+    input.value = '';
+    if (error) {
+      setLogoError(error);
+      return;
+    }
+    onToast('Logo téléversé avec succès.', 'success');
+  };
+
+  const handleRemoveLogo = async () => {
+    setLogoError('');
+    setLogoBusy(true);
+    const error = await onRemoveLogo(site);
+    setLogoBusy(false);
+    if (error) setLogoError(error);
   };
 
   const applyExample = (key: 'food' | 'fashion' | 'craft') => {
@@ -930,9 +947,11 @@ export function Step4Brand({
           <h2 className="text-lg font-bold text-slate-950">Logo de l’entreprise</h2>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3">
-              {site.logo.dataUrl ? (
+              {logoBusy ? (
+                <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Envoi…" />
+              ) : logoSrc(site.logo) ? (
                 <img
-                  src={site.logo.dataUrl}
+                  src={logoSrc(site.logo)}
                   alt={site.logo.alt || 'Aperçu du logo'}
                   className="max-h-full max-w-full object-contain"
                 />
@@ -949,6 +968,8 @@ export function Step4Brand({
                 type="file"
                 accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
                 onChange={handleLogoFile}
+                disabled={logoBusy}
+                aria-describedby={logoError ? 'rlogo-error' : undefined}
                 className="w-full rounded-lg border border-slate-300 p-2 text-xs"
               />
               {site.logo.fileName && (
@@ -958,20 +979,16 @@ export function Step4Brand({
                   </span>
                   <button
                     type="button"
-                    onClick={() =>
-                      onUpdateSite({
-                        ...site,
-                        logo: { dataUrl: '', alt: '', fileName: '', sizeBytes: 0 },
-                      })
-                    }
-                    className="font-semibold text-red-700 underline cursor-pointer"
+                    onClick={handleRemoveLogo}
+                    disabled={logoBusy}
+                    className="font-semibold text-red-700 underline cursor-pointer disabled:cursor-wait disabled:opacity-60"
                   >
                     Supprimer
                   </button>
                 </div>
               )}
               {logoError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
+                <p id="rlogo-error" role="alert" className="text-xs font-medium text-red-700">
                   {logoError}
                 </p>
               )}
@@ -1351,7 +1368,7 @@ export function Step5Generate({
               <span>
                 Logo :{' '}
                 <strong className="text-slate-800">
-                  {site.logo.dataUrl ? 'Fourni' : 'Non fourni'}
+                  {logoSrc(site.logo) ? 'Fourni' : 'Non fourni'}
                 </strong>
               </span>
               <span aria-hidden="true">·</span>

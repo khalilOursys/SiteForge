@@ -41,6 +41,8 @@ export interface SiteResponse {
   city: string | null;
   postalCode: string | null;
   logoAlt: string | null;
+  /** Where the logo is served (`/api/files/logos/…`), or null. */
+  logoUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -56,6 +56,15 @@ const trimLowerOrNull = ({ value }: { value: unknown }) => {
 /** Validates a required field only when the request sends it (PATCH is partial), null included. */
 const sent = (_object: object, value: unknown) => value !== undefined;
 
+/** Text fields sent with the logo file (multipart). */
+export class LogoUploadDto {
+  @Transform(trimOrNull)
+  @IsOptional()
+  @IsString({ message: MESSAGES.logoAltTooLong })
+  @MaxLength(LOGO_ALT_MAX_LENGTH, { message: MESSAGES.logoAltTooLong })
+  alt?: string | null;
+}
+
 export class CreateSiteDto {
   @Transform(trim)
   @IsOptional()

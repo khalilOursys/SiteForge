@@ -1,7 +1,23 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
-import { CreateSiteDto, UpdateSiteDto } from './dto';
+import { LOGO_MAX_BYTES } from '../files/logo-file';
+import { CreateSiteDto, LogoUploadDto, UpdateSiteDto } from './dto';
+import { LogoUploadFilter } from './logo-upload.filter';
 import { SitesService } from './sites.service';
 import type { SiteResponse } from './sites.types';
 
@@ -35,5 +51,32 @@ export class SitesController {
     @Body() dto: UpdateSiteDto,
   ): Promise<SiteResponse> {
     return this.sites.update(client.id, id, dto);
+  }
+
+  /**
+   * Multipart: the file in `file` (PNG, JPG or SVG, at most 2 MB), optional `alt`. Kept in memory,
+   * checked, then written under DATA_DIR. 200 with the site and its `logoUrl`; 413 too large,
+   * 415 wrong type, 400 broken SVG or upload, all in French.
+   */
+  @Post(':id/logo')
+  @HttpCode(HttpStatus.OK)
+  @UseFilters(LogoUploadFilter)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 5, fieldSize: 1024, parts: 6 },
+    }),
+  )
+  uploadLogo(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() dto: LogoUploadDto,
+  ): Promise<SiteResponse> {
+    return this.sites.setLogo(client.id, id, file, dto.alt ?? undefined);
+  }
+
+  @Delete(':id/logo')
+  removeLogo(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<SiteResponse> {
+    return this.sites.removeLogo(client.id, id);
   }
 }
