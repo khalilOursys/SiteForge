@@ -38,5 +38,5 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 | 29 | Object storage for files | T059 | Later | 05, 17 | None | todo |
 | 30 | English interface | T060 | Later | none | None | todo |
 | 31 | React export for Pack 1 | T061 | Later | 06, 22 | None | todo |
-| 32 | Pack 2 export with Docker Compose | T062 | Later | 24, 31 | None | todo |
+| 32 | Pack 2 export with Docker Compose | T062 | Later | 03, 24, 31 | None | todo |
 | 33 | New frontend template | T063, T064, T065 | Later | 19 | Current UI to replace; logic in `src/lib/` | todo |
