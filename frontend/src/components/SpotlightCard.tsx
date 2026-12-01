@@ -10,11 +10,7 @@ interface SpotlightCardProps {
  * High-performance cursor-tracking spotlight card (Linear / Vercel 2026 pattern).
  * Updates CSS custom properties directly on the DOM node with zero React re-renders.
  */
-export function SpotlightCard({
-  children,
-  className = '',
-  tone = 'sky',
-}: SpotlightCardProps) {
+export function SpotlightCard({ children, className = '', tone = 'sky' }: SpotlightCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {

@@ -12,7 +12,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E01 Fondations
 
 ### T001 : Créer le dépôt à partir du template Atelier Web
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** Terminé
 - **Description :** Partir du template React Atelier Web (Vite, TypeScript, Tailwind, Motion), ajouter un backend NestJS, et mettre en place le lint et le formatage partagés. Retirer le PDF parasite dans public/assets et la dépendance Express.
 - **Critères d'acceptation :** npm run dev démarre le template et le backend NestJS sans erreur ; npm run build réussit.
 - **Dépendances :** Aucune

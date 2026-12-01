@@ -83,7 +83,7 @@ export function Step6PreviewEditor({
 
   const handleSectionImageUpload = async (
     section: 'accueil' | 'apropos',
-    e: ChangeEvent<HTMLInputElement>
+    e: ChangeEvent<HTMLInputElement>,
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -94,7 +94,10 @@ export function Step6PreviewEditor({
       });
       onToast('Image mise à jour dans l’aperçu.', 'success');
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Erreur lors du chargement de l’image.', 'error');
+      onToast(
+        err instanceof Error ? err.message : 'Erreur lors du chargement de l’image.',
+        'error',
+      );
     }
   };
 
@@ -134,7 +137,10 @@ export function Step6PreviewEditor({
           delay={0.06}
           className="studio-surface space-y-4 rounded-2xl p-5 xl:sticky xl:top-20 xl:col-span-4 xl:max-h-[calc(100vh-100px)] xl:overflow-y-auto"
         >
-          <div className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-1" role="tablist">
+          <div
+            className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-1"
+            role="tablist"
+          >
             {(['couleurs', 'textes', 'images'] as const).map((tab) => (
               <button
                 key={tab}
@@ -195,20 +201,22 @@ export function Step6PreviewEditor({
               <div className="space-y-2 pt-2">
                 <p className="text-xs font-medium text-slate-500">Palettes prédéfinies :</p>
                 <div className="flex flex-wrap gap-2">
-                  {(['moderne', 'editorial', 'chaleureux', 'minimaliste'] as StylePreset[]).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() =>
-                        updatePlan((d) => {
-                          d.palette = { ...STYLE_PALETTES[preset] };
-                        })
-                      }
-                      className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold capitalize hover:bg-slate-50 cursor-pointer"
-                    >
-                      {preset === 'editorial' ? 'Éditorial' : preset}
-                    </button>
-                  ))}
+                  {(['moderne', 'editorial', 'chaleureux', 'minimaliste'] as StylePreset[]).map(
+                    (preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          updatePlan((d) => {
+                            d.palette = { ...STYLE_PALETTES[preset] };
+                          })
+                        }
+                        className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold capitalize hover:bg-slate-50 cursor-pointer"
+                      >
+                        {preset === 'editorial' ? 'Éditorial' : preset}
+                      </button>
+                    ),
+                  )}
                 </div>
               </div>
             </div>
@@ -217,20 +225,32 @@ export function Step6PreviewEditor({
           {editorTab === 'textes' && (
             <div className="space-y-3.5">
               <div className="space-y-1">
-                <label htmlFor="ed-biz" className="text-xs font-semibold">Nom de l’entreprise</label>
+                <label htmlFor="ed-biz" className="text-xs font-semibold">
+                  Nom de l’entreprise
+                </label>
                 <input
                   id="ed-biz"
                   value={plan.businessName}
-                  onChange={(e) => updatePlan((d) => { d.businessName = e.target.value; })}
+                  onChange={(e) =>
+                    updatePlan((d) => {
+                      d.businessName = e.target.value;
+                    })
+                  }
                   className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="ed-tag" className="text-xs font-semibold">Slogan</label>
+                <label htmlFor="ed-tag" className="text-xs font-semibold">
+                  Slogan
+                </label>
                 <input
                   id="ed-tag"
                   value={plan.tagline}
-                  onChange={(e) => updatePlan((d) => { d.tagline = e.target.value; })}
+                  onChange={(e) =>
+                    updatePlan((d) => {
+                      d.tagline = e.target.value;
+                    })
+                  }
                   className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
@@ -241,21 +261,33 @@ export function Step6PreviewEditor({
                 <>
                   <h3 className="text-sm font-bold text-slate-900">Page : À propos</h3>
                   <div className="space-y-1">
-                    <label htmlFor="ed-ab-t" className="text-xs font-semibold">Titre</label>
+                    <label htmlFor="ed-ab-t" className="text-xs font-semibold">
+                      Titre
+                    </label>
                     <input
                       id="ed-ab-t"
                       value={plan.pages.apropos.title}
-                      onChange={(e) => updatePlan((d) => { d.pages.apropos.title = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.apropos.title = e.target.value;
+                        })
+                      }
                       className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="ed-ab-s" className="text-xs font-semibold">Histoire</label>
+                    <label htmlFor="ed-ab-s" className="text-xs font-semibold">
+                      Histoire
+                    </label>
                     <textarea
                       id="ed-ab-s"
                       rows={5}
                       value={plan.pages.apropos.story}
-                      onChange={(e) => updatePlan((d) => { d.pages.apropos.story = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.apropos.story = e.target.value;
+                        })
+                      }
                       className="w-full rounded-lg border border-slate-300 p-3 text-sm"
                     />
                   </div>
@@ -264,26 +296,41 @@ export function Step6PreviewEditor({
                 <>
                   <h3 className="text-sm font-bold text-slate-900">Page : Services</h3>
                   <div className="space-y-1">
-                    <label htmlFor="ed-sv-t" className="text-xs font-semibold">Titre</label>
+                    <label htmlFor="ed-sv-t" className="text-xs font-semibold">
+                      Titre
+                    </label>
                     <input
                       id="ed-sv-t"
                       value={plan.pages.services.title}
-                      onChange={(e) => updatePlan((d) => { d.pages.services.title = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.services.title = e.target.value;
+                        })
+                      }
                       className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="ed-sv-i" className="text-xs font-semibold">Introduction</label>
+                    <label htmlFor="ed-sv-i" className="text-xs font-semibold">
+                      Introduction
+                    </label>
                     <textarea
                       id="ed-sv-i"
                       rows={3}
                       value={plan.pages.services.intro}
-                      onChange={(e) => updatePlan((d) => { d.pages.services.intro = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.services.intro = e.target.value;
+                        })
+                      }
                       className="w-full rounded-lg border border-slate-300 p-3 text-sm"
                     />
                   </div>
                   {plan.pages.services.items.map((srv, idx) => (
-                    <div key={idx} className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div
+                      key={idx}
+                      className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                    >
                       <label htmlFor={`srv-t-${idx}`} className="block text-xs font-semibold">
                         Service {idx + 1} — Titre
                       </label>
@@ -291,7 +338,9 @@ export function Step6PreviewEditor({
                         id={`srv-t-${idx}`}
                         value={srv.title}
                         onChange={(e) =>
-                          updatePlan((d) => { d.pages.services.items[idx].title = e.target.value; })
+                          updatePlan((d) => {
+                            d.pages.services.items[idx].title = e.target.value;
+                          })
                         }
                         className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm"
                       />
@@ -303,7 +352,9 @@ export function Step6PreviewEditor({
                         rows={2}
                         value={srv.description}
                         onChange={(e) =>
-                          updatePlan((d) => { d.pages.services.items[idx].description = e.target.value; })
+                          updatePlan((d) => {
+                            d.pages.services.items[idx].description = e.target.value;
+                          })
                         }
                         className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm"
                       />
@@ -323,11 +374,17 @@ export function Step6PreviewEditor({
                     ] as const
                   ).map(({ k, label }) => (
                     <div key={k} className="space-y-1">
-                      <label htmlFor={`ed-cnt-${k}`} className="text-xs font-semibold">{label}</label>
+                      <label htmlFor={`ed-cnt-${k}`} className="text-xs font-semibold">
+                        {label}
+                      </label>
                       <input
                         id={`ed-cnt-${k}`}
                         value={plan.pages.contact[k]}
-                        onChange={(e) => updatePlan((d) => { d.pages.contact[k] = e.target.value; })}
+                        onChange={(e) =>
+                          updatePlan((d) => {
+                            d.pages.contact[k] = e.target.value;
+                          })
+                        }
                         className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                       />
                     </div>
@@ -337,35 +394,54 @@ export function Step6PreviewEditor({
                 <>
                   <h3 className="text-sm font-bold text-slate-900">Page : Accueil</h3>
                   <div className="space-y-1">
-                    <label htmlFor="ed-h-t" className="text-xs font-semibold">Titre principal</label>
+                    <label htmlFor="ed-h-t" className="text-xs font-semibold">
+                      Titre principal
+                    </label>
                     <input
                       id="ed-h-t"
                       value={plan.pages.accueil.title}
-                      onChange={(e) => updatePlan((d) => { d.pages.accueil.title = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.accueil.title = e.target.value;
+                        })
+                      }
                       className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="ed-h-s" className="text-xs font-semibold">Sous-titre</label>
+                    <label htmlFor="ed-h-s" className="text-xs font-semibold">
+                      Sous-titre
+                    </label>
                     <textarea
                       id="ed-h-s"
                       rows={4}
                       value={plan.pages.accueil.subtitle}
-                      onChange={(e) => updatePlan((d) => { d.pages.accueil.subtitle = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.accueil.subtitle = e.target.value;
+                        })
+                      }
                       className="w-full rounded-lg border border-slate-300 p-3 text-sm"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="ed-h-cta" className="text-xs font-semibold">Texte du bouton principal</label>
+                    <label htmlFor="ed-h-cta" className="text-xs font-semibold">
+                      Texte du bouton principal
+                    </label>
                     <input
                       id="ed-h-cta"
                       value={plan.pages.accueil.ctaLabel}
-                      onChange={(e) => updatePlan((d) => { d.pages.accueil.ctaLabel = e.target.value; })}
+                      onChange={(e) =>
+                        updatePlan((d) => {
+                          d.pages.accueil.ctaLabel = e.target.value;
+                        })
+                      }
                       className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                     />
                   </div>
                   <p className="text-xs text-slate-500">
-                    Cliquez sur À propos, Services ou Contact dans l’aperçu à droite pour modifier leurs textes.
+                    Cliquez sur À propos, Services ou Contact dans l’aperçu à droite pour modifier
+                    leurs textes.
                   </p>
                 </>
               )}
@@ -391,7 +467,11 @@ export function Step6PreviewEditor({
                 {plan.pages.accueil.image && (
                   <button
                     type="button"
-                    onClick={() => updatePlan((d) => { d.pages.accueil.image = ''; })}
+                    onClick={() =>
+                      updatePlan((d) => {
+                        d.pages.accueil.image = '';
+                      })
+                    }
                     className="text-xs font-medium text-red-700 underline cursor-pointer"
                   >
                     Revenir à l’illustration par défaut
@@ -403,7 +483,11 @@ export function Step6PreviewEditor({
                 <input
                   id="img-hero-alt"
                   value={plan.pages.accueil.imageAlt}
-                  onChange={(e) => updatePlan((d) => { d.pages.accueil.imageAlt = e.target.value; })}
+                  onChange={(e) =>
+                    updatePlan((d) => {
+                      d.pages.accueil.imageAlt = e.target.value;
+                    })
+                  }
                   className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
@@ -424,7 +508,11 @@ export function Step6PreviewEditor({
                 {plan.pages.apropos.image && (
                   <button
                     type="button"
-                    onClick={() => updatePlan((d) => { d.pages.apropos.image = ''; })}
+                    onClick={() =>
+                      updatePlan((d) => {
+                        d.pages.apropos.image = '';
+                      })
+                    }
                     className="text-xs font-medium text-red-700 underline cursor-pointer"
                   >
                     Revenir à l’illustration par défaut
@@ -436,7 +524,11 @@ export function Step6PreviewEditor({
                 <input
                   id="img-about-alt"
                   value={plan.pages.apropos.imageAlt}
-                  onChange={(e) => updatePlan((d) => { d.pages.apropos.imageAlt = e.target.value; })}
+                  onChange={(e) =>
+                    updatePlan((d) => {
+                      d.pages.apropos.imageAlt = e.target.value;
+                    })
+                  }
                   className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
@@ -462,7 +554,11 @@ export function Step6PreviewEditor({
               </div>
             </div>
 
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5" role="group" aria-label="Format d'aperçu">
+            <div
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+              role="group"
+              aria-label="Format d'aperçu"
+            >
               <button
                 type="button"
                 onClick={() => setDevice('desktop')}

@@ -1,5 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import type { CatalogueCategory, CatalogueProduct, ProductImage, SiteProject } from '../types/builder';
+import type {
+  CatalogueCategory,
+  CatalogueProduct,
+  ProductImage,
+  SiteProject,
+} from '../types/builder';
 import { formatDateTimeFr, formatEur, generateId, readUploadedImageFile } from '../lib/storage';
 import {
   createSampleCatalogueData,
@@ -63,7 +68,8 @@ export function Step7Catalogue({
           <p className="font-mono text-xs text-slate-500">Étape 7 sur 8 · Catalogue e-commerce</p>
           <h1 className="text-3xl font-bold text-slate-950">Réservé au Pack 2 : Site e-commerce</h1>
           <p className="max-w-2xl text-sm text-slate-600">
-            Votre site utilise actuellement le Pack 1 (Site vitrine). Vous pouvez passer directement à la publication ou activer le Pack 2.
+            Votre site utilise actuellement le Pack 1 (Site vitrine). Vous pouvez passer directement
+            à la publication ou activer le Pack 2.
           </p>
         </MotionBlock>
         <MotionBlock className="flex flex-wrap gap-3 rounded-2xl border border-slate-900/10 bg-white p-6 shadow-sm">
@@ -139,12 +145,18 @@ export function Step7Catalogue({
     if (parentId) {
       const parentCat = site.categories.find((c) => c.id === parentId);
       if (!parentCat || parentCat.parentId) {
-        onToast('Une sous-catégorie ne peut être rattachée qu’à une catégorie de niveau 1.', 'error');
+        onToast(
+          'Une sous-catégorie ne peut être rattachée qu’à une catégorie de niveau 1.',
+          'error',
+        );
         return;
       }
     }
     if (editingCatId && parentId && getSubcategoriesOf(site, editingCatId).length > 0) {
-      onToast('Cette catégorie contient déjà des sous-catégories et ne peut pas devenir une sous-catégorie.', 'error');
+      onToast(
+        'Cette catégorie contient déjà des sous-catégories et ne peut pas devenir une sous-catégorie.',
+        'error',
+      );
       return;
     }
 
@@ -198,7 +210,10 @@ export function Step7Catalogue({
     if (!file) return;
     try {
       const res = await readUploadedImageFile(file);
-      setProdImages((prev) => [...prev, { dataUrl: res.dataUrl, alt: prodImgAltDraft.trim() || res.fileName }]);
+      setProdImages((prev) => [
+        ...prev,
+        { dataUrl: res.dataUrl, alt: prodImgAltDraft.trim() || res.fileName },
+      ]);
       setProdImgAltDraft('');
       e.target.value = '';
     } catch (err) {
@@ -257,7 +272,8 @@ export function Step7Catalogue({
             Gérez vos catégories, produits et commandes
           </h1>
           <p className="max-w-2xl text-sm text-slate-600">
-            Maximum 2 niveaux (catégorie puis sous-catégorie optionnelle). Les catégories vides ou masquées n’apparaissent pas sur la boutique.
+            Maximum 2 niveaux (catégorie puis sous-catégorie optionnelle). Les catégories vides ou
+            masquées n’apparaissent pas sur la boutique.
           </p>
         </div>
 
@@ -288,7 +304,10 @@ export function Step7Catalogue({
       </MotionBlock>
 
       <MotionBlock delay={0.04} className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1" role="tablist">
+        <div
+          className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+          role="tablist"
+        >
           {(
             [
               { id: 'categories', label: `Catégories (${site.categories.length})` },
@@ -303,7 +322,9 @@ export function Step7Catalogue({
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                tab === t.id ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600 hover:text-slate-950'
+                tab === t.id
+                  ? 'bg-white text-slate-950 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-950'
               }`}
             >
               {t.label}
@@ -317,13 +338,21 @@ export function Step7Catalogue({
 
       {tab === 'categories' && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <MotionBlock variant="slide-left" delay={0.08} className="studio-surface rounded-2xl p-6 lg:col-span-5">
+          <MotionBlock
+            variant="slide-left"
+            delay={0.08}
+            className="studio-surface rounded-2xl p-6 lg:col-span-5"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-950">
                 {editingCatId ? 'Modifier la catégorie' : 'Nouvelle catégorie ou sous-catégorie'}
               </h2>
               {editingCatId && (
-                <button type="button" onClick={resetCatForm} className="text-xs font-semibold text-slate-600 underline cursor-pointer">
+                <button
+                  type="button"
+                  onClick={resetCatForm}
+                  className="text-xs font-semibold text-slate-600 underline cursor-pointer"
+                >
                   Annuler
                 </button>
               )}
@@ -331,7 +360,9 @@ export function Step7Catalogue({
 
             <form onSubmit={handleCategorySubmit} className="space-y-3.5">
               <div className="space-y-1">
-                <label htmlFor="rcat-name" className="text-xs font-semibold">Nom *</label>
+                <label htmlFor="rcat-name" className="text-xs font-semibold">
+                  Nom *
+                </label>
                 <input
                   id="rcat-name"
                   required
@@ -343,7 +374,9 @@ export function Step7Catalogue({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="rcat-parent" className="text-xs font-semibold">Niveau / Catégorie parente</label>
+                <label htmlFor="rcat-parent" className="text-xs font-semibold">
+                  Niveau / Catégorie parente
+                </label>
                 <select
                   id="rcat-parent"
                   value={catParentId}
@@ -360,12 +393,15 @@ export function Step7Catalogue({
                     ))}
                 </select>
                 <p className="text-xs text-slate-500">
-                  2 niveaux maximum : une sous-catégorie ne peut pas avoir ses propres sous-catégories.
+                  2 niveaux maximum : une sous-catégorie ne peut pas avoir ses propres
+                  sous-catégories.
                 </p>
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="rcat-desc" className="text-xs font-semibold">Description courte</label>
+                <label htmlFor="rcat-desc" className="text-xs font-semibold">
+                  Description courte
+                </label>
                 <textarea
                   id="rcat-desc"
                   rows={3}
@@ -377,7 +413,9 @@ export function Step7Catalogue({
 
               <div className="grid grid-cols-2 items-end gap-3">
                 <div className="space-y-1">
-                  <label htmlFor="rcat-order" className="text-xs font-semibold">Ordre d’affichage</label>
+                  <label htmlFor="rcat-order" className="text-xs font-semibold">
+                    Ordre d’affichage
+                  </label>
                   <input
                     id="rcat-order"
                     type="number"
@@ -399,7 +437,9 @@ export function Step7Catalogue({
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="rcat-img" className="text-xs font-semibold">Image (optionnelle, 2 Mo max)</label>
+                <label htmlFor="rcat-img" className="text-xs font-semibold">
+                  Image (optionnelle, 2 Mo max)
+                </label>
                 <input
                   id="rcat-img"
                   type="file"
@@ -409,8 +449,16 @@ export function Step7Catalogue({
                 />
                 {catImage && (
                   <div className="flex items-center gap-3">
-                    <img src={catImage} alt={catImageAlt || 'Aperçu'} className="h-11 w-11 rounded-md border object-cover" />
-                    <button type="button" onClick={() => setCatImage('')} className="text-xs text-red-700 underline cursor-pointer">
+                    <img
+                      src={catImage}
+                      alt={catImageAlt || 'Aperçu'}
+                      className="h-11 w-11 rounded-md border object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCatImage('')}
+                      className="text-xs text-red-700 underline cursor-pointer"
+                    >
                       Retirer
                     </button>
                   </div>
@@ -418,7 +466,9 @@ export function Step7Catalogue({
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="rcat-alt" className="text-xs font-semibold">Texte alternatif de l’image</label>
+                <label htmlFor="rcat-alt" className="text-xs font-semibold">
+                  Texte alternatif de l’image
+                </label>
                 <input
                   id="rcat-alt"
                   value={catImageAlt}
@@ -436,14 +486,19 @@ export function Step7Catalogue({
             </form>
           </MotionBlock>
 
-          <MotionBlock variant="slide-right" delay={0.14} className="studio-surface overflow-hidden rounded-2xl lg:col-span-7">
+          <MotionBlock
+            variant="slide-right"
+            delay={0.14}
+            className="studio-surface overflow-hidden rounded-2xl lg:col-span-7"
+          >
             <div className="border-b border-slate-200 px-5 py-4">
               <h2 className="text-lg font-bold text-slate-950">Arborescence du catalogue</h2>
             </div>
 
             {level1.length === 0 ? (
               <div className="p-10 text-center text-sm text-slate-500">
-                Aucune catégorie créée. Ajoutez une catégorie de niveau 1 ou utilisez le bouton d’exemples.
+                Aucune catégorie créée. Ajoutez une catégorie de niveau 1 ou utilisez le bouton
+                d’exemples.
               </div>
             ) : (
               <div className="divide-y divide-slate-200">
@@ -457,7 +512,11 @@ export function Step7Catalogue({
                         <div className="flex items-center gap-3">
                           <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-500">
                             {cat.image ? (
-                              <img src={cat.image} alt={cat.imageAlt || cat.name} className="h-full w-full object-cover" />
+                              <img
+                                src={cat.image}
+                                alt={cat.imageAlt || cat.name}
+                                className="h-full w-full object-cover"
+                              />
                             ) : (
                               'N1'
                             )}
@@ -467,10 +526,18 @@ export function Step7Catalogue({
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
                               <span>Ordre {cat.order}</span>
                               <span aria-hidden="true">·</span>
-                              <span>{activeDirect} actif{activeDirect > 1 ? 's' : ''}</span>
+                              <span>
+                                {activeDirect} actif{activeDirect > 1 ? 's' : ''}
+                              </span>
                               <span aria-hidden="true">·</span>
-                              <span className={`font-semibold ${shown ? 'text-emerald-700' : 'text-amber-700'}`}>
-                                {!cat.visible ? 'Masquée' : shown ? 'Affichée sur la boutique' : 'Vide (non affichée)'}
+                              <span
+                                className={`font-semibold ${shown ? 'text-emerald-700' : 'text-amber-700'}`}
+                              >
+                                {!cat.visible
+                                  ? 'Masquée'
+                                  : shown
+                                    ? 'Affichée sur la boutique'
+                                    : 'Vide (non affichée)'}
                               </span>
                             </div>
                           </div>
@@ -483,7 +550,7 @@ export function Step7Catalogue({
                               onUpdateSite({
                                 ...site,
                                 categories: site.categories.map((c) =>
-                                  c.id === cat.id ? { ...c, visible: !c.visible } : c
+                                  c.id === cat.id ? { ...c, visible: !c.visible } : c,
                                 ),
                               })
                             }
@@ -509,7 +576,7 @@ export function Step7Catalogue({
                                   onUpdateSite({
                                     ...site,
                                     categories: site.categories.filter(
-                                      (c) => c.id !== cat.id && c.parentId !== cat.id
+                                      (c) => c.id !== cat.id && c.parentId !== cat.id,
                                     ),
                                   });
                                   onToast('Catégorie supprimée.', 'success');
@@ -524,7 +591,9 @@ export function Step7Catalogue({
                       </div>
 
                       {subs.map((sub) => {
-                        const subActive = activeProducts.filter((p) => p.categoryId === sub.id).length;
+                        const subActive = activeProducts.filter(
+                          (p) => p.categoryId === sub.id,
+                        ).length;
                         const subShown = cat.visible && sub.visible && subActive > 0;
                         return (
                           <div
@@ -532,16 +601,26 @@ export function Step7Catalogue({
                             className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 py-3 pl-10 pr-5"
                           >
                             <div>
-                              <div className="text-sm font-semibold text-slate-900">↳ {sub.name}</div>
+                              <div className="text-sm font-semibold text-slate-900">
+                                ↳ {sub.name}
+                              </div>
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
                                 <span>Niveau 2</span>
                                 <span aria-hidden="true">·</span>
                                 <span>Ordre {sub.order}</span>
                                 <span aria-hidden="true">·</span>
-                                <span>{subActive} actif{subActive > 1 ? 's' : ''}</span>
+                                <span>
+                                  {subActive} actif{subActive > 1 ? 's' : ''}
+                                </span>
                                 <span aria-hidden="true">·</span>
-                                <span className={`font-semibold ${subShown ? 'text-emerald-700' : 'text-amber-700'}`}>
-                                  {!sub.visible ? 'Masquée' : subShown ? 'Affichée' : 'Non affichée'}
+                                <span
+                                  className={`font-semibold ${subShown ? 'text-emerald-700' : 'text-amber-700'}`}
+                                >
+                                  {!sub.visible
+                                    ? 'Masquée'
+                                    : subShown
+                                      ? 'Affichée'
+                                      : 'Non affichée'}
                                 </span>
                               </div>
                             </div>
@@ -552,7 +631,7 @@ export function Step7Catalogue({
                                   onUpdateSite({
                                     ...site,
                                     categories: site.categories.map((c) =>
-                                      c.id === sub.id ? { ...c, visible: !c.visible } : c
+                                      c.id === sub.id ? { ...c, visible: !c.visible } : c,
                                     ),
                                   })
                                 }
@@ -594,13 +673,21 @@ export function Step7Catalogue({
 
       {tab === 'produits' && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <MotionBlock variant="slide-left" delay={0.08} className="studio-surface rounded-2xl p-6 lg:col-span-5">
+          <MotionBlock
+            variant="slide-left"
+            delay={0.08}
+            className="studio-surface rounded-2xl p-6 lg:col-span-5"
+          >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-950">
                 {editingProdId ? 'Modifier le produit' : 'Nouveau produit'}
               </h2>
               {editingProdId && (
-                <button type="button" onClick={resetProdForm} className="text-xs font-semibold text-slate-600 underline cursor-pointer">
+                <button
+                  type="button"
+                  onClick={resetProdForm}
+                  className="text-xs font-semibold text-slate-600 underline cursor-pointer"
+                >
                   Annuler
                 </button>
               )}
@@ -613,13 +700,30 @@ export function Step7Catalogue({
             ) : (
               <form onSubmit={handleProductSubmit} className="space-y-3.5">
                 <div className="space-y-1">
-                  <label htmlFor="rp-name" className="text-xs font-semibold">Nom du produit *</label>
-                  <input id="rp-name" required value={prodName} onChange={(e) => setProdName(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm" placeholder="Ex. : T-shirt coton lourd" />
+                  <label htmlFor="rp-name" className="text-xs font-semibold">
+                    Nom du produit *
+                  </label>
+                  <input
+                    id="rp-name"
+                    required
+                    value={prodName}
+                    onChange={(e) => setProdName(e.target.value)}
+                    className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                    placeholder="Ex. : T-shirt coton lourd"
+                  />
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="rp-cat" className="text-xs font-semibold">Catégorie ou sous-catégorie (une seule) *</label>
-                  <select id="rp-cat" required value={prodCatId} onChange={(e) => setProdCatId(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                  <label htmlFor="rp-cat" className="text-xs font-semibold">
+                    Catégorie ou sous-catégorie (une seule) *
+                  </label>
+                  <select
+                    id="rp-cat"
+                    required
+                    value={prodCatId}
+                    onChange={(e) => setProdCatId(e.target.value)}
+                    className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
                     <option value="">Sélectionnez une catégorie…</option>
                     {level1.map((cat) => (
                       <optgroup key={cat.id} label={cat.name}>
@@ -636,23 +740,64 @@ export function Step7Catalogue({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label htmlFor="rp-price" className="text-xs font-semibold">Prix en EUR *</label>
-                    <input id="rp-price" type="number" step="0.01" min={0} required value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums" placeholder="49.90" />
+                    <label htmlFor="rp-price" className="text-xs font-semibold">
+                      Prix en EUR *
+                    </label>
+                    <input
+                      id="rp-price"
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      required
+                      value={prodPrice}
+                      onChange={(e) => setProdPrice(e.target.value)}
+                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                      placeholder="49.90"
+                    />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="rp-compare" className="text-xs font-semibold">Prix barré (optionnel)</label>
-                    <input id="rp-compare" type="number" step="0.01" min={0} value={prodCompare} onChange={(e) => setProdCompare(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums" placeholder="69.90" />
+                    <label htmlFor="rp-compare" className="text-xs font-semibold">
+                      Prix barré (optionnel)
+                    </label>
+                    <input
+                      id="rp-compare"
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={prodCompare}
+                      onChange={(e) => setProdCompare(e.target.value)}
+                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                      placeholder="69.90"
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label htmlFor="rp-stock" className="text-xs font-semibold">Stock *</label>
-                    <input id="rp-stock" type="number" min={0} step={1} required value={prodStock} onChange={(e) => setProdStock(e.target.value)} className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums" />
+                    <label htmlFor="rp-stock" className="text-xs font-semibold">
+                      Stock *
+                    </label>
+                    <input
+                      id="rp-stock"
+                      type="number"
+                      min={0}
+                      step={1}
+                      required
+                      value={prodStock}
+                      onChange={(e) => setProdStock(e.target.value)}
+                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                    />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="rp-status" className="text-xs font-semibold">Statut *</label>
-                    <select id="rp-status" value={prodStatus} onChange={(e) => setProdStatus(e.target.value as 'actif' | 'brouillon')} className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                    <label htmlFor="rp-status" className="text-xs font-semibold">
+                      Statut *
+                    </label>
+                    <select
+                      id="rp-status"
+                      value={prodStatus}
+                      onChange={(e) => setProdStatus(e.target.value as 'actif' | 'brouillon')}
+                      className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
                       <option value="actif">Actif (visible)</option>
                       <option value="brouillon">Brouillon (masqué)</option>
                     </select>
@@ -660,23 +805,56 @@ export function Step7Catalogue({
                 </div>
 
                 <div className="space-y-1">
-                  <label htmlFor="rp-desc" className="text-xs font-semibold">Description</label>
-                  <textarea id="rp-desc" rows={3} value={prodDesc} onChange={(e) => setProdDesc(e.target.value)} className="w-full rounded-lg border border-slate-300 p-3 text-sm" />
+                  <label htmlFor="rp-desc" className="text-xs font-semibold">
+                    Description
+                  </label>
+                  <textarea
+                    id="rp-desc"
+                    rows={3}
+                    value={prodDesc}
+                    onChange={(e) => setProdDesc(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 p-3 text-sm"
+                  />
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="rp-img-alt" className="text-xs font-semibold">Texte alternatif de la prochaine image</label>
-                  <input id="rp-img-alt" value={prodImgAltDraft} onChange={(e) => setProdImgAltDraft(e.target.value)} placeholder="Vue de face du produit" className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm" />
-                  <label htmlFor="rp-img" className="block text-xs font-semibold">Ajouter une image (PNG/JPG/SVG, 2 Mo max)</label>
-                  <input id="rp-img" type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" onChange={handleProdImageUpload} className="w-full rounded-lg border border-slate-300 p-2 text-xs" />
+                  <label htmlFor="rp-img-alt" className="text-xs font-semibold">
+                    Texte alternatif de la prochaine image
+                  </label>
+                  <input
+                    id="rp-img-alt"
+                    value={prodImgAltDraft}
+                    onChange={(e) => setProdImgAltDraft(e.target.value)}
+                    placeholder="Vue de face du produit"
+                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                  <label htmlFor="rp-img" className="block text-xs font-semibold">
+                    Ajouter une image (PNG/JPG/SVG, 2 Mo max)
+                  </label>
+                  <input
+                    id="rp-img"
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                    onChange={handleProdImageUpload}
+                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                  />
                   {prodImages.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {prodImages.map((img, idx) => (
-                        <div key={idx} className="w-20 overflow-hidden rounded-lg border border-slate-200">
-                          <img src={img.dataUrl} alt={img.alt} className="h-14 w-full object-cover" />
+                        <div
+                          key={idx}
+                          className="w-20 overflow-hidden rounded-lg border border-slate-200"
+                        >
+                          <img
+                            src={img.dataUrl}
+                            alt={img.alt}
+                            className="h-14 w-full object-cover"
+                          />
                           <button
                             type="button"
-                            onClick={() => setProdImages((prev) => prev.filter((_, i) => i !== idx))}
+                            onClick={() =>
+                              setProdImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
                             className="w-full border-t border-slate-200 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
                           >
                             Retirer
@@ -687,20 +865,31 @@ export function Step7Catalogue({
                   )}
                 </div>
 
-                <button type="submit" className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer">
+                <button
+                  type="submit"
+                  className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                >
                   {editingProdId ? 'Enregistrer le produit' : 'Ajouter le produit'}
                 </button>
               </form>
             )}
           </MotionBlock>
 
-          <MotionBlock variant="slide-right" delay={0.14} className="studio-surface overflow-hidden rounded-2xl lg:col-span-7">
+          <MotionBlock
+            variant="slide-right"
+            delay={0.14}
+            className="studio-surface overflow-hidden rounded-2xl lg:col-span-7"
+          >
             <div className="border-b border-slate-200 px-5 py-4">
-              <h2 className="text-lg font-bold text-slate-950">Produits ({site.products.length})</h2>
+              <h2 className="text-lg font-bold text-slate-950">
+                Produits ({site.products.length})
+              </h2>
             </div>
 
             {site.products.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-500">Aucun produit ajouté pour le moment.</div>
+              <div className="p-10 text-center text-sm text-slate-500">
+                Aucun produit ajouté pour le moment.
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -724,18 +913,26 @@ export function Step7Catalogue({
                           <td className="px-4 py-3 text-right tabular-nums">
                             <div>{formatEur(p.price)}</div>
                             {p.compareAtPrice !== null && p.compareAtPrice > p.price && (
-                              <div className="text-xs text-slate-400 line-through">{formatEur(p.compareAtPrice)}</div>
+                              <div className="text-xs text-slate-400 line-through">
+                                {formatEur(p.compareAtPrice)}
+                              </div>
                             )}
                           </td>
                           <td className="px-4 py-3 text-right tabular-nums">{p.stock}</td>
                           <td className="px-4 py-3">
-                            <span className={`text-xs font-semibold ${p.status === 'actif' ? 'text-emerald-700' : 'text-slate-500'}`}>
+                            <span
+                              className={`text-xs font-semibold ${p.status === 'actif' ? 'text-emerald-700' : 'text-slate-500'}`}
+                            >
                               {p.status === 'actif' ? 'Actif' : 'Brouillon'}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="inline-flex gap-1.5">
-                              <button type="button" onClick={() => startEditProd(p)} className="min-h-[32px] rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+                              <button
+                                type="button"
+                                onClick={() => startEditProd(p)}
+                                className="min-h-[32px] rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                              >
                                 Modifier
                               </button>
                               <button
@@ -770,7 +967,8 @@ export function Step7Catalogue({
             <MotionBlock className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
               <h2 className="text-lg font-bold">Aucune commande enregistrée</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Les commandes soumises depuis le panier de la boutique apparaissent ici avec le statut « nouvelle ».
+                Les commandes soumises depuis le panier de la boutique apparaissent ici avec le
+                statut « nouvelle ».
               </p>
               <button
                 type="button"
@@ -797,12 +995,16 @@ export function Step7Catalogue({
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{formatDateTimeFr(ord.createdAt)}</span>
                     </div>
-                    <strong className="text-base tabular-nums text-slate-950">{formatEur(ord.total)}</strong>
+                    <strong className="text-base tabular-nums text-slate-950">
+                      {formatEur(ord.total)}
+                    </strong>
                   </div>
                   <div className="text-sm text-slate-600">
-                    <strong className="text-slate-900">Client :</strong> {ord.customer.name} · {ord.customer.email} · {ord.customer.phone}
+                    <strong className="text-slate-900">Client :</strong> {ord.customer.name} ·{' '}
+                    {ord.customer.email} · {ord.customer.phone}
                     <br />
-                    <strong className="text-slate-900">Adresse :</strong> {ord.customer.address}, {ord.customer.postalCode} {ord.customer.city}
+                    <strong className="text-slate-900">Adresse :</strong> {ord.customer.address},{' '}
+                    {ord.customer.postalCode} {ord.customer.city}
                     {ord.customer.notes && (
                       <>
                         <br />
@@ -825,8 +1027,12 @@ export function Step7Catalogue({
                           <tr key={i}>
                             <td className="px-3 py-2">{it.name}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{it.quantity}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{formatEur(it.unitPrice)}</td>
-                            <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatEur(it.lineTotal)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {formatEur(it.unitPrice)}
+                            </td>
+                            <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                              {formatEur(it.lineTotal)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -838,7 +1044,10 @@ export function Step7Catalogue({
         </div>
       )}
 
-      <MotionBlock delay={0.12} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+      <MotionBlock
+        delay={0.12}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
+      >
         <button
           type="button"
           onClick={() => onGoToStep(6)}

@@ -7,13 +7,17 @@ Prototype complet destiné aux petites entreprises françaises, livré en **deux
 ## Les 2 versions livrées
 
 ### 1. Version HTML / CSS / JavaScript natifs (sans framework, sans build, sans backend)
+
 Située dans le dossier `/vanilla/` :
+
 - `vanilla/index.html` — structure HTML5 sémantique et accessible (langue `fr`).
 - `vanilla/styles.css` — design studio moderne mobile-first, animations par bloc (`@keyframes`, `IntersectionObserver`, respect de `prefers-reduced-motion`).
 - `vanilla/app.js` — logique complète sans dépendance : authentification SHA-256, assistant 8 étapes, RDAP, génération IA simulée avec reprise sur erreur, éditeur en direct, catalogue Pack 2, boutique, panier et gestion multi-sites.
 
 ### 2. Version ReactJS + TypeScript + Tailwind CSS + Motion
+
 Située dans `/src/` et servie à la racine `/` via `index.html` :
+
 - `src/App.tsx` — orchestration de l'assistant 8 étapes, gestion multi-sites, modales accessibles, visionneuse de site publié et transitions `AnimatePresence`.
 - `src/components/MotionBlock.tsx` — composant d'animation par bloc (`motion/react`, propriétés GPU uniquement, `MotionConfig reducedMotion="user"`).
 - `src/components/WizardSteps.tsx`, `Step6PreviewEditor.tsx`, `Step7Catalogue.tsx`, `GeneratedSiteView.tsx`, `SitesAndLegal.tsx` — composants modulaires pour chaque étape et la boutique Pack 2.
@@ -26,32 +30,36 @@ Située dans `/src/` et servie à la racine `/` via `index.html` :
 ## Lancer le projet
 
 ### Mode complet (les 2 versions sur le même serveur)
+
 ```bash
 npm install
 npm run dev
 ```
+
 - **Version ReactJS** : `http://localhost:3000/`
 - **Version HTML / CSS / JS natifs** : `http://localhost:3000/vanilla/index.html`
 
 ### Lancer uniquement la version HTML / CSS / JS (zéro build)
+
 ```bash
 python3 -m http.server 8000 --directory vanilla
 ```
+
 Puis ouvrez `http://localhost:8000/index.html` dans votre navigateur (un repli SHA-256 en JavaScript est prévu si `crypto.subtle` n'est pas disponible hors contexte sécurisé `localhost`/`https`).
 
 ---
 
 ## Ce qui est réel vs simulé (mock)
 
-| Composant | Statut dans ce prototype | Notes pour la version de production |
-| --- | --- | --- |
-| **Vérification de domaine (RDAP)** | **Réel** (`GET https://rdap.org/domain/{domain}`) + mode simulation optionnel dans un bloc repliable pour tester facilement tous les statuts | Conserver le cache (~10 min) et la limite (~10 requêtes/min). Vérifier la prise en charge RDAP de l'AFNIC pour `.fr`. |
-| **Génération IA (`generateSitePlan`)** | **Simulé** avec validation de schéma JSON et 1 nouvelle tentative automatique | Remplacer le corps de `generateSitePlan()` par un appel serveur (`POST /api/generate-site`). Aucune clé d'API ne doit jamais être présente dans le navigateur. |
-| **Persistance des données & images** | **Locale** (`localStorage`, images encodées en data URL avec alerte de quota) | Remplacer par PostgreSQL + stockage de fichiers (volume `/data` puis stockage objet S3). |
-| **Hachage des mots de passe** | **Réel** (`SubtleCrypto` SHA-256 côté client, jamais en clair) | En production, hachage côté serveur avec sel unique (`Argon2id` ou `bcrypt`). |
-| **Hébergement publié** | **Simulé** (URL affichée sur le domaine choisi + visionneuse plein écran) | Brancher sur l'hébergeur cible retenu. |
-| **Paiement en ligne** | **Hors v1** (affiché comme « Bientôt disponible ») | À intégrer lors d'une version ultérieure. |
-| **Textes juridiques (CGU, Confidentialité, AFNIC)** | **Textes provisoires** | À remplacer par les textes juridiques définitifs avant mise en ligne. |
+| Composant                                           | Statut dans ce prototype                                                                                                                     | Notes pour la version de production                                                                                                                            |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Vérification de domaine (RDAP)**                  | **Réel** (`GET https://rdap.org/domain/{domain}`) + mode simulation optionnel dans un bloc repliable pour tester facilement tous les statuts | Conserver le cache (~10 min) et la limite (~10 requêtes/min). Vérifier la prise en charge RDAP de l'AFNIC pour `.fr`.                                          |
+| **Génération IA (`generateSitePlan`)**              | **Simulé** avec validation de schéma JSON et 1 nouvelle tentative automatique                                                                | Remplacer le corps de `generateSitePlan()` par un appel serveur (`POST /api/generate-site`). Aucune clé d'API ne doit jamais être présente dans le navigateur. |
+| **Persistance des données & images**                | **Locale** (`localStorage`, images encodées en data URL avec alerte de quota)                                                                | Remplacer par PostgreSQL + stockage de fichiers (volume `/data` puis stockage objet S3).                                                                       |
+| **Hachage des mots de passe**                       | **Réel** (`SubtleCrypto` SHA-256 côté client, jamais en clair)                                                                               | En production, hachage côté serveur avec sel unique (`Argon2id` ou `bcrypt`).                                                                                  |
+| **Hébergement publié**                              | **Simulé** (URL affichée sur le domaine choisi + visionneuse plein écran)                                                                    | Brancher sur l'hébergeur cible retenu.                                                                                                                         |
+| **Paiement en ligne**                               | **Hors v1** (affiché comme « Bientôt disponible »)                                                                                           | À intégrer lors d'une version ultérieure.                                                                                                                      |
+| **Textes juridiques (CGU, Confidentialité, AFNIC)** | **Textes provisoires**                                                                                                                       | À remplacer par les textes juridiques définitifs avant mise en ligne.                                                                                          |
 
 ---
 
@@ -60,6 +68,7 @@ Puis ouvrez `http://localhost:8000/index.html` dans votre navigateur (un repli S
 Les tests ci-dessous s'appliquent aux deux versions (ReactJS et HTML/CSS/JS) :
 
 ### 1. Inscription, connexion et RGPD
+
 - [ ] À l'étape 1, créer un compte avec nom, e-mail et mot de passe (≥ 6 caractères).
 - [ ] Vérifier dans les outils développeur (`localStorage` → `atelier_web_v1_users`) que le champ stocké est `passwordHash` (empreinte hexadécimale SHA-256) et qu'aucun mot de passe en clair n'apparaît.
 - [ ] Se déconnecter, tenter une connexion avec un mauvais mot de passe (message d'erreur), puis se reconnecter avec les bons identifiants.
@@ -67,6 +76,7 @@ Les tests ci-dessous s'appliquent aux deux versions (ReactJS et HTML/CSS/JS) :
 - [ ] Basculer vers l'autre version depuis la barre supérieure (`Version HTML/JS` ↔ `Version ReactJS`) et vérifier que le compte et les sites restent présents.
 
 ### 2. Vérification de domaine RDAP (dont cas incertain)
+
 - [ ] À l'étape 3, choisir l'extension `.fr` et vérifier que le bloc **`[Règles d'éligibilité AFNIC — à compléter]`** s'affiche avant de pouvoir continuer avec un domaine `.fr`.
 - [ ] Tester un domaine connu (ex. `google.com`) → statut **« Pris »** (HTTP 200).
 - [ ] Tester un domaine libre (ex. `exemple-inexistant-987654.com`) → statut **« Libre (à confirmer) »** (HTTP 404) avec mention précisant qu'un 404 ne garantit pas toujours la disponibilité.
@@ -75,16 +85,19 @@ Les tests ci-dessous s'appliquent aux deux versions (ReactJS et HTML/CSS/JS) :
 - [ ] Vérifier que le compteur client décrémente jusqu'à la limite de 10 vérifications par minute.
 
 ### 3. Sortie IA invalide et nouvelle tentative unique
+
 - [ ] À l'étape 4, téléverser un logo PNG/JPG/SVG (≤ 2 Mo), saisir un texte alternatif et une description en français (vérifier le compteur de caractères). Tenter un fichier > 2 Mo ou mauvais format pour vérifier le rejet.
 - [ ] À l'étape 5, ouvrir « Simulation de validation et reprise sur erreur IA » et choisir **« Sortie invalide (1er essai) → nouvelle tentative auto réussie »**. Lancer la génération : vérifier l'affichage du message de nouvelle tentative (1/1) puis la réussite et l'affichage du plan.
 - [ ] Choisir **« Sortie invalide persistante → 1 tentative puis message d'erreur »** et relancer : vérifier qu'un message d'erreur clair en français s'affiche après une seule nouvelle tentative.
 
 ### 4. Édition en direct dans l'aperçu
+
 - [ ] À l'étape 6, modifier la couleur principale, secondaire et d'accent : vérifier la mise à jour instantanée de l'aperçu.
 - [ ] Modifier le titre d'accueil, le slogan et les textes des pages À propos / Services / Contact : vérifier que la saisie reste fluide (sans perte de focus) et que l'aperçu se met à jour en direct.
 - [ ] Basculer l'aperçu entre **Ordinateur** et **Mobile** et vérifier la mise en page responsive.
 
 ### 5. Catalogue Pack 2 et visibilité des catégories
+
 - [ ] Choisir le Pack 2 (étape 2) puis ouvrir l'étape 7.
 - [ ] Vérifier qu'une sous-catégorie (niveau 2) ne peut être rattachée qu'à une catégorie de niveau 1 (impossible de créer un niveau 3).
 - [ ] Créer une catégorie visible sans produit actif → vérifier qu'elle **n'apparaît pas** sur la boutique.
@@ -94,12 +107,14 @@ Les tests ci-dessous s'appliquent aux deux versions (ReactJS et HTML/CSS/JS) :
 - [ ] Ouvrir une sous-catégorie dans la boutique → vérifier le tri (nouveautés, prix croissant/décroissant), le filtre recherche / en stock, l'état vide si aucun résultat, et le lien retour vers la catégorie parente.
 
 ### 6. Panier, totaux et commande sans paiement
+
 - [ ] Sur une page produit, vérifier le prix en EUR avec 2 décimales (et le prix barré optionnel), le stock, puis cliquer sur **« Ajouter au panier »**.
 - [ ] Ouvrir le panier, modifier les quantités (`+` / `−`) et vérifier le calcul exact des sous-totaux et du total TTC.
 - [ ] Recharger la page du navigateur (`F5`) et vérifier que le panier est toujours conservé (`localStorage`).
 - [ ] Remplir le formulaire de commande (vérifier la mention **« Paiement en ligne : Bientôt disponible »**) et valider : vérifier que le panier se vide, que la confirmation affiche le statut **« nouvelle »**, et que la commande apparaît dans l'onglet **« Commandes »** de l'étape 7.
 
 ### 7. Publication, multi-sites et confirmation de suppression
+
 - [ ] À l'étape 8, lancer **« Re-vérifier le domaine maintenant »**, publier le site, ouvrir la vue **« Ouvrir le site publié »**, puis dépublier (statut « brouillon »).
 - [ ] Dans **« Mes sites »**, créer un second site pour vérifier la gestion multi-sites.
 - [ ] Cliquer sur **« Supprimer le site »** : vérifier l'apparition d'une boîte de confirmation mentionnant le **délai de récupération de 30 jours prévu (à confirmer)**, puis confirmer et vérifier que le site, ses données et son panier sont supprimés.

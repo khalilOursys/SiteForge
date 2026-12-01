@@ -99,8 +99,7 @@ function fallbackSha256(ascii: string): string {
   const utf8 = unescape(encodeURIComponent(ascii));
   const asciiBitLength = utf8.length * 8;
   const hash = [
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ];
   const k = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -178,7 +177,12 @@ export function writeStorage<T>(key: string, value: T): { ok: boolean; quotaExce
   }
 }
 
-export function measureStorageUsage(): { bytes: number; label: string; pct: number; nearLimit: boolean } {
+export function measureStorageUsage(): {
+  bytes: number;
+  label: string;
+  pct: number;
+  nearLimit: boolean;
+} {
   let bytes = 0;
   try {
     for (let i = 0; i < window.localStorage.length; i++) {
@@ -267,7 +271,11 @@ export function createEmptySite(userId: string): SiteProject {
   };
 }
 
-export function exportUserDataGdpr(user: UserAccount, userSites: SiteProject[], carts: Record<string, CartItem[]>) {
+export function exportUserDataGdpr(
+  user: UserAccount,
+  userSites: SiteProject[],
+  carts: Record<string, CartItem[]>,
+) {
   const userCarts: Record<string, CartItem[]> = {};
   userSites.forEach((s) => {
     if (carts[s.id]) userCarts[s.id] = carts[s.id];
@@ -301,7 +309,7 @@ export function exportUserDataGdpr(user: UserAccount, userSites: SiteProject[], 
 }
 
 export function readUploadedImageFile(
-  file: File
+  file: File,
 ): Promise<{ dataUrl: string; fileName: string; sizeBytes: number }> {
   return new Promise((resolve, reject) => {
     const allowed = ['image/png', 'image/jpeg', 'image/svg+xml'];

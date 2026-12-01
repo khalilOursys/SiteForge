@@ -4,26 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository layout
 
-SiteForge is a two-folder repo. Each folder is its own project with its own `package.json`, so run commands from inside the folder, not from the repo root.
+SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `npm install` once at the repo root: there is a single `package-lock.json` and a hoisted `node_modules/`. Run a workspace script with `npm run <script> -w <frontend|backend|shared>`.
 
-- `frontend/`: **Atelier Web**, a front-end-only prototype of an AI website builder for small French businesses. All the working code is here. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the React and vanilla versions that must be kept in sync, the shared `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
-- `backend/`: empty for now. No server exists yet.
+- `frontend/` (`@siteforge/frontend`): **Atelier Web**, a front-end prototype of an AI website builder for small French businesses. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the frozen vanilla version, the `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
+- `shared/` (`@siteforge/shared`): TypeScript package for the types and schemas shared by frontend and backend. Empty until step 06. Built with `tsc` into `shared/dist/`.
+- `backend/` (`@siteforge/backend`): NestJS 12 API, every route under `/api` (only `GET /api/health` so far). Config in `backend/.env` (copy `backend/.env.example`). Its own `backend/CLAUDE.md` explains the non-obvious setup (TypeScript 6.0, ESM-only Nest compiled to CommonJS, Jest in ESM mode).
+- `docs/`: step workflow state (`docs/steps/`) and the original product spec (`docs/spec/01_product_spec_FR.pdf`).
 
-## Commands (frontend)
+## Commands
 
 ```bash
-cd frontend
-npm install
-npm run dev     # http://localhost:3000 (React at /, vanilla at /vanilla/index.html)
-npm run build
-npm run lint    # tsc --noEmit; the only static check (there is no ESLint)
+npm install                  # at the repo root; then cp backend/.env.example backend/.env
+npm run dev                  # backend (:3001, watch) + Vite (:3000) together; Vite proxies /api to the backend
+npm run build                # shared → backend → frontend
+npm test                     # backend Jest tests (unit + e2e)
+npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
+npm run format               # Prettier (format:check to verify only)
+npm run dev -w frontend      # one workspace only (same for build, lint)
 ```
 
-There is no automated test suite. `frontend/README.md` has a manual test checklist (in French) that covers both versions.
+React is at http://localhost:3000/, the frozen vanilla demo at `/vanilla/index.html`, and the API at http://localhost:3000/api/… in dev (proxied to :3001).
+
+Lint and format are shared at the root (`eslint.config.mjs`, `.prettierrc`, `.editorconfig`). `frontend/vanilla/`, `backlog.md`, `docs/` and `.claude/` are excluded from Prettier, and `frontend/vanilla/` from ESLint. TypeScript versions differ on purpose: the root (ESLint, `shared`, `backend`) uses TS 6.0 because typescript-eslint supports only TS < 6.1 and the Nest CLI and ts-jest need the TS JS API, while `frontend` keeps TS 7 for its own `tsc`. Node ≥ 22. Line endings are LF everywhere (`.gitattributes`).
+
+The frontend has no automated tests; `frontend/README.md` has a manual test checklist (in French). Backend tests run with `npm test`.
 
 ## What the backend is meant to replace
 
 `frontend/README.md` ("Ce qui est réel vs simulé") lists what the browser prototype mocks today and what each mock should become on a server. Use it when work begins in `backend/`:
+
 - AI generation: `generateSitePlan()` in `frontend/src/lib/aiGenerator.ts` (and its copy in `frontend/vanilla/app.js`) should call `POST /api/generate-site`. The AI API key must stay on the server and never reach the browser.
 - Persistence: `localStorage` with images stored as data URLs should become PostgreSQL plus file storage (a `/data` volume, then S3-style object storage).
 - Passwords: client-side SHA-256 should become server-side salted hashing (Argon2id or bcrypt).
