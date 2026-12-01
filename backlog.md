@@ -24,19 +24,19 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T001
 
 ### T003 : Inscription et connexion
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
 - **Description :** Comptes par e-mail et mot de passe.
 - **Critères d'acceptation :** Mots de passe stockés uniquement sous forme de hachage ; e-mail en double refusé.
 - **Dépendances :** T002
 
 ### T004 : Sessions et routes protégées
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Gestion des sessions ; les pages du créateur exigent une connexion.
 - **Critères d'acceptation :** Un client déconnecté ne peut pas ouvrir le créateur.
 - **Dépendances :** T003
 
 ### T005 : Limitation du débit sur l'authentification et la génération
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** En cours
 - **Description :** Limite les requêtes par client et par IP.
 - **Critères d'acceptation :** Les requêtes en excès renvoient HTTP 429.
 - **Dépendances :** T003

@@ -10,7 +10,7 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 | 01 | Monorepo foundations and NestJS backend | T001 | MVP | none | Template present; no backend, lint or format | done |
 | 02 | Local PostgreSQL 16, Prisma setup, schema v1 and first migration | T002 | MVP | 01 | Data shapes in `builder.ts` only; PostgreSQL 16 installed locally | done |
 | 03 | PostgreSQL with Docker Compose (deferred until after the MVP features) | T034 | MVP | 02 | None (Docker isn't installed locally) | deferred |
-| 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 02 | Client-side SHA-256 auth UI | todo |
+| 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 02 | Client-side SHA-256 auth UI | in progress |
 | 05 | Business info form and logo upload | T007, T006 | MVP | 04 | Form and client-side upload validation (data URL) | todo |
 | 06 | Section-based plan, section components, renderer | T011, T012 | MVP | 01 | Fixed 4-page plan renderer (not sections) | todo |
 | 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | todo |
