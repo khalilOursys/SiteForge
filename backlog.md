@@ -1,0 +1,398 @@
+# Créateur de site web IA : backlog des tickets
+
+Phases : **MVP** (bêta du pack 1), **V1** (pack 1 complet et pack 2), **Plus tard**.
+Estimations en jours de développeur seul, à temps plein. Priorité : Indispensable, Important, Souhaitable.
+
+| Phase | Tickets | Jours |
+|---|---|---|
+| MVP | 42 | 47.5 |
+| V1 | 13 | 26.0 |
+| Plus tard | 7 | 21.0 |
+
+## E01 Fondations
+
+### T001 : Créer le dépôt à partir du template Atelier Web
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Partir du template React Atelier Web (Vite, TypeScript, Tailwind, Motion), ajouter un backend NestJS, et mettre en place le lint et le formatage partagés. Retirer le PDF parasite dans public/assets et la dépendance Express.
+- **Critères d'acceptation :** npm run dev démarre le template et le backend NestJS sans erreur ; npm run build réussit.
+- **Dépendances :** Aucune
+
+### T002 : Créer le schéma de base de données v1
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Tables : client, site, page, section, verification_domaine. Schéma et migrations Prisma.
+- **Critères d'acceptation :** Les migrations Prisma s'appliquent sans erreur sur une base vide.
+- **Dépendances :** T001
+
+### T003 : Inscription et connexion
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Comptes par e-mail et mot de passe.
+- **Critères d'acceptation :** Mots de passe stockés uniquement sous forme de hachage ; e-mail en double refusé.
+- **Dépendances :** T002
+
+### T004 : Sessions et routes protégées
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Gestion des sessions ; les pages du créateur exigent une connexion.
+- **Critères d'acceptation :** Un client déconnecté ne peut pas ouvrir le créateur.
+- **Dépendances :** T003
+
+### T005 : Limitation du débit sur l'authentification et la génération
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Limite les requêtes par client et par IP.
+- **Critères d'acceptation :** Les requêtes en excès renvoient HTTP 429.
+- **Dépendances :** T003
+
+### T030 : Premier déploiement sur le VPS derrière Caddy
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Mise en ligne d'une page de test sur le VPS avec HTTPS.
+- **Critères d'acceptation :** Le sous-domaine de test s'affiche en HTTPS.
+- **Dépendances :** T001
+
+### T034 : Lancer PostgreSQL en local avec Docker Compose
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Conteneur de base de données pour le développement.
+- **Critères d'acceptation :** docker compose up démarre la base ; le backend s'y connecte.
+- **Dépendances :** T001
+
+### T036 : Dockerfile pour le backend et le build du frontend
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Dockerfile du backend et étape de build du frontend React ; fonctionne de la même façon en local et sur le VPS.
+- **Critères d'acceptation :** docker build crée une image fonctionnelle ; le conteneur démarre et passe son contrôle de santé.
+- **Dépendances :** T001
+
+## E02 Créateur
+
+### T006 : Téléversement du logo
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Stocker le fichier dans /data ; enregistrer le chemin en base ; accepter PNG, JPG, SVG dans une limite de taille.
+- **Critères d'acceptation :** Type non pris en charge ou fichier trop lourd refusé avec un message en français.
+- **Dépendances :** T004
+
+### T007 : Formulaire des informations de l'entreprise (français)
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Nom, activité, description, coordonnées.
+- **Critères d'acceptation :** Champs obligatoires vérifiés ; valeurs enregistrées dans la fiche du site.
+- **Dépendances :** T004
+
+### T008 : Interface du module de génération
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Une fonction qui appelle Gemini ; la clé est lue uniquement depuis une variable d'environnement.
+- **Critères d'acceptation :** La clé n'apparaît jamais dans le code frontend ni dans les journaux.
+- **Dépendances :** T007
+
+### T009 : Générateur provisoire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Renvoie un plan d'exemple fixe tant que la clé Gemini n'est pas disponible.
+- **Critères d'acceptation :** Le plan d'exemple passe la même validation que la sortie réelle.
+- **Dépendances :** T008
+
+### T010 : Valider la sortie du générateur
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Vérification par schéma JSON ; une nouvelle tentative si la sortie est invalide ; puis un message d'erreur clair.
+- **Critères d'acceptation :** Une sortie invalide n'atteint jamais l'aperçu.
+- **Dépendances :** T009
+
+### T011 : Composants de sections
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Accueil (hero), à propos, services, formulaire de contact, pied de page.
+- **Critères d'acceptation :** Chaque composant s'affiche à partir du JSON, sur ordinateur et sur mobile.
+- **Dépendances :** T001
+
+### T012 : Moteur de rendu des pages
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Transforme le plan du site en pages à partir des composants de sections.
+- **Critères d'acceptation :** Un plan de quatre sections s'affiche comme une seule page.
+- **Dépendances :** T010, T011
+
+### T013 : Couleurs à partir du logo ou valeurs par défaut
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Proposer une palette à partir du logo ou utiliser des couleurs par défaut.
+- **Critères d'acceptation :** Le client peut accepter la palette proposée ou en choisir une autre.
+- **Dépendances :** T012
+
+### T014 : Aperçu en direct
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Aperçu du site généré dans le créateur.
+- **Critères d'acceptation :** L'aperçu se met à jour en moins de 2 secondes après une modification.
+- **Dépendances :** T012
+
+### T015 : Modifier le texte des sections
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Le client modifie le texte de chaque section.
+- **Critères d'acceptation :** Le texte modifié est enregistré en base et affiché dans l'aperçu.
+- **Dépendances :** T014
+
+### T016 : Modifier les couleurs
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Le client change la palette.
+- **Critères d'acceptation :** Le changement de couleur est enregistré et affiché dans l'aperçu.
+- **Dépendances :** T013, T014
+
+### T027 : Connecter la vraie clé Gemini et ajuster les consignes
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Remplacer le générateur provisoire par la génération réelle ; ajuster les consignes pour un texte en français.
+- **Critères d'acceptation :** Les générations réelles passent la validation pour 10 entreprises de test.
+- **Dépendances :** T008, T009
+
+### T028 : Remplacer le localStorage et les mocks du template par l'API backend
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Déplacer comptes, sites, logos, catalogue, panier et commandes du localStorage vers des routes NestJS utilisant Prisma. Déplacer la recherche RDAP vers le backend. Brancher le générateur sur POST /api/generate-site. Aucune clé d'API dans le navigateur.
+- **Critères d'acceptation :** Un site créé dans un navigateur est toujours là après une connexion depuis un autre navigateur.
+- **Dépendances :** T001, T003, T008, T017, T006
+
+## E03 Domaines
+
+### T017 : Service de recherche RDAP pour .fr
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Interroger rdap.org ; convertir le résultat en libre, pris ou inconnu.
+- **Critères d'acceptation :** Une réponse floue ou en erreur renvoie inconnu, jamais libre.
+- **Dépendances :** T001
+
+### T018 : Mettre en cache les résultats de domaine
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Stocker les résultats dans verification_domaine avec une courte durée de validité.
+- **Critères d'acceptation :** Une nouvelle vérification pendant la durée de validité n'appelle pas RDAP.
+- **Dépendances :** T002, T017
+
+### T019 : Vérification du domaine dans le créateur
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Le client vérifie un nom avant de continuer.
+- **Critères d'acceptation :** Le client voit libre, pris ou inconnu avant de continuer.
+- **Dépendances :** T017, T007
+
+### T020 : Étude : confirmer la prise en charge du RDAP pour .fr et les règles de l'AFNIC
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Tester le registre ; consigner les résultats dans la spécification.
+- **Critères d'acceptation :** Résultats rédigés dans la spécification et questions ouvertes closes.
+- **Dépendances :** Aucune
+
+## E04 Publication
+
+### T021 : Publier un site sur un sous-domaine
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Attribuer un sous-domaine unique ; passer le statut à publié.
+- **Critères d'acceptation :** Le site publié reçoit son propre sous-domaine et le statut est publié.
+- **Dépendances :** T012, T019
+
+### T022 : Dépublier
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Le client met un site hors ligne.
+- **Critères d'acceptation :** Un site dépublié renvoie 404 publiquement.
+- **Dépendances :** T021
+
+### T023 : Protection des brouillons
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Les sites en brouillon ne doivent pas être accessibles sur leur sous-domaine.
+- **Critères d'acceptation :** Un site en brouillon renvoie 404 sur son sous-domaine.
+- **Dépendances :** T021
+
+### T039 : Servir les sites publiés
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Enregistrement DNS générique ; Caddy route chaque sous-domaine vers son site, depuis la base.
+- **Critères d'acceptation :** Chaque sous-domaine affiche son propre site en HTTPS.
+- **Dépendances :** T030, T021
+
+## E05 Bêta et exploitation
+
+### T024 : Vérification de la mise en page mobile
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Créateur et sites d'exemple vérifiés sur téléphone.
+- **Critères d'acceptation :** Le créateur et les sites d'exemple sont utilisables à 375 px de large.
+- **Dépendances :** T012, T014
+
+### T025 : Vérification d'accessibilité de base
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Contrôles de contraste et de texte alternatif sur les sites générés.
+- **Critères d'acceptation :** Les contrôles passent sur les sites d'exemple.
+- **Dépendances :** T012
+
+### T026 : Conditions d'utilisation et politique de confidentialité en français
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Rédaction des documents ; relecture par un juriste en droit français.
+- **Critères d'acceptation :** Documents relus et liés depuis la page d'inscription.
+- **Dépendances :** Aucune
+
+### T029 : Test manuel du frontend sur le backend terminé
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Exécuter la liste de tests en français du README du template (comptes, RDAP, reprise IA, aperçu, catalogue, panier, publication) sur le backend NestJS. Consigner chaque bogue dans un ticket.
+- **Critères d'acceptation :** Tous les points de la liste passent sur ordinateur et sur une fenêtre de taille mobile ; les bogues sont consignés.
+- **Dépendances :** T028
+
+### T031 : Procédure de déploiement manuel
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Notes étape par étape pour le déploiement sur le VPS.
+- **Critères d'acceptation :** Une deuxième personne peut déployer à partir de ces notes.
+- **Dépendances :** T030
+
+### T032 : Sauvegardes quotidiennes de la base et des fichiers
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Export de la base et des fichiers /data, copiés hors du VPS.
+- **Critères d'acceptation :** Les sauvegardes existent et sont copiées hors serveur chaque jour.
+- **Dépendances :** T002
+
+### T033 : Alertes de disponibilité, disque et RAM
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Contrôle de disponibilité ; alerte si le disque dépasse 80 % ou si la RAM reste élevée.
+- **Critères d'acceptation :** Une alerte est reçue quand le disque dépasse 80 %.
+- **Dépendances :** T030
+
+### T035 : Déploiement GitHub Actions par SSH
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Un envoi sur main déploie le conteneur modifié avec une clé de déploiement restreinte.
+- **Critères d'acceptation :** Un envoi sur main déploie sans intervention manuelle.
+- **Dépendances :** T031
+
+### T037 : CI : construire et envoyer l'image Docker sur Docker Hub
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** À chaque envoi sur main, GitHub Actions construit l'image et l'envoie sur Docker Hub avec le tag du commit.
+- **Critères d'acceptation :** Un commit envoyé produit une image taguée sur Docker Hub.
+- **Dépendances :** T036
+
+### T038 : Limites de mémoire et de processeur des conteneurs
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Définir des limites de mémoire et de processeur par conteneur pour qu'un site très fréquenté ne prive pas les autres.
+- **Critères d'acceptation :** Un conteneur qui dépasse sa limite de mémoire redémarre, et les autres continuent de fonctionner.
+- **Dépendances :** T036, T030
+
+### T040 : Test de restauration
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Restaurer une sauvegarde dans une base de test.
+- **Critères d'acceptation :** La restauration réussit une fois et est consignée.
+- **Dépendances :** T032
+
+### T041 : Recruter trois clients bêta
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Trouver trois entreprises prêtes à tester.
+- **Critères d'acceptation :** Trois clients publient un site.
+- **Dépendances :** T039
+
+### T042 : Corriger les retours bêta
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Marge pour les problèmes signalés par les clients bêta.
+- **Critères d'acceptation :** Les problèmes bloquants de la bêta sont corrigés.
+- **Dépendances :** T041
+
+## E06 Pack 1 complet
+
+### T043 : Ajouter, supprimer et réordonner les sections
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Le client gère la liste des sections d'un site.
+- **Critères d'acceptation :** Le client peut ajouter, supprimer et réordonner les sections.
+- **Dépendances :** T015
+
+### T044 : Autres types de sections
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Galerie, horaires d'ouverture, lien vers une carte.
+- **Critères d'acceptation :** Les nouveaux types de sections s'affichent sur ordinateur et sur mobile.
+- **Dépendances :** T011
+
+### T045 : Domaines personnalisés avec vérification et TLS
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Le client prouve qu'il contrôle le domaine avant l'émission d'un certificat.
+- **Critères d'acceptation :** Les domaines non vérifiés n'obtiennent aucun certificat.
+- **Dépendances :** T039
+
+### T046 : Tableau de bord client
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Liste des sites ; modifier et republier.
+- **Critères d'acceptation :** Le client voit tous ses sites et peut en republier un.
+- **Dépendances :** T021
+
+### T047 : Suppression du compte et du site
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** La suppression efface les données en base et les fichiers après le délai de récupération.
+- **Critères d'acceptation :** Les données supprimées disparaissent après le délai de récupération.
+- **Dépendances :** T032
+
+## E07 Boutique pack 2
+
+### T048 : Modèle et gestion des catégories et sous-catégories
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Créer, masquer et réordonner les catégories (niveau 1) et les sous-catégories (niveau 2, une seule catégorie parente).
+- **Critères d'acceptation :** Le client peut créer, masquer et réordonner catégories et sous-catégories ; une sous-catégorie ne peut pas avoir d'enfants.
+- **Dépendances :** T002
+
+### T049 : Modèle et gestion des produits avec téléversement d'images
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Nom, une seule catégorie ou sous-catégorie, prix en euros, stock, images.
+- **Critères d'acceptation :** Produit enregistré avec une catégorie ou sous-catégorie, un prix en EUR et un stock.
+- **Dépendances :** T048, T006
+
+### T050 : Pages catégorie et sous-catégorie : listes, tri, filtre
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** La page catégorie affiche ses sous-catégories, puis ses produits. La page sous-catégorie affiche ses produits.
+- **Critères d'acceptation :** Le tri par prix et par nouveauté fonctionne ; les filtres s'appliquent ; chaque sous-catégorie renvoie vers sa catégorie parente.
+- **Dépendances :** T049, T012
+
+### T051 : Page produit avec stock
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Images, prix, description, état du stock.
+- **Critères d'acceptation :** Les produits en rupture ne peuvent pas être ajoutés au panier.
+- **Dépendances :** T049
+
+### T052 : Panier stocké dans le navigateur
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Ajouter, retirer, modifier les quantités.
+- **Critères d'acceptation :** Le panier est conservé après un rechargement de la page.
+- **Dépendances :** T051
+
+### T053 : Formulaire de commande et enregistrement (sans paiement)
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Formulaire des coordonnées du client ; commande enregistrée en base.
+- **Critères d'acceptation :** Commande enregistrée avec les coordonnées ; confirmation affichée.
+- **Dépendances :** T052
+
+### T054 : Liste des commandes dans le tableau de bord
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Le client voit ses commandes et leur statut.
+- **Critères d'acceptation :** Les changements de statut sont visibles par le client.
+- **Dépendances :** T053, T046
+
+### T055 : Types de sections boutique dans le générateur
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Le générateur peut ajouter une liste de produits et un panier.
+- **Critères d'acceptation :** Les plans générés avec une boutique s'affichent correctement.
+- **Dépendances :** T010, T050
+
+## E08 Paiement et plus tard
+
+### T056 : Choisir le fournisseur de paiement et la TVA
+- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Comparer les fournisseurs pour les commerçants français ; décider de l'affichage de la TVA.
+- **Critères d'acceptation :** Décision consignée dans la spécification.
+- **Dépendances :** T020
+
+### T057 : Intégration de la page de paiement hébergée
+- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Description :** Redirection vers la page de paiement du fournisseur.
+- **Critères d'acceptation :** Un paiement test se termine et revient sur le site.
+- **Dépendances :** T056, T053
+
+### T058 : Webhooks de paiement et e-mails de confirmation
+- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Confirmer les commandes à partir des événements du fournisseur ; envoyer les e-mails.
+- **Critères d'acceptation :** Le statut des commandes se met à jour à partir des webhooks.
+- **Dépendances :** T057
+
+### T059 : Stockage objet pour les fichiers
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Description :** Déplacer les logos et images vers un service compatible S3.
+- **Critères d'acceptation :** Les fichiers se chargent depuis le stockage objet ; les sauvegardes continuent.
+- **Dépendances :** T006
+
+### T060 : Interface en anglais
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Traduire le créateur et les options de texte générées.
+- **Critères d'acceptation :** L'interface passe du français à l'anglais.
+- **Dépendances :** Aucune
+
+### T061 : Export React du pack 1
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Description :** Exporter chaque site en projet React avec ses données JSON.
+- **Critères d'acceptation :** Le projet exporté démarre avec npm install et npm run dev.
+- **Dépendances :** T046
+
+### T062 : Export du pack 2 avec Docker Compose et PostgreSQL
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Description :** Exporter le backend, la base initialisée et le frontend pour un site.
+- **Critères d'acceptation :** L'export démarre avec docker compose up.
+- **Dépendances :** T046

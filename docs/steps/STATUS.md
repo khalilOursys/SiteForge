@@ -1,0 +1,41 @@
+# Backlog steps: status
+
+Run a step with `/step NN`. Resume it in a new chat with `/step NN continue`. Show this table with `/step`.
+Statuses: `todo`, `in progress`, `blocked`, `done`. The `/step` skill updates this file.
+
+Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused.
+
+| Step | Title | Tickets | Phase | Depends on | Prototype coverage | Status |
+|---|---|---|---|---|---|---|
+| 01 | Monorepo foundations and NestJS backend | T001 | MVP | none | Template present; no backend, lint or format | todo |
+| 02 | Local PostgreSQL with Docker Compose and Prisma setup | T034 | MVP | 01 | None (Docker isn't installed locally) | todo |
+| 03 | Prisma schema v1 and first migration | T002 | MVP | 02 | Data shapes in `builder.ts` only | todo |
+| 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 03 | Client-side SHA-256 auth UI | todo |
+| 05 | Business info form and logo upload | T007, T006 | MVP | 04 | Form and client-side upload validation (data URL) | todo |
+| 06 | Section-based plan, section components, renderer | T011, T012 | MVP | 01 | Fixed 4-page plan renderer (not sections) | todo |
+| 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | todo |
+| 08 | Palette from logo, live preview, editing saved | T013, T014, T015, T016 | MVP | 07 | Live preview and editing (local); no logo palette | todo |
+| 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 03, 05 | Client-side RDAP, cache and rate limit | todo |
+| 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | todo |
+| 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | todo |
+| 12 | Replace localStorage and mocks with the API | T028 | MVP | 04, 05, 07, 09 | Everything is in localStorage | todo |
+| 13 | Publish on a subdomain, unpublish, drafts | T021, T022, T023 | MVP | 06, 09, 12 | Simulated publishing viewer | todo |
+| 14 | Dockerfile and container limits | T036, T038 | MVP | 01, 03 | None | todo |
+| 15 | VPS + Caddy, serving sites, runbook | T030, T039, T031 | MVP | 13, 14 | None | todo |
+| 16 | CI: Docker Hub and deploy over SSH | T037, T035 | MVP | 14, 15 | None | todo |
+| 17 | Backups, restore test, alerts | T032, T040, T033 | MVP | 15 | None | todo |
+| 18 | Mobile 375 px, accessibility, legal pages | T024, T025, T026 | MVP | 06, 08 | Responsive UI, placeholder legal texts | todo |
+| 19 | Full manual test on the backend | T029 | MVP | 12, 13 | README checklist (FR) | todo |
+| 20 | Beta: 3 customers, then fixes | T041, T042 | MVP | 15, 19 | None | todo |
+| 21 | Manage sections, more section types | T043, T044 | V1 | 06, 08 | None (hours exist only as text) | todo |
+| 22 | Dashboard, deletion with a recovery window | T046, T047 | V1 | 12, 13, 17 | Sites dashboard (local); deletion is immediate | todo |
+| 23 | Categories and products (management, images) | T048, T049 | V1 | 12 | Catalogue UI (local); no category reorder | todo |
+| 24 | Storefront: pages, product, cart, order | T050, T051, T052, T053 | V1 | 13, 23 | Full shop UI, local cart and orders | todo |
+| 25 | Orders in the dashboard, shop sections in the generator | T054, T055 | V1 | 22, 24 | Orders tab (status fixed at « nouvelle ») | todo |
+| 26 | Custom domains with verification and TLS | T045 | V1 | 15 | None | todo |
+| 27 | Choose the payment provider and VAT | T056 | Later | 10 | None | todo |
+| 28 | Hosted payment, webhooks, emails | T057, T058 | Later | 24, 25, 27 | « Bientôt disponible » placeholder | todo |
+| 29 | Object storage for files | T059 | Later | 05, 17 | None | todo |
+| 30 | English interface | T060 | Later | none | None | todo |
+| 31 | React export for Pack 1 | T061 | Later | 06, 22 | None | todo |
+| 32 | Pack 2 export with Docker Compose | T062 | Later | 24, 31 | None | todo |

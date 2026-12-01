@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Atelier Web is a front-end-only prototype of an AI website builder for small French businesses. It ships as **two parallel implementations of the same app** that share one `localStorage` schema, so a user can switch between them (top nav link) and keep the same account, sites, products, orders and cart:
+
+- **React version** in `src/`, served at `/` (React 19 + TypeScript + Tailwind v4 + `motion/react`, built with Vite).
+- **Vanilla version** in `vanilla/` (`index.html`, `styles.css`, `app.js`), served at `/vanilla/index.html`, with no framework and no build step.
+
+All UI text and generated site content are in **French**. Code, comments and identifiers are in English. The original product spec (French) is `public/assets/aistudio/01_product_spec_FR_458c4703.pdf`.
+
+## Commands
+
+```bash
+npm install
+npm run dev       # Vite on http://localhost:3000 (React at /, vanilla at /vanilla/index.html)
+npm run build     # vite build → dist/ (a custom plugin also copies vanilla/ and src/assets/ into dist/)
+npm run preview
+npm run lint      # type-check only: tsc --noEmit (there is no ESLint)
+```
+
+Run only the vanilla version without Node: `python3 -m http.server 8000 --directory vanilla`.
+
+There is no automated test suite. The README has a manual test checklist (in French) that covers both versions. Use it to check behavior after a change.
+
+## Architecture
+
+### Keep the two versions in sync
+Most features exist twice: once in `src/` and once in the single IIFE in `vanilla/app.js`. That includes the 8-step wizard, RDAP, the mock AI, the live editor, the Pack 2 catalogue, the storefront, the cart and multi-site management. A behavior or data-shape change usually has to be made in both. The constants are copied in both places too (`STORAGE_KEYS`, `DOMAIN_TLDS`, `STYLE_PALETTES`, `WIZARD_STEPS`, the rate and cache limits). The shared persisted contract is the set of `atelier_web_v1_*` keys (`users`, `session`, `sites`, `domain_cache`, `domain_rate_limit`, `carts`) plus the shapes in `src/types/builder.ts`. Changing a shape breaks the other version's reads of existing data.
+
+### React version
+- `src/App.tsx` owns all app state: users, session, sites, carts, the current view (`home | wizard | sites | mentions | cgu | confidentialite`), the wizard step, the active site, toasts, the confirm modal, the published-site overlay and the storage quota indicator. There is no router or global store. Step components receive the site and callbacks as props.
+- Every write goes through `persistSites` / `persistCarts` / `handleUpdateSite` in `App.tsx`. These write to `localStorage` first and update React state only if the write succeeds. On a quota error they show a toast instead, because images are stored as data URLs and can fill the ~5 MB quota. `handleUpdateSite` also stamps `updatedAt`.
+- `src/lib/`: framework-free business logic.
+  - `storage.ts`: storage keys, read/write helpers, SHA-256 password hashing (`crypto.subtle`, with a pure-JS fallback for non-secure contexts), GDPR export, image upload validation (PNG/JPG/SVG, ≤ 2 MB).
+  - `rdap.ts`: real `GET https://rdap.org/domain/{domain}` call with a ~10 min cache and a 10 checks/min client rate limit, both kept in `localStorage`. Results are `pris | libre | inconnu`. Network or other errors must give `inconnu`, never `libre`. `DomainSimMode` lets the UI simulate 404, 200 or an error.
+  - `aiGenerator.ts`: `generateSitePlan()` is a **mock** built from keyword-based sector templates. It is meant to be replaced by a server call (`POST /api/generate-site`). No API key may ever be in the browser. `validateSitePlan()` is a schema guard. The caller (Step 5 in `WizardSteps.tsx`) retries exactly once on invalid output and then shows an error. `AiSimMode` lets you force invalid output.
+  - `storefront.ts`: catalogue and storefront rules. Categories have at most 2 levels (`parentId` must point to a level-1 category). A category shows on the storefront only if it is `visible` **and** has at least one `actif` product. Also handles filtering and sorting, and the sample data.
+- `src/components/`: `WizardSteps.tsx` (steps 1–5 and 8), `Step6PreviewEditor.tsx` (live editing of colors and texts, desktop/mobile preview), `Step7Catalogue.tsx` (categories, products, orders; Pack 2 only), `GeneratedSiteView.tsx` (renders the generated site and its shop from `SitePlan` + catalogue). It is used both for the Step 6 preview and for the full-screen published viewer, and its internal navigation uses a `GeneratedRoute` object rather than URLs. `MotionBlock.tsx` handles per-block animations (GPU-only properties, `MotionConfig reducedMotion="user"`). Animations must respect `prefers-reduced-motion` in both versions.
+- Packs: `vitrine` (Pack 1, a showcase site) and `ecommerce` (Pack 2, adds the catalogue, shop, cart and orders). Online payment is out of scope for v1 and is shown as « Bientôt disponible ». Orders are saved with status `nouvelle`.
+
+### Vanilla version
+`vanilla/app.js` is one large IIFE. It keeps a mutable `appState` object and re-renders by assigning template-string HTML to `innerHTML` (`renderMain()` dispatches on view and wizard step; `renderGen*` functions draw the generated site). It reimplements the same storage, RDAP, mock-AI and storefront logic as `src/lib/`.
+
+### Build/config notes
+- The `copy-unbundled-src-assets` plugin in `vite.config.ts` copies `vanilla/` and `src/assets/` into `dist/`. The vanilla version is not bundled, so removing this plugin breaks it in production.
+- The project was scaffolded from Google AI Studio. The `DISABLE_HMR` handling in `vite.config.ts` is required by that environment and should be left as is. `express`, `@google/genai` and `dotenv` are listed as dependencies (and `GEMINI_API_KEY` is in `.env.example`), but nothing uses them yet. There is no server.
+- Path alias `@/*` points to the repo root.
+- Fonts (Urbanist for display, Plus Jakarta Sans for body, IBM Plex Mono for code) are loaded in `index.html` and mapped in the Tailwind `@theme` block in `src/index.css`.
