@@ -51,15 +51,15 @@ Puis ouvrez `http://localhost:8000/index.html` dans votre navigateur (un repli S
 
 ## Ce qui est réel vs simulé (mock)
 
-| Composant                                           | Statut dans ce prototype                                                                                                                     | Notes pour la version de production                                                                                                                            |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Vérification de domaine (RDAP)**                  | **Réel** (`GET https://rdap.org/domain/{domain}`) + mode simulation optionnel dans un bloc repliable pour tester facilement tous les statuts | Conserver le cache (~10 min) et la limite (~10 requêtes/min). Vérifier la prise en charge RDAP de l'AFNIC pour `.fr`.                                          |
-| **Génération IA (`generateSitePlan`)**              | **Simulé** avec validation de schéma JSON et 1 nouvelle tentative automatique                                                                | Remplacer le corps de `generateSitePlan()` par un appel serveur (`POST /api/generate-site`). Aucune clé d'API ne doit jamais être présente dans le navigateur. |
-| **Persistance des données & images**                | **Locale** (`localStorage`, images encodées en data URL avec alerte de quota)                                                                | Remplacer par PostgreSQL + stockage de fichiers (volume `/data` puis stockage objet S3).                                                                       |
-| **Hachage des mots de passe**                       | **Réel** (`SubtleCrypto` SHA-256 côté client, jamais en clair)                                                                               | En production, hachage côté serveur avec sel unique (`Argon2id` ou `bcrypt`).                                                                                  |
-| **Hébergement publié**                              | **Simulé** (URL affichée sur le domaine choisi + visionneuse plein écran)                                                                    | Brancher sur l'hébergeur cible retenu.                                                                                                                         |
-| **Paiement en ligne**                               | **Hors v1** (affiché comme « Bientôt disponible »)                                                                                           | À intégrer lors d'une version ultérieure.                                                                                                                      |
-| **Textes juridiques (CGU, Confidentialité, AFNIC)** | **Textes provisoires**                                                                                                                       | À remplacer par les textes juridiques définitifs avant mise en ligne.                                                                                          |
+| Composant                                           | Statut dans ce prototype                                                                                                                                                                                                       | Notes pour la version de production                                                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Vérification de domaine (RDAP)**                  | **Réel** (`GET https://rdap.org/domain/{domain}`) + mode simulation optionnel dans un bloc repliable pour tester facilement tous les statuts                                                                                   | Conserver le cache (~10 min) et la limite (~10 requêtes/min). Vérifier la prise en charge RDAP de l'AFNIC pour `.fr`.                                          |
+| **Génération IA (`generateSitePlan`)**              | **Simulé** avec validation de schéma JSON et 1 nouvelle tentative automatique                                                                                                                                                  | Remplacer le corps de `generateSitePlan()` par un appel serveur (`POST /api/generate-site`). Aucune clé d'API ne doit jamais être présente dans le navigateur. |
+| **Persistance des données & images**                | **Locale** (`localStorage`, images encodées en data URL avec alerte de quota)                                                                                                                                                  | Remplacer par PostgreSQL + stockage de fichiers (volume `/data` puis stockage objet S3).                                                                       |
+| **Comptes, mots de passe et sessions**              | **Réel côté serveur** pour la version React (API `/api/auth`, hachage `Argon2id`, session en cookie `httpOnly`, limitation du débit avec HTTP 429). La démo HTML/JS hors ligne garde ses comptes locaux (SHA-256 côté client). | Fait à l'étape 04. Les sites restent dans `localStorage` jusqu'à l'étape 12.                                                                                   |
+| **Hébergement publié**                              | **Simulé** (URL affichée sur le domaine choisi + visionneuse plein écran)                                                                                                                                                      | Brancher sur l'hébergeur cible retenu.                                                                                                                         |
+| **Paiement en ligne**                               | **Hors v1** (affiché comme « Bientôt disponible »)                                                                                                                                                                             | À intégrer lors d'une version ultérieure.                                                                                                                      |
+| **Textes juridiques (CGU, Confidentialité, AFNIC)** | **Textes provisoires**                                                                                                                                                                                                         | À remplacer par les textes juridiques définitifs avant mise en ligne.                                                                                          |
 
 ---
 
@@ -69,11 +69,20 @@ Les tests ci-dessous s'appliquent aux deux versions (ReactJS et HTML/CSS/JS) :
 
 ### 1. Inscription, connexion et RGPD
 
-- [ ] À l'étape 1, créer un compte avec nom, e-mail et mot de passe (≥ 6 caractères).
-- [ ] Vérifier dans les outils développeur (`localStorage` → `atelier_web_v1_users`) que le champ stocké est `passwordHash` (empreinte hexadécimale SHA-256) et qu'aucun mot de passe en clair n'apparaît.
-- [ ] Se déconnecter, tenter une connexion avec un mauvais mot de passe (message d'erreur), puis se reconnecter avec les bons identifiants.
+Version React (API requise : `npm run dev` à la racine, PostgreSQL démarré) :
+
+- [ ] À l'étape 1, créer un compte avec nom, e-mail et mot de passe (≥ 8 caractères). Un e-mail déjà utilisé est refusé.
+- [ ] Vérifier en base (`client.password_hash`) que la valeur commence par `$argon2id$`, et dans les outils développeur que le cookie `sf_session` est `HttpOnly` (absent de `document.cookie`).
+- [ ] Recharger la page : la session est conservée.
+- [ ] Se déconnecter, tenter une connexion avec un mauvais mot de passe (message « Adresse e-mail ou mot de passe incorrect. »), puis se reconnecter avec les bons identifiants.
+- [ ] Déconnecté, cliquer sur « Mes sites » ou sur une étape de l'assistant : le formulaire d'inscription / connexion s'affiche à la place.
+- [ ] Six tentatives de connexion en moins d'une minute avec le même e-mail : la sixième affiche « Trop de tentatives… » (HTTP 429).
+- [ ] Compte de démonstration local (après `npm run db:seed -w backend`) : `demo@siteforge.local` / `demo-siteforge`.
+
+Les deux versions :
+
 - [ ] Cliquer sur **« Télécharger mes données »** et vérifier qu'un fichier JSON est téléchargé sans aucun hachage de mot de passe.
-- [ ] Basculer vers l'autre version depuis la barre supérieure (`Version HTML/JS` ↔ `Version ReactJS`) et vérifier que le compte et les sites restent présents.
+- [ ] Basculer vers l'autre version depuis la barre supérieure (`Version HTML/JS` ↔ `Version ReactJS`). Depuis l'étape 04, les comptes ne sont plus partagés : la démo HTML/JS hors ligne garde ses comptes locaux, la version React utilise ceux du serveur.
 
 ### 2. Vérification de domaine RDAP (dont cas incertain)
 

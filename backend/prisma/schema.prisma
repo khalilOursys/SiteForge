@@ -46,14 +46,35 @@ model Client {
   /// Stored lowercased: the application lowercases it before every write and lookup.
   email        String   @unique
   name         String
-  /// Placeholder until step 04 adds server-side salted hashing (Argon2id or bcrypt).
+  /// Argon2id hash (PHC string, salt included). Never the raw password (decision `password-hash`).
   passwordHash String   @map("password_hash")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sites Site[]
+  sites    Site[]
+  sessions Session[]
 
   @@map("client")
+}
+
+/// A login session (decision `session-strategy`). The browser holds a random token in an httpOnly
+/// cookie; only its SHA-256 is stored, so a database leak doesn't hand out live sessions.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @map("client_id") @db.Uuid
+  /// Hex SHA-256 of the cookie token.
+  tokenHash String   @unique @map("token_hash")
+  /// Sliding expiry: pushed back on use (30 days).
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userAgent String?  @map("user_agent")
+  ip        String?
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@map("session")
 }
 
 /// A site being built or published (SiteProject in the prototype).

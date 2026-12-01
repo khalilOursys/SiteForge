@@ -1,0 +1,82 @@
+import { SetMetadata } from '@nestjs/common';
+import { isIPv6 } from 'node:net';
+import type { AuthRequest } from '../auth/auth.types';
+
+/**
+ * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
+ * `@RateLimit('auth')` or `@RateLimit('generation')`, and then by every rule of that group.
+ * Counters are shared by all the routes of a group (register and login draw on one budget).
+ */
+export type RateLimitGroup = 'auth' | 'generation';
+
+export interface RateLimitRule {
+  /** Prefix of the counter key; unique across rules. */
+  name: string;
+  limit: number;
+  windowMs: number;
+  /** What one counter tracks: an IP, an IP + email, a client... */
+  tracker: (req: AuthRequest) => string;
+}
+
+export const RATE_LIMIT_GROUP_KEY = 'rateLimitGroup';
+
+/** Applies the rules of `group` to a route or a controller. */
+export const RateLimit = (group: RateLimitGroup) => SetMetadata(RATE_LIMIT_GROUP_KEY, group);
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
+  auth: 'Trop de tentatives. Veuillez patienter une minute avant de réessayer.',
+  generation: 'Vous avez atteint la limite de générations. Veuillez réessayer plus tard.',
+};
+
+/**
+ * The address a counter keys on. IPv4-mapped IPv6 becomes plain IPv4, and IPv6 is cut to its /64
+ * prefix, because one subscriber usually holds a whole /64.
+ */
+export function normalizeIp(ip: string | undefined): string {
+  if (!ip) return 'unknown';
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!isIPv6(ip)) return ip;
+  const [head, tail = ''] = ip.toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = ip.includes('::') && tail ? tail.split(':') : [];
+  const groups = ip.includes('::')
+    ? [...left, ...Array<string>(8 - left.length - right.length).fill('0'), ...right]
+    : left;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+
+/** The submitted email, normalized like the DTOs do (guards run before validation pipes). */
+export function emailOf(req: AuthRequest): string {
+  const email = (req.body as Record<string, unknown> | undefined)?.email;
+  return typeof email === 'string' ? email.trim().toLowerCase().slice(0, 254) : '';
+}
+
+/** The logged-in client's id (set by `AuthGuard`, which runs first), else the IP. */
+export function clientOrIp(req: AuthRequest): string {
+  return req.client ? `client:${req.client.id}` : `ip:${normalizeIp(req.ip)}`;
+}
+
+export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
+  auth: [
+    // Brute force on one account: 5 per minute per IP + email.
+    {
+      name: 'auth-ip-email',
+      limit: 5,
+      windowMs: MINUTE_MS,
+      tracker: (req) => `${normalizeIp(req.ip)}|${emailOf(req)}`,
+    },
+    // Credential stuffing from one address: 20 per minute per IP.
+    { name: 'auth-ip', limit: 20, windowMs: MINUTE_MS, tracker: (req) => normalizeIp(req.ip) },
+  ],
+  generation: [
+    // AI cost: 10 per hour per client (applied to /api/generate-site in step 07).
+    { name: 'generation', limit: 10, windowMs: HOUR_MS, tracker: clientOrIp },
+  ],
+};
