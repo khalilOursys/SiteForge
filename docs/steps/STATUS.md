@@ -1,26 +1,26 @@
 # Backlog steps: status
 
 Run a step with `/step NN`. Resume it in a new chat with `/step NN continue`. Show this table with `/step`.
-Statuses: `todo`, `in progress`, `blocked`, `done`. The `/step` skill updates this file.
+Statuses: `todo`, `deferred` (run later on purpose; `/step` doesn't propose it as the next step), `in progress`, `blocked`, `done`. The `/step` skill updates this file.
 
-Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP.
+Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP. Steps 02 and 03 were swapped on 2026-12-01 (decision `local-db`): step 02 now sets up Prisma and the schema on the local PostgreSQL 16, and step 03 (Docker Compose) is deferred until after the MVP features, before step 14.
 
 | Step | Title | Tickets | Phase | Depends on | Prototype coverage | Status |
 |---|---|---|---|---|---|---|
 | 01 | Monorepo foundations and NestJS backend | T001 | MVP | none | Template present; no backend, lint or format | done |
-| 02 | Local PostgreSQL with Docker Compose and Prisma setup | T034 | MVP | 01 | None (Docker isn't installed locally) | todo |
-| 03 | Prisma schema v1 and first migration | T002 | MVP | 02 | Data shapes in `builder.ts` only | todo |
-| 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 03 | Client-side SHA-256 auth UI | todo |
+| 02 | Local PostgreSQL 16, Prisma setup, schema v1 and first migration | T002 | MVP | 01 | Data shapes in `builder.ts` only; PostgreSQL 16 installed locally | todo |
+| 03 | PostgreSQL with Docker Compose (deferred until after the MVP features) | T034 | MVP | 02 | None (Docker isn't installed locally) | deferred |
+| 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 02 | Client-side SHA-256 auth UI | todo |
 | 05 | Business info form and logo upload | T007, T006 | MVP | 04 | Form and client-side upload validation (data URL) | todo |
 | 06 | Section-based plan, section components, renderer | T011, T012 | MVP | 01 | Fixed 4-page plan renderer (not sections) | todo |
 | 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | todo |
 | 08 | Palette from logo, live preview, editing saved | T013, T014, T015, T016 | MVP | 07 | Live preview and editing (local); no logo palette | todo |
-| 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 03, 05 | Client-side RDAP, cache and rate limit | todo |
+| 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 02, 05 | Client-side RDAP, cache and rate limit | todo |
 | 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | todo |
 | 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | todo |
 | 12 | Replace localStorage and mocks with the API | T028 | MVP | 04, 05, 07, 09 | Everything is in localStorage | todo |
 | 13 | Publish on a subdomain, unpublish, drafts | T021, T022, T023 | MVP | 06, 09, 12 | Simulated publishing viewer | todo |
-| 14 | Dockerfile and container limits | T036, T038 | MVP | 01, 03 | None | todo |
+| 14 | Dockerfile and container limits | T036, T038 | MVP | 01, 02, 03 | None | todo |
 | 15 | VPS + Caddy, serving sites, runbook | T030, T039, T031 | MVP | 13, 14 | None | todo |
 | 16 | CI: Docker Hub and deploy over SSH | T037, T035 | MVP | 14, 15 | None | todo |
 | 17 | Backups, restore test, alerts | T032, T040, T033 | MVP | 15 | None | todo |
