@@ -29,7 +29,10 @@ interface Step1AccountProps {
   user: UserAccount | null;
   userSitesCount: number;
   totalGenerations: number;
-  onAuthSubmit: (mode: 'signup' | 'login', data: { name: string; email: string; password: string }) => Promise<string | null>;
+  onAuthSubmit: (
+    mode: 'signup' | 'login',
+    data: { name: string; email: string; password: string },
+  ) => Promise<string | null>;
   onLogout: () => void;
   onExportGdpr: () => void;
   onGoToStep: (step: number) => void;
@@ -60,19 +63,39 @@ export function Step1Account({
           <p className="font-mono text-xs text-slate-500">Étape 1 sur 8 · Compte client</p>
           <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Bonjour {user.name}</h1>
           <p className="max-w-2xl text-sm text-slate-600">
-            Votre compte est actif. Votre mot de passe est enregistré uniquement sous forme de hachage SHA-256.
+            Votre compte est actif. Votre mot de passe est enregistré uniquement sous forme de
+            hachage SHA-256.
           </p>
         </MotionBlock>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <MotionBlock variant="slide-left" delay={0.06} className="studio-surface space-y-4 rounded-2xl p-6">
+          <MotionBlock
+            variant="slide-left"
+            delay={0.06}
+            className="studio-surface space-y-4 rounded-2xl p-6"
+          >
             <h2 className="text-lg font-bold text-slate-950">Informations du compte</h2>
             <dl className="space-y-2 text-sm text-slate-700">
-              <div><dt className="inline font-semibold text-slate-950">Nom : </dt><dd className="inline">{user.name}</dd></div>
-              <div><dt className="inline font-semibold text-slate-950">E-mail : </dt><dd className="inline">{user.email}</dd></div>
-              <div><dt className="inline font-semibold text-slate-950">Créé le : </dt><dd className="inline tabular-nums">{formatDateTimeFr(user.createdAt)}</dd></div>
-              <div><dt className="inline font-semibold text-slate-950">Sites créés : </dt><dd className="inline tabular-nums">{userSitesCount}</dd></div>
-              <div><dt className="inline font-semibold text-slate-950">Générations IA : </dt><dd className="inline tabular-nums">{totalGenerations}</dd></div>
+              <div>
+                <dt className="inline font-semibold text-slate-950">Nom : </dt>
+                <dd className="inline">{user.name}</dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold text-slate-950">E-mail : </dt>
+                <dd className="inline">{user.email}</dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold text-slate-950">Créé le : </dt>
+                <dd className="inline tabular-nums">{formatDateTimeFr(user.createdAt)}</dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold text-slate-950">Sites créés : </dt>
+                <dd className="inline tabular-nums">{userSitesCount}</dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold text-slate-950">Générations IA : </dt>
+                <dd className="inline tabular-nums">{totalGenerations}</dd>
+              </div>
             </dl>
             <div className="flex flex-wrap gap-2.5 pt-2">
               <button
@@ -91,16 +114,22 @@ export function Step1Account({
               </button>
             </div>
             <p className="text-xs text-slate-500">
-              Conformité RGPD : exporte vos informations personnelles, sites, produits et commandes au format JSON (sans mot de passe).
+              Conformité RGPD : exporte vos informations personnelles, sites, produits et commandes
+              au format JSON (sans mot de passe).
             </p>
           </MotionBlock>
 
-          <MotionBlock variant="slide-right" delay={0.12} className="studio-dark-panel flex flex-col justify-between gap-5 rounded-2xl p-6 text-slate-100">
+          <MotionBlock
+            variant="slide-right"
+            delay={0.12}
+            className="studio-dark-panel flex flex-col justify-between gap-5 rounded-2xl p-6 text-slate-100"
+          >
             <div className="space-y-2">
               <p className="font-mono text-xs text-blue-300">Espace créateur prêt</p>
               <h2 className="text-xl font-bold text-white">Poursuivre la création</h2>
               <p className="text-sm leading-relaxed text-slate-300">
-                Reprenez la conception de votre site ou gérez plusieurs projets indépendants depuis votre espace.
+                Reprenez la conception de votre site ou gérez plusieurs projets indépendants depuis
+                votre espace.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -142,18 +171,29 @@ export function Step1Account({
           Créez le site de votre entreprise sans coder
         </h1>
         <p className="max-w-2xl text-base text-slate-600">
-          Commencez par créer un compte ou vous connecter pour enregistrer vos sites et vos réglages localement.
+          Commencez par créer un compte ou vous connecter pour enregistrer vos sites et vos réglages
+          localement.
         </p>
       </MotionBlock>
 
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-        <MotionBlock variant="slide-left" delay={0.07} className="studio-surface space-y-5 rounded-2xl p-6 sm:p-7 lg:col-span-7">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1" role="tablist">
+        <MotionBlock
+          variant="slide-left"
+          delay={0.07}
+          className="studio-surface space-y-5 rounded-2xl p-6 sm:p-7 lg:col-span-7"
+        >
+          <div
+            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+            role="tablist"
+          >
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'signup'}
-              onClick={() => { setMode('signup'); setError(''); }}
+              onClick={() => {
+                setMode('signup');
+                setError('');
+              }}
               className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
                 mode === 'signup' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
               }`}
@@ -164,7 +204,10 @@ export function Step1Account({
               type="button"
               role="tab"
               aria-selected={mode === 'login'}
-              onClick={() => { setMode('login'); setError(''); }}
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
               className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
                 mode === 'login' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
               }`}
@@ -176,7 +219,9 @@ export function Step1Account({
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {mode === 'signup' && (
               <div className="space-y-1">
-                <label htmlFor="rauth-name" className="text-sm font-semibold text-slate-900">Nom complet *</label>
+                <label htmlFor="rauth-name" className="text-sm font-semibold text-slate-900">
+                  Nom complet *
+                </label>
                 <input
                   id="rauth-name"
                   type="text"
@@ -191,7 +236,9 @@ export function Step1Account({
             )}
 
             <div className="space-y-1">
-              <label htmlFor="rauth-email" className="text-sm font-semibold text-slate-900">Adresse e-mail *</label>
+              <label htmlFor="rauth-email" className="text-sm font-semibold text-slate-900">
+                Adresse e-mail *
+              </label>
               <input
                 id="rauth-email"
                 type="email"
@@ -205,7 +252,9 @@ export function Step1Account({
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="rauth-pw" className="text-sm font-semibold text-slate-900">Mot de passe *</label>
+              <label htmlFor="rauth-pw" className="text-sm font-semibold text-slate-900">
+                Mot de passe *
+              </label>
               <input
                 id="rauth-pw"
                 type="password"
@@ -223,7 +272,9 @@ export function Step1Account({
             </div>
 
             {error && (
-              <p role="alert" className="text-sm font-medium text-red-700">{error}</p>
+              <p role="alert" className="text-sm font-medium text-red-700">
+                {error}
+              </p>
             )}
 
             <button
@@ -236,7 +287,11 @@ export function Step1Account({
           </form>
         </MotionBlock>
 
-        <MotionBlock variant="slide-right" delay={0.14} className="studio-dark-panel space-y-5 rounded-2xl p-6 sm:p-7 text-slate-100 lg:col-span-5">
+        <MotionBlock
+          variant="slide-right"
+          delay={0.14}
+          className="studio-dark-panel space-y-5 rounded-2xl p-6 sm:p-7 text-slate-100 lg:col-span-5"
+        >
           <div className="space-y-1">
             <p className="font-mono text-xs text-blue-300">Parcours guidé · TPE / PME françaises</p>
             <h2 className="text-xl font-bold text-white">Votre site en 8 étapes</h2>
@@ -249,7 +304,11 @@ export function Step1Account({
               ['04', 'Logo et description', 'présentez votre activité en français.'],
               ['05', 'Génération IA', 'plan de site, textes et palette de couleurs.'],
               ['06', 'Aperçu en direct', 'modifiez textes, images et couleurs instantanément.'],
-              ['07', 'Catalogue (Pack 2)', 'catégories, produits, panier et commandes sans paiement.'],
+              [
+                '07',
+                'Catalogue (Pack 2)',
+                'catégories, produits, panier et commandes sans paiement.',
+              ],
               ['08', 'Publication', 'nouvelle vérification du domaine et mise en ligne simulée.'],
             ].map(([num, title, desc], idx) => (
               <MotionBlock
@@ -258,8 +317,12 @@ export function Step1Account({
                 delay={0.14 + idx * 0.04}
                 className="flex gap-3 rounded-lg border border-white/6 bg-white/[0.03] px-3 py-2 transition-colors hover:border-white/15 hover:bg-white/[0.06]"
               >
-                <span className="font-mono text-xs font-medium text-blue-300 pt-0.5 tabular-nums">{num}</span>
-                <span className="leading-snug"><strong className="text-white">{title}</strong> — {desc}</span>
+                <span className="font-mono text-xs font-medium text-blue-300 pt-0.5 tabular-nums">
+                  {num}
+                </span>
+                <span className="leading-snug">
+                  <strong className="text-white">{title}</strong> — {desc}
+                </span>
               </MotionBlock>
             ))}
           </ol>
@@ -290,8 +353,8 @@ export function Step2Pack({
           Choisissez le pack adapté à votre activité
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Le pack 2 inclut l’intégralité du pack 1 ainsi que les outils e-commerce complets.
-          Le paiement en ligne est indiqué comme « Bientôt disponible » en version 1.
+          Le pack 2 inclut l’intégralité du pack 1 ainsi que les outils e-commerce complets. Le
+          paiement en ligne est indiqué comme « Bientôt disponible » en version 1.
         </p>
       </MotionBlock>
 
@@ -340,13 +403,17 @@ export function Step2Pack({
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xl font-bold text-slate-950">{card.title}</h2>
-                {selected && <span className="text-xs font-semibold text-emerald-700">Sélectionné</span>}
+                {selected && (
+                  <span className="text-xs font-semibold text-emerald-700">Sélectionné</span>
+                )}
               </div>
               <p className="text-sm text-slate-600">{card.lead}</p>
               <ul className="space-y-2 text-sm text-slate-700">
                 {card.points.map((pt) => (
                   <li key={pt} className="flex gap-2">
-                    <span className="text-blue-700" aria-hidden="true">—</span>
+                    <span className="text-blue-700" aria-hidden="true">
+                      —
+                    </span>
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -360,7 +427,9 @@ export function Step2Pack({
                     : 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                {selected ? `${card.title.split(':')[0]} sélectionné` : `Choisir le ${card.title.split(':')[0]}`}
+                {selected
+                  ? `${card.title.split(':')[0]} sélectionné`
+                  : `Choisir le ${card.title.split(':')[0]}`}
               </button>
             </MotionBlock>
           );
@@ -402,11 +471,22 @@ export function Step2Pack({
         </div>
       </MotionBlock>
 
-      <MotionBlock delay={0.18} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        <button type="button" onClick={() => onGoToStep(1)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+      <MotionBlock
+        delay={0.18}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
+      >
+        <button
+          type="button"
+          onClick={() => onGoToStep(1)}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
           ← Retour au compte
         </button>
-        <button type="button" onClick={() => onGoToStep(3)} className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => onGoToStep(3)}
+          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+        >
           Continuer vers le nom de domaine →
         </button>
       </MotionBlock>
@@ -484,8 +564,9 @@ export function Step3Domain({
           Vérifiez la disponibilité de votre nom de domaine
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Vérification via <span className="font-mono text-xs">https://rdap.org/domain/{'{domaine}'}</span> sans clé d’API.
-          Cache ~10 minutes, limite ~10 vérifications par minute.
+          Vérification via{' '}
+          <span className="font-mono text-xs">https://rdap.org/domain/{'{domaine}'}</span> sans clé
+          d’API. Cache ~10 minutes, limite ~10 vérifications par minute.
         </p>
       </MotionBlock>
 
@@ -500,7 +581,9 @@ export function Step3Domain({
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-1">
-              <label htmlFor="rdom-name" className="text-sm font-semibold">Nom de domaine souhaité</label>
+              <label htmlFor="rdom-name" className="text-sm font-semibold">
+                Nom de domaine souhaité
+              </label>
               <input
                 id="rdom-name"
                 value={nameInput}
@@ -512,7 +595,9 @@ export function Step3Domain({
             </div>
 
             <div className="w-full space-y-1 sm:w-36">
-              <label htmlFor="rdom-tld" className="text-sm font-semibold">Extension</label>
+              <label htmlFor="rdom-tld" className="text-sm font-semibold">
+                Extension
+              </label>
               <select
                 id="rdom-tld"
                 value={dom.tld}
@@ -525,7 +610,9 @@ export function Step3Domain({
                 className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
               >
                 {DOMAIN_TLDS.map((tld) => (
-                  <option key={tld} value={tld}>{tld}</option>
+                  <option key={tld} value={tld}>
+                    {tld}
+                  </option>
                 ))}
               </select>
             </div>
@@ -541,20 +628,30 @@ export function Step3Domain({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
-            <span>Vérifications restantes cette minute : <strong className="text-slate-800">{remaining} / {DOMAIN_RATE_MAX}</strong></span>
+            <span>
+              Vérifications restantes cette minute :{' '}
+              <strong className="text-slate-800">
+                {remaining} / {DOMAIN_RATE_MAX}
+              </strong>
+            </span>
             <span aria-hidden="true">·</span>
             <span>Cache local : 10 minutes</span>
           </div>
 
-          {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
         </form>
 
         {isFr && (
           <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
             <p className="font-bold">[Règles d'éligibilité AFNIC — à compléter]</p>
             <p>
-              L’enregistrement d’un nom de domaine en <strong>.fr</strong> est géré par le registre AFNIC et soumis à des règles d’éligibilité.
-              Confirmez avoir lu ce bloc avant de choisir un nom en .fr.
+              L’enregistrement d’un nom de domaine en <strong>.fr</strong> est géré par le registre
+              AFNIC et soumis à des règles d’éligibilité. Confirmez avoir lu ce bloc avant de
+              choisir un nom en .fr.
             </p>
             <label className="flex cursor-pointer items-start gap-2.5 text-sm">
               <input
@@ -568,7 +665,10 @@ export function Step3Domain({
                 }
                 className="mt-0.5 h-4 w-4 accent-blue-700"
               />
-              <span>J’ai pris connaissance des règles d’éligibilité AFNIC avant de choisir un nom en .fr.</span>
+              <span>
+                J’ai pris connaissance des règles d’éligibilité AFNIC avant de choisir un nom en
+                .fr.
+              </span>
             </label>
           </div>
         )}
@@ -581,8 +681,8 @@ export function Step3Domain({
               dom.status === 'libre'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
                 : dom.status === 'pris'
-                ? 'border-red-200 bg-red-50 text-red-950'
-                : 'border-amber-200 bg-amber-50 text-amber-950'
+                  ? 'border-red-200 bg-red-50 text-red-950'
+                  : 'border-amber-200 bg-amber-50 text-amber-950'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -593,8 +693,8 @@ export function Step3Domain({
                   {dom.status === 'libre'
                     ? 'Libre (à confirmer)'
                     : dom.status === 'pris'
-                    ? 'Pris'
-                    : 'Inconnu'}
+                      ? 'Pris'
+                      : 'Inconnu'}
                 </div>
               </div>
               <div className="text-xs opacity-80 tabular-nums">
@@ -638,8 +738,15 @@ export function Step3Domain({
         </details>
       </MotionBlock>
 
-      <MotionBlock delay={0.14} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        <button type="button" onClick={() => onGoToStep(2)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+      <MotionBlock
+        delay={0.14}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
+      >
+        <button
+          type="button"
+          onClick={() => onGoToStep(2)}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
           ← Retour au pack
         </button>
         <button
@@ -647,7 +754,10 @@ export function Step3Domain({
           disabled={isFr && Boolean(dom.fullDomain) && !dom.afnicAcknowledged}
           onClick={() => {
             if (isFr && dom.fullDomain && !dom.afnicAcknowledged) {
-              onToast('Veuillez confirmer les règles d’éligibilité AFNIC pour un domaine .fr.', 'error');
+              onToast(
+                'Veuillez confirmer les règles d’éligibilité AFNIC pour un domaine .fr.',
+                'error',
+              );
               return;
             }
             onGoToStep(4);
@@ -726,17 +836,26 @@ export function Step4Brand({
           Ajoutez votre logo et décrivez votre entreprise
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Ces éléments permettent à l’IA de proposer un plan de site en français, des textes adaptés et une palette de couleurs cohérente.
+          Ces éléments permettent à l’IA de proposer un plan de site en français, des textes adaptés
+          et une palette de couleurs cohérente.
         </p>
       </MotionBlock>
 
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
-        <MotionBlock variant="slide-left" delay={0.07} className="studio-surface space-y-4 rounded-2xl p-6">
+        <MotionBlock
+          variant="slide-left"
+          delay={0.07}
+          className="studio-surface space-y-4 rounded-2xl p-6"
+        >
           <h2 className="text-lg font-bold text-slate-950">Logo de l’entreprise</h2>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3">
               {site.logo.dataUrl ? (
-                <img src={site.logo.dataUrl} alt={site.logo.alt || 'Aperçu du logo'} className="max-h-full max-w-full object-contain" />
+                <img
+                  src={site.logo.dataUrl}
+                  alt={site.logo.alt || 'Aperçu du logo'}
+                  className="max-h-full max-w-full object-contain"
+                />
               ) : (
                 <span className="text-center text-xs text-slate-400">Aucun logo</span>
               )}
@@ -754,11 +873,16 @@ export function Step4Brand({
               />
               {site.logo.fileName && (
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
-                  <span className="truncate">{site.logo.fileName} · {Math.max(1, Math.round(site.logo.sizeBytes / 1024))} Ko</span>
+                  <span className="truncate">
+                    {site.logo.fileName} · {Math.max(1, Math.round(site.logo.sizeBytes / 1024))} Ko
+                  </span>
                   <button
                     type="button"
                     onClick={() =>
-                      onUpdateSite({ ...site, logo: { dataUrl: '', alt: '', fileName: '', sizeBytes: 0 } })
+                      onUpdateSite({
+                        ...site,
+                        logo: { dataUrl: '', alt: '', fileName: '', sizeBytes: 0 },
+                      })
                     }
                     className="font-semibold text-red-700 underline cursor-pointer"
                   >
@@ -766,16 +890,24 @@ export function Step4Brand({
                   </button>
                 </div>
               )}
-              {logoError && <p role="alert" className="text-xs font-medium text-red-700">{logoError}</p>}
+              {logoError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {logoError}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="rlogo-alt" className="text-xs font-semibold">Texte alternatif du logo</label>
+            <label htmlFor="rlogo-alt" className="text-xs font-semibold">
+              Texte alternatif du logo
+            </label>
             <input
               id="rlogo-alt"
               value={site.logo.alt}
-              onChange={(e) => onUpdateSite({ ...site, logo: { ...site.logo, alt: e.target.value } })}
+              onChange={(e) =>
+                onUpdateSite({ ...site, logo: { ...site.logo, alt: e.target.value } })
+              }
               placeholder="Logo de la Boulangerie Martin"
               className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
@@ -784,7 +916,9 @@ export function Step4Brand({
           <hr className="border-slate-200" />
 
           <div className="space-y-1">
-            <label htmlFor="rsite-name" className="text-xs font-semibold">Nom commercial de l’entreprise</label>
+            <label htmlFor="rsite-name" className="text-xs font-semibold">
+              Nom commercial de l’entreprise
+            </label>
             <input
               id="rsite-name"
               value={site.name === 'Nouveau site' ? '' : site.name}
@@ -795,7 +929,9 @@ export function Step4Brand({
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="rsite-style" className="text-xs font-semibold">Style visuel souhaité</label>
+            <label htmlFor="rsite-style" className="text-xs font-semibold">
+              Style visuel souhaité
+            </label>
             <select
               id="rsite-style"
               value={site.style}
@@ -810,7 +946,11 @@ export function Step4Brand({
           </div>
         </MotionBlock>
 
-        <MotionBlock variant="slide-right" delay={0.14} className="studio-surface space-y-4 rounded-2xl p-6">
+        <MotionBlock
+          variant="slide-right"
+          delay={0.14}
+          className="studio-surface space-y-4 rounded-2xl p-6"
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-slate-950">Description en français *</h2>
             <span className="font-mono text-xs text-slate-500 tabular-nums">
@@ -836,13 +976,25 @@ export function Step4Brand({
           <div className="space-y-2">
             <p className="text-xs text-slate-500">Remplir rapidement un exemple :</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => applyExample('food')} className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => applyExample('food')}
+                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
                 Boulangerie artisanale
               </button>
-              <button type="button" onClick={() => applyExample('fashion')} className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => applyExample('fashion')}
+                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
                 Boutique mode & accessoires
               </button>
-              <button type="button" onClick={() => applyExample('craft')} className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => applyExample('craft')}
+                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
                 Artisan menuisier
               </button>
             </div>
@@ -850,15 +1002,25 @@ export function Step4Brand({
         </MotionBlock>
       </div>
 
-      <MotionBlock delay={0.18} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        <button type="button" onClick={() => onGoToStep(3)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+      <MotionBlock
+        delay={0.18}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
+      >
+        <button
+          type="button"
+          onClick={() => onGoToStep(3)}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
           ← Retour au domaine
         </button>
         <button
           type="button"
           onClick={() => {
             if (site.description.trim().length < 20) {
-              onToast('Veuillez décrire votre activité en français (au moins 20 caractères).', 'error');
+              onToast(
+                'Veuillez décrire votre activité en français (au moins 20 caractères).',
+                'error',
+              );
               return;
             }
             onGoToStep(5);
@@ -915,7 +1077,7 @@ export function Step5Generate({
       if (!validateSitePlan(result)) {
         attempt = 2;
         setStatusMessage(
-          'La réponse IA était invalide (schéma non conforme). Nouvelle tentative automatique en cours (1/1)…'
+          'La réponse IA était invalide (schéma non conforme). Nouvelle tentative automatique en cours (1/1)…',
         );
         result = await generateSitePlan({ ...payload, _attemptNumber: 2 });
 
@@ -923,7 +1085,7 @@ export function Step5Generate({
           setLoading(false);
           setStatusMessage('');
           setErrorMessage(
-            'Impossible de générer un plan de site valide après une nouvelle tentative automatique. Vérifiez votre description et réessayez.'
+            'Impossible de générer un plan de site valide après une nouvelle tentative automatique. Vérifiez votre description et réessayez.',
           );
           return;
         }
@@ -944,7 +1106,7 @@ export function Step5Generate({
       setStatusMessage(
         attempt === 2
           ? 'Plan généré avec succès après la nouvelle tentative automatique.'
-          : 'Plan de site généré et validé avec succès.'
+          : 'Plan de site généré et validé avec succès.',
       );
       onToast('Plan de site généré avec succès.', 'success');
     } catch {
@@ -964,8 +1126,10 @@ export function Step5Generate({
           Générez le plan complet de votre site
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          La fonction <span className="font-mono text-xs">generateSitePlan()</span> renvoie un plan structuré JSON validé par schéma.
-          En cas de réponse invalide, une nouvelle tentative automatique est exécutée avant d’afficher une erreur. Aucune clé d’API n’est présente dans le navigateur.
+          La fonction <span className="font-mono text-xs">generateSitePlan()</span> renvoie un plan
+          structuré JSON validé par schéma. En cas de réponse invalide, une nouvelle tentative
+          automatique est exécutée avant d’afficher une erreur. Aucune clé d’API n’est présente dans
+          le navigateur.
         </p>
       </MotionBlock>
 
@@ -974,13 +1138,28 @@ export function Step5Generate({
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-slate-950">Paramètres envoyés au générateur</h2>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span>Pack : <strong className="text-slate-800">{site.pack === 'ecommerce' ? 'Site e-commerce' : 'Site vitrine'}</strong></span>
+              <span>
+                Pack :{' '}
+                <strong className="text-slate-800">
+                  {site.pack === 'ecommerce' ? 'Site e-commerce' : 'Site vitrine'}
+                </strong>
+              </span>
               <span aria-hidden="true">·</span>
-              <span>Style : <strong className="text-slate-800">{site.style}</strong></span>
+              <span>
+                Style : <strong className="text-slate-800">{site.style}</strong>
+              </span>
               <span aria-hidden="true">·</span>
-              <span>Logo : <strong className="text-slate-800">{site.logo.dataUrl ? 'Fourni' : 'Non fourni'}</strong></span>
+              <span>
+                Logo :{' '}
+                <strong className="text-slate-800">
+                  {site.logo.dataUrl ? 'Fourni' : 'Non fourni'}
+                </strong>
+              </span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">Générations : <strong className="text-slate-800">{site.generationCount || 0}</strong></span>
+              <span className="tabular-nums">
+                Générations :{' '}
+                <strong className="text-slate-800">{site.generationCount || 0}</strong>
+              </span>
             </div>
           </div>
 
@@ -991,25 +1170,40 @@ export function Step5Generate({
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            <span>{loading ? 'Génération en cours…' : plan ? 'Régénérer le plan' : 'Générer mon site avec l’IA'}</span>
+            <span>
+              {loading
+                ? 'Génération en cours…'
+                : plan
+                  ? 'Régénérer le plan'
+                  : 'Générer mon site avec l’IA'}
+            </span>
           </button>
         </div>
 
         {loading && (
-          <MotionBlock variant="item" className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+          <MotionBlock
+            variant="item"
+            className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950"
+          >
             <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
             <span>{statusMessage}</span>
           </MotionBlock>
         )}
 
         {!loading && statusMessage && (
-          <MotionBlock variant="item" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+          <MotionBlock
+            variant="item"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"
+          >
             {statusMessage}
           </MotionBlock>
         )}
 
         {!loading && errorMessage && (
-          <MotionBlock variant="item" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+          <MotionBlock
+            variant="item"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950"
+          >
             <div role="alert">
               <p className="font-bold">Échec de la génération IA</p>
               <p className="mt-1">{errorMessage}</p>
@@ -1032,14 +1226,21 @@ export function Step5Generate({
               className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
             >
               <option value="normal">Normal — JSON valide dès la 1re tentative</option>
-              <option value="invalid-once">Sortie invalide (1er essai) → nouvelle tentative auto réussie</option>
-              <option value="invalid-always">Sortie invalide persistante → 1 tentative puis message d’erreur</option>
+              <option value="invalid-once">
+                Sortie invalide (1er essai) → nouvelle tentative auto réussie
+              </option>
+              <option value="invalid-always">
+                Sortie invalide persistante → 1 tentative puis message d’erreur
+              </option>
             </select>
           </div>
         </details>
 
         {plan && (
-          <MotionBlock variant="scale" className="studio-dark-panel space-y-5 rounded-2xl p-6 text-slate-100">
+          <MotionBlock
+            variant="scale"
+            className="studio-dark-panel space-y-5 rounded-2xl p-6 text-slate-100"
+          >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1">
                 <p className="font-mono text-xs text-blue-300">Plan JSON validé</p>
@@ -1065,7 +1266,9 @@ export function Step5Generate({
                       className="h-5 w-5 rounded border border-white/25"
                       style={{ backgroundColor: sanitizeHexColor(hex, '#1d4ed8') }}
                     />
-                    <span className="text-slate-300">{label} : <span className="font-mono text-white">{hex}</span></span>
+                    <span className="text-slate-300">
+                      {label} : <span className="font-mono text-white">{hex}</span>
+                    </span>
                   </MotionBlock>
                 ))}
               </div>
@@ -1075,8 +1278,14 @@ export function Step5Generate({
               {[
                 { label: '01 · Accueil', detail: plan.pages.accueil.title },
                 { label: '02 · À propos', detail: plan.pages.apropos.title },
-                { label: '03 · Services', detail: `${plan.pages.services.title} (${plan.pages.services.items.length} prestations)` },
-                { label: '04 · Contact', detail: `${plan.pages.contact.email} · ${plan.pages.contact.phone}` },
+                {
+                  label: '03 · Services',
+                  detail: `${plan.pages.services.title} (${plan.pages.services.items.length} prestations)`,
+                },
+                {
+                  label: '04 · Contact',
+                  detail: `${plan.pages.contact.email} · ${plan.pages.contact.phone}`,
+                },
               ].map((pg, idx) => (
                 <MotionBlock
                   key={pg.label}
@@ -1093,8 +1302,15 @@ export function Step5Generate({
         )}
       </MotionBlock>
 
-      <MotionBlock delay={0.14} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        <button type="button" onClick={() => onGoToStep(4)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+      <MotionBlock
+        delay={0.14}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
+      >
+        <button
+          type="button"
+          onClick={() => onGoToStep(4)}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
           ← Retour au logo et à l’activité
         </button>
         <button
@@ -1173,7 +1389,7 @@ export function Step8Publish({
         checkedSite.domain.status === 'pris'
           ? 'Publication annulée : ce domaine est désormais pris.'
           : 'Publication en attente : la vérification RDAP est incertaine (« inconnu »). Réessayez.',
-        'error'
+        'error',
       );
       return;
     }
@@ -1191,12 +1407,17 @@ export function Step8Publish({
         <p className="font-mono text-xs text-slate-500">Étape 8 sur 8 · Publication</p>
         <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Publiez votre site web</h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Re-vérifiez le nom de domaine via RDAP puis publiez ou dépubliez votre site sur son URL simulée.
+          Re-vérifiez le nom de domaine via RDAP puis publiez ou dépubliez votre site sur son URL
+          simulée.
         </p>
       </MotionBlock>
 
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
-        <MotionBlock variant="slide-left" delay={0.07} className="studio-surface space-y-4 rounded-2xl p-6">
+        <MotionBlock
+          variant="slide-left"
+          delay={0.07}
+          className="studio-surface space-y-4 rounded-2xl p-6"
+        >
           <h2 className="text-lg font-bold text-slate-950">Contrôle avant publication</h2>
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-2">
@@ -1207,7 +1428,9 @@ export function Step8Publish({
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Nom de domaine</span>
-              <span className="font-mono text-xs">{hasDomain ? dom.fullDomain : 'Non configuré'}</span>
+              <span className="font-mono text-xs">
+                {hasDomain ? dom.fullDomain : 'Non configuré'}
+              </span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Statut RDAP</span>
@@ -1216,23 +1439,25 @@ export function Step8Publish({
                   dom.status === 'libre'
                     ? 'text-emerald-700'
                     : dom.status === 'pris'
-                    ? 'text-red-700'
-                    : 'text-amber-700'
+                      ? 'text-red-700'
+                      : 'text-amber-700'
                 }`}
               >
                 {dom.status === 'libre'
                   ? 'Libre (à confirmer)'
                   : dom.status === 'pris'
-                  ? 'Pris'
-                  : dom.status === 'inconnu'
-                  ? 'Inconnu'
-                  : 'Non vérifié'}
+                    ? 'Pris'
+                    : dom.status === 'inconnu'
+                      ? 'Inconnu'
+                      : 'Non vérifié'}
               </span>
             </div>
             {dom.tld === '.fr' && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600">Éligibilité AFNIC (.fr)</span>
-                <span className={`font-semibold ${dom.afnicAcknowledged ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <span
+                  className={`font-semibold ${dom.afnicAcknowledged ? 'text-emerald-700' : 'text-amber-700'}`}
+                >
                   {dom.afnicAcknowledged ? 'Confirmée' : 'À valider à l’étape 3'}
                 </span>
               </div>
@@ -1240,7 +1465,9 @@ export function Step8Publish({
             {site.pack === 'ecommerce' && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600">Catalogue e-commerce</span>
-                <span className="tabular-nums">{getActiveProducts(site).length} produit(s) actif(s)</span>
+                <span className="tabular-nums">
+                  {getActiveProducts(site).length} produit(s) actif(s)
+                </span>
               </div>
             )}
           </div>
@@ -1267,7 +1494,11 @@ export function Step8Publish({
               )}
             </div>
           ) : (
-            <button type="button" onClick={() => onGoToStep(3)} className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer">
+            <button
+              type="button"
+              onClick={() => onGoToStep(3)}
+              className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+            >
               Configurer un domaine
             </button>
           )}
@@ -1281,10 +1512,14 @@ export function Step8Publish({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className={`text-lg font-bold ${site.status === 'publie' ? 'text-white' : 'text-slate-950'}`}>
+            <h2
+              className={`text-lg font-bold ${site.status === 'publie' ? 'text-white' : 'text-slate-950'}`}
+            >
               Statut de publication
             </h2>
-            <span className={`text-xs font-semibold ${site.status === 'publie' ? 'text-emerald-400' : 'text-slate-600'}`}>
+            <span
+              className={`text-xs font-semibold ${site.status === 'publie' ? 'text-emerald-400' : 'text-slate-600'}`}
+            >
               {site.status === 'publie' ? 'Publié' : 'Brouillon'}
             </span>
           </div>
@@ -1293,8 +1528,13 @@ export function Step8Publish({
             <>
               <div className="space-y-1.5 rounded-xl border border-white/10 bg-white/[0.05] p-4 text-sm text-slate-200">
                 <p className="font-bold text-white">Votre site est en ligne (hébergement simulé)</p>
-                <p>URL simulée : <strong className="font-mono text-blue-300">https://{dom.fullDomain}</strong></p>
-                <p className="text-xs text-slate-400 tabular-nums">Publié le {formatDateTimeFr(site.publishedAt)}</p>
+                <p>
+                  URL simulée :{' '}
+                  <strong className="font-mono text-blue-300">https://{dom.fullDomain}</strong>
+                </p>
+                <p className="text-xs text-slate-400 tabular-nums">
+                  Publié le {formatDateTimeFr(site.publishedAt)}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2.5">
                 <button
@@ -1319,7 +1559,8 @@ export function Step8Publish({
           ) : (
             <>
               <p className="text-sm text-slate-600">
-                Lors de la publication, une vérification RDAP est contrôlée puis le site devient accessible sur son URL simulée.
+                Lors de la publication, une vérification RDAP est contrôlée puis le site devient
+                accessible sur son URL simulée.
               </p>
               <button
                 type="button"
@@ -1334,11 +1575,22 @@ export function Step8Publish({
         </MotionBlock>
       </div>
 
-      <MotionBlock delay={0.18} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        <button type="button" onClick={() => onGoToStep(site.pack === 'ecommerce' ? 7 : 6)} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+      <MotionBlock
+        delay={0.18}
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
+      >
+        <button
+          type="button"
+          onClick={() => onGoToStep(site.pack === 'ecommerce' ? 7 : 6)}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
           ← Retour
         </button>
-        <button type="button" onClick={onGoToSites} className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+        <button
+          type="button"
+          onClick={onGoToSites}
+          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+        >
           Voir tous mes sites
         </button>
       </MotionBlock>

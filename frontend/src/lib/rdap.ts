@@ -54,7 +54,7 @@ function saveCachedResult(fullDomain: string, entry: RdapResult) {
 
 export async function checkDomainAvailability(
   fullDomain: string,
-  options?: { bypassCache?: boolean; simMode?: DomainSimMode }
+  options?: { bypassCache?: boolean; simMode?: DomainSimMode },
 ): Promise<RdapResult> {
   const bypassCache = Boolean(options?.bypassCache);
   const simMode: DomainSimMode = options?.simMode || 'live';

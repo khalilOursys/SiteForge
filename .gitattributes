@@ -1,0 +1,10 @@
+# Keep LF everywhere (Prettier uses endOfLine: lf), whatever core.autocrlf says.
+* text=auto eol=lf
+*.pdf binary
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary

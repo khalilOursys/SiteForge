@@ -33,13 +33,25 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
   let sector: 'food' | 'fashion' | 'craft' | 'beauty' | 'advisory' | 'general' = 'general';
   if (/(boulanger|patiss|pain|viennois|gateau|café|cafe|restaurant|traiteur|bistrot)/.test(lower)) {
     sector = 'food';
-  } else if (/(vetement|vêtement|mode|robe|t-shirt|boutique|accessoire|sac|bijou|montre|chaussure)/.test(lower)) {
+  } else if (
+    /(vetement|vêtement|mode|robe|t-shirt|boutique|accessoire|sac|bijou|montre|chaussure)/.test(
+      lower,
+    )
+  ) {
     sector = 'fashion';
-  } else if (/(artisan|plomb|menuis|electric|électric|renovation|rénovation|chauffag|peintr|batiment|bâtiment)/.test(lower)) {
+  } else if (
+    /(artisan|plomb|menuis|electric|électric|renovation|rénovation|chauffag|peintr|batiment|bâtiment)/.test(
+      lower,
+    )
+  ) {
     sector = 'craft';
-  } else if (/(beaute|beauté|coiff|esthét|esthet|salon|bien-etre|bien-être|massage|soin|cosmet)/.test(lower)) {
+  } else if (
+    /(beaute|beauté|coiff|esthét|esthet|salon|bien-etre|bien-être|massage|soin|cosmet)/.test(lower)
+  ) {
     sector = 'beauty';
-  } else if (/(conseil|cabinet|agence|architect|comptab|avocat|formation|studio|digital)/.test(lower)) {
+  } else if (
+    /(conseil|cabinet|agence|architect|comptab|avocat|formation|studio|digital)/.test(lower)
+  ) {
     sector = 'advisory';
   }
 
@@ -55,9 +67,18 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         'Chaque matin, nous préparons avec soin des créations gourmandes élaborées à partir de matières premières locales.',
       ctaLabel: input.pack === 'ecommerce' ? 'Découvrir la boutique' : 'Voir nos spécialités',
       highlights: [
-        { title: 'Ingrédients sélectionnés', text: 'Farines françaises, producteurs partenaires et recettes sans compromis.' },
-        { title: 'Préparation quotidienne', text: 'Fournées et préparations réalisées sur place tout au long de la journée.' },
-        { title: 'Accueil de proximité', text: 'Commandes personnalisées pour vos événements privés ou professionnels.' },
+        {
+          title: 'Ingrédients sélectionnés',
+          text: 'Farines françaises, producteurs partenaires et recettes sans compromis.',
+        },
+        {
+          title: 'Préparation quotidienne',
+          text: 'Fournées et préparations réalisées sur place tout au long de la journée.',
+        },
+        {
+          title: 'Accueil de proximité',
+          text: 'Commandes personnalisées pour vos événements privés ou professionnels.',
+        },
       ],
       aboutStory: `${inferredName} est née de l’envie de partager une cuisine sincère et accessible. ${cleanDesc}`,
       values: [
@@ -67,9 +88,21 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
       ],
       servicesIntro: 'Découvrez nos gammes et prestations préparées dans notre atelier.',
       services: [
-        { title: 'Gamme quotidienne en boutique', description: 'Sélection renouvelée chaque matin selon les saisons.', priceHint: 'À partir de 3,50 €' },
-        { title: 'Commandes sur mesure', description: 'Plateaux, pièces festives et assortiments préparés sur réservation.', priceHint: 'Sur devis' },
-        { title: 'Offre entreprises locales', description: 'Petits-déjeuners d’équipe et pauses gourmandes livrés dans le secteur.', priceHint: 'À partir de 45,00 €' },
+        {
+          title: 'Gamme quotidienne en boutique',
+          description: 'Sélection renouvelée chaque matin selon les saisons.',
+          priceHint: 'À partir de 3,50 €',
+        },
+        {
+          title: 'Commandes sur mesure',
+          description: 'Plateaux, pièces festives et assortiments préparés sur réservation.',
+          priceHint: 'Sur devis',
+        },
+        {
+          title: 'Offre entreprises locales',
+          description: 'Petits-déjeuners d’équipe et pauses gourmandes livrés dans le secteur.',
+          priceHint: 'À partir de 45,00 €',
+        },
       ],
     },
     fashion: {
@@ -80,21 +113,48 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         'Des collections choisies avec exigence pour conjuguer allure, confort et matières durables.',
       ctaLabel: input.pack === 'ecommerce' ? 'Explorer le catalogue' : 'Découvrir la collection',
       highlights: [
-        { title: 'Matières choisies', text: 'Textiles agréables à porter et sélectionnés pour durer saison après saison.' },
-        { title: 'Séries maîtrisées', text: 'Des pièces pensées avec justesse, loin des collections jetables.' },
-        { title: 'Conseil personnalisé', text: 'Accompagnement en boutique et recommandations adaptées à vos envies.' },
+        {
+          title: 'Matières choisies',
+          text: 'Textiles agréables à porter et sélectionnés pour durer saison après saison.',
+        },
+        {
+          title: 'Séries maîtrisées',
+          text: 'Des pièces pensées avec justesse, loin des collections jetables.',
+        },
+        {
+          title: 'Conseil personnalisé',
+          text: 'Accompagnement en boutique et recommandations adaptées à vos envies.',
+        },
       ],
       aboutStory: `${inferredName} accompagne ses clients dans le choix de pièces justes et durables. ${cleanDesc}`,
       values: [
-        { title: 'Coupe & tenue', text: 'Une attention particulière portée aux finitions et aux matières.' },
-        { title: 'Proximité', text: 'Une maison indépendante française à l’écoute de sa clientèle.' },
+        {
+          title: 'Coupe & tenue',
+          text: 'Une attention particulière portée aux finitions et aux matières.',
+        },
+        {
+          title: 'Proximité',
+          text: 'Une maison indépendante française à l’écoute de sa clientèle.',
+        },
         { title: 'Durabilité', text: 'Des essentiels conçus pour traverser les saisons.' },
       ],
       servicesIntro: 'Nos collections et services pensés pour sublimer votre quotidien.',
       services: [
-        { title: 'Prêt-à-porter & essentiels', description: 'Vestiaire complet renouvelé au fil des saisons.', priceHint: 'À partir de 29,00 €' },
-        { title: 'Accessoires & maroquinerie', description: 'Sacs, montres et finitions pour compléter chaque tenue.', priceHint: 'À partir de 35,00 €' },
-        { title: 'Conseil style & retouches', description: 'Rendez-vous personnalisé et ajustements sur mesure.', priceHint: 'Sur rendez-vous' },
+        {
+          title: 'Prêt-à-porter & essentiels',
+          description: 'Vestiaire complet renouvelé au fil des saisons.',
+          priceHint: 'À partir de 29,00 €',
+        },
+        {
+          title: 'Accessoires & maroquinerie',
+          description: 'Sacs, montres et finitions pour compléter chaque tenue.',
+          priceHint: 'À partir de 35,00 €',
+        },
+        {
+          title: 'Conseil style & retouches',
+          description: 'Rendez-vous personnalisé et ajustements sur mesure.',
+          priceHint: 'Sur rendez-vous',
+        },
       ],
     },
     craft: {
@@ -105,9 +165,18 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         'Nous accompagnons particuliers et professionnels pour des travaux durables, réalisés dans les règles de l’art.',
       ctaLabel: input.pack === 'ecommerce' ? 'Voir nos fournitures' : 'Demander un devis',
       highlights: [
-        { title: 'Devis clair et détaillé', text: 'Un chiffrage lisible avant chaque intervention, sans mauvaise surprise.' },
-        { title: 'Respect des délais', text: 'Organisation rigoureuse du chantier et suivi à chaque étape.' },
-        { title: 'Garantie et suivi', text: 'Travail conforme aux normes en vigueur et accompagnement après réception.' },
+        {
+          title: 'Devis clair et détaillé',
+          text: 'Un chiffrage lisible avant chaque intervention, sans mauvaise surprise.',
+        },
+        {
+          title: 'Respect des délais',
+          text: 'Organisation rigoureuse du chantier et suivi à chaque étape.',
+        },
+        {
+          title: 'Garantie et suivi',
+          text: 'Travail conforme aux normes en vigueur et accompagnement après réception.',
+        },
       ],
       aboutStory: `Implantée localement, l’entreprise ${inferredName} met son expertise métier au service de vos projets. ${cleanDesc}`,
       values: [
@@ -117,9 +186,21 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
       ],
       servicesIntro: 'Nos prestations techniques pour vos projets neufs ou de rénovation.',
       services: [
-        { title: 'Étude et diagnostic sur place', description: 'Visite technique, prise de cotes et recommandations adaptées.', priceHint: 'Devis gratuit' },
-        { title: 'Réalisation & installation', description: 'Mise en œuvre complète par des professionnels qualifiés.', priceHint: 'Sur devis' },
-        { title: 'Entretien et dépannage', description: 'Interventions rapides et maintenance préventive toute l’année.', priceHint: 'À partir de 75,00 €' },
+        {
+          title: 'Étude et diagnostic sur place',
+          description: 'Visite technique, prise de cotes et recommandations adaptées.',
+          priceHint: 'Devis gratuit',
+        },
+        {
+          title: 'Réalisation & installation',
+          description: 'Mise en œuvre complète par des professionnels qualifiés.',
+          priceHint: 'Sur devis',
+        },
+        {
+          title: 'Entretien et dépannage',
+          description: 'Interventions rapides et maintenance préventive toute l’année.',
+          priceHint: 'À partir de 75,00 €',
+        },
       ],
     },
     beauty: {
@@ -130,9 +211,18 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         'Un espace apaisant dédié à votre bien-être, avec des soins sur mesure et des produits respectueux.',
       ctaLabel: input.pack === 'ecommerce' ? 'Découvrir nos soins' : 'Voir la carte des soins',
       highlights: [
-        { title: 'Accueil apaisant', text: 'Un cadre calme et soigné pour profiter pleinement de chaque rendez-vous.' },
-        { title: 'Produits respectueux', text: 'Formules sélectionnées pour leur douceur et leur efficacité.' },
-        { title: 'Diagnostic dédié', text: 'Chaque séance débute par un échange pour adapter le protocole.' },
+        {
+          title: 'Accueil apaisant',
+          text: 'Un cadre calme et soigné pour profiter pleinement de chaque rendez-vous.',
+        },
+        {
+          title: 'Produits respectueux',
+          text: 'Formules sélectionnées pour leur douceur et leur efficacité.',
+        },
+        {
+          title: 'Diagnostic dédié',
+          text: 'Chaque séance débute par un échange pour adapter le protocole.',
+        },
       ],
       aboutStory: `${inferredName} vous accueille dans une atmosphère bienveillante et professionnelle. ${cleanDesc}`,
       values: [
@@ -142,9 +232,21 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
       ],
       servicesIntro: 'Une carte claire de prestations personnalisées.',
       services: [
-        { title: 'Soin signature personnalisé', description: 'Protocole complet adapté à vos besoins du moment.', priceHint: 'À partir de 55,00 €' },
-        { title: 'Forfait entretien mensuel', description: 'Suivi régulier pour prolonger les bienfaits toute l’année.', priceHint: 'À partir de 42,00 €' },
-        { title: 'Cartes cadeaux & coffrets', description: 'Offrez un moment de détente ou une sélection de soins.', priceHint: 'À partir de 30,00 €' },
+        {
+          title: 'Soin signature personnalisé',
+          description: 'Protocole complet adapté à vos besoins du moment.',
+          priceHint: 'À partir de 55,00 €',
+        },
+        {
+          title: 'Forfait entretien mensuel',
+          description: 'Suivi régulier pour prolonger les bienfaits toute l’année.',
+          priceHint: 'À partir de 42,00 €',
+        },
+        {
+          title: 'Cartes cadeaux & coffrets',
+          description: 'Offrez un moment de détente ou une sélection de soins.',
+          priceHint: 'À partir de 30,00 €',
+        },
       ],
     },
     advisory: {
@@ -155,21 +257,45 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         'Nous accompagnons les dirigeants et équipes françaises avec une méthode concrète et transparente.',
       ctaLabel: input.pack === 'ecommerce' ? 'Découvrir nos offres' : 'Prendre contact',
       highlights: [
-        { title: 'Méthode éprouvée', text: 'Livrables clairs, calendrier partagé et décisions documentées.' },
-        { title: 'Proximité dirigeant', text: 'Un interlocuteur dédié qui comprend les enjeux réels des PME.' },
-        { title: 'Vision durable', text: 'Des recommandations directement activables par vos équipes.' },
+        {
+          title: 'Méthode éprouvée',
+          text: 'Livrables clairs, calendrier partagé et décisions documentées.',
+        },
+        {
+          title: 'Proximité dirigeant',
+          text: 'Un interlocuteur dédié qui comprend les enjeux réels des PME.',
+        },
+        {
+          title: 'Vision durable',
+          text: 'Des recommandations directement activables par vos équipes.',
+        },
       ],
       aboutStory: `${inferredName} conseille les entreprises françaises dans leurs étapes clés de développement. ${cleanDesc}`,
       values: [
         { title: 'Clarté', text: 'Un discours direct, sans jargon inutile.' },
         { title: 'Exigence', text: 'Un niveau de préparation constant sur chaque dossier.' },
-        { title: 'Indépendance', text: 'Des recommandations guidées uniquement par votre intérêt.' },
+        {
+          title: 'Indépendance',
+          text: 'Des recommandations guidées uniquement par votre intérêt.',
+        },
       ],
       servicesIntro: 'Nos domaines d’intervention pour faire avancer vos priorités.',
       services: [
-        { title: 'Audit et feuille de route', description: 'État des lieux complet et plan d’action priorisé sous 15 jours.', priceHint: 'Sur devis' },
-        { title: 'Accompagnement opérationnel', description: 'Pilotage des chantiers clés aux côtés de votre équipe.', priceHint: 'Forfait mensuel' },
-        { title: 'Ateliers et formation', description: 'Sessions pratiques pour rendre vos collaborateurs autonomes.', priceHint: 'À partir de 650,00 €' },
+        {
+          title: 'Audit et feuille de route',
+          description: 'État des lieux complet et plan d’action priorisé sous 15 jours.',
+          priceHint: 'Sur devis',
+        },
+        {
+          title: 'Accompagnement opérationnel',
+          description: 'Pilotage des chantiers clés aux côtés de votre équipe.',
+          priceHint: 'Forfait mensuel',
+        },
+        {
+          title: 'Ateliers et formation',
+          description: 'Sessions pratiques pour rendre vos collaborateurs autonomes.',
+          priceHint: 'À partir de 650,00 €',
+        },
       ],
     },
     general: {
@@ -180,9 +306,18 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
         'Une entreprise française indépendante engagée à offrir un accompagnement fiable, clair et sur mesure.',
       ctaLabel: input.pack === 'ecommerce' ? 'Découvrir la boutique' : 'Découvrir nos services',
       highlights: [
-        { title: 'Écoute et conseil', text: 'Chaque demande bénéficie d’une réponse personnalisée et rapide.' },
-        { title: 'Qualité constante', text: 'Un savoir-faire maîtrisé et des engagements tenus dans la durée.' },
-        { title: 'Ancrage local', text: 'Une entreprise française accessible et proche de ses clients.' },
+        {
+          title: 'Écoute et conseil',
+          text: 'Chaque demande bénéficie d’une réponse personnalisée et rapide.',
+        },
+        {
+          title: 'Qualité constante',
+          text: 'Un savoir-faire maîtrisé et des engagements tenus dans la durée.',
+        },
+        {
+          title: 'Ancrage local',
+          text: 'Une entreprise française accessible et proche de ses clients.',
+        },
       ],
       aboutStory: `${inferredName} accompagne ses clients avec sérieux et passion. ${cleanDesc}`,
       values: [
@@ -192,9 +327,21 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
       ],
       servicesIntro: 'Présentation claire de nos principales prestations.',
       services: [
-        { title: 'Prestation principale', description: 'Une offre complète conçue pour répondre efficacement à votre besoin.', priceHint: 'Sur devis' },
-        { title: 'Accompagnement personnalisé', description: 'Suivi dédié et conseils adaptés à votre situation.', priceHint: 'À partir de 60,00 €' },
-        { title: 'Offre professionnelle', description: 'Solutions souples destinées aux entreprises et associations locales.', priceHint: 'Sur mesure' },
+        {
+          title: 'Prestation principale',
+          description: 'Une offre complète conçue pour répondre efficacement à votre besoin.',
+          priceHint: 'Sur devis',
+        },
+        {
+          title: 'Accompagnement personnalisé',
+          description: 'Suivi dédié et conseils adaptés à votre situation.',
+          priceHint: 'À partir de 60,00 €',
+        },
+        {
+          title: 'Offre professionnelle',
+          description: 'Solutions souples destinées aux entreprises et associations locales.',
+          priceHint: 'Sur mesure',
+        },
       ],
     },
   };
@@ -252,7 +399,7 @@ function inferBusinessName(
   description: string,
   sector: string,
   siteName?: string,
-  domainName?: string
+  domainName?: string,
 ): string {
   const quoted = description.match(/[«"']([^»"']{2,36})[»"']/);
   if (quoted?.[1]) return quoted[1].trim();

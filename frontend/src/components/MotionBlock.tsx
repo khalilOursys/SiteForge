@@ -95,12 +95,12 @@ export function MotionBlock({
             variant === 'hero'
               ? 0.62
               : variant === 'tilt-up'
-              ? 0.64
-              : variant === 'clip-up'
-              ? 0.58
-              : variant === 'scale'
-              ? 0.54
-              : 0.46,
+                ? 0.64
+                : variant === 'clip-up'
+                  ? 0.58
+                  : variant === 'scale'
+                    ? 0.54
+                    : 0.46,
           delay: clampedDelay,
           ease: STUDIO_EASE,
         };

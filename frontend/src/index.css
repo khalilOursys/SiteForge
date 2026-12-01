@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --font-display: 'Urbanist', system-ui, -apple-system, sans-serif;
@@ -86,18 +86,22 @@
     radial-gradient(ellipse 46% 360px at 88% 12%, rgba(245, 158, 11, 0.085), transparent 66%),
     linear-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
-  background-position: top center, top right, top center, top center;
+  background-size:
+    100% 100%,
+    100% 100%,
+    56px 56px,
+    56px 56px;
+  background-position:
+    top center,
+    top right,
+    top center,
+    top center;
   color: #f8fafc;
 }
 
 /* Liquid Glass 2.0 Surface with Top Specular Rim */
 .liquid-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(22, 27, 38, 0.76) 0%,
-    rgba(13, 17, 25, 0.84) 100%
-  );
+  background: linear-gradient(180deg, rgba(22, 27, 38, 0.76) 0%, rgba(13, 17, 25, 0.84) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.09);

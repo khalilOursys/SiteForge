@@ -24,6 +24,7 @@ There is no automated test suite. `frontend/README.md` has a manual test checkli
 ## What the backend is meant to replace
 
 `frontend/README.md` ("Ce qui est réel vs simulé") lists what the browser prototype mocks today and what each mock should become on a server. Use it when work begins in `backend/`:
+
 - AI generation: `generateSitePlan()` in `frontend/src/lib/aiGenerator.ts` (and its copy in `frontend/vanilla/app.js`) should call `POST /api/generate-site`. The AI API key must stay on the server and never reach the browser.
 - Persistence: `localStorage` with images stored as data URLs should become PostgreSQL plus file storage (a `/data` volume, then S3-style object storage).
 - Passwords: client-side SHA-256 should become server-side salted hashing (Argon2id or bcrypt).

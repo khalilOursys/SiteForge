@@ -39,7 +39,7 @@ export function getSubcategoriesOf(site: SiteProject, parentId: string): Catalog
 export function getVisibleSubcategories(site: SiteProject, parentId: string): CatalogueCategory[] {
   const active = getActiveProducts(site);
   return getSubcategoriesOf(site, parentId).filter(
-    (sub) => sub.visible && active.some((p) => p.categoryId === sub.id)
+    (sub) => sub.visible && active.some((p) => p.categoryId === sub.id),
   );
 }
 
@@ -55,7 +55,10 @@ export function getVisibleLevel1Categories(site: SiteProject): CatalogueCategory
   });
 }
 
-export function getProductsForCategoryView(site: SiteProject, categoryId: string): CatalogueProduct[] {
+export function getProductsForCategoryView(
+  site: SiteProject,
+  categoryId: string,
+): CatalogueProduct[] {
   const active = getActiveProducts(site);
   const visibleSubIds = new Set(getVisibleSubcategories(site, categoryId).map((s) => s.id));
   return active.filter((p) => p.categoryId === categoryId || visibleSubIds.has(p.categoryId));
@@ -63,14 +66,14 @@ export function getProductsForCategoryView(site: SiteProject, categoryId: string
 
 export function getProductsForSubcategoryView(
   site: SiteProject,
-  subcategoryId: string
+  subcategoryId: string,
 ): CatalogueProduct[] {
   return getActiveProducts(site).filter((p) => p.categoryId === subcategoryId);
 }
 
 export function applyStoreFiltersAndSort(
   products: CatalogueProduct[],
-  filters: StoreFilters
+  filters: StoreFilters,
 ): CatalogueProduct[] {
   const q = filters.search.trim().toLowerCase();
   const list = products.filter((p) => {
@@ -88,7 +91,9 @@ export function applyStoreFiltersAndSort(
   } else if (filters.sort === 'price-desc') {
     sorted.sort((a, b) => Number(b.price) - Number(a.price));
   } else {
-    sorted.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    sorted.sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(),
+    );
   }
   return sorted;
 }

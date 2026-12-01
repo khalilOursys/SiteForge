@@ -69,7 +69,11 @@ const WIZARD_STEPS = [
 
 export default function App() {
   const { scrollYProgress } = useScroll();
-  const scrollScaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
+  const scrollScaleX = useSpring(scrollYProgress, {
+    stiffness: 260,
+    damping: 32,
+    restDelta: 0.001,
+  });
 
   const [users, setUsers] = useState<UserAccount[]>(() => loadUsers());
   const [session, setSession] = useState<UserSession | null>(() => loadSession());
@@ -100,7 +104,7 @@ export default function App() {
 
   const currentUser = useMemo(
     () => (session ? users.find((u) => u.id === session.userId) || null : null),
-    [session, users]
+    [session, users],
   );
 
   const userSites = useMemo(
@@ -110,7 +114,7 @@ export default function App() {
             .filter((s) => s.userId === currentUser.id)
             .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
         : [],
-    [currentUser, sites]
+    [currentUser, sites],
   );
 
   const activeSite = useMemo(() => {
@@ -124,7 +128,7 @@ export default function App() {
 
   const publishedSite = useMemo(
     () => (publishedSiteId ? sites.find((s) => s.id === publishedSiteId) || null : null),
-    [publishedSiteId, sites]
+    [publishedSiteId, sites],
   );
 
   const refreshQuota = useCallback((quotaExceeded = false) => {
@@ -177,7 +181,7 @@ export default function App() {
         refreshQuota(true);
         showToast(
           'Quota de stockage local presque saturé. Réduisez la taille de vos images ou supprimez un site.',
-          'error'
+          'error',
         );
         return false;
       }
@@ -185,7 +189,7 @@ export default function App() {
       refreshQuota(false);
       return true;
     },
-    [refreshQuota, showToast]
+    [refreshQuota, showToast],
   );
 
   const persistCarts = useCallback(
@@ -200,7 +204,7 @@ export default function App() {
       refreshQuota(false);
       return true;
     },
-    [refreshQuota, showToast]
+    [refreshQuota, showToast],
   );
 
   const handleUpdateSite = useCallback(
@@ -209,13 +213,13 @@ export default function App() {
       const nextSites = sites.map((s) => (s.id === stamped.id ? stamped : s));
       persistSites(nextSites);
     },
-    [sites, persistSites]
+    [sites, persistSites],
   );
 
   const handleAuthSubmit = useCallback(
     async (
       mode: 'signup' | 'login',
-      data: { name: string; email: string; password: string }
+      data: { name: string; email: string; password: string },
     ): Promise<string | null> => {
       const email = data.email.trim().toLowerCase();
       const name = data.name.trim();
@@ -297,7 +301,7 @@ export default function App() {
       showToast(`Content de vous revoir, ${found.name}.`, 'success');
       return null;
     },
-    [users, sites, refreshQuota, showToast]
+    [users, sites, refreshQuota, showToast],
   );
 
   const handleLogout = useCallback(() => {
@@ -338,8 +342,7 @@ export default function App() {
       const label = target.plan?.businessName || target.name || 'ce site';
       setConfirmModal({
         title: `Supprimer définitivement « ${label} » ?`,
-        body:
-          'Cette action supprime immédiatement les pages, textes, images téléversées, produits, commandes et le panier local associés à ce site. Note : un délai de récupération de 30 jours est prévu en production (à confirmer), mais la suppression est immédiate dans ce prototype.',
+        body: 'Cette action supprime immédiatement les pages, textes, images téléversées, produits, commandes et le panier local associés à ce site. Note : un délai de récupération de 30 jours est prévu en production (à confirmer), mais la suppression est immédiate dans ce prototype.',
         confirmLabel: 'Supprimer le site',
         onConfirm: () => {
           const nextSites = sites.filter((s) => s.id !== target.id);
@@ -359,7 +362,16 @@ export default function App() {
         },
       });
     },
-    [sites, carts, persistSites, persistCarts, publishedSiteId, activeSiteId, currentUser, showToast]
+    [
+      sites,
+      carts,
+      persistSites,
+      persistCarts,
+      publishedSiteId,
+      activeSiteId,
+      currentUser,
+      showToast,
+    ],
   );
 
   const handleSelectPack = useCallback(
@@ -370,10 +382,10 @@ export default function App() {
         pack === 'ecommerce'
           ? 'Pack 2 (Site e-commerce) sélectionné.'
           : 'Pack 1 (Site vitrine) sélectionné.',
-        'success'
+        'success',
       );
     },
-    [activeSite, handleUpdateSite, showToast]
+    [activeSite, handleUpdateSite, showToast],
   );
 
   const handleGoToStep = useCallback(
@@ -388,7 +400,7 @@ export default function App() {
       setView('wizard');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [currentUser, showToast]
+    [currentUser, showToast],
   );
 
   // Cart & Order handlers (bound to a specific siteId so both preview & published overlay work)
@@ -425,7 +437,7 @@ export default function App() {
           .map((i) =>
             i.productId === productId
               ? { ...i, quantity: Math.min(maxStock, i.quantity + delta) }
-              : i
+              : i,
           )
           .filter((i) => i.quantity > 0);
         persistCarts({ ...carts, [siteId]: nextSiteCart });
@@ -502,7 +514,7 @@ export default function App() {
 
       return { siteCart, onAddToCart, onUpdateCartQty, onRemoveFromCart, onPlaceOrder };
     },
-    [carts, persistCarts, handleUpdateSite, showToast]
+    [carts, persistCarts, handleUpdateSite, showToast],
   );
 
   const previewStore = makeStoreHandlers(activeSite);
@@ -510,7 +522,7 @@ export default function App() {
 
   const totalUserGenerations = useMemo(
     () => userSites.reduce((sum, s) => sum + (s.generationCount || 0), 0),
-    [userSites]
+    [userSites],
   );
 
   const isLandingDark = view === 'home';
@@ -539,9 +551,7 @@ export default function App() {
         {/* Clean 3-Zone Floating Liquid Glass Top Bar */}
         <header
           className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-colors duration-300 ${
-            isLandingDark
-              ? 'border-white/10 bg-[#080a0f]/78'
-              : 'border-slate-900/8 bg-[#f7f8fa]/88'
+            isLandingDark ? 'border-white/10 bg-[#080a0f]/78' : 'border-slate-900/8 bg-[#f7f8fa]/88'
           }`}
         >
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
@@ -561,15 +571,15 @@ export default function App() {
             </button>
 
             {/* Zone 2: Clean Typographic Nav Links */}
-            <nav
-              aria-label="Navigation principale"
-              className="hidden items-center gap-7 md:flex"
-            >
+            <nav aria-label="Navigation principale" className="hidden items-center gap-7 md:flex">
               {(
                 [
                   { id: 'home', label: 'Accueil' },
                   { id: 'wizard', label: 'Créateur' },
-                  { id: 'sites', label: currentUser ? `Mes sites (${userSites.length})` : 'Mes sites' },
+                  {
+                    id: 'sites',
+                    label: currentUser ? `Mes sites (${userSites.length})` : 'Mes sites',
+                  },
                 ] as const
               ).map((item) => {
                 const isActive = view === item.id;
@@ -587,8 +597,8 @@ export default function App() {
                           ? 'text-slate-50 font-semibold'
                           : 'text-slate-400 hover:text-slate-100'
                         : isActive
-                        ? 'text-[#0f172a] font-semibold'
-                        : 'text-slate-600 hover:text-[#0f172a]'
+                          ? 'text-[#0f172a] font-semibold'
+                          : 'text-slate-600 hover:text-[#0f172a]'
                     }`}
                   >
                     <span>{item.label}</span>
@@ -655,9 +665,7 @@ export default function App() {
           {/* Mobile Secondary Navigation Strip */}
           <div
             className={`flex items-center gap-4 overflow-x-auto border-t px-4 py-2 md:hidden ${
-              isLandingDark
-                ? 'border-white/10 bg-[#080a0f]/95'
-                : 'border-slate-200/70 bg-white/95'
+              isLandingDark ? 'border-white/10 bg-[#080a0f]/95' : 'border-slate-200/70 bg-white/95'
             }`}
           >
             <button
@@ -669,8 +677,8 @@ export default function App() {
                     ? 'text-sky-400 underline underline-offset-4'
                     : 'text-[#0284c7] underline underline-offset-4'
                   : isLandingDark
-                  ? 'text-slate-400'
-                  : 'text-slate-600'
+                    ? 'text-slate-400'
+                    : 'text-slate-600'
               }`}
             >
               Accueil
@@ -682,8 +690,8 @@ export default function App() {
                 view === 'wizard'
                   ? 'text-[#0284c7] underline underline-offset-4'
                   : isLandingDark
-                  ? 'text-slate-400'
-                  : 'text-slate-600'
+                    ? 'text-slate-400'
+                    : 'text-slate-600'
               }`}
             >
               Créateur
@@ -695,8 +703,8 @@ export default function App() {
                 view === 'sites'
                   ? 'text-[#0284c7] underline underline-offset-4'
                   : isLandingDark
-                  ? 'text-slate-400'
-                  : 'text-slate-600'
+                    ? 'text-slate-400'
+                    : 'text-slate-600'
               }`}
             >
               Mes sites{currentUser ? ` (${userSites.length})` : ''}
@@ -726,8 +734,11 @@ export default function App() {
               <div className="mx-auto flex max-w-7xl items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
                 <span>
-                  <strong>Stockage local proche de la limite ({quotaInfo.label} · {quotaInfo.pct} %).</strong>{' '}
-                  Les images sont stockées en data URL dans votre navigateur. Allégez vos fichiers ou supprimez les sites inutilisés.
+                  <strong>
+                    Stockage local proche de la limite ({quotaInfo.label} · {quotaInfo.pct} %).
+                  </strong>{' '}
+                  Les images sont stockées en data URL dans votre navigateur. Allégez vos fichiers
+                  ou supprimez les sites inutilisés.
                 </span>
               </div>
             </motion.div>
@@ -749,10 +760,14 @@ export default function App() {
                   (step === 1 ||
                     (step === 2 && Boolean(activeSite)) ||
                     (step === 3 && Boolean(activeSite?.domain.fullDomain)) ||
-                    (step === 4 && Boolean(activeSite && activeSite.description.trim().length >= 20)) ||
+                    (step === 4 &&
+                      Boolean(activeSite && activeSite.description.trim().length >= 20)) ||
                     (step === 5 && Boolean(activeSite?.plan)) ||
                     (step === 6 && Boolean(activeSite?.plan)) ||
-                    (step === 7 && Boolean(activeSite?.pack === 'ecommerce' && activeSite.products.length > 0)) ||
+                    (step === 7 &&
+                      Boolean(
+                        activeSite?.pack === 'ecommerce' && activeSite.products.length > 0,
+                      )) ||
                     (step === 8 && activeSite?.status === 'publie'));
 
                 return (
@@ -780,11 +795,15 @@ export default function App() {
                         isCurrent
                           ? 'bg-blue-700 text-white'
                           : isDone
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-100 text-slate-500'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      {isDone && !isCurrent ? <Check className="h-3 w-3" aria-hidden="true" /> : step}
+                      {isDone && !isCurrent ? (
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        step
+                      )}
                     </span>
                     <span className="whitespace-nowrap">
                       {label}
@@ -823,7 +842,9 @@ export default function App() {
                   </strong>
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{activeSite.pack === 'ecommerce' ? 'Pack 2 (E-commerce)' : 'Pack 1 (Vitrine)'}</span>
+                <span>
+                  {activeSite.pack === 'ecommerce' ? 'Pack 2 (E-commerce)' : 'Pack 1 (Vitrine)'}
+                </span>
                 {activeSite.domain.fullDomain && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -831,7 +852,9 @@ export default function App() {
                   </>
                 )}
                 <span aria-hidden="true">·</span>
-                <span className={activeSite.status === 'publie' ? 'font-semibold text-emerald-700' : ''}>
+                <span
+                  className={activeSite.status === 'publie' ? 'font-semibold text-emerald-700' : ''}
+                >
                   {activeSite.status === 'publie' ? 'Publié' : 'Brouillon'}
                 </span>
               </div>
@@ -997,9 +1020,7 @@ export default function App() {
         {/* Bloc 8 : Pied de page */}
         <footer
           className={`mt-16 border-t transition-colors duration-300 ${
-            isLandingDark
-              ? 'border-white/10 bg-[#06080d]/90'
-              : 'border-slate-200/90 bg-white'
+            isLandingDark ? 'border-white/10 bg-[#06080d]/90' : 'border-slate-200/90 bg-white'
           }`}
         >
           <div

@@ -28,9 +28,11 @@ There is no automated test suite. The README has a manual test checklist (in Fre
 ## Architecture
 
 ### Keep the two versions in sync
+
 Most features exist twice: once in `src/` and once in the single IIFE in `vanilla/app.js`. That includes the 8-step wizard, RDAP, the mock AI, the live editor, the Pack 2 catalogue, the storefront, the cart and multi-site management. A behavior or data-shape change usually has to be made in both. The constants are copied in both places too (`STORAGE_KEYS`, `DOMAIN_TLDS`, `STYLE_PALETTES`, `WIZARD_STEPS`, the rate and cache limits). The shared persisted contract is the set of `atelier_web_v1_*` keys (`users`, `session`, `sites`, `domain_cache`, `domain_rate_limit`, `carts`) plus the shapes in `src/types/builder.ts`. Changing a shape breaks the other version's reads of existing data.
 
 ### React version
+
 - `src/App.tsx` owns all app state: users, session, sites, carts, the current view (`home | wizard | sites | mentions | cgu | confidentialite`), the wizard step, the active site, toasts, the confirm modal, the published-site overlay and the storage quota indicator. There is no router or global store. Step components receive the site and callbacks as props.
 - Every write goes through `persistSites` / `persistCarts` / `handleUpdateSite` in `App.tsx`. These write to `localStorage` first and update React state only if the write succeeds. On a quota error they show a toast instead, because images are stored as data URLs and can fill the ~5 MB quota. `handleUpdateSite` also stamps `updatedAt`.
 - `src/lib/`: framework-free business logic.
@@ -42,9 +44,11 @@ Most features exist twice: once in `src/` and once in the single IIFE in `vanill
 - Packs: `vitrine` (Pack 1, a showcase site) and `ecommerce` (Pack 2, adds the catalogue, shop, cart and orders). Online payment is out of scope for v1 and is shown as « Bientôt disponible ». Orders are saved with status `nouvelle`.
 
 ### Vanilla version
+
 `vanilla/app.js` is one large IIFE. It keeps a mutable `appState` object and re-renders by assigning template-string HTML to `innerHTML` (`renderMain()` dispatches on view and wizard step; `renderGen*` functions draw the generated site). It reimplements the same storage, RDAP, mock-AI and storefront logic as `src/lib/`.
 
 ### Build/config notes
+
 - The `copy-unbundled-src-assets` plugin in `vite.config.ts` copies `vanilla/` and `src/assets/` into `dist/`. The vanilla version is not bundled, so removing this plugin breaks it in production.
 - The project was scaffolded from Google AI Studio. The `DISABLE_HMR` handling in `vite.config.ts` is required by that environment and should be left as is. `express`, `@google/genai` and `dotenv` are listed as dependencies (and `GEMINI_API_KEY` is in `.env.example`), but nothing uses them yet. There is no server.
 - Path alias `@/*` points to the repo root.

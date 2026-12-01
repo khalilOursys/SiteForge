@@ -43,7 +43,13 @@ const HERO_WORDS = [
 
 const PREVIEW_PALETTES = [
   { id: 'ocean', label: 'Océan', primary: '#0284c7', secondary: '#0f172a', accent: '#38bdf8' },
-  { id: 'emeraude', label: 'Émeraude', primary: '#059669', secondary: '#0f172a', accent: '#34d399' },
+  {
+    id: 'emeraude',
+    label: 'Émeraude',
+    primary: '#059669',
+    secondary: '#0f172a',
+    accent: '#34d399',
+  },
   { id: 'ambre', label: 'Ambre', primary: '#d97706', secondary: '#1c1917', accent: '#f59e0b' },
 ] as const;
 
@@ -177,8 +183,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
   const [contactSent, setContactSent] = useState(false);
 
   const activePalette = PREVIEW_PALETTES[paletteIdx];
-  const activePreviewContent =
-    PREVIEW_TABS.find((t) => t.id === previewTab) ?? PREVIEW_TABS[0];
+  const activePreviewContent = PREVIEW_TABS.find((t) => t.id === previewTab) ?? PREVIEW_TABS[0];
   const activeStep = STEPS_DATA[activeStepIdx] ?? STEPS_DATA[0];
 
   const handleContactSubmit = (e: FormEvent) => {
@@ -226,7 +231,10 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
               className="text-4xl font-bold leading-[1.05] tracking-tight text-slate-50 sm:text-5xl lg:text-[3.65rem]"
             >
               {HERO_WORDS.map((word, idx) => (
-                <span key={`${word}-${idx}`} className="mr-[0.26em] inline-block overflow-hidden align-bottom">
+                <span
+                  key={`${word}-${idx}`}
+                  className="mr-[0.26em] inline-block overflow-hidden align-bottom"
+                >
                   <motion.span
                     className={`inline-block ${
                       idx >= 6
@@ -249,11 +257,16 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
 
             <MotionBlock variant="item" delay={0.28}>
               <p className="max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                Téléversez votre logo, décrivez votre activité, et obtenez un site professionnel que vous pouvez modifier et publier vous-même.
+                Téléversez votre logo, décrivez votre activité, et obtenez un site professionnel que
+                vous pouvez modifier et publier vous-même.
               </p>
             </MotionBlock>
 
-            <MotionBlock variant="item" delay={0.34} className="flex flex-wrap items-center gap-4 pt-1">
+            <MotionBlock
+              variant="item"
+              delay={0.34}
+              className="flex flex-wrap items-center gap-4 pt-1"
+            >
               <motion.button
                 type="button"
                 whileHover={{ y: -2, scale: 1.015 }}
@@ -496,7 +509,9 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                 aria-hidden="true"
               />
               <p className="max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                Notre outil transforme votre logo et votre description en un site web clair et professionnel. Vous voyez le résultat avant de publier, vous modifiez les textes et les couleurs, puis vous choisissez votre nom de domaine.
+                Notre outil transforme votre logo et votre description en un site web clair et
+                professionnel. Vous voyez le résultat avant de publier, vous modifiez les textes et
+                les couleurs, puis vous choisissez votre nom de domaine.
               </p>
 
               <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
@@ -615,9 +630,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                       <span className="font-mono text-xs font-medium text-sky-300">
                         Étape {activeStep.num} / 03
                       </span>
-                      <span className="font-mono text-xs text-slate-400">
-                        {activeStep.title}
-                      </span>
+                      <span className="font-mono text-xs text-slate-400">{activeStep.title}</span>
                     </div>
 
                     <div className="space-y-2">
@@ -689,7 +702,8 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                 </div>
                 <h3 className="text-2xl font-bold text-slate-50">Pack Vitrine</h3>
                 <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
-                  Pages d'accueil, à propos, services et contact ; logo et couleurs ; aperçu et modification des textes ; vérification du nom de domaine et publication.
+                  Pages d'accueil, à propos, services et contact ; logo et couleurs ; aperçu et
+                  modification des textes ; vérification du nom de domaine et publication.
                 </p>
               </div>
               <div>
@@ -724,7 +738,8 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                 </div>
                 <h3 className="text-2xl font-bold text-slate-50">Pack E-commerce</h3>
                 <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                  Tout le pack Vitrine, plus un catalogue de produits par catégorie, un panier et un formulaire de commande. Le paiement en ligne arrive bientôt.
+                  Tout le pack Vitrine, plus un catalogue de produits par catégorie, un panier et un
+                  formulaire de commande. Le paiement en ligne arrive bientôt.
                 </p>
               </div>
               <div>
@@ -821,9 +836,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
             return (
               <MotionBlock key={item.q} variant="item" delay={idx * 0.08}>
                 <SpotlightCard
-                  className={`rounded-2xl transition-colors ${
-                    isOpen ? 'border-sky-400/35' : ''
-                  }`}
+                  className={`rounded-2xl transition-colors ${isOpen ? 'border-sky-400/35' : ''}`}
                 >
                   <button
                     type="button"
@@ -890,7 +903,10 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
               <form onSubmit={handleContactSubmit} className="space-y-5" noValidate>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label htmlFor="home-contact-name" className="block text-sm font-semibold text-slate-100">
+                    <label
+                      htmlFor="home-contact-name"
+                      className="block text-sm font-semibold text-slate-100"
+                    >
                       Nom
                     </label>
                     <input
@@ -909,7 +925,10 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                   </div>
 
                   <div className="space-y-1.5">
-                    <label htmlFor="home-contact-email" className="block text-sm font-semibold text-slate-100">
+                    <label
+                      htmlFor="home-contact-email"
+                      className="block text-sm font-semibold text-slate-100"
+                    >
                       E-mail
                     </label>
                     <input
@@ -929,7 +948,10 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="home-contact-msg" className="block text-sm font-semibold text-slate-100">
+                  <label
+                    htmlFor="home-contact-msg"
+                    className="block text-sm font-semibold text-slate-100"
+                  >
                     Message
                   </label>
                   <textarea
@@ -967,7 +989,10 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                       role="status"
                       className="flex items-center gap-2.5 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm font-medium text-emerald-200"
                     >
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 text-emerald-300"
+                        aria-hidden="true"
+                      />
                       <span>Merci, votre message a bien été envoyé.</span>
                     </motion.div>
                   )}
