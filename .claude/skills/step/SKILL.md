@@ -38,6 +38,14 @@ Read only these files: the step file, `docs/steps/decisions.md`, the progress fi
 
 The step file lists `Depends on steps`. If any of them isn't `done` in STATUS.md, tell the user which ones are missing. Ask with AskUserQuestion whether to proceed anyway (for example, to stub the missing piece) or stop.
 
+## 3b. Set up the branch (decision `branch-setup`)
+
+Do this without asking the user, before any file edit:
+
+- **Starting a step** (`NN` with no progress file yet): run `git status --porcelain` first. If the working tree has uncommitted changes, stop and tell the user (don't stash, commit or discard them). Otherwise run `git switch main && git pull --ff-only`, then `git switch -c step-NN`. If the branch `step-NN` already exists, switch to it instead of creating it.
+- **Resuming** (`NN continue`, or `NN` with a progress file): `git switch step-NN` (create it from an up-to-date `main` as above if it doesn't exist). Don't pull `main` into it.
+- If `git pull --ff-only` fails (local `main` has diverged from `origin/main`) or `git switch` fails, stop and show the user the error. Never force, reset, rebase or merge to make it pass.
+
 ## 4. Ask the questions first
 
 The step file has a **Questions** section. Each question has a key. For every key not already answered in `docs/steps/decisions.md`, ask with AskUserQuestion before writing any code: at most 4 questions per call, the recommended option first and labelled "(Recommended)". Make each question self-contained, because the user may not see earlier text. Append each answer to `docs/steps/decisions.md` as:
