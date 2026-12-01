@@ -4,22 +4,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository layout
 
-SiteForge is a two-folder repo. Each folder is its own project with its own `package.json`, so run commands from inside the folder, not from the repo root.
+SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `npm install` once at the repo root: there is a single `package-lock.json` and a hoisted `node_modules/`. Run a workspace script with `npm run <script> -w <frontend|backend|shared>`.
 
-- `frontend/`: **Atelier Web**, a front-end-only prototype of an AI website builder for small French businesses. All the working code is here. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the React and vanilla versions that must be kept in sync, the shared `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
-- `backend/`: empty for now. No server exists yet.
+- `frontend/` (`@siteforge/frontend`): **Atelier Web**, a front-end prototype of an AI website builder for small French businesses. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the frozen vanilla version, the `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
+- `shared/` (`@siteforge/shared`): TypeScript package for the types and schemas shared by frontend and backend. Empty until step 06. Built with `tsc` into `shared/dist/`.
+- `backend/`: empty for now. The NestJS server arrives in step 01, part B.
+- `docs/`: step workflow state (`docs/steps/`) and the original product spec (`docs/spec/01_product_spec_FR.pdf`).
 
-## Commands (frontend)
+## Commands
 
 ```bash
-cd frontend
-npm install
-npm run dev     # http://localhost:3000 (React at /, vanilla at /vanilla/index.html)
-npm run build
-npm run lint    # tsc --noEmit; the only static check (there is no ESLint)
+npm install                  # at the repo root
+npm run dev -w frontend      # http://localhost:3000 (React at /, frozen vanilla demo at /vanilla/index.html)
+npm run build -w frontend
+npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
+npm run format               # Prettier (format:check to verify only)
 ```
 
-There is no automated test suite. `frontend/README.md` has a manual test checklist (in French) that covers both versions.
+Lint and format are shared at the root (`eslint.config.mjs`, `.prettierrc`, `.editorconfig`). `frontend/vanilla/`, `backlog.md`, `docs/` and `.claude/` are excluded from Prettier, and `frontend/vanilla/` from ESLint. TypeScript versions differ on purpose: the root (ESLint, `shared`) uses TS 6.0 because typescript-eslint supports only TS < 6.1, while `frontend` keeps TS 7 for its own `tsc`. Line endings are LF everywhere (`.gitattributes`).
+
+There is no automated test suite. `frontend/README.md` has a manual test checklist (in French).
 
 ## What the backend is meant to replace
 

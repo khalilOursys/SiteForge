@@ -7,19 +7,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Atelier Web is a front-end-only prototype of an AI website builder for small French businesses. It ships as **two parallel implementations of the same app** that share one `localStorage` schema, so a user can switch between them (top nav link) and keep the same account, sites, products, orders and cart:
 
 - **React version** in `src/`, served at `/` (React 19 + TypeScript + Tailwind v4 + `motion/react`, built with Vite).
-- **Vanilla version** in `vanilla/` (`index.html`, `styles.css`, `app.js`), served at `/vanilla/index.html`, with no framework and no build step.
+- **Vanilla version** in `vanilla/` (`index.html`, `styles.css`, `app.js`), served at `/vanilla/index.html`, with no framework and no build step. **Frozen** as an offline demo since step 01 (see below).
 
-All UI text and generated site content are in **French**. Code, comments and identifiers are in English. The original product spec (French) is `public/assets/aistudio/01_product_spec_FR_458c4703.pdf`.
+All UI text and generated site content are in **French**. Code, comments and identifiers are in English. The original product spec (French) is `docs/spec/01_product_spec_FR.pdf` at the repo root (no longer shipped in `public/`).
 
 ## Commands
 
+This folder is the `@siteforge/frontend` npm workspace. Run `npm install` once at the repo root (one shared `package-lock.json`), then:
+
 ```bash
-npm install
 npm run dev       # Vite on http://localhost:3000 (React at /, vanilla at /vanilla/index.html)
 npm run build     # vite build → dist/ (a custom plugin also copies vanilla/ and src/assets/ into dist/)
 npm run preview
-npm run lint      # type-check only: tsc --noEmit (there is no ESLint)
+npm run lint      # type-check only: tsc --noEmit (TypeScript 7)
 ```
+
+ESLint and Prettier are shared at the repo root (`eslint.config.mjs`, `.prettierrc`): run `npm run lint` / `npm run format` from the root. ESLint uses the root TypeScript 6.0 because typescript-eslint doesn't support TS 7 yet; this workspace keeps TS 7 for `tsc`. The rule `react-hooks/set-state-in-effect` is downgraded to a warning for the legacy active-site initialisation in `App.tsx`.
 
 Run only the vanilla version without Node: `python3 -m http.server 8000 --directory vanilla`.
 
@@ -27,7 +30,11 @@ There is no automated test suite. The README has a manual test checklist (in Fre
 
 ## Architecture
 
-### Keep the two versions in sync
+### Vanilla version is frozen (decision `vanilla-version`, step 01)
+
+`vanilla/` is kept only as an offline demo on `localStorage`. It shows a « Démo hors ligne » banner and is excluded from ESLint and Prettier. **Do not port new features or backend wiring to it.** Change only `src/`. The paragraph below describes how the two versions were kept in sync before the freeze; it still explains why their data shapes match today.
+
+### Shared `localStorage` contract (history)
 
 Most features exist twice: once in `src/` and once in the single IIFE in `vanilla/app.js`. That includes the 8-step wizard, RDAP, the mock AI, the live editor, the Pack 2 catalogue, the storefront, the cart and multi-site management. A behavior or data-shape change usually has to be made in both. The constants are copied in both places too (`STORAGE_KEYS`, `DOMAIN_TLDS`, `STYLE_PALETTES`, `WIZARD_STEPS`, the rate and cache limits). The shared persisted contract is the set of `atelier_web_v1_*` keys (`users`, `session`, `sites`, `domain_cache`, `domain_rate_limit`, `carts`) plus the shapes in `src/types/builder.ts`. Changing a shape breaks the other version's reads of existing data.
 
@@ -50,6 +57,6 @@ Most features exist twice: once in `src/` and once in the single IIFE in `vanill
 ### Build/config notes
 
 - The `copy-unbundled-src-assets` plugin in `vite.config.ts` copies `vanilla/` and `src/assets/` into `dist/`. The vanilla version is not bundled, so removing this plugin breaks it in production.
-- The project was scaffolded from Google AI Studio. The `DISABLE_HMR` handling in `vite.config.ts` is required by that environment and should be left as is. `express`, `@google/genai` and `dotenv` are listed as dependencies (and `GEMINI_API_KEY` is in `.env.example`), but nothing uses them yet. There is no server.
+- The project was scaffolded from Google AI Studio. The `DISABLE_HMR` handling in `vite.config.ts` is required by that environment and should be left as is. The unused `express`, `dotenv` and `@google/genai` dependencies were removed in step 01; the AI SDK and the API key belong to the backend (`backend/`). `frontend/.env.example` is an AI Studio leftover.
 - Path alias `@/*` points to the repo root.
 - Fonts (Urbanist for display, Plus Jakarta Sans for body, IBM Plex Mono for code) are loaded in `index.html` and mapped in the Tailwind `@theme` block in `src/index.css`.
