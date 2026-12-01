@@ -4,12 +4,17 @@
   "version": "0.0.0",
   "license": "UNLICENSED",
   "scripts": {
-    "build": "nest build",
+    "build": "prisma generate && nest build",
     "dev": "nest start --watch",
     "start": "nest start",
     "start:prod": "node dist/main",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest"
+    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:reset": "prisma migrate reset",
+    "db:studio": "prisma studio",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -17,8 +22,11 @@
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -29,9 +37,11 @@
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "cross-env": "^10.1.0",
     "jest": "^30.5.2",
+    "prisma": "^7.10.1",
     "supertest": "^7.3.2",
     "ts-jest": "^29.4.15",
     "typescript": "~6.0.3"

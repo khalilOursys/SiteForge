@@ -1,0 +1,15 @@
+// Prisma schema of the SiteForge API. The connection URL comes from prisma.config.ts (DATABASE_URL).
+// Naming (decision db-naming): English model and field names in code, French table names and
+// snake_case columns in the database via @@map / @map.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  // Extensionless relative imports: valid for CommonJS under nodenext, and resolvable by Jest (ESM).
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}

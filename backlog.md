@@ -18,7 +18,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** Aucune
 
 ### T002 : Créer le schéma de base de données v1
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
 - **Description :** Tables : client, site, page, section, verification_domaine. Schéma et migrations Prisma.
 - **Critères d'acceptation :** Les migrations Prisma s'appliquent sans erreur sur une base vide.
 - **Dépendances :** T001

@@ -8,20 +8,23 @@ SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `
 
 - `frontend/` (`@siteforge/frontend`): **Atelier Web**, a front-end prototype of an AI website builder for small French businesses. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the frozen vanilla version, the `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
 - `shared/` (`@siteforge/shared`): TypeScript package for the types and schemas shared by frontend and backend. Empty until step 06. Built with `tsc` into `shared/dist/`.
-- `backend/` (`@siteforge/backend`): NestJS 12 API, every route under `/api` (only `GET /api/health` so far). Config in `backend/.env` (copy `backend/.env.example`). Its own `backend/CLAUDE.md` explains the non-obvious setup (TypeScript 6.0, ESM-only Nest compiled to CommonJS, Jest in ESM mode).
+- `backend/` (`@siteforge/backend`): NestJS 12 API with Prisma 7 on PostgreSQL 16, every route under `/api` (only `GET /api/health` so far, which also checks the database). Config in `backend/.env` (copy `backend/.env.example`). Its own `backend/CLAUDE.md` explains the non-obvious setup (TypeScript 6.0, ESM-only Nest compiled to CommonJS, Jest in ESM mode).
 - `docs/`: step workflow state (`docs/steps/`) and the original product spec (`docs/spec/01_product_spec_FR.pdf`).
 
 ## Commands
 
 ```bash
 npm install                  # at the repo root; then cp backend/.env.example backend/.env
+npm run db:migrate -w backend # apply the Prisma migrations to the local database
 npm run dev                  # backend (:3001, watch) + Vite (:3000) together; Vite proxies /api to the backend
 npm run build                # shared → backend → frontend
-npm test                     # backend Jest tests (unit + e2e)
+npm test                     # backend Jest tests (unit + e2e; needs the local PostgreSQL running)
 npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
 npm run format               # Prettier (format:check to verify only)
 npm run dev -w frontend      # one workspace only (same for build, lint)
 ```
+
+Local database: the PostgreSQL 16 installed on Windows (service `postgresql-x64-16`, port 5432), without Docker until step 03 (decision `local-db`). One-time setup: create the database `siteforge` as `postgres` and put its URL in `backend/.env` as `DATABASE_URL` (this machine connects as `postgres`, decision `db-role`; a dedicated `siteforge` role with `CREATEDB` works too). The SQL and the Prisma details are in `backend/CLAUDE.md`.
 
 React is at http://localhost:3000/, the frozen vanilla demo at `/vanilla/index.html`, and the API at http://localhost:3000/api/… in dev (proxied to :3001).
 
