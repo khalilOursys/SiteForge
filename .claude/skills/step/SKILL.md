@@ -1,0 +1,93 @@
+---
+name: step
+description: Run one step of the SiteForge backlog plan. "/step NN" starts step NN, "/step NN continue" resumes it in a fresh chat from its saved progress, and "/step" alone shows the status of every step.
+argument-hint: "[status] | [NN] [continue|status]"
+disable-model-invocation: true
+---
+
+# /step: work through the backlog one step at a time
+
+Arguments: `$ARGUMENTS`
+
+The backlog (`backlog.md`, 62 tickets T001–T062) is split into 32 steps. Each step is one file under `.claude/skills/step/steps/NN.md`, and each step file is divided into **parts**. **One invocation completes at most one part.** This keeps each chat small, and the next part runs in a new chat with `/step NN continue`.
+
+All paths below are relative to the repo root (`git rev-parse --show-toplevel`).
+
+| File | Purpose |
+|---|---|
+| `.claude/skills/step/steps/NN.md` | The plan for step NN: tickets, what the prototype already has, questions, parts, verification |
+| `docs/steps/progress/NN.md` | Saved progress for step NN. Created on the first run. It is the only memory between chats. |
+| `docs/steps/decisions.md` | The user's answers to questions, shared by all steps |
+| `docs/steps/STATUS.md` | Overview table of every step's status |
+| `backlog.md` | The tickets. Update their `**Statut :**` line. |
+
+## 1. Parse the arguments
+
+- No arguments, or `status`: read `docs/steps/STATUS.md`, show the table, name the next step that isn't `done` and whose dependencies are `done`, and stop.
+- `NN status`: show that step's progress file (parts done, next action, blockers), or say it hasn't started, and stop. Change nothing.
+- `NN` (accept `1` as `01`): start the step. If `docs/steps/progress/NN.md` already exists with status `in progress` or `blocked`, don't restart from scratch. Tell the user it was already started and resume as if `continue` had been given.
+- `NN continue`: resume. If no progress file exists, start the step normally.
+- If the step is `done` in STATUS.md, say so and ask whether to re-open it before doing anything.
+
+## 2. Load only what's needed (token budget)
+
+Read only these files: the step file, `docs/steps/decisions.md`, the progress file (if it exists), and the files that the step file or the progress notes name. Do **not** read `backlog.md` in full, because the step file already holds the tickets' acceptance criteria. Use Grep or targeted reads to find code. Don't re-read large files (`frontend/vanilla/app.js` is about 6,500 lines, `GeneratedSiteView.tsx` and `WizardSteps.tsx` are about 1,400 each) beyond the ranges you need. `CLAUDE.md` and `frontend/CLAUDE.md` load automatically.
+
+## 3. Check dependencies
+
+The step file lists `Depends on steps`. If any of them isn't `done` in STATUS.md, tell the user which ones are missing. Ask with AskUserQuestion whether to proceed anyway (for example, to stub the missing piece) or stop.
+
+## 4. Ask the questions first
+
+The step file has a **Questions** section. Each question has a key. For every key not already answered in `docs/steps/decisions.md`, ask with AskUserQuestion before writing any code: at most 4 questions per call, the recommended option first and labelled "(Recommended)". Make each question self-contained, because the user may not see earlier text. Append each answer to `docs/steps/decisions.md` as:
+
+`- **<key>**: <answer> (step NN, YYYY-MM-DD)`
+
+Ask only the questions that matter for the part you're about to do. Later parts can ask their own questions when they start. If you hit a real blocker mid-part (missing credentials, an external account, a product decision), ask then. Never invent secrets, domains, legal facts or business details.
+
+## 5. Do one part
+
+- First run: create `docs/steps/progress/NN.md` from the template below, set the step to `in progress` in STATUS.md, and set every ticket of the step to `**Statut :** En cours` in `backlog.md`. Each ticket's status line is identical text, so make the edit unique by including the `### TNNN :` heading line in `old_string`.
+- Pick the first unchecked part and work through its tasks in order. After each task, tick it in the progress file and add a short note covering the files changed and any gotcha. The progress file must always be good enough for a fresh chat to pick up from.
+- Follow the repo conventions: UI text in French, code and identifiers in English, and keep the shapes in the `shared` package (once it exists) as the single source of truth.
+- If the part turns out bigger than one chat (you've edited many files or read many large ones and a lot remains), stop at a clean, compiling point, write a precise **Next action**, and treat the rest as still open.
+
+## 6. Verify and close the part
+
+Run the part's verification commands (lint, build, tests, or the listed checks). Report failures honestly in the progress file and to the user. Don't tick a part whose checks fail.
+
+When the part's checks pass:
+- Tick the part in the progress file, set `Last session`, and write the **Next action** for the next part.
+- Commit according to `docs/steps/decisions.md` → `commit-policy`. Never push unless the user asks or the decision says so.
+- If this was the **last part**, check every acceptance criterion in the step file's **Done when** section. Then set the step to `done` in STATUS.md and the progress file, and set its tickets to `**Statut :** Terminé` in `backlog.md`. A criterion that only the user can confirm (lawyer review, beta customers, a second person deploying, a real VPS) stays open until the user confirms it. In that case leave the step `blocked` with the reason.
+
+## 7. End the turn
+
+Reply in a few lines:
+- what was done in this part, and the verification result;
+- what is left in the step, if anything;
+- the exact next command: `/step NN continue` (in a new chat), or `/step MM` for the next step.
+
+## Progress file template (`docs/steps/progress/NN.md`)
+
+```markdown
+# Step NN: <title>
+Status: in progress | blocked | done
+Last session: YYYY-MM-DD
+
+## Parts
+- [ ] A: <name>
+- [ ] B: <name>
+
+## Current part tasks
+- [ ] <task copied from the step file>
+
+## Next action
+<one precise instruction: the file, function and command to start with>
+
+## Notes
+- <files created or changed, commands that work, gotchas, deviations from the plan and why>
+
+## Open questions / blockers
+- <none>
+```
