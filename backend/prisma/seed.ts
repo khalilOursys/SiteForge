@@ -2,6 +2,7 @@
 // Idempotent: fixed ids, so running it twice updates the same rows instead of duplicating them.
 import { existsSync } from 'node:fs';
 import { PrismaPg } from '@prisma/adapter-pg';
+import * as argon2 from 'argon2';
 import { PrismaClient } from '../src/generated/prisma/client';
 
 if (!process.env.DATABASE_URL && existsSync('.env')) process.loadEnvFile('.env');
@@ -12,17 +13,20 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 
 const CLIENT_ID = '00000000-0000-4000-8000-000000000001';
 const SITE_ID = '00000000-0000-4000-8000-000000000002';
+/** Local dev only: the demo account's password, documented in backend/CLAUDE.md. */
+const DEMO_PASSWORD = 'demo-siteforge';
 
 async function main(): Promise<void> {
+  const passwordHash = await argon2.hash(DEMO_PASSWORD, { type: argon2.argon2id });
   const client = await prisma.client.upsert({
     where: { id: CLIENT_ID },
-    update: {},
+    // Also replaces the placeholder hash that seeds from before step 04 stored.
+    update: { passwordHash },
     create: {
       id: CLIENT_ID,
       email: 'demo@siteforge.local',
       name: 'Client démo',
-      // Not a real hash: step 04 adds server-side password hashing. Nobody can log in with it.
-      passwordHash: 'seed-placeholder-not-a-hash',
+      passwordHash,
     },
   });
 

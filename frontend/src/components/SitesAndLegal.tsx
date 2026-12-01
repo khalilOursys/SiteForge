@@ -1,9 +1,10 @@
-import type { SiteProject, UserAccount } from '../types/builder';
+import type { AuthClient } from '../lib/api';
+import type { SiteProject } from '../types/builder';
 import { formatDateTimeFr } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
 
 interface SitesDashboardProps {
-  user: UserAccount | null;
+  user: AuthClient | null;
   sites: SiteProject[];
   activeSiteId: string | null;
   onCreateSite: () => void;

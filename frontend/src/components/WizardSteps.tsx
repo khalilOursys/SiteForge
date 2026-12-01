@@ -6,8 +6,8 @@ import type {
   PackType,
   SiteProject,
   StylePreset,
-  UserAccount,
 } from '../types/builder';
+import { type AuthClient, PASSWORD_MIN_LENGTH } from '../lib/api';
 import {
   DOMAIN_TLDS,
   formatDateTimeFr,
@@ -26,7 +26,7 @@ import { MotionBlock } from './MotionBlock';
    ========================================================================== */
 
 interface Step1AccountProps {
-  user: UserAccount | null;
+  user: AuthClient | null;
   userSitesCount: number;
   totalGenerations: number;
   onAuthSubmit: (
@@ -63,8 +63,8 @@ export function Step1Account({
           <p className="font-mono text-xs text-slate-500">Étape 1 sur 8 · Compte client</p>
           <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Bonjour {user.name}</h1>
           <p className="max-w-2xl text-sm text-slate-600">
-            Votre compte est actif. Votre mot de passe est enregistré uniquement sous forme de
-            hachage SHA-256.
+            Votre compte est actif. Votre mot de passe est enregistré sur le serveur uniquement sous
+            forme de hachage Argon2id.
           </p>
         </MotionBlock>
 
@@ -171,8 +171,8 @@ export function Step1Account({
           Créez le site de votre entreprise sans coder
         </h1>
         <p className="max-w-2xl text-base text-slate-600">
-          Commencez par créer un compte ou vous connecter pour enregistrer vos sites et vos réglages
-          localement.
+          Commencez par créer un compte ou vous connecter pour enregistrer vos sites et vos
+          réglages.
         </p>
       </MotionBlock>
 
@@ -260,14 +260,19 @@ export function Step1Account({
                 type="password"
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                 required
-                minLength={6}
+                minLength={mode === 'signup' ? PASSWORD_MIN_LENGTH : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? '6 caractères minimum' : 'Votre mot de passe'}
+                placeholder={
+                  mode === 'signup'
+                    ? `${PASSWORD_MIN_LENGTH} caractères minimum`
+                    : 'Votre mot de passe'
+                }
                 className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm"
               />
               <p className="text-xs text-slate-500">
-                Haché localement via SubtleCrypto SHA-256 (jamais stocké en clair).
+                Envoyé de façon sécurisée et haché sur le serveur (Argon2id), jamais stocké en
+                clair.
               </p>
             </div>
 
