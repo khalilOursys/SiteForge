@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+package-lock.json
+*.pdf
+*.xlsx
+# Frozen offline demo (decision `vanilla-version`): left as is.
+frontend/vanilla
+# Hand-written planning docs: keep their layout.
+backlog.md
+docs
+.claude
