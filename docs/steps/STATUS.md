@@ -13,7 +13,7 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 | 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 02 | Client-side SHA-256 auth UI | done |
 | 05 | Business info form and logo upload | T007, T006 | MVP | 04 | Form and client-side upload validation (data URL) | done |
 | 06 | Section-based plan, section components, renderer | T011, T012 | MVP | 01 | Fixed 4-page plan renderer (not sections) | done |
-| 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | todo |
+| 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | done |
 | 08 | Palette from logo, live preview, editing saved | T013, T014, T015, T016 | MVP | 07 | Live preview and editing (local); no logo palette | todo |
 | 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 02, 05 | Client-side RDAP, cache and rate limit | todo |
 | 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | todo |

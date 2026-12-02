@@ -1,0 +1,97 @@
+import { HOME_PAGE, PLAN_VERSION, type SitePlanV2 } from '@siteforge/shared';
+import type { GenerationInput, SiteGenerator } from '../generation.types';
+import { detectSector, sectorTemplate } from './sector-templates';
+
+export const STUB_SOURCE = 'stub-generator';
+
+/** Cuts `text` to `max` characters, ending with an ellipsis when it was longer. */
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/**
+ * Provisional generator (T009): a fixed plan per business sector, filled with the client's own
+ * name, description and contact details. Used while `GEMINI_API_KEY` is unset. Its output goes
+ * through the same validation as Gemini's (`GenerationService`).
+ */
+export class StubGenerator implements SiteGenerator {
+  readonly name = 'stub';
+
+  generate(input: GenerationInput): Promise<SitePlanV2> {
+    return Promise.resolve(buildStubPlan(input, new Date()));
+  }
+}
+
+/** The stub plan of a business. Pure, for tests: `now` sets `meta.generatedAt`. */
+export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
+  const name = input.businessName.trim();
+  const description = input.description.trim();
+  const sector = detectSector(`${input.activity} ${description}`);
+  const tpl = sectorTemplate(sector, name, input.pack);
+  const snippet = clip(description, 180);
+  const { contact } = input;
+  const town = [contact.postalCode.trim(), contact.city.trim()].filter(Boolean).join(' ');
+
+  return {
+    version: PLAN_VERSION,
+    businessName: name,
+    tagline: tpl.tagline,
+    palette: { ...input.palette },
+    meta: {
+      generatedAt: now.toISOString(),
+      pack: input.pack,
+      style: input.style,
+      usedLogo: input.hasLogo,
+      source: STUB_SOURCE,
+    },
+    pages: [
+      {
+        ...HOME_PAGE,
+        sections: [
+          {
+            id: 'hero',
+            type: 'hero',
+            content: {
+              title: clip(tpl.heroTitle, 160),
+              subtitle: snippet || tpl.heroSubtitle,
+              ctaLabel: tpl.ctaLabel,
+              image: '',
+              imageAlt: clip(`Illustration principale de ${name}`, 250),
+              highlights: tpl.highlights,
+            },
+          },
+          {
+            id: 'about',
+            type: 'about',
+            content: {
+              title: clip(`À propos de ${name}`, 160),
+              story: clip([tpl.aboutLead, description].filter(Boolean).join(' '), 3000),
+              image: '',
+              imageAlt: clip(`Présentation de l’équipe ${name}`, 250),
+              values: tpl.values,
+            },
+          },
+          {
+            id: 'services',
+            type: 'services',
+            content: { title: 'Nos services', intro: tpl.servicesIntro, items: tpl.services },
+          },
+          {
+            id: 'contact',
+            type: 'contact',
+            content: {
+              title: 'Nous contacter',
+              intro:
+                'Une question, un besoin précis ou une demande de devis ? Écrivez-nous ou appelez-nous directement.',
+              address: clip([contact.address.trim(), town].filter(Boolean).join(', '), 300),
+              phone: contact.phone.trim(),
+              email: contact.email.trim().toLowerCase(),
+              hours: 'Du lundi au vendredi, 9h00 – 18h30 · Samedi 9h30 – 13h00',
+            },
+          },
+          { id: 'footer', type: 'footer', content: { text: tpl.tagline } },
+        ],
+      },
+    ],
+  };
+}

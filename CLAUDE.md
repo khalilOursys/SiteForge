@@ -36,7 +36,7 @@ The frontend has no automated tests; `frontend/README.md` has a manual test chec
 
 `frontend/README.md` ("Ce qui est réel vs simulé") lists what the browser prototype mocks today and what each mock should become on a server. Use it when work begins in `backend/`:
 
-- AI generation: `generateSitePlan()` in `frontend/src/lib/aiGenerator.ts` (and its copy in `frontend/vanilla/app.js`) should call `POST /api/generate-site`. The AI API key must stay on the server and never reach the browser.
+- AI generation: done in step 07. Wizard step 5 calls `POST /api/generate-site` (`backend/src/generation/`), which generates (stub until `GEMINI_API_KEY` is set; real prompt in step 11), validates with the shared schema, retries once and saves the plan. The frozen `frontend/vanilla/app.js` keeps its own mock. The AI API key stays on the server.
 - Persistence: `localStorage` with images stored as data URLs should become PostgreSQL plus file storage (a `/data` volume, then S3-style object storage). Started in step 05: the wizard saves the site's business info in PostgreSQL (`/api/sites`) and uploads the logo to `DATA_DIR` (`backend/data/` in dev, gitignored). The rest moves in step 12.
 - Passwords and sessions: done in step 04 (`/api/auth`, Argon2id, httpOnly session cookie, rate limits; see `backend/CLAUDE.md`). The React app no longer hashes anything client-side.
 - Publishing and hosting are simulated. Online payment is out of scope for v1.
