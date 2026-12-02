@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   DOMAIN_TLDS,
+  domainPolicyError,
   isValidDomainLabel,
   sanitizeDomainLabel,
   type PlanSection,
@@ -574,7 +575,15 @@ export function Step3Domain({
   const runCheck = async (rawLabel: string, tld: string, fresh: boolean) => {
     const clean = sanitizeDomainLabel(rawLabel);
     if (!isValidDomainLabel(clean)) {
-      setError('Nom de domaine invalide : utilisez uniquement des lettres, chiffres et tirets.');
+      setError(
+        'Nom de domaine invalide : utilisez uniquement des lettres, chiffres et tirets (pas de « -- » en 3e et 4e position).',
+      );
+      return;
+    }
+    // Names the AFNIC charter forbids would read as « libre » (RDAP 404): refused before the check.
+    const policyError = domainPolicyError(clean, tld);
+    if (policyError) {
+      setError(policyError);
       return;
     }
     setError('');
@@ -700,11 +709,43 @@ export function Step3Domain({
 
         {isFr && (
           <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-            <p className="font-bold">[Règles d'éligibilité AFNIC — à compléter]</p>
+            {/* Text approved on 2026-12-02 (decision `afnic-text-approval`), from the AFNIC naming
+                charter of 2026-07-06; study in docs/spec/rdap-afnic.md. */}
+            <h2 className="font-bold">Règles d’éligibilité de l’AFNIC pour un nom en .fr</h2>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                Un nom en .fr ne peut être enregistré ou renouvelé que par une personne physique qui
+                réside, ou une personne morale (société, association…) qui a son siège ou son
+                établissement principal, dans un pays de l’Union européenne, en Islande, au
+                Liechtenstein, en Norvège ou en Suisse. C’est le lieu de résidence ou du siège qui
+                compte, pas la nationalité.
+              </li>
+              <li>
+                Le titulaire doit donner une identité, une adresse e-mail et un numéro de téléphone
+                exacts, et les tenir à jour. L’AFNIC peut les vérifier à tout moment : sans
+                justificatif, le nom peut être bloqué puis supprimé.
+              </li>
+              <li>
+                Certains noms sont réservés, interdits ou soumis à un examen préalable de l’AFNIC,
+                par exemple ceux qui reprennent le nom d’une collectivité ou d’un service public. «
+                Libre » signifie qu’aucun nom identique n’est enregistré aujourd’hui, pas que
+                l’enregistrement est garanti.
+              </li>
+              <li>
+                Le nom est choisi sous votre responsabilité : il ne doit pas porter atteinte aux
+                droits d’autrui (marques, noms commerciaux, noms de personnes).
+              </li>
+            </ul>
             <p>
-              L’enregistrement d’un nom de domaine en <strong>.fr</strong> est géré par le registre
-              AFNIC et soumis à des règles d’éligibilité. Confirmez avoir lu ce bloc avant de
-              choisir un nom en .fr.
+              <a
+                href="https://www.afnic.fr/observatoire-ressources/documents/charte-nommage/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-amber-900 underline underline-offset-2 hover:text-amber-700"
+              >
+                Lire la charte de nommage de l’AFNIC
+                <span className="sr-only"> (s’ouvre dans un nouvel onglet)</span>
+              </a>
             </p>
             <label className="flex cursor-pointer items-start gap-2.5 text-sm">
               <input
@@ -719,8 +760,8 @@ export function Step3Domain({
                 className="mt-0.5 h-4 w-4 accent-blue-700"
               />
               <span>
-                J’ai pris connaissance des règles d’éligibilité AFNIC avant de choisir un nom en
-                .fr.
+                J’ai lu ces règles et je confirme que le titulaire du nom (moi-même ou mon
+                entreprise) les respecte.
               </span>
             </label>
           </div>

@@ -19,7 +19,7 @@ export const DOMAIN_UNKNOWN_REASONS = [
   'unexpected-status',
   /** A 200 whose body isn't an RDAP domain object. */
   'invalid-response',
-  /** rdap.org knows no registry for this extension (its own 404, without a redirect). */
+  /** No RDAP server is known for this extension: rdap.org's own 404, without a redirect (.eu). */
   'no-registry',
 ] as const;
 export type DomainUnknownReason = (typeof DOMAIN_UNKNOWN_REASONS)[number];
@@ -62,9 +62,71 @@ export function sanitizeDomainLabel(raw: string): string {
     .slice(0, 63);
 }
 
-/** A valid label: 1 to 63 of a-z, 0-9 and hyphens, not starting or ending with a hyphen. */
+/**
+ * A valid label: 1 to 63 of a-z, 0-9 and hyphens, not starting or ending with a hyphen, and no
+ * hyphens in 3rd and 4th position unless it is an encoded IDN `xn--` (RFC 5891 § 4.2.3.1; AFNIC
+ * charte de nommage art. 2.2 § 20). AFNIC answers 400 to `ab--cd.fr`.
+ */
 export function isValidDomainLabel(label: string): boolean {
-  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label);
+  return (
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label) &&
+    (label.slice(2, 4) !== '--' || label.startsWith('xn--'))
+  );
+}
+
+/**
+ * .fr labels the AFNIC naming charter (version of 2026-07-06, docs/spec/rdap-afnic.md) keeps out of
+ * registration: reserved to AFNIC (art. 2.6 § 38) and forbidden (§ 39). Some are held already and
+ * RDAP says « pris », but the others answer 404, which would read as « libre ».
+ */
+export const AFNIC_FORBIDDEN_FR_LABELS: readonly string[] = [
+  // § 38: reserved to AFNIC.
+  'fr',
+  'nic',
+  'www',
+  'whois',
+  'web',
+  'w3',
+  'office-d-enregistrement',
+  'officedenregistrement',
+  'office-enregistrement',
+  'officeenregistrement',
+  'officenregistrement',
+  'asso',
+  'tm',
+  'gouv',
+  'com',
+  // § 39: forbidden (fr.fr is above).
+  're',
+  'pm',
+  'yt',
+  'tf',
+  'wf',
+  'nc',
+  'pf',
+  'mf',
+  'bl',
+  'gp',
+  'mq',
+  'gf',
+  'co',
+  'nh',
+];
+
+export const AFNIC_FORBIDDEN_MESSAGE =
+  'Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l’AFNIC. Choisissez un autre nom.';
+
+/**
+ * Why the registry refuses an otherwise valid domain, as a French message, or null. Only the .fr
+ * names the AFNIC charter forbids for sure: the listed labels and those ending in `-gouv` (art. 2.5
+ * § 37). Names subject to AFNIC's prior review (art. 2.4) can't be known in advance.
+ */
+export function domainPolicyError(label: string, tld: string): string | null {
+  if (tld !== '.fr') return null;
+  if (AFNIC_FORBIDDEN_FR_LABELS.includes(label) || label.endsWith('-gouv')) {
+    return AFNIC_FORBIDDEN_MESSAGE;
+  }
+  return null;
 }
 
 export function isDomainTld(tld: string): tld is DomainTld {

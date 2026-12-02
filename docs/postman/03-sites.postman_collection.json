@@ -249,7 +249,7 @@
               }
             },
             "url": "{{baseUrl}}/sites/{{siteId}}",
-            "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement, avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. A non-boolean `afnicAcknowledged` answers 400 « La confirmation des règles AFNIC doit valoir true ou false. »."
+            "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement (pas de tiret au début ni à la fin, ni « -- » en 3e et 4e position), avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. A non-boolean `afnicAcknowledged` answers 400 « La confirmation des règles AFNIC doit valoir true ou false. ». A .fr name the AFNIC charter forbids (e.g. `co.fr`) gets 400 `message: [\"Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l’AFNIC. Choisissez un autre nom.\"]` (step 10)."
           }
         }
       ]
