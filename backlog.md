@@ -134,7 +134,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T008, T009
 
 ### T028 : Remplacer le localStorage et les mocks du template par l'API backend
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** Terminé
 - **Description :** Déplacer comptes, sites, logos, catalogue, panier et commandes du localStorage vers des routes NestJS utilisant Prisma. Déplacer la recherche RDAP vers le backend. Brancher le générateur sur POST /api/generate-site. Aucune clé d'API dans le navigateur.
 - **Critères d'acceptation :** Un site créé dans un navigateur est toujours là après une connexion depuis un autre navigateur.
 - **Dépendances :** T001, T003, T008, T017, T006
