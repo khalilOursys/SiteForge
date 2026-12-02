@@ -9,7 +9,7 @@ import type { Prisma, Site } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { detectLogoKind, LOGO_MAX_BYTES, LOGO_MESSAGES, sanitizeSvg } from '../files/logo-file';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateSiteDto, MESSAGES, UpdateSiteDto } from './dto';
+import { CreateSiteDto, MESSAGES, UpdatePaletteDto, UpdateSiteDto } from './dto';
 import {
   DEFAULT_SITE_NAME,
   STYLE_PALETTES,
@@ -126,6 +126,26 @@ export class SitesService {
     }
 
     const site = await this.prisma.site.update({ where: { id: current.id }, data });
+    return toSiteResponse(site);
+  }
+
+  /**
+   * Replaces the site's palette (T016; also the logo palette accepted in Step 6, T013). The DTO
+   * already checked the three `#rrggbb` colors. The plan reads its palette from the site, so the
+   * preview and the next generation both use it.
+   */
+  async updatePalette(
+    clientId: string,
+    siteId: string,
+    dto: UpdatePaletteDto,
+  ): Promise<SiteResponse> {
+    const current = await this.findOwned(clientId, siteId);
+    const palette = {
+      primary: dto.primary,
+      secondary: dto.secondary,
+      accent: dto.accent,
+    } satisfies SitePalette;
+    const site = await this.prisma.site.update({ where: { id: current.id }, data: { palette } });
     return toSiteResponse(site);
   }
 

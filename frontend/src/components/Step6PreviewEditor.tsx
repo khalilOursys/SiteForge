@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { findSection, type PlanSection } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type {
@@ -9,10 +9,74 @@ import type {
   StoreOrder,
   StylePreset,
 } from '../types/builder';
-import { readUploadedImageFile, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
+import { logoSrc, readUploadedImageFile, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
+import {
+  contrastRatio,
+  extractPalette,
+  PALETTE_MIN_CONTRAST,
+  samePalette,
+  type PaletteProposal,
+} from '../lib/palette';
 import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { usePlanAutosave, type AutosaveState } from './usePlanAutosave';
+
+const STYLE_NAMES: Record<StylePreset, string> = {
+  moderne: 'Moderne',
+  editorial: 'Éditorial',
+  chaleureux: 'Chaleureux',
+  minimaliste: 'Minimaliste',
+};
+
+const PALETTE_ROLES = [
+  { key: 'primary', short: 'Principale', label: 'Couleur principale (boutons, liens)' },
+  { key: 'secondary', short: 'Secondaire', label: 'Couleur secondaire (titres, marque)' },
+  { key: 'accent', short: 'Accent', label: 'Couleur d’accent (détails, repères)' },
+] as const;
+
+/** French sentence under the proposal: where its colors come from. */
+function proposalNote(hasLogo: boolean, colorsFromLogo: number, styleName: string): string {
+  if (!hasLogo) {
+    return 'Ajoutez un logo à l’étape 4 pour obtenir une palette assortie à votre marque.';
+  }
+  if (colorsFromLogo === 0) {
+    return `Votre logo ne contient que des tons neutres : voici la palette du style « ${styleName} ».`;
+  }
+  if (colorsFromLogo === 1) {
+    return `Une couleur tirée du logo, complétée par le style « ${styleName} ».`;
+  }
+  if (colorsFromLogo === 2) {
+    return `Deux couleurs tirées du logo, complétées par le style « ${styleName} ».`;
+  }
+  return 'Couleurs tirées de votre logo, ajustées pour rester lisibles.';
+}
+
+/** `4.5` → `4,5` */
+const frNumber = (n: number, digits?: number) =>
+  (digits === undefined ? String(n) : n.toFixed(digits)).replace('.', ',');
+
+/** « Enregistré / Enregistrement… / Erreur » next to the title (decision `save-mode`). */
+function SaveStatus({ state }: { state: AutosaveState }) {
+  const view = {
+    off: { label: 'Non enregistré en ligne', dot: 'bg-slate-400', text: 'text-slate-600' },
+    loading: { label: 'Synchronisation…', dot: 'bg-slate-400', text: 'text-slate-600' },
+    saving: { label: 'Enregistrement…', dot: 'bg-amber-500', text: 'text-amber-800' },
+    saved: { label: 'Enregistré', dot: 'bg-emerald-600', text: 'text-emerald-800' },
+    error: { label: 'Erreur d’enregistrement', dot: 'bg-red-600', text: 'text-red-800' },
+  }[state.status];
+  return (
+    <div role="status" aria-live="polite" className="max-w-md space-y-0.5">
+      <p className={`inline-flex items-center gap-2 text-xs font-semibold ${view.text}`}>
+        <span className={`h-2 w-2 shrink-0 rounded-full ${view.dot}`} aria-hidden="true" />
+        {view.label}
+      </p>
+      {state.message && (state.status === 'error' || state.status === 'off') && (
+        <p className="text-xs text-slate-600">{state.message}</p>
+      )}
+    </div>
+  );
+}
 
 interface Step6PreviewEditorProps {
   site: SiteProject;
@@ -46,6 +110,26 @@ export function Step6PreviewEditor({
   const [editorTab, setEditorTab] = useState<'couleurs' | 'textes' | 'images'>('couleurs');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
+  const [showPaletteChoices, setShowPaletteChoices] = useState(false);
+
+  // Palette proposal (T013): from the logo when there is one, else the style's preset. Kept with
+  // the logo + style it was computed for, so a stale result is never shown for another logo.
+  const logoUrl = logoSrc(site.logo);
+  const proposalKey = `${site.style}|${logoUrl}`;
+  const [proposal, setProposal] = useState<{ key: string; value: PaletteProposal } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void extractPalette(logoUrl || undefined, STYLE_PALETTES[site.style]).then((value) => {
+      if (!cancelled) setProposal({ key: `${site.style}|${logoUrl}`, value });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [logoUrl, site.style]);
+  const currentProposal = proposal?.key === proposalKey ? proposal.value : null;
+
+  // Edits change the local plan at once (the preview follows); this mirrors them to the API.
+  const autosave = usePlanAutosave(site.remoteId, site.plan, onToast);
 
   if (!site.plan) {
     return (
@@ -127,6 +211,9 @@ export function Step6PreviewEditor({
           <h1 className="mt-1 text-2xl font-bold text-slate-950 sm:text-3xl">
             Personnalisez votre site en temps réel
           </h1>
+          <div className="mt-2">
+            <SaveStatus state={autosave} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <button
@@ -179,64 +266,144 @@ export function Step6PreviewEditor({
 
           {editorTab === 'couleurs' && (
             <div className="space-y-4">
-              <p className="text-xs text-slate-500">
-                Toute modification de couleur met à jour l’aperçu immédiatement.
-              </p>
-
-              {(
-                [
-                  { key: 'primary', label: 'Couleur principale (boutons, liens)' },
-                  { key: 'secondary', label: 'Couleur secondaire (titres, marque)' },
-                  { key: 'accent', label: 'Couleur d’accent (détails, repères)' },
-                ] as const
-              ).map(({ key, label }) => (
-                <div key={key} className="space-y-1.5">
-                  <label htmlFor={`color-${key}`} className="text-xs font-semibold text-slate-800">
-                    {label}
-                  </label>
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      id={`color-${key}`}
-                      type="color"
-                      value={sanitizeHexColor(plan.palette[key], '#1d4ed8')}
-                      onChange={(e) => handleColorChange(key, e.target.value)}
-                      className="h-11 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
-                    />
-                    <input
-                      type="text"
-                      aria-label={`Code hexadécimal ${label}`}
-                      value={plan.palette[key]}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        handleColorChange(key, v);
-                      }}
-                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"
-                    />
-                  </div>
-                </div>
-              ))}
-
-              <div className="space-y-2 pt-2">
-                <p className="text-xs font-medium text-slate-500">Palettes prédéfinies :</p>
-                <div className="flex flex-wrap gap-2">
-                  {(['moderne', 'editorial', 'chaleureux', 'minimaliste'] as StylePreset[]).map(
-                    (preset) => (
+              <section
+                aria-labelledby="palette-proposal-title"
+                className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+              >
+                <h3 id="palette-proposal-title" className="text-sm font-bold text-slate-900">
+                  {logoUrl
+                    ? 'Palette proposée à partir du logo'
+                    : `Palette proposée pour le style « ${STYLE_NAMES[site.style]} »`}
+                </h3>
+                {!currentProposal ? (
+                  <p className="text-xs text-slate-500" role="status">
+                    Analyse des couleurs du logo…
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-slate-600">
+                      {proposalNote(
+                        Boolean(logoUrl),
+                        currentProposal.colorsFromLogo,
+                        STYLE_NAMES[site.style],
+                      )}
+                    </p>
+                    <ul className="grid grid-cols-3 gap-2">
+                      {PALETTE_ROLES.map(({ key, short }) => (
+                        <li key={key} className="space-y-1 text-center">
+                          <span
+                            className="block h-10 rounded-lg border border-slate-900/10"
+                            style={{ backgroundColor: currentProposal.palette[key] }}
+                            aria-hidden="true"
+                          />
+                          <span className="block text-[11px] font-semibold text-slate-700">
+                            {short}
+                          </span>
+                          <span className="block font-mono text-[11px] text-slate-500">
+                            {currentProposal.palette[key]}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap gap-2">
+                      {samePalette(plan.palette, currentProposal.palette) ? (
+                        <p
+                          className="inline-flex min-h-[36px] items-center text-xs font-semibold text-emerald-700"
+                          role="status"
+                        >
+                          ✓ Palette appliquée
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updatePlan((d) => {
+                              d.palette = { ...currentProposal.palette };
+                            })
+                          }
+                          className="min-h-[36px] rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                        >
+                          Accepter
+                        </button>
+                      )}
                       <button
-                        key={preset}
                         type="button"
-                        onClick={() =>
-                          updatePlan((d) => {
-                            d.palette = { ...STYLE_PALETTES[preset] };
-                          })
-                        }
-                        className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold capitalize hover:bg-slate-50 cursor-pointer"
+                        aria-expanded={showPaletteChoices}
+                        aria-controls="palette-choices"
+                        onClick={() => setShowPaletteChoices((v) => !v)}
+                        className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                       >
-                        {preset === 'editorial' ? 'Éditorial' : preset}
+                        Choisir une autre palette
                       </button>
-                    ),
-                  )}
+                    </div>
+                  </>
+                )}
+              </section>
+
+              {showPaletteChoices && (
+                <div id="palette-choices" className="space-y-4">
+                  <p className="text-xs text-slate-500">
+                    Toute modification de couleur met à jour l’aperçu immédiatement.
+                  </p>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-slate-500">Palettes prédéfinies :</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(Object.keys(STYLE_NAMES) as StylePreset[]).map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() =>
+                            updatePlan((d) => {
+                              d.palette = { ...STYLE_PALETTES[preset] };
+                            })
+                          }
+                          className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                        >
+                          {STYLE_NAMES[preset]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="text-xs font-medium text-slate-500">Couleurs personnalisées :</p>
+                  {PALETTE_ROLES.map(({ key, label }) => {
+                    const value = sanitizeHexColor(plan.palette[key], '');
+                    const ratio = value ? contrastRatio(value, '#ffffff') : null;
+                    return (
+                      <div key={key} className="space-y-1.5">
+                        <label
+                          htmlFor={`color-${key}`}
+                          className="text-xs font-semibold text-slate-800"
+                        >
+                          {label}
+                        </label>
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            id={`color-${key}`}
+                            type="color"
+                            value={value || '#1d4ed8'}
+                            onChange={(e) => handleColorChange(key, e.target.value)}
+                            className="h-11 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+                          />
+                          <input
+                            type="text"
+                            aria-label={`Code hexadécimal ${label}`}
+                            value={plan.palette[key]}
+                            onChange={(e) => handleColorChange(key, e.target.value)}
+                            className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"
+                          />
+                        </div>
+                        {ratio !== null && ratio < PALETTE_MIN_CONTRAST[key] && (
+                          <p className="text-[11px] text-amber-700">
+                            {`Contraste faible sur fond blanc (${frNumber(ratio, 1)}:1, minimum conseillé ${frNumber(PALETTE_MIN_CONTRAST[key])}:1) : le texte risque d’être difficile à lire.`}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
             </div>
           )}
 
