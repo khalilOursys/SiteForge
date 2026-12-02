@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
+import { findSection, type PlanSection } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type {
   CartItem,
@@ -11,6 +12,7 @@ import type {
 import { readUploadedImageFile, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
 import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
+import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
 
 interface Step6PreviewEditorProps {
   site: SiteProject;
@@ -43,6 +45,7 @@ export function Step6PreviewEditor({
 }: Step6PreviewEditorProps) {
   const [editorTab, setEditorTab] = useState<'couleurs' | 'textes' | 'images'>('couleurs');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
 
   if (!site.plan) {
     return (
@@ -81,17 +84,32 @@ export function Step6PreviewEditor({
     });
   };
 
-  const handleSectionImageUpload = async (
-    section: 'accueil' | 'apropos',
-    e: ChangeEvent<HTMLInputElement>,
-  ) => {
+  const sections = plan.pages.flatMap((page) => page.sections);
+  const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
+  const hero = findSection(plan, 'hero');
+  const about = findSection(plan, 'about');
+
+  /** Applies `mutate` to the section with this id in a copy of the plan, then saves it. */
+  const updateSection = (id: string, mutate: (draft: PlanSection) => void) => {
+    updatePlan((d) => {
+      const target = d.pages.flatMap((page) => page.sections).find((s) => s.id === id);
+      if (target) mutate(target);
+    });
+  };
+
+  /** Image of the hero or about section (the two sections that have one). */
+  const setSectionImage = (id: string, patch: { image?: string; imageAlt?: string }) => {
+    updateSection(id, (d) => {
+      if (d.type === 'hero' || d.type === 'about') Object.assign(d.content, patch);
+    });
+  };
+
+  const handleSectionImageUpload = async (sectionId: string, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const res = await readUploadedImageFile(file);
-      updatePlan((d) => {
-        d.pages[section].image = res.dataUrl;
-      });
+      setSectionImage(sectionId, { image: res.dataUrl });
       onToast('Image mise à jour dans l’aperçu.', 'success');
     } catch (err) {
       onToast(
@@ -257,192 +275,33 @@ export function Step6PreviewEditor({
 
               <hr className="border-slate-200" />
 
-              {route.page === 'apropos' ? (
+              {editedSection && (
                 <>
-                  <h3 className="text-sm font-bold text-slate-900">Page : À propos</h3>
                   <div className="space-y-1">
-                    <label htmlFor="ed-ab-t" className="text-xs font-semibold">
-                      Titre
+                    <label htmlFor="ed-section" className="text-xs font-semibold">
+                      Section à modifier
                     </label>
-                    <input
-                      id="ed-ab-t"
-                      value={plan.pages.apropos.title}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.apropos.title = e.target.value;
-                        })
-                      }
-                      className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="ed-ab-s" className="text-xs font-semibold">
-                      Histoire
-                    </label>
-                    <textarea
-                      id="ed-ab-s"
-                      rows={5}
-                      value={plan.pages.apropos.story}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.apropos.story = e.target.value;
-                        })
-                      }
-                      className="w-full rounded-lg border border-slate-300 p-3 text-sm"
-                    />
-                  </div>
-                </>
-              ) : route.page === 'services' ? (
-                <>
-                  <h3 className="text-sm font-bold text-slate-900">Page : Services</h3>
-                  <div className="space-y-1">
-                    <label htmlFor="ed-sv-t" className="text-xs font-semibold">
-                      Titre
-                    </label>
-                    <input
-                      id="ed-sv-t"
-                      value={plan.pages.services.title}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.services.title = e.target.value;
-                        })
-                      }
-                      className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="ed-sv-i" className="text-xs font-semibold">
-                      Introduction
-                    </label>
-                    <textarea
-                      id="ed-sv-i"
-                      rows={3}
-                      value={plan.pages.services.intro}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.services.intro = e.target.value;
-                        })
-                      }
-                      className="w-full rounded-lg border border-slate-300 p-3 text-sm"
-                    />
-                  </div>
-                  {plan.pages.services.items.map((srv, idx) => (
-                    <div
-                      key={idx}
-                      className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+                    <select
+                      id="ed-section"
+                      value={editedSection.id}
+                      onChange={(e) => setEditedSectionId(e.target.value)}
+                      className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
-                      <label htmlFor={`srv-t-${idx}`} className="block text-xs font-semibold">
-                        Service {idx + 1} — Titre
-                      </label>
-                      <input
-                        id={`srv-t-${idx}`}
-                        value={srv.title}
-                        onChange={(e) =>
-                          updatePlan((d) => {
-                            d.pages.services.items[idx].title = e.target.value;
-                          })
-                        }
-                        className="min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm"
-                      />
-                      <label htmlFor={`srv-d-${idx}`} className="block text-xs font-semibold">
-                        Description
-                      </label>
-                      <textarea
-                        id={`srv-d-${idx}`}
-                        rows={2}
-                        value={srv.description}
-                        onChange={(e) =>
-                          updatePlan((d) => {
-                            d.pages.services.items[idx].description = e.target.value;
-                          })
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm"
-                      />
-                    </div>
-                  ))}
-                </>
-              ) : route.page === 'contact' ? (
-                <>
-                  <h3 className="text-sm font-bold text-slate-900">Page : Contact</h3>
-                  {(
-                    [
-                      { k: 'title', label: 'Titre' },
-                      { k: 'address', label: 'Adresse' },
-                      { k: 'phone', label: 'Téléphone' },
-                      { k: 'email', label: 'E-mail' },
-                      { k: 'hours', label: 'Horaires' },
-                    ] as const
-                  ).map(({ k, label }) => (
-                    <div key={k} className="space-y-1">
-                      <label htmlFor={`ed-cnt-${k}`} className="text-xs font-semibold">
-                        {label}
-                      </label>
-                      <input
-                        id={`ed-cnt-${k}`}
-                        value={plan.pages.contact[k]}
-                        onChange={(e) =>
-                          updatePlan((d) => {
-                            d.pages.contact[k] = e.target.value;
-                          })
-                        }
-                        className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                      />
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <>
-                  <h3 className="text-sm font-bold text-slate-900">Page : Accueil</h3>
-                  <div className="space-y-1">
-                    <label htmlFor="ed-h-t" className="text-xs font-semibold">
-                      Titre principal
-                    </label>
-                    <input
-                      id="ed-h-t"
-                      value={plan.pages.accueil.title}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.accueil.title = e.target.value;
-                        })
-                      }
-                      className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                    />
+                      {sections.map((section, idx) => (
+                        <option key={section.id} value={section.id}>
+                          {idx + 1}. {SECTION_LABELS[section.type] ?? section.type}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <div className="space-y-1">
-                    <label htmlFor="ed-h-s" className="text-xs font-semibold">
-                      Sous-titre
-                    </label>
-                    <textarea
-                      id="ed-h-s"
-                      rows={4}
-                      value={plan.pages.accueil.subtitle}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.accueil.subtitle = e.target.value;
-                        })
-                      }
-                      className="w-full rounded-lg border border-slate-300 p-3 text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="ed-h-cta" className="text-xs font-semibold">
-                      Texte du bouton principal
-                    </label>
-                    <input
-                      id="ed-h-cta"
-                      value={plan.pages.accueil.ctaLabel}
-                      onChange={(e) =>
-                        updatePlan((d) => {
-                          d.pages.accueil.ctaLabel = e.target.value;
-                        })
-                      }
-                      className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                    />
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Cliquez sur À propos, Services ou Contact dans l’aperçu à droite pour modifier
-                    leurs textes.
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Section : {SECTION_LABELS[editedSection.type] ?? editedSection.type}
+                  </h3>
+                  <SectionContentEditor
+                    key={editedSection.id}
+                    section={editedSection}
+                    onEdit={(mutate) => updateSection(editedSection.id, mutate)}
+                  />
                 </>
               )}
             </div>
@@ -453,85 +312,73 @@ export function Step6PreviewEditor({
               <p className="text-xs text-slate-500">
                 Formats acceptés : PNG, JPG ou SVG (2 Mo max). Ajoutez toujours un texte alternatif.
               </p>
-              <div className="space-y-2">
-                <label htmlFor="img-hero" className="block text-xs font-semibold">
-                  Image principale (Accueil)
-                </label>
-                <input
-                  id="img-hero"
-                  type="file"
-                  accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
-                  onChange={(e) => handleSectionImageUpload('accueil', e)}
-                  className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-                />
-                {plan.pages.accueil.image && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updatePlan((d) => {
-                        d.pages.accueil.image = '';
-                      })
-                    }
-                    className="text-xs font-medium text-red-700 underline cursor-pointer"
-                  >
-                    Revenir à l’illustration par défaut
-                  </button>
-                )}
-                <label htmlFor="img-hero-alt" className="block text-xs font-semibold">
-                  Texte alternatif (Accueil)
-                </label>
-                <input
-                  id="img-hero-alt"
-                  value={plan.pages.accueil.imageAlt}
-                  onChange={(e) =>
-                    updatePlan((d) => {
-                      d.pages.accueil.imageAlt = e.target.value;
-                    })
-                  }
-                  className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                />
-              </div>
+              {hero && (
+                <div className="space-y-2">
+                  <label htmlFor="img-hero" className="block text-xs font-semibold">
+                    Image principale (Accueil)
+                  </label>
+                  <input
+                    id="img-hero"
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                    onChange={(e) => handleSectionImageUpload(hero.id, e)}
+                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                  />
+                  {hero.content.image && (
+                    <button
+                      type="button"
+                      onClick={() => setSectionImage(hero.id, { image: '' })}
+                      className="text-xs font-medium text-red-700 underline cursor-pointer"
+                    >
+                      Revenir à l’illustration par défaut
+                    </button>
+                  )}
+                  <label htmlFor="img-hero-alt" className="block text-xs font-semibold">
+                    Texte alternatif (Accueil)
+                  </label>
+                  <input
+                    id="img-hero-alt"
+                    value={hero.content.imageAlt}
+                    onChange={(e) => setSectionImage(hero.id, { imageAlt: e.target.value })}
+                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+              )}
 
-              <hr className="border-slate-200" />
+              {hero && about && <hr className="border-slate-200" />}
 
-              <div className="space-y-2">
-                <label htmlFor="img-about" className="block text-xs font-semibold">
-                  Image de présentation (À propos)
-                </label>
-                <input
-                  id="img-about"
-                  type="file"
-                  accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
-                  onChange={(e) => handleSectionImageUpload('apropos', e)}
-                  className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-                />
-                {plan.pages.apropos.image && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updatePlan((d) => {
-                        d.pages.apropos.image = '';
-                      })
-                    }
-                    className="text-xs font-medium text-red-700 underline cursor-pointer"
-                  >
-                    Revenir à l’illustration par défaut
-                  </button>
-                )}
-                <label htmlFor="img-about-alt" className="block text-xs font-semibold">
-                  Texte alternatif (À propos)
-                </label>
-                <input
-                  id="img-about-alt"
-                  value={plan.pages.apropos.imageAlt}
-                  onChange={(e) =>
-                    updatePlan((d) => {
-                      d.pages.apropos.imageAlt = e.target.value;
-                    })
-                  }
-                  className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                />
-              </div>
+              {about && (
+                <div className="space-y-2">
+                  <label htmlFor="img-about" className="block text-xs font-semibold">
+                    Image de présentation (À propos)
+                  </label>
+                  <input
+                    id="img-about"
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                    onChange={(e) => handleSectionImageUpload(about.id, e)}
+                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                  />
+                  {about.content.image && (
+                    <button
+                      type="button"
+                      onClick={() => setSectionImage(about.id, { image: '' })}
+                      className="text-xs font-medium text-red-700 underline cursor-pointer"
+                    >
+                      Revenir à l’illustration par défaut
+                    </button>
+                  )}
+                  <label htmlFor="img-about-alt" className="block text-xs font-semibold">
+                    Texte alternatif (À propos)
+                  </label>
+                  <input
+                    id="img-about-alt"
+                    value={about.content.imageAlt}
+                    onChange={(e) => setSectionImage(about.id, { imageAlt: e.target.value })}
+                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+              )}
             </div>
           )}
         </MotionBlock>

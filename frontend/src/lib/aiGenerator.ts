@@ -1,3 +1,4 @@
+import { legacyPlanToV2, sitePlanSchema, type LegacySitePlan } from '@siteforge/shared';
 import type {
   AiSimMode,
   BusinessInfo,
@@ -378,7 +379,8 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
 
   const tpl = templates[sector];
 
-  const plan: SitePlan = {
+  // Built in the old fixed shape, then converted to the section-based v2 plan.
+  const legacy: LegacySitePlan = {
     businessName: inferredName,
     tagline: tpl.tagline,
     palette: basePalette,
@@ -387,7 +389,7 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
       pack: input.pack,
       style: input.style,
       usedLogo: Boolean(input.logo?.url || input.logo?.dataUrl),
-      source: 'mock-generator-v1',
+      source: 'mock-generator-v2',
     },
     pages: {
       accueil: {
@@ -420,7 +422,7 @@ export async function generateSitePlan(input: GenerateInput): Promise<unknown> {
     },
   };
 
-  return plan;
+  return legacyPlanToV2(legacy);
 }
 
 function inferBusinessName(
@@ -449,67 +451,7 @@ function inferBusinessName(
   return defaults[sector] || 'Mon Entreprise';
 }
 
+/** Schema guard on the generator's output: the shared v2 plan schema (`sitePlanSchema`). */
 export function validateSitePlan(plan: unknown): plan is SitePlan {
-  if (!plan || typeof plan !== 'object') return false;
-  const p = plan as Record<string, unknown>;
-  if (typeof p.businessName !== 'string' || !p.businessName.trim()) return false;
-  if (typeof p.tagline !== 'string') return false;
-
-  const hexRegex = /^#[0-9a-fA-F]{6}$/;
-  const palette = p.palette as Record<string, unknown> | undefined;
-  if (!palette || typeof palette !== 'object') return false;
-  if (
-    !hexRegex.test(String(palette.primary || '')) ||
-    !hexRegex.test(String(palette.secondary || '')) ||
-    !hexRegex.test(String(palette.accent || ''))
-  ) {
-    return false;
-  }
-
-  const pages = p.pages as Record<string, Record<string, unknown>> | undefined;
-  if (!pages || typeof pages !== 'object') return false;
-
-  const { accueil, apropos, services, contact } = pages;
-  if (
-    !accueil ||
-    typeof accueil.title !== 'string' ||
-    !accueil.title.trim() ||
-    typeof accueil.subtitle !== 'string' ||
-    typeof accueil.ctaLabel !== 'string' ||
-    !Array.isArray(accueil.highlights) ||
-    accueil.highlights.length === 0
-  ) {
-    return false;
-  }
-
-  if (
-    !apropos ||
-    typeof apropos.title !== 'string' ||
-    !apropos.title.trim() ||
-    typeof apropos.story !== 'string' ||
-    !Array.isArray(apropos.values)
-  ) {
-    return false;
-  }
-
-  if (
-    !services ||
-    typeof services.title !== 'string' ||
-    !services.title.trim() ||
-    !Array.isArray(services.items) ||
-    services.items.length === 0
-  ) {
-    return false;
-  }
-
-  if (
-    !contact ||
-    typeof contact.title !== 'string' ||
-    typeof contact.email !== 'string' ||
-    typeof contact.phone !== 'string'
-  ) {
-    return false;
-  }
-
-  return true;
+  return sitePlanSchema.safeParse(plan).success;
 }

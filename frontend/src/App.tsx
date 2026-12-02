@@ -20,6 +20,7 @@ import {
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
   register as apiRegister,
+  sendContactMessage as apiSendContactMessage,
   toApiPack,
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
@@ -1282,6 +1283,13 @@ export default function App() {
                   onPlaceOrder={publishedStore.onPlaceOrder}
                   onToast={showToast}
                   lastOrderConfirmation={lastOrderConfirmation}
+                  onSendContact={
+                    publishedSite.remoteId
+                      ? async (message) => {
+                          await apiSendContactMessage(publishedSite.remoteId!, message);
+                        }
+                      : undefined
+                  }
                 />
               </div>
             </motion.div>

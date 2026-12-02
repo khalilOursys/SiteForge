@@ -1,3 +1,4 @@
+import type { ContactMessageInput } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
 /**
@@ -174,4 +175,17 @@ export function uploadLogo(siteId: string, file: File, alt: string) {
 
 export function deleteLogo(siteId: string) {
   return apiRequest<ApiSite>('DELETE', `/sites/${encodeURIComponent(siteId)}/logo`);
+}
+
+/**
+ * A visitor's message from a generated site's contact form (public route, no session needed;
+ * decision `contact-form-action`). Rejects with an `ApiError` carrying the API's French message:
+ * 400 invalid fields, 404 unknown site, 429 too many messages.
+ */
+export function sendContactMessage(siteId: string, message: ContactMessageInput) {
+  return apiRequest<{ status: 'received' }>(
+    'POST',
+    `/public/sites/${encodeURIComponent(siteId)}/contact`,
+    message,
+  );
 }

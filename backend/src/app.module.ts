@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
+import { ContactModule } from './contact/contact.module';
 import { FilesModule } from './files/files.module';
 import { HealthController } from './health/health.controller';
 import { PlansModule } from './plans/plans.module';
@@ -21,6 +22,7 @@ import { SitesModule } from './sites/sites.module';
     SitesModule,
     FilesModule,
     PlansModule,
+    ContactModule,
   ],
   controllers: [HealthController],
   providers: [

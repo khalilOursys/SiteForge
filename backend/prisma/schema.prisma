@@ -120,8 +120,9 @@ model Site {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  pages  Page[]
+  client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  pages           Page[]
+  contactMessages ContactMessage[]
 
   @@index([clientId])
   @@map("site")
@@ -160,6 +161,27 @@ model Section {
 
   @@index([pageId])
   @@map("section")
+}
+
+/// A message a visitor sent through a generated site's contact form (step 06, decision
+/// `contact-form-action`). The owner reads them later (dashboard); email notifications: step 28.
+model ContactMessage {
+  id        String    @id @default(uuid()) @db.Uuid
+  siteId    String    @map("site_id") @db.Uuid
+  name      String
+  /// Lowercased.
+  email     String
+  message   String
+  /// Set when the owner has read it.
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  // The owner's inbox: a site's messages, newest first. Also the index on the site_id foreign key.
+  @@index([siteId, createdAt])
+  @@map("contact_message")
 }
 
 /// Cached result of an RDAP availability check (step 09).

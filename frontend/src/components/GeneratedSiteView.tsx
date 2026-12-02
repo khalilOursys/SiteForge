@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
+import { findSection, type ContactMessageInput, type SectionType } from '@siteforge/shared';
 import type {
   CartItem,
   CatalogueProduct,
@@ -21,6 +22,9 @@ import {
 } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
 import { EditorialSvg } from './sections/EditorialSvg';
+import { FooterSection } from './sections/FooterSection';
+import { PageRenderer, sectionAnchorId } from './sections/PageRenderer';
+import type { SectionNavTarget } from './sections/types';
 
 interface GeneratedSiteViewProps {
   site: SiteProject;
@@ -31,8 +35,39 @@ interface GeneratedSiteViewProps {
   onUpdateCartQty: (productId: string, delta: number) => void;
   onRemoveFromCart: (productId: string) => void;
   onPlaceOrder: (customer: StoreOrder['customer']) => StoreOrder | null;
-  onToast: (message: string, tone?: 'success' | 'error') => void;
+  /** Unused since the contact form reports inline (step 06); kept for the callers. */
+  onToast?: (message: string, tone?: 'success' | 'error') => void;
   lastOrderConfirmation: StoreOrder | null;
+  /**
+   * Sends the vitrine's contact form (published viewer). Left out (Step 6 preview), the form is a
+   * preview that sends nothing.
+   */
+  onSendContact?: (message: ContactMessageInput) => Promise<void>;
+}
+
+/**
+ * Old route keys of the fixed four-page plan. They all show the single vitrine page now
+ * (decision `page-structure`); the non-home ones scroll to their section.
+ */
+const VITRINE_ROUTES: Partial<Record<GeneratedRoute['page'], SectionType>> = {
+  accueil: 'hero',
+  apropos: 'about',
+  services: 'services',
+  contact: 'contact',
+};
+
+const SECTION_NAV_LABELS: Partial<Record<SectionType, string>> = {
+  hero: 'Accueil',
+  about: 'À propos',
+  services: 'Services',
+  contact: 'Contact',
+};
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  );
 }
 
 export function GeneratedSiteView({
@@ -44,8 +79,8 @@ export function GeneratedSiteView({
   onUpdateCartQty,
   onRemoveFromCart,
   onPlaceOrder,
-  onToast,
   lastOrderConfirmation,
+  onSendContact,
 }: GeneratedSiteViewProps) {
   const [filters, setFilters] = useState<StoreFilters>({
     search: '',
@@ -79,6 +114,30 @@ export function GeneratedSiteView({
     };
   }, [shopMenuOpen]);
 
+  const anchorPrefix = `sf-section${useId().replace(/:/g, '')}`;
+  const [activeSection, setActiveSection] = useState<SectionType>('hero');
+  /** Section to scroll to once the vitrine page is shown (clicked from a shop route). */
+  const pendingSectionRef = useRef<SectionType | null>(null);
+  const isVitrineRoute = route.page in VITRINE_ROUTES;
+
+  const scrollToSection = (type: SectionType) => {
+    const section = site.plan ? findSection(site.plan, type) : undefined;
+    if (!section) return;
+    document
+      .getElementById(sectionAnchorId(anchorPrefix, section))
+      ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  // After moving to the vitrine page (or opening it on an old route key such as 'contact'),
+  // scroll to the requested section.
+  useEffect(() => {
+    if (!isVitrineRoute) return;
+    const target = pendingSectionRef.current ?? VITRINE_ROUTES[route.page];
+    pendingSectionRef.current = null;
+    if (target && target !== 'hero') scrollToSection(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the route changes
+  }, [route.page]);
+
   const plan = site.plan;
   if (!plan) {
     return (
@@ -96,16 +155,27 @@ export function GeneratedSiteView({
   const accent = sanitizeHexColor(plan.palette?.accent, '#0f766e');
   const isEcommerce = site.pack === 'ecommerce';
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
-  const routeKey = `${route.page}-${route.categoryId || ''}-${route.subcategoryId || ''}-${route.productId || ''}`;
+  // The whole vitrine is one page: one key, so moving between its sections doesn't replay it.
+  const routeKey = isVitrineRoute
+    ? 'vitrine'
+    : `${route.page}-${route.categoryId || ''}-${route.subcategoryId || ''}-${route.productId || ''}`;
+  const vitrinePage = plan.pages[0];
+  const footer = findSection(plan, 'footer');
+  const domain = site.domain?.fullDomain || 'mon-entreprise.fr';
   const menuParentCategories = isEcommerce ? getVisibleLevel1Categories(site) : [];
 
-  const navItems = [
-    { key: 'accueil' as const, label: 'Accueil' },
-    ...(isEcommerce ? [{ key: 'boutique' as const, label: 'Boutique' }] : []),
-    { key: 'apropos' as const, label: 'À propos' },
-    { key: 'services' as const, label: 'Services' },
-    { key: 'contact' as const, label: 'Contact' },
-  ];
+  // One entry per section of the page (in plan order), « Boutique » second on a Pack 2 site.
+  const sectionNavItems = (vitrinePage?.sections ?? []).flatMap((section) => {
+    const label = SECTION_NAV_LABELS[section.type];
+    return label ? [{ key: section.type as SectionNavTarget, label }] : [];
+  });
+  const navItems: { key: SectionNavTarget; label: string }[] = isEcommerce
+    ? [
+        ...sectionNavItems.slice(0, 1),
+        { key: 'boutique', label: 'Boutique' },
+        ...sectionNavItems.slice(1),
+      ]
+    : sectionNavItems;
 
   const isShopRoute = ['boutique', 'categorie', 'sous-categorie', 'produit'].includes(route.page);
 
@@ -118,6 +188,22 @@ export function GeneratedSiteView({
     closeShopMenu();
     setFilters({ search: '', sort: 'newest', inStockOnly: false });
     onRouteChange({ ...createDefaultRoute(), page });
+  };
+
+  /** Nav and section buttons: scroll to a section of the vitrine page, or open the shop. */
+  const navigateTo = (target: SectionNavTarget) => {
+    if (target === 'boutique') {
+      navigate('boutique');
+      return;
+    }
+    closeShopMenu();
+    setActiveSection(target);
+    if (isVitrineRoute) {
+      scrollToSection(target);
+    } else {
+      pendingSectionRef.current = target;
+      navigate('accueil');
+    }
   };
 
   const openCategory = (categoryId: string) => {
@@ -294,7 +380,7 @@ export function GeneratedSiteView({
       <header className="relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-slate-900/10 bg-white/95 px-6 py-4 backdrop-blur">
         <button
           type="button"
-          onClick={() => navigate('accueil')}
+          onClick={() => navigateTo('hero')}
           className="flex items-center gap-3 text-left font-bold tracking-tight cursor-pointer"
           style={{ color: secondary, fontFamily: 'var(--font-display)' }}
         >
@@ -313,7 +399,7 @@ export function GeneratedSiteView({
           aria-label="Navigation du site généré"
         >
           {navItems.map((item) => {
-            const active = route.page === item.key || (item.key === 'boutique' && isShopRoute);
+            const active = isShopRoute ? item.key === 'boutique' : item.key === activeSection;
 
             if (item.key === 'boutique' && isEcommerce) {
               return (
@@ -516,7 +602,7 @@ export function GeneratedSiteView({
               <button
                 key={item.key}
                 type="button"
-                onClick={() => navigate(item.key)}
+                onClick={() => navigateTo(item.key)}
                 className="border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 style={{
                   borderColor: active ? primary : 'transparent',
@@ -544,308 +630,43 @@ export function GeneratedSiteView({
 
       {/* Main Content keyed by route so page navigation runs fresh block animations */}
       <div key={routeKey} className="flex-1">
-        {route.page === 'accueil' && (
-          <>
-            <section className="border-b border-slate-900/10 bg-gradient-to-b from-slate-50 to-white">
-              <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-8 px-6 py-12 md:grid-cols-12">
-                <MotionBlock variant="hero" className="md:col-span-7">
-                  <p className="mb-2 font-mono text-xs text-slate-500">{plan.tagline}</p>
-                  <h1
-                    className="mb-4 text-3xl font-bold leading-tight md:text-4xl"
-                    style={{ color: secondary }}
-                  >
-                    {plan.pages.accueil.title}
-                  </h1>
-                  <p className="mb-6 max-w-prose text-base text-slate-600">
-                    {plan.pages.accueil.subtitle}
-                  </p>
-                  <div className="flex flex-wrap gap-3">
+        {isVitrineRoute && vitrinePage && (
+          <PageRenderer
+            plan={plan}
+            page={vitrinePage}
+            palette={{ primary, secondary, accent }}
+            anchorPrefix={anchorPrefix}
+            onNavigate={navigateTo}
+            ctaTarget={isEcommerce ? 'boutique' : 'services'}
+            domain={domain}
+            onSendContact={onSendContact}
+            afterSection={(section) =>
+              section.type === 'hero' &&
+              isEcommerce &&
+              getVisibleLevel1Categories(site).length > 0 ? (
+                <section className="mx-auto max-w-5xl px-6 pb-12">
+                  <div className="mb-5 flex items-center justify-between gap-4">
+                    <h2 className="text-2xl font-bold" style={{ color: secondary }}>
+                      Sélection boutique
+                    </h2>
                     <button
                       type="button"
-                      onClick={() => navigate(isEcommerce ? 'boutique' : 'services')}
-                      className="min-h-[44px] rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5 cursor-pointer"
-                      style={{ backgroundColor: primary }}
+                      onClick={() => navigate('boutique')}
+                      className="text-sm font-semibold underline underline-offset-4 cursor-pointer"
+                      style={{ color: primary }}
                     >
-                      {plan.pages.accueil.ctaLabel || 'Découvrir'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('contact')}
-                      className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-slate-50 cursor-pointer"
-                      style={{ color: secondary }}
-                    >
-                      Nous contacter
+                      Voir toute la boutique
                     </button>
                   </div>
-                </MotionBlock>
-
-                <MotionBlock variant="scale" delay={0.12} className="md:col-span-5">
-                  <div className="aspect-[16/10] overflow-hidden rounded-xl border border-slate-900/10 bg-white shadow-sm">
-                    {plan.pages.accueil.image ? (
-                      <img
-                        src={plan.pages.accueil.image}
-                        alt={plan.pages.accueil.imageAlt || plan.pages.accueil.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <EditorialSvg
-                        title={plan.pages.accueil.imageAlt || plan.businessName}
-                        primary={primary}
-                        accent={accent}
-                        variant="hero"
-                      />
-                    )}
+                  <div className="grid grid-cols-1 gap-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+                    {getActiveProducts(site)
+                      .slice(0, 3)
+                      .map((p, idx) => renderProductCard(p, idx))}
                   </div>
-                </MotionBlock>
-              </div>
-            </section>
-
-            <section className="mx-auto max-w-5xl px-6 py-10">
-              <MotionBlock variant="subtle">
-                <h2 className="mb-5 text-2xl font-bold" style={{ color: secondary }}>
-                  Nos engagements
-                </h2>
-              </MotionBlock>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-                {plan.pages.accueil.highlights.map((item, idx) => (
-                  <MotionBlock
-                    key={`${item.title}-${idx}`}
-                    variant="card"
-                    interactive
-                    delay={idx * 0.07}
-                    className="rounded-xl border border-slate-900/10 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm"
-                  >
-                    <div
-                      className="mb-3 h-1 w-8 rounded-full"
-                      style={{ backgroundColor: accent }}
-                    />
-                    <h3 className="mb-1.5 text-base font-bold" style={{ color: secondary }}>
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-slate-600">{item.text}</p>
-                  </MotionBlock>
-                ))}
-              </div>
-            </section>
-
-            {isEcommerce && getVisibleLevel1Categories(site).length > 0 && (
-              <section className="mx-auto max-w-5xl px-6 pb-12">
-                <div className="mb-5 flex items-center justify-between gap-4">
-                  <h2 className="text-2xl font-bold" style={{ color: secondary }}>
-                    Sélection boutique
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => navigate('boutique')}
-                    className="text-sm font-semibold underline underline-offset-4 cursor-pointer"
-                    style={{ color: primary }}
-                  >
-                    Voir toute la boutique
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {getActiveProducts(site)
-                    .slice(0, 3)
-                    .map((p, idx) => renderProductCard(p, idx))}
-                </div>
-              </section>
-            )}
-          </>
-        )}
-
-        {route.page === 'apropos' && (
-          <section className="mx-auto max-w-5xl px-6 py-10">
-            <div className="mb-10 grid grid-cols-1 items-center gap-8 md:grid-cols-2">
-              <MotionBlock variant="slide-left" className="space-y-4">
-                <h1 className="text-3xl font-bold" style={{ color: secondary }}>
-                  {plan.pages.apropos.title}
-                </h1>
-                <p className="whitespace-pre-line text-base leading-relaxed text-slate-600">
-                  {plan.pages.apropos.story}
-                </p>
-              </MotionBlock>
-
-              <MotionBlock variant="slide-right" delay={0.1}>
-                <div className="aspect-[16/10] overflow-hidden rounded-xl border border-slate-900/10 bg-white shadow-sm">
-                  {plan.pages.apropos.image ? (
-                    <img
-                      src={plan.pages.apropos.image}
-                      alt={plan.pages.apropos.imageAlt || plan.pages.apropos.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <EditorialSvg
-                      title={plan.pages.apropos.imageAlt || plan.pages.apropos.title}
-                      primary={primary}
-                      accent={accent}
-                      variant="about"
-                    />
-                  )}
-                </div>
-              </MotionBlock>
-            </div>
-
-            <h2 className="mb-5 text-2xl font-bold" style={{ color: secondary }}>
-              Nos valeurs
-            </h2>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-              {plan.pages.apropos.values.map((v, idx) => (
-                <MotionBlock
-                  key={`${v.title}-${idx}`}
-                  variant="card"
-                  interactive
-                  delay={idx * 0.07}
-                  className="rounded-xl border border-slate-900/10 bg-white p-5 shadow-xs"
-                >
-                  <div className="mb-3 h-1 w-8 rounded-full" style={{ backgroundColor: accent }} />
-                  <h3 className="mb-1 text-base font-bold" style={{ color: secondary }}>
-                    {v.title}
-                  </h3>
-                  <p className="text-sm text-slate-600">{v.text}</p>
-                </MotionBlock>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {route.page === 'services' && (
-          <section className="mx-auto max-w-5xl px-6 py-10">
-            <MotionBlock variant="hero" className="mb-8 space-y-2">
-              <h1 className="text-3xl font-bold" style={{ color: secondary }}>
-                {plan.pages.services.title}
-              </h1>
-              <p className="max-w-2xl text-base text-slate-600">{plan.pages.services.intro}</p>
-            </MotionBlock>
-
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-              {plan.pages.services.items.map((item, idx) => (
-                <MotionBlock
-                  key={`${item.title}-${idx}`}
-                  variant="card"
-                  interactive
-                  delay={idx * 0.07}
-                  className="flex flex-col rounded-xl border border-slate-900/10 bg-white p-5 shadow-xs"
-                >
-                  <div className="mb-3 h-1 w-8 rounded-full" style={{ backgroundColor: accent }} />
-                  <h2 className="mb-2 text-lg font-bold" style={{ color: secondary }}>
-                    {item.title}
-                  </h2>
-                  <p className="flex-1 text-sm text-slate-600">{item.description}</p>
-                  <div
-                    className="mt-4 border-t border-slate-900/10 pt-3 text-sm font-semibold tabular-nums"
-                    style={{ color: secondary }}
-                  >
-                    {item.priceHint || 'Sur devis'}
-                  </div>
-                </MotionBlock>
-              ))}
-            </div>
-
-            <MotionBlock variant="subtle" delay={0.2} className="mt-8">
-              <button
-                type="button"
-                onClick={() => navigate('contact')}
-                className="min-h-[44px] rounded-lg px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
-                style={{ backgroundColor: primary }}
-              >
-                Demander un renseignement
-              </button>
-            </MotionBlock>
-          </section>
-        )}
-
-        {route.page === 'contact' && (
-          <section className="mx-auto max-w-5xl px-6 py-10">
-            <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
-              <MotionBlock variant="slide-left" className="space-y-4">
-                <h1 className="text-3xl font-bold" style={{ color: secondary }}>
-                  {plan.pages.contact.title}
-                </h1>
-                <p className="text-base text-slate-600">{plan.pages.contact.intro}</p>
-                <div className="space-y-2.5 rounded-xl border border-slate-900/10 bg-slate-50 p-5 text-sm text-slate-700">
-                  {plan.pages.contact.address && (
-                    <div>
-                      <strong className="text-slate-900">Adresse :</strong>{' '}
-                      {plan.pages.contact.address}
-                    </div>
-                  )}
-                  {plan.pages.contact.phone && (
-                    <div>
-                      <strong className="text-slate-900">Téléphone :</strong>{' '}
-                      <span className="tabular-nums">{plan.pages.contact.phone}</span>
-                    </div>
-                  )}
-                  {plan.pages.contact.email && (
-                    <div>
-                      <strong className="text-slate-900">E-mail :</strong>{' '}
-                      {plan.pages.contact.email}
-                    </div>
-                  )}
-                  <div>
-                    <strong className="text-slate-900">Horaires :</strong>{' '}
-                    {plan.pages.contact.hours}
-                  </div>
-                </div>
-              </MotionBlock>
-
-              <MotionBlock variant="slide-right" delay={0.1}>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    e.currentTarget.reset();
-                    onToast('Message envoyé (simulation de formulaire de contact).', 'success');
-                  }}
-                  className="space-y-4 rounded-xl border border-slate-900/10 bg-white p-6 shadow-xs"
-                >
-                  <h2 className="text-lg font-bold" style={{ color: secondary }}>
-                    Envoyer un message
-                  </h2>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="gen-c-name" className="text-sm font-semibold">
-                      Votre nom
-                    </label>
-                    <input
-                      id="gen-c-name"
-                      required
-                      className="min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
-                      placeholder="Camille Martin"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="gen-c-email" className="text-sm font-semibold">
-                      Votre e-mail
-                    </label>
-                    <input
-                      id="gen-c-email"
-                      type="email"
-                      required
-                      className="min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
-                      placeholder="camille@exemple.fr"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="gen-c-msg" className="text-sm font-semibold">
-                      Message
-                    </label>
-                    <textarea
-                      id="gen-c-msg"
-                      required
-                      rows={4}
-                      className="rounded-lg border border-slate-300 p-3 text-sm"
-                      placeholder="Décrivez votre demande…"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="min-h-[44px] w-full rounded-lg px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
-                    style={{ backgroundColor: primary }}
-                  >
-                    Envoyer la demande
-                  </button>
-                </form>
-              </MotionBlock>
-            </div>
-          </section>
+                </section>
+              ) : null
+            }
+          />
         )}
 
         {route.page === 'boutique' &&
@@ -1632,17 +1453,15 @@ export function GeneratedSiteView({
           })()}
       </div>
 
-      {/* Generated Site Footer */}
-      <footer className="border-t border-slate-900/10 bg-slate-50 px-6 py-5 text-xs text-slate-600">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
-          <div>
-            <strong className="text-slate-900">{plan.businessName}</strong>
-            <span aria-hidden="true"> · </span>
-            <span>{plan.tagline}</span>
-          </div>
-          <span className="font-mono">{site.domain?.fullDomain || 'mon-entreprise.fr'}</span>
-        </div>
-      </footer>
+      {/* The vitrine page renders its own footer section; the shop routes show it here. */}
+      {!isVitrineRoute && footer && (
+        <FooterSection
+          content={footer.content}
+          palette={{ primary, secondary, accent }}
+          businessName={plan.businessName}
+          domain={domain}
+        />
+      )}
     </div>
   );
 }

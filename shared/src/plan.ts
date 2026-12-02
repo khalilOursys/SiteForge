@@ -206,6 +206,18 @@ export type PlanPage = z.infer<typeof pageSchema>;
 export type PlanMeta = z.infer<typeof planMetaSchema>;
 export type SitePlanV2 = z.infer<typeof sitePlanSchema>;
 
+/** First section of a type in the plan (pages in order), or undefined. */
+export function findSection<T extends SectionType>(
+  plan: Pick<SitePlanV2, 'pages'>,
+  type: T,
+): SectionOfType<T> | undefined {
+  for (const page of plan.pages) {
+    const section = page.sections.find((s): s is SectionOfType<T> => s.type === type);
+    if (section) return section;
+  }
+  return undefined;
+}
+
 /**
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds.
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the
