@@ -77,7 +77,7 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
     { name: 'auth-ip', limit: 20, windowMs: MINUTE_MS, tracker: (req) => normalizeIp(req.ip) },
   ],
   generation: [
-    // AI cost: 10 per hour per client (applied to /api/generate-site in step 07).
+    // AI cost: 10 per hour per client (POST /api/generate-site, step 07).
     { name: 'generation', limit: 10, windowMs: HOUR_MS, tracker: clientOrIp },
   ],
   // Public contact form of a generated site (step 06; not part of decision `rate-limits`, which

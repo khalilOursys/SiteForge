@@ -1,0 +1,153 @@
+import {
+  BadGatewayException,
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  paletteSchema,
+  sitePlanSchema,
+  STYLE_PRESETS,
+  type SitePlanV2,
+  type StylePreset,
+} from '@siteforge/shared';
+import type { Site } from '../generated/prisma/client';
+import { formatPlanIssues, PlanService } from '../plans/plan.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { missingBusinessInfo, SitesService } from '../sites/sites.service';
+import { STYLE_PALETTES } from '../sites/sites.types';
+import { GeneratorError } from './gemini/gemini.generator';
+import {
+  GENERATION_FAILED_MESSAGE,
+  MAX_GENERATION_ATTEMPTS,
+  SITE_GENERATOR,
+  type GenerationInput,
+  type GenerationSimulation,
+  type SiteGenerator,
+} from './generation.types';
+
+/** What `POST /api/generate-site` answers. */
+export interface GenerationResult {
+  /** The validated plan, as saved (sections carry their stored UUIDs). */
+  plan: SitePlanV2;
+  /** 1, or 2 when the first output was invalid and the retry succeeded. */
+  attempts: number;
+  /** The site's number of successful generations, this one included. */
+  generationCount: number;
+}
+
+/** What the dev simulation returns instead of calling the generator (decision `generation-sim`). */
+export const SIMULATED_INVALID_OUTPUT = { broken: true, palette: 'not-an-object', pages: null };
+
+/** At most this many Zod issues per invalid attempt go to the log. */
+const LOGGED_ISSUES = 5;
+
+/** The generator's input, from a site whose business info is complete. */
+export function toGenerationInput(site: Site): GenerationInput {
+  const style: StylePreset = (STYLE_PRESETS as readonly string[]).includes(site.style)
+    ? (site.style as StylePreset)
+    : 'moderne';
+  const palette = paletteSchema.safeParse(site.palette);
+  return {
+    businessName: site.name,
+    activity: site.activity ?? '',
+    description: site.description ?? '',
+    pack: site.pack,
+    style,
+    palette: palette.success ? palette.data : { ...STYLE_PALETTES[style] },
+    hasLogo: Boolean(site.logoPath),
+    contact: {
+      email: site.email ?? '',
+      phone: site.phone ?? '',
+      address: site.address ?? '',
+      city: site.city ?? '',
+      postalCode: site.postalCode ?? '',
+    },
+  };
+}
+
+/**
+ * Generation of a site plan (T008–T010): generate, validate with the shared `sitePlanSchema`,
+ * retry once on invalid output or a generator error, then 502 with a French message. Invalid
+ * output is never saved, so it can't reach the preview.
+ */
+@Injectable()
+export class GenerationService {
+  private readonly logger = new Logger(GenerationService.name);
+
+  constructor(
+    @Inject(SITE_GENERATOR) private readonly generator: SiteGenerator,
+    private readonly sites: SitesService,
+    private readonly plans: PlanService,
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /**
+   * Generates and saves the plan of the client's site. 404 when it isn't theirs, 400 when its
+   * business info is incomplete, 502 when both attempts fail (nothing is saved then).
+   * `simulate` (dev only, ignored in production) forces invalid output.
+   */
+  async generateForSite(
+    clientId: string,
+    siteId: string,
+    options: { simulate?: GenerationSimulation } = {},
+  ): Promise<GenerationResult> {
+    const site = await this.sites.findOwned(clientId, siteId);
+    const missing = missingBusinessInfo(site);
+    if (missing.length > 0) throw new BadRequestException(missing);
+
+    const input = toGenerationInput(site);
+    const simulate = this.isProduction() ? undefined : options.simulate;
+    if (options.simulate && !simulate) {
+      this.logger.warn('Ignored a generation simulation request in production');
+    }
+
+    for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt++) {
+      const label = `Site ${site.id}, attempt ${attempt}/${MAX_GENERATION_ATTEMPTS}`;
+      let output: unknown;
+      if (simulate === 'invalid-always' || (simulate === 'invalid-once' && attempt === 1)) {
+        this.logger.log(`${label}: simulated invalid output (${simulate})`);
+        output = SIMULATED_INVALID_OUTPUT;
+      } else {
+        try {
+          output = await this.generator.generate(input);
+        } catch (error) {
+          // A GeneratorError message is safe; anything else is reduced to its class name, since
+          // its text could echo request options.
+          const reason =
+            error instanceof GeneratorError
+              ? error.message
+              : `unexpected ${error instanceof Error ? error.name : typeof error}`;
+          this.logger.warn(`${label}: ${this.generator.name} failed: ${reason}`);
+          continue;
+        }
+      }
+
+      const parsed = sitePlanSchema.safeParse(output);
+      if (parsed.success) {
+        const plan = await this.plans.savePlan(site.id, parsed.data);
+        const { generationCount } = await this.prisma.site.update({
+          where: { id: site.id },
+          data: { generationCount: { increment: 1 } },
+          select: { generationCount: true },
+        });
+        this.logger.log(`${label}: plan saved (${this.generator.name})`);
+        return { plan, attempts: attempt, generationCount };
+      }
+
+      const issues = formatPlanIssues(parsed.error);
+      this.logger.warn(
+        `${label}: invalid output, ${issues.length} issue(s): ${issues.slice(0, LOGGED_ISSUES).join('; ')}`,
+      );
+    }
+
+    throw new BadGatewayException(GENERATION_FAILED_MESSAGE);
+  }
+
+  private isProduction(): boolean {
+    return this.config.get<string>('NODE_ENV') === 'production';
+  }
+}

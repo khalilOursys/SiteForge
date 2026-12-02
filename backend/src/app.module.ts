@@ -5,6 +5,7 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { ContactModule } from './contact/contact.module';
 import { FilesModule } from './files/files.module';
+import { GenerationModule } from './generation/generation.module';
 import { HealthController } from './health/health.controller';
 import { PlansModule } from './plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -23,6 +24,7 @@ import { SitesModule } from './sites/sites.module';
     FilesModule,
     PlansModule,
     ContactModule,
+    GenerationModule,
   ],
   controllers: [HealthController],
   providers: [

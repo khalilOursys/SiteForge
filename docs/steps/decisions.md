@@ -25,3 +25,4 @@ A step asks only for the keys not listed here. Edit a line to change a decision;
 - **page-structure**: The vitrine site is one page of ordered sections with anchor navigation; the Pack 2 shop pages stay separate routes. (step 06, 2026-12-02)
 - **schema-lib**: Zod schemas in `shared/`, also exported as JSON Schema (`z.toJSONSchema`) for Gemini's structured output. (step 06, 2026-12-02)
 - **contact-form-action**: Save the message in the database (`contact_message` table) for the owner to read later, through a public, rate-limited endpoint; email notifications come in step 28. (step 06, 2026-12-02)
+- **generation-sim**: Keep the invalid-output simulation as a backend dev-only option: `simulate=invalid-once|invalid-always` on `POST /api/generate-site`, ignored when `NODE_ENV=production`. (step 07, 2026-12-02)
