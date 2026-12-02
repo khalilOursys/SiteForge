@@ -1,0 +1,148 @@
+{
+  "info": {
+    "name": "SiteForge 05 - Generation",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Generate site",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"siteId\": \"{{siteId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/generate-site",
+        "description": "200 { plan, attempts, generationCount }. Uses the stub generator while GEMINI_API_KEY is empty. 400 if the business info is incomplete (run Update site first). 429 after 10 per hour."
+      }
+    },
+    {
+      "name": "Generate site (simulate invalid once)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"siteId\": \"{{siteId}}\",\n  \"simulate\": \"invalid-once\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/generate-site",
+        "description": "Dev only: the first output is invalid, the retry succeeds. Expect 200 with attempts: 2."
+      }
+    },
+    {
+      "name": "Generate site (simulate invalid always)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"siteId\": \"{{siteId}}\",\n  \"simulate\": \"invalid-always\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/generate-site",
+        "description": "Dev only: both attempts fail. Expect 502 « La génération n'a pas abouti… » and nothing saved."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Generate - incomplete business info (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Creates a fresh empty site, then generates for it.",
+                  "pm.sendRequest({",
+                  "  url: pm.environment.get('baseUrl') + '/sites',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ pack: 'showcase' }) }",
+                  "}, (err, res) => {",
+                  "  if (!err) pm.variables.set('emptySiteId', res.json().id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"siteId\": \"{{emptySiteId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/generate-site",
+            "description": "400 listing the missing business info."
+          }
+        },
+        {
+          "name": "Generate - missing siteId (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/generate-site",
+            "description": "400 « Indiquez le site à générer. »"
+          }
+        }
+      ]
+    }
+  ]
+}
