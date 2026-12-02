@@ -1,7 +1,13 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { DOMAIN_SIMULATIONS, type DomainSimulation } from '@siteforge/shared';
-import { DOMAIN_MESSAGES } from './domains.service';
+
+export const DOMAIN_MESSAGES = {
+  domainRequired: 'Indiquez le nom de domaine à vérifier.',
+  invalidDomain:
+    'Nom de domaine invalide : lettres, chiffres et tirets uniquement, avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).',
+  invalidSimulation: 'Simulation inconnue : available, taken ou error.',
+} as const;
 
 /** Query of `GET /api/domains/check`. The domain format itself is checked by `parseDomain()`. */
 export class CheckDomainQuery {

@@ -7,14 +7,8 @@ import {
   type DomainSimulation,
 } from '@siteforge/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { DOMAIN_MESSAGES } from './dto';
 import { RdapService, type RdapLookup } from './rdap.service';
-
-export const DOMAIN_MESSAGES = {
-  domainRequired: 'Indiquez le nom de domaine à vérifier.',
-  invalidDomain:
-    'Nom de domaine invalide : lettres, chiffres et tirets uniquement, avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).',
-  invalidSimulation: 'Simulation inconnue : available, taken ou error.',
-} as const;
 
 const SIMULATED: Record<DomainSimulation, RdapLookup> = {
   available: { status: 'available', httpStatus: 404, reason: null },

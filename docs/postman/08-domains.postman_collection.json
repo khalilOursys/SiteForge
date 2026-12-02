@@ -1,0 +1,268 @@
+{
+  "info": {
+    "name": "SiteForge 08 - Domains",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first.\n\nStep 09: `GET /api/domains/check` queries rdap.org (5 s timeout) and answers `DomainCheckResult` (`shared/src/domain.ts`): `status` `available | taken | unknown` (shown as libre, pris, inconnu), `httpStatus`, `reason` (why unknown: `timeout`, `network`, `unexpected-status`, `invalid-response`, `no-registry`), `fromCache`, `simulated`, `checkedAt`, `expiresAt`. Available and taken results are cached 10 minutes in `verification_domaine`; unknown is never cached and never available. Limit: 10 checks per minute per client (cached answers included), then 429. Check domain (available) saves `domain`, used by 03 Sites → Update site (domain).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Check domain (taken)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/domains/check?domain=google.com",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "domains",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "domain",
+              "value": "google.com"
+            }
+          ]
+        },
+        "description": "200 `{ status: \"taken\", httpStatus: 200, fromCache: false, … }` on the first call (rdap.org redirects to the registry, which answers 200). 401 without a session."
+      }
+    },
+    {
+      "name": "Check domain (available)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/domains/check?domain={{domain}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "domains",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "domain",
+              "value": "{{domain}}"
+            }
+          ]
+        },
+        "description": "200 `{ status: \"available\", httpStatus: 404, … }`: the registry answered 404 after rdap.org’s redirect. Use a name nobody holds (environment `domain`). A 404 does not always mean the name can be bought: the UI says « à confirmer ». Saves `domain`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) pm.environment.set('domain', pm.response.json().domain);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check domain again (cached)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/domains/check?domain={{domain}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "domains",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "domain",
+              "value": "{{domain}}"
+            }
+          ]
+        },
+        "description": "Within 10 minutes of the previous check: 200 with `fromCache: true` and the same `checkedAt`; rdap.org is not called (T018)."
+      }
+    },
+    {
+      "name": "Check domain (fresh)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/domains/check?domain={{domain}}&fresh=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "domains",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "domain",
+              "value": "{{domain}}"
+            },
+            {
+              "key": "fresh",
+              "value": "true"
+            }
+          ]
+        },
+        "description": "`fresh=true` skips the cache read (« Re-vérifier le domaine maintenant » in step 8): 200 with `fromCache: false`. The new result is cached."
+      }
+    },
+    {
+      "name": "Check domain (.eu, no registry)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/domains/check?domain=europa.eu",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "domains",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "domain",
+              "value": "europa.eu"
+            }
+          ]
+        },
+        "description": "200 `{ status: \"unknown\", httpStatus: 404, reason: \"no-registry\", expiresAt: null }`: rdap.org answers 404 itself (no redirect) because it knows no RDAP registry for .eu. That says nothing about the domain, so it is unknown, never available."
+      }
+    },
+    {
+      "name": "Check domain (simulated error, dev only)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/domains/check?domain={{domain}}&simulate=error",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "domains",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "domain",
+              "value": "{{domain}}"
+            },
+            {
+              "key": "simulate",
+              "value": "error"
+            }
+          ]
+        },
+        "description": "Decision `domain-sim`: `simulate=available|taken|error` answers 404 / 200 / 503 without calling rdap.org or touching the cache (`simulated: true`). Here 200 `{ status: \"unknown\", httpStatus: 503, reason: \"unexpected-status\" }`. Ignored when `NODE_ENV=production` (a live check runs instead)."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Check domain - subdomain (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/domains/check?domain=www.exemple.fr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "domains",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "domain",
+                  "value": "www.exemple.fr"
+                }
+              ]
+            },
+            "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement, avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. Only one label under an offered extension is accepted."
+          }
+        },
+        {
+          "name": "Check domain - extension not offered (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/domains/check?domain=exemple.de",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "domains",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "domain",
+                  "value": "exemple.de"
+                }
+              ]
+            },
+            "description": "400 « Nom de domaine invalide… »: .de is not one of the builder’s extensions."
+          }
+        },
+        {
+          "name": "Check domain - missing domain (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/domains/check?simulate=taken",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "domains",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "simulate",
+                  "value": "taken"
+                }
+              ]
+            },
+            "description": "400 `message` contains « Indiquez le nom de domaine à vérifier. »."
+          }
+        },
+        {
+          "name": "Check domain - unknown simulation (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/domains/check?domain={{domain}}&simulate=maybe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "domains",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "domain",
+                  "value": "{{domain}}"
+                },
+                {
+                  "key": "simulate",
+                  "value": "maybe"
+                }
+              ]
+            },
+            "description": "400 `message` contains « Simulation inconnue : available, taken ou error. »."
+          }
+        }
+      ],
+      "description": "After 10 checks within one minute, every request answers 429 « Limite de 10 vérifications par minute atteinte… » with a `Retry-After` header."
+    }
+  ]
+}

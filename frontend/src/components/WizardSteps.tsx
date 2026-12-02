@@ -1,6 +1,11 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
-import type { PlanSection } from '@siteforge/shared';
+import {
+  DOMAIN_TLDS,
+  isValidDomainLabel,
+  sanitizeDomainLabel,
+  type PlanSection,
+} from '@siteforge/shared';
 import type {
   AiSimMode,
   BusinessInfo,
@@ -26,16 +31,12 @@ import {
   PHONE_MAX_LENGTH,
   validateBusinessInfo,
 } from '../lib/businessInfo';
+import { formatDateTimeFr, checkImageFile, logoSrc, sanitizeHexColor } from '../lib/storage';
 import {
-  DOMAIN_TLDS,
-  formatDateTimeFr,
-  checkImageFile,
-  isValidDomainLabel,
-  logoSrc,
-  sanitizeDomainLabel,
-  sanitizeHexColor,
-} from '../lib/storage';
-import { checkDomainAvailability, DOMAIN_RATE_MAX, getRemainingDomainChecks } from '../lib/rdap';
+  checkDomainAvailability,
+  DOMAIN_CACHE_MINUTES,
+  DOMAIN_CHECKS_PER_MINUTE,
+} from '../lib/domainCheck';
 import { getActiveProducts } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS } from './SectionContentEditor';
@@ -543,6 +544,7 @@ export function Step3Domain({
   domainSimMode,
   onDomainSimModeChange,
   onUpdateSite,
+  onSaveDomain,
   onGoToStep,
   onToast,
 }: {
@@ -550,18 +552,26 @@ export function Step3Domain({
   domainSimMode: DomainSimMode;
   onDomainSimModeChange: (m: DomainSimMode) => void;
   onUpdateSite: (next: SiteProject) => void;
+  /** Saves the chosen domain on the API (step 09); resolves to the French error, or null. */
+  onSaveDomain: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
   onToast: (msg: string, tone?: 'success' | 'error') => void;
 }) {
   const [nameInput, setNameInput] = useState(site.domain.name || '');
   const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const dom = site.domain;
   const isFr = dom.tld === '.fr';
-  const remaining = getRemainingDomainChecks();
+  // T019: continuing needs a check result for the domain now in the form, whatever its status
+  // (publishing needs « libre », step 8). A new name or extension calls for a new check.
+  const typedDomain = `${sanitizeDomainLabel(nameInput)}${dom.tld}`;
+  const hasResult = Boolean(dom.fullDomain && dom.status && dom.fullDomain === typedDomain);
+  const isStale = Boolean(dom.fullDomain && dom.status && !hasResult);
+  const afnicMissing = isFr && !dom.afnicAcknowledged;
 
-  const runCheck = async (rawLabel: string, tld: string, bypassCache: boolean) => {
+  const runCheck = async (rawLabel: string, tld: string, fresh: boolean) => {
     const clean = sanitizeDomainLabel(rawLabel);
     if (!isValidDomainLabel(clean)) {
       setError('Nom de domaine invalide : utilisez uniquement des lettres, chiffres et tirets.');
@@ -570,30 +580,38 @@ export function Step3Domain({
     setError('');
     const fullDomain = `${clean}${tld}`;
     setChecking(true);
-    const result = await checkDomainAvailability(fullDomain, {
-      bypassCache,
-      simMode: domainSimMode,
-    });
+    const outcome = await checkDomainAvailability(fullDomain, { fresh, simMode: domainSimMode });
     setChecking(false);
 
-    if (result.rateLimited) {
-      setError(result.message);
+    // No result (refused, over the limit, server unreachable): the previous one stays.
+    if (!outcome.ok) {
+      setError(outcome.message);
       return;
     }
 
     onUpdateSite({
       ...site,
-      domain: {
-        ...dom,
-        name: clean,
-        tld,
-        fullDomain,
-        status: result.status,
-        checkedAt: result.checkedAt,
-        message: result.message,
-        fromCache: Boolean(result.fromCache),
-      },
+      domain: { ...dom, name: clean, tld, fullDomain, ...outcome.result },
     });
+  };
+
+  const handleContinue = async () => {
+    if (!hasResult) {
+      onToast('Vérifiez la disponibilité du nom de domaine avant de continuer.', 'error');
+      return;
+    }
+    if (afnicMissing) {
+      onToast('Veuillez confirmer les règles d’éligibilité AFNIC pour un domaine .fr.', 'error');
+      return;
+    }
+    setSaving(true);
+    const saveError = await onSaveDomain(site);
+    setSaving(false);
+    if (saveError) {
+      onToast(saveError, 'error');
+      return;
+    }
+    onGoToStep(4);
   };
 
   return (
@@ -604,9 +622,9 @@ export function Step3Domain({
           Vérifiez la disponibilité de votre nom de domaine
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Vérification via{' '}
-          <span className="font-mono text-xs">https://rdap.org/domain/{'{domaine}'}</span> sans clé
-          d’API. Cache ~10 minutes, limite ~10 vérifications par minute.
+          Notre serveur interroge le registre du domaine via RDAP (
+          <span className="font-mono text-xs">rdap.org</span>). Vérifiez un nom pour continuer : le
+          résultat s’affiche avant l’étape suivante.
         </p>
       </MotionBlock>
 
@@ -668,14 +686,9 @@ export function Step3Domain({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
-            <span>
-              Vérifications restantes cette minute :{' '}
-              <strong className="text-slate-800">
-                {remaining} / {DOMAIN_RATE_MAX}
-              </strong>
-            </span>
+            <span>Résultat conservé {DOMAIN_CACHE_MINUTES} minutes</span>
             <span aria-hidden="true">·</span>
-            <span>Cache local : 10 minutes</span>
+            <span>{DOMAIN_CHECKS_PER_MINUTE} vérifications par minute au maximum</span>
           </div>
 
           {error && (
@@ -739,10 +752,16 @@ export function Step3Domain({
               </div>
               <div className="text-xs opacity-80 tabular-nums">
                 Vérifié le {formatDateTimeFr(dom.checkedAt)}
-                {dom.fromCache ? ' · En cache (10 min)' : ''}
+                {dom.fromCache ? ` · Résultat en cache (${DOMAIN_CACHE_MINUTES} min)` : ''}
               </div>
             </div>
             <p className="text-sm">{dom.message}</p>
+            {isStale && (
+              <p className="text-sm font-semibold">
+                Le nom ou l’extension a changé depuis cette vérification : relancez-la pour
+                continuer.
+              </p>
+            )}
             {dom.status === 'inconnu' && (
               <button
                 type="button"
@@ -755,27 +774,33 @@ export function Step3Domain({
           </div>
         )}
 
-        <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-700">
-            Options de test RDAP (prototype)
-          </summary>
-          <div className="mt-3 space-y-2">
-            <label htmlFor="rdom-sim" className="block text-xs font-semibold text-slate-700">
-              Mode de consultation RDAP
-            </label>
-            <select
-              id="rdom-sim"
-              value={domainSimMode}
-              onChange={(e) => onDomainSimModeChange(e.target.value as DomainSimMode)}
-              className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
-            >
-              <option value="live">Réel — API RDAP (rdap.org)</option>
-              <option value="sim-404">Simuler HTTP 404 → libre (à confirmer)</option>
-              <option value="sim-200">Simuler HTTP 200 → pris</option>
-              <option value="sim-error">Simuler erreur réseau / 503 → inconnu</option>
-            </select>
-          </div>
-        </details>
+        {import.meta.env.DEV && (
+          <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <summary className="cursor-pointer font-semibold text-slate-700">
+              Options de test RDAP (développement uniquement)
+            </summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-xs text-slate-600">
+                Envoyée au serveur avec la vérification ; ignorée en production. Une réponse simulée
+                n’est ni mise en cache ni enregistrée avec le site.
+              </p>
+              <label htmlFor="rdom-sim" className="block text-xs font-semibold text-slate-700">
+                Mode de consultation RDAP
+              </label>
+              <select
+                id="rdom-sim"
+                value={domainSimMode}
+                onChange={(e) => onDomainSimModeChange(e.target.value as DomainSimMode)}
+                className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              >
+                <option value="live">Réel — RDAP via le serveur (rdap.org)</option>
+                <option value="sim-404">Simuler HTTP 404 → libre (à confirmer)</option>
+                <option value="sim-200">Simuler HTTP 200 → pris</option>
+                <option value="sim-error">Simuler erreur réseau / 503 → inconnu</option>
+              </select>
+            </div>
+          </details>
+        )}
       </MotionBlock>
 
       <MotionBlock
@@ -789,23 +814,25 @@ export function Step3Domain({
         >
           ← Retour au pack
         </button>
-        <button
-          type="button"
-          disabled={isFr && Boolean(dom.fullDomain) && !dom.afnicAcknowledged}
-          onClick={() => {
-            if (isFr && dom.fullDomain && !dom.afnicAcknowledged) {
-              onToast(
-                'Veuillez confirmer les règles d’éligibilité AFNIC pour un domaine .fr.',
-                'error',
-              );
-              return;
-            }
-            onGoToStep(4);
-          }}
-          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
-        >
-          Continuer vers le logo et l’activité →
-        </button>
+        <div className="flex flex-col items-end gap-1.5">
+          <button
+            type="button"
+            disabled={!hasResult || afnicMissing || saving || checking}
+            aria-describedby={!hasResult || afnicMissing ? 'rdom-continue-hint' : undefined}
+            onClick={handleContinue}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            <span>{saving ? 'Enregistrement…' : 'Continuer vers le logo et l’activité →'}</span>
+          </button>
+          {(!hasResult || afnicMissing) && (
+            <p id="rdom-continue-hint" className="text-xs text-slate-600">
+              {!hasResult
+                ? 'Vérifiez la disponibilité du nom de domaine pour continuer.'
+                : 'Confirmez les règles d’éligibilité AFNIC pour continuer.'}
+            </p>
+          )}
+        </div>
       </MotionBlock>
     </div>
   );
@@ -1545,6 +1572,7 @@ export function Step8Publish({
   site,
   domainSimMode,
   onUpdateSite,
+  onSaveDomain,
   onGoToStep,
   onGoToSites,
   onOpenPublishedViewer,
@@ -1553,6 +1581,8 @@ export function Step8Publish({
   site: SiteProject;
   domainSimMode: DomainSimMode;
   onUpdateSite: (next: SiteProject) => void;
+  /** Saves the domain on the API so its status follows the re-check (step 09). */
+  onSaveDomain: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
   onGoToSites: () => void;
   onOpenPublishedViewer: () => void;
@@ -1566,30 +1596,26 @@ export function Step8Publish({
   const isFrBlocked = dom.tld === '.fr' && !dom.afnicAcknowledged;
   const isDomainReady = hasDomain && dom.status === 'libre' && !isFrBlocked;
 
-  const recheckDomain = async (bypassCache: boolean) => {
+  /** `fresh` skips the server's cache (« Re-vérifier maintenant », « Réessayer »). */
+  const recheckDomain = async (fresh: boolean) => {
     if (!dom.fullDomain) return null;
     setChecking(true);
-    const res = await checkDomainAvailability(dom.fullDomain, {
-      bypassCache,
+    const outcome = await checkDomainAvailability(dom.fullDomain, {
+      fresh,
       simMode: domainSimMode,
     });
     setChecking(false);
-    if (!res.rateLimited) {
-      const updated: SiteProject = {
-        ...site,
-        domain: {
-          ...dom,
-          status: res.status,
-          checkedAt: res.checkedAt,
-          message: res.message,
-          fromCache: Boolean(res.fromCache),
-        },
-      };
-      onUpdateSite(updated);
-      return updated;
+    if (!outcome.ok) {
+      onToast(outcome.message, 'error');
+      return null;
     }
-    onToast(res.message, 'error');
-    return null;
+    const updated: SiteProject = { ...site, domain: { ...dom, ...outcome.result } };
+    onUpdateSite(updated);
+    // Keeps the site's saved status in step with this check; a failure only warns.
+    void onSaveDomain(updated).then((saveError) => {
+      if (saveError) onToast(saveError, 'error');
+    });
+    return updated;
   };
 
   const handlePublish = async () => {

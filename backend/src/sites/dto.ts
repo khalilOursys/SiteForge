@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsNotEmpty,
@@ -10,6 +11,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { DOMAIN_MESSAGES } from '../domains/dto';
 import type { PackType } from '../generated/prisma/client';
 import { INVALID_PHONE_MESSAGE, IsPhone } from './phone';
 import { PACK_TYPES, STYLE_PRESETS, type StylePreset } from './sites.types';
@@ -43,6 +45,7 @@ export const MESSAGES = {
   invalidStyle: 'Style visuel invalide.',
   taglineTooLong: `Le slogan ne doit pas dépasser ${TAGLINE_MAX_LENGTH} caractères.`,
   invalidColor: 'Couleur invalide : utilisez le format #rrggbb (par exemple #1d4ed8).',
+  invalidAfnic: 'La confirmation des règles AFNIC doit valoir true ou false.',
 } as const;
 
 /** Trims strings; leaves anything else to the validators. */
@@ -161,6 +164,21 @@ export class UpdateSiteDto {
   @IsString({ message: MESSAGES.taglineTooLong })
   @MaxLength(TAGLINE_MAX_LENGTH, { message: MESSAGES.taglineTooLong })
   tagline?: string | null;
+
+  /**
+   * The domain chosen in wizard step 3 (step 09), e.g. `boulangerie-martin.fr`; `''` or null
+   * clears it. Its status is not sent: the API copies the newest check from `verification_domaine`.
+   */
+  @Transform(trimLowerOrNull)
+  @IsOptional()
+  @IsString({ message: DOMAIN_MESSAGES.invalidDomain })
+  @MaxLength(80, { message: DOMAIN_MESSAGES.invalidDomain })
+  domain?: string | null;
+
+  /** The AFNIC eligibility acknowledgement (only kept for a .fr domain). */
+  @IsOptional()
+  @IsBoolean({ message: MESSAGES.invalidAfnic })
+  afnicAcknowledged?: boolean;
 }
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;

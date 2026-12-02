@@ -7,10 +7,11 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
-import { DOMAIN_MESSAGES } from '../src/domains/domains.service';
+import { DOMAIN_MESSAGES } from '../src/domains/dto';
 import { RDAP_FETCH, type RdapFetch } from '../src/domains/rdap.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES } from '../src/rate-limit/rate-limit';
+import { MESSAGES } from '../src/sites/dto';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). RDAP is never called: the
 // fetch is a Jest mock. Every domain is unique to the run, and its `verification_domaine` rows and
@@ -222,5 +223,88 @@ describe('Domain check (e2e)', () => {
     expect(limited.body.message).toBe(RATE_LIMIT_MESSAGES.domain);
     expect(limited.headers['retry-after']).toBeDefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe('saving the chosen domain on the site (PATCH /api/sites/:id)', () => {
+    const newSite = async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/sites')
+        .set('Cookie', cookie)
+        .send({ pack: 'showcase', name: 'Boulangerie Martin' })
+        .expect(201);
+      return res.body.id as string;
+    };
+    const patch = (siteId: string, body: object) =>
+      request(app.getHttpServer()).patch(`/api/sites/${siteId}`).set('Cookie', cookie).send(body);
+
+    it('saves the domain with the status of its newest check, not a client claim', async () => {
+      const siteId = await newSite();
+      const domain = newDomain();
+      fetchMock.mockResolvedValue(TAKEN());
+      const checked = await check({ domain }).expect(200);
+
+      // An unknown field such as `domainStatus` is stripped by the ValidationPipe (whitelist).
+      const res = await patch(siteId, {
+        domain: domain.toUpperCase(),
+        afnicAcknowledged: true,
+        domainStatus: 'available',
+      }).expect(200);
+      expect(res.body).toMatchObject({
+        domain,
+        domainStatus: 'taken',
+        domainCheckedAt: checked.body.checkedAt,
+        afnicAcknowledged: true,
+      });
+      const row = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
+      expect(row).toMatchObject({
+        domainLabel: domain.slice(0, -'.fr'.length),
+        domainTld: '.fr',
+        fullDomain: domain,
+        domainStatus: 'taken',
+      });
+    });
+
+    it('keeps an unknown result as unknown, and null when the domain was never checked live', async () => {
+      const siteId = await newSite();
+      const unknownDomain = newDomain();
+      fetchMock.mockResolvedValue(answer(503));
+      await check({ domain: unknownDomain }).expect(200);
+      const unknown = await patch(siteId, { domain: unknownDomain }).expect(200);
+      expect(unknown.body.domainStatus).toBe('unknown');
+
+      const simulated = newDomain();
+      await check({ domain: simulated, simulate: 'available' }).expect(200);
+      const res = await patch(siteId, { domain: simulated }).expect(200);
+      expect(res.body).toMatchObject({
+        domain: simulated,
+        domainStatus: null,
+        domainCheckedAt: null,
+      });
+    });
+
+    it('clears the domain, drops the AFNIC acknowledgement outside .fr, refuses a bad domain', async () => {
+      const siteId = await newSite();
+      const frDomain = newDomain();
+      await patch(siteId, { domain: frDomain, afnicAcknowledged: true }).expect(200);
+
+      const com = await patch(siteId, {
+        domain: newDomain('.com'),
+        afnicAcknowledged: true,
+      }).expect(200);
+      expect(com.body.afnicAcknowledged).toBe(false);
+
+      const bad = await patch(siteId, { domain: 'www.exemple.fr' }).expect(400);
+      expect(bad.body.message).toEqual([DOMAIN_MESSAGES.invalidDomain]);
+      const badAck = await patch(siteId, { afnicAcknowledged: 'oui' }).expect(400);
+      expect(badAck.body.message).toContain(MESSAGES.invalidAfnic);
+
+      const cleared = await patch(siteId, { domain: '' }).expect(200);
+      expect(cleared.body).toMatchObject({
+        domain: null,
+        domainStatus: null,
+        domainCheckedAt: null,
+        afnicAcknowledged: false,
+      });
+    });
   });
 });

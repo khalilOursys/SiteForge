@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 03 - Sites",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment. Update site (domain) needs `domain`, saved by 08 Domains → Check domain (available).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -101,6 +101,29 @@
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/palette",
         "description": "Step 08 (T013, T016): replaces the site’s palette, which is also the plan’s palette (preview and next generation). The three colors are required, as `#rrggbb` (stored lowercased). 200 with the site; 400 « Couleur invalide : utilisez le format #rrggbb (par exemple #1d4ed8). »; 401 without a session; 404 « Site introuvable. »."
+      }
+    },
+    {
+      "name": "Update site (domain)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"domain\": \"{{domain}}\",\n  \"afnicAcknowledged\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}",
+        "description": "Step 09: the domain chosen in wizard step 3 (`label.tld`, case-insensitive; `\"\"` or null clears it) and the AFNIC acknowledgement (kept only for a .fr domain, else set to false). The status is never sent: the API copies `domainStatus` and `domainCheckedAt` from its newest `verification_domaine` row for that domain (null when it was never checked live, e.g. only simulated). Run 08 Domains → Check domain (available) first. 200 with the site (`domain`, `domainStatus`, `domainCheckedAt`, `afnicAcknowledged`)."
       }
     },
     {
@@ -204,6 +227,29 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}",
             "description": "400 « Le slogan ne doit pas dépasser 200 caractères. »"
+          }
+        },
+        {
+          "name": "Update site - invalid domain (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"domain\": \"www.boulangerie-martin.fr\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}",
+            "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement, avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. A non-boolean `afnicAcknowledged` answers 400 « La confirmation des règles AFNIC doit valoir true ou false. »."
           }
         }
       ]

@@ -142,19 +142,19 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E03 Domaines
 
 ### T017 : Service de recherche RDAP pour .fr
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Interroger rdap.org ; convertir le résultat en libre, pris ou inconnu.
 - **Critères d'acceptation :** Une réponse floue ou en erreur renvoie inconnu, jamais libre.
 - **Dépendances :** T001
 
 ### T018 : Mettre en cache les résultats de domaine
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Description :** Stocker les résultats dans verification_domaine avec une courte durée de validité.
 - **Critères d'acceptation :** Une nouvelle vérification pendant la durée de validité n'appelle pas RDAP.
 - **Dépendances :** T002, T017
 
 ### T019 : Vérification du domaine dans le créateur
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Description :** Le client vérifie un nom avant de continuer.
 - **Critères d'acceptation :** Le client voit libre, pris ou inconnu avant de continuer.
 - **Dépendances :** T017, T007

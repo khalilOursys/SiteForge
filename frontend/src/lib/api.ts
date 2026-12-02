@@ -1,4 +1,12 @@
-import type { ContactMessageInput, PlanSection, SitePalette, SitePlanV2 } from '@siteforge/shared';
+import type {
+  ContactMessageInput,
+  DomainCheckResult,
+  DomainCheckStatus,
+  DomainSimulation,
+  PlanSection,
+  SitePalette,
+  SitePlanV2,
+} from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
 /**
@@ -33,6 +41,11 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** The French message of a failed call (`ApiError`), else `fallback`. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
 }
 
 /** Nest errors carry `message` as a string, or a string[] for validation errors (first one shown). */
@@ -134,6 +147,12 @@ export interface ApiSite {
   logoAlt: string | null;
   /** `/api/files/logos/…`, or null. */
   logoUrl: string | null;
+  /** The chosen domain (`label.tld`), or null (step 09). */
+  domain: string | null;
+  /** The API's newest live check of `domain` when it was saved; null when never checked live. */
+  domainStatus: DomainCheckStatus | null;
+  domainCheckedAt: string | null;
+  afnicAcknowledged: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -153,6 +172,9 @@ export interface ApiSitePatch {
   logoAlt?: string;
   /** The plan's tagline (step 08); an empty string clears it. */
   tagline?: string;
+  /** The chosen domain (step 09); null clears it. The API sets its status from its own checks. */
+  domain?: string | null;
+  afnicAcknowledged?: boolean;
 }
 
 export function createSite(data: { name?: string; pack: ApiPack; style?: StylePreset }) {
@@ -240,4 +262,21 @@ export function generateSite(siteId: string, simulate?: GenerationSimulation) {
     siteId,
     ...(simulate ? { simulate } : {}),
   });
+}
+
+/* Domain check (step 09). The server queries RDAP, caches the result 10 minutes and limits
+   checks to 10 per minute per client. */
+
+/**
+ * `GET /api/domains/check`. `fresh` skips the server cache; `simulate` is dev only (decision
+ * `domain-sim`). Rejects with an `ApiError`: 400 invalid domain, 429 over the limit.
+ */
+export function checkDomain(
+  domain: string,
+  options: { fresh?: boolean; simulate?: DomainSimulation } = {},
+) {
+  const query = new URLSearchParams({ domain });
+  if (options.fresh) query.set('fresh', 'true');
+  if (options.simulate) query.set('simulate', options.simulate);
+  return apiRequest<DomainCheckResult>('GET', `/domains/check?${query.toString()}`);
 }

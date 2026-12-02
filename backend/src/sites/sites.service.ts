@@ -5,6 +5,8 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
+import { parseDomain } from '@siteforge/shared';
+import { DOMAIN_MESSAGES } from '../domains/dto';
 import type { Prisma, Site } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { detectLogoKind, LOGO_MAX_BYTES, LOGO_MESSAGES, sanitizeSvg } from '../files/logo-file';
@@ -66,6 +68,10 @@ export function toSiteResponse(site: Site): SiteResponse {
     postalCode: site.postalCode,
     logoAlt: site.logoAlt,
     logoUrl: site.logoPath ? `/api/files/${site.logoPath}` : null,
+    domain: site.fullDomain,
+    domainStatus: site.domainStatus,
+    domainCheckedAt: site.domainCheckedAt,
+    afnicAcknowledged: site.afnicAcknowledged,
     createdAt: site.createdAt,
     updatedAt: site.updatedAt,
   };
@@ -119,14 +125,52 @@ export class SitesService {
       if (missing.length > 0) throw new BadRequestException(missing);
     }
 
-    const data: Prisma.SiteUpdateInput = { ...changes };
+    const { domain, ...columns } = changes;
+    const data: Prisma.SiteUpdateInput = { ...columns };
     // The style's palette until the logo palette replaces it (step 08).
     if (changes.style && changes.style !== current.style) {
       data.palette = { ...STYLE_PALETTES[changes.style] };
     }
+    if (domain !== undefined) Object.assign(data, await this.domainColumns(domain));
+    // The AFNIC acknowledgement only means something for a .fr domain.
+    const tld = domain !== undefined ? (data.domainTld as string | null) : current.domainTld;
+    if (tld !== '.fr' && (domain !== undefined || 'afnicAcknowledged' in changes)) {
+      data.afnicAcknowledged = false;
+    }
 
     const site = await this.prisma.site.update({ where: { id: current.id }, data });
     return toSiteResponse(site);
+  }
+
+  /**
+   * Columns for the chosen domain (step 09). The status is never taken from the client: it's the
+   * newest `verification_domaine` row of that domain (live checks only; null when there is none,
+   * e.g. after a simulated check). 400 « Nom de domaine invalide… » like the check route.
+   */
+  private async domainColumns(domain: string | null) {
+    if (domain === null) {
+      return {
+        domainLabel: null,
+        domainTld: null,
+        fullDomain: null,
+        domainStatus: null,
+        domainCheckedAt: null,
+      };
+    }
+    const parsed = parseDomain(domain);
+    if (!parsed) throw new BadRequestException([DOMAIN_MESSAGES.invalidDomain]);
+    const latest = await this.prisma.domainCheck.findFirst({
+      where: { domain: parsed.domain },
+      orderBy: { checkedAt: 'desc' },
+      select: { status: true, checkedAt: true },
+    });
+    return {
+      domainLabel: parsed.label,
+      domainTld: parsed.tld,
+      fullDomain: parsed.domain,
+      domainStatus: latest?.status ?? null,
+      domainCheckedAt: latest?.checkedAt ?? null,
+    };
   }
 
   /**
