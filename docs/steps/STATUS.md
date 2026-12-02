@@ -3,11 +3,12 @@
 Run a step with `/step NN`. Resume it in a new chat with `/step NN continue`. Show this table with `/step`.
 Statuses: `todo`, `deferred` (run later on purpose; `/step` doesn't propose it as the next step), `in progress`, `blocked`, `done`. The `/step` skill updates this file.
 
-Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP. Step 34 (browser test of the frontend on the API, no ticket) was added on 2026-12-02 when step 12 closed on an API-level check (decision `browser-test-step`); it runs right after step 12. Steps 02 and 03 were swapped on 2026-12-01 (decision `local-db`): step 02 now sets up Prisma and the schema on the local PostgreSQL 16, and step 03 (Docker Compose) is deferred. On 2026-12-02 (decision `docker-last`), the Docker steps moved to the end: every step that doesn't need Docker runs first, in the run order below.
+Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP. Step 34 (final browser test of the app on the API, no ticket) was added on 2026-12-02 when step 12 closed on an API-level check (decision `browser-test-step`); at the user's request it runs last, after every other step, and stays `deferred` until then. Steps 02 and 03 were swapped on 2026-12-01 (decision `local-db`): step 02 now sets up Prisma and the schema on the local PostgreSQL 16, and step 03 (Docker Compose) is deferred. On 2026-12-02 (decision `docker-last`), the Docker steps moved to the end: every step that doesn't need Docker runs first, in the run order below.
 
 **Run order** (decision `docker-last`):
-1. Without Docker, on the local PostgreSQL 16: 10, 11, 12, 34, 13, 18, 19, then 21, 22, 23, 24, 25, then 27, 28, 31, 33, 30 (30 after 33, so the English interface is built on the new template).
+1. Without Docker, on the local PostgreSQL 16: 10, 11, 12, 13, 18, 19, then 21, 22, 23, 24, 25, then 27, 28, 31, 33, 30 (30 after 33, so the English interface is built on the new template).
 2. Docker and hosting, starting with step 03 (installs Docker Desktop): 03, 14, 15, 16, 17, 20, 26, 29, 32.
+3. Last: 34 (final browser test, `deferred` until every other step is done; decision `browser-test-step`).
 
 While step 03 is `deferred`, `/step` never proposes the second group: 14 depends on 03, and 15, 16, 17, 20, 26, 29 and 32 depend on 03 or 14 directly or through 15 and 17.
 
@@ -46,4 +47,4 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 31 | React export for Pack 1 | T061 | Later | 06, 22 | None | todo |
 | 32 | Pack 2 export with Docker Compose | T062 | Later | 03, 24, 31 | None | todo |
 | 33 | New frontend template | T063, T064, T065 | Later | 19 | Current UI to replace; logic in `src/lib/` | todo |
-| 34 | Browser test of the frontend on the API (after step 12) | none (follow-up of T028) | MVP | 12 | README checklist rewritten in step 12; API-level two-browser check passed | todo |
+| 34 | Final browser test of the app on the API (run last) | none (follow-up of T028) | MVP | 12 (run after every other step) | README checklist rewritten in step 12; API-level two-browser check passed | deferred |
