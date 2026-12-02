@@ -128,7 +128,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T013, T014
 
 ### T027 : Connecter la vraie clé Gemini et ajuster les consignes
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
 - **Description :** Remplacer le générateur provisoire par la génération réelle ; ajuster les consignes pour un texte en français.
 - **Critères d'acceptation :** Les générations réelles passent la validation pour 10 entreprises de test.
 - **Dépendances :** T008, T009
