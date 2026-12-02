@@ -1,0 +1,184 @@
+{
+  "info": {
+    "name": "SiteForge 11 - Publishing",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 13 (T021–T023): publish on a subdomain, unpublish, draft protection. Run Register or Login (02 Auth), 03 Sites › Create site (saves `siteId`), then 05 Generation (the site needs a plan). Publish saves the site’s `subdomain` in the environment.\n\nPublic requests find the site from the **Host** header `<subdomain>.<host of SITES_BASE_URL>` (`<subdomain>.localhost:3000` in dev), not from an id. Visitors don’t send the builder’s session cookie, so cookies are disabled on the public requests. A draft, an unpublished site and an unknown subdomain all answer the same 404.\n\nIn a browser the site is at `publicUrl` (`http://<subdomain>.localhost:3000`, served by Vite in dev; the backend serves the built bundle on `http://<subdomain>.localhost:3001/`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Publish site",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const site = pm.response.json();",
+              "  pm.environment.set('subdomain', site.subdomain);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/publish",
+        "description": "200 with the site: status « published », `subdomain` (slug of the chosen domain’s label, else of the business name; `-2`, `-3`… on collision; www, api, admin… never given), `publicUrl`, `publishedAt` and `lastPublishedAt`. Takes a snapshot of the plan and header (name, palette, slogan, logo): later edits stay in draft until the next publish. Saves `subdomain` in the environment."
+      }
+    },
+    {
+      "name": "Republish site",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const site = pm.response.json();",
+              "  pm.environment.set('subdomain', site.subdomain);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/publish",
+        "description": "200: same subdomain, `publishedAt` unchanged, `lastPublishedAt` now, and a new snapshot (the public site shows the current draft)."
+      }
+    },
+    {
+      "name": "Get public site (visitor)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Host",
+            "value": "{{subdomain}}.localhost:3000"
+          }
+        ],
+        "url": "{{baseUrl}}/public/site",
+        "description": "Public, host-based, no cookie: 200 with the snapshot `{ id, subdomain, pack, publishedAt, plan, logo, domain, catalogue }` (`catalogue` for Pack 2 only, live: products, prices and stock). `Cache-Control: no-store`. 429 after 120 per minute per IP."
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Get public site page (visitor)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Host",
+            "value": "{{subdomain}}.localhost:3000"
+          }
+        ],
+        "url": "{{host}}/",
+        "description": "Outside /api, on the site’s host: 200 with the public bundle’s page (`frontend/dist/public-site.html`: build the frontend first, otherwise 503 « Site momentanément indisponible »). The page then loads Get public site. `/assets/…` serves the bundle’s files; any other path is the 404 page."
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Unpublish site",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/unpublish",
+        "description": "200 with the site: status « draft », `publishedAt` and `lastPublishedAt` null, snapshot dropped. `subdomain` stays reserved for the next publish and `publicUrl` is kept. Idempotent (also 200 on a draft)."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Get public site - unpublished or draft (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Host",
+                "value": "{{subdomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/public/site",
+            "description": "Run after Unpublish site: 404 « Site introuvable. » (T022). A site never published answers the same (T023)."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get public site page - unpublished (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Host",
+                "value": "{{subdomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{host}}/",
+            "description": "Run after Unpublish site: HTTP 404 with the French HTML page « Site introuvable » (`Cache-Control: no-store`), the same as for a draft or an unknown subdomain."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get public site - unknown subdomain (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Host",
+                "value": "aucun-site-ici-987654.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/public/site",
+            "description": "404 « Site introuvable. »; also for a reserved name (www, api…) and for a host outside the base domain."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Publish - unknown site (404)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/00000000-0000-4000-8000-000000000000/publish",
+            "description": "404 with the French site-not-found message (also for another client’s site)."
+          }
+        },
+        {
+          "name": "Publish - no plan yet (400)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/publish",
+            "description": "Run on a site just created by 03 Sites › Create site, before 05 Generation: 400 « Générez le site (étape 5) avant de le publier. »."
+          }
+        },
+        {
+          "name": "Publish - logged out (401)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/publish",
+            "description": "Without the session cookie (cookies are disabled on this request): 401."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    }
+  ]
+}

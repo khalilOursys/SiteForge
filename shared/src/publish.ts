@@ -112,7 +112,6 @@ export function subdomainFromHost(host: string | undefined, baseDomain: string):
 /** French messages of the publishing routes. */
 export const PUBLISH_MESSAGES = {
   planRequired: 'Générez le site (étape 5) avant de le publier.',
-  notPublished: 'Ce site n’est pas publié.',
   siteNotFound: 'Site introuvable.',
 } as const;
 
@@ -133,4 +132,61 @@ export interface PublicSite {
   publishedAt: string;
   /** Pack 2 only; null for a showcase site. */
   catalogue: ShopCatalogue | null;
+}
+
+/** Why a `<sub>.<base>` address shows no site: nothing published there, or a server problem. */
+export type PublicSitePageKind = 'not-found' | 'unavailable';
+
+/** The HTTP status that goes with each status page. */
+export const PUBLIC_SITE_PAGE_STATUS: Record<PublicSitePageKind, number> = {
+  'not-found': 404,
+  unavailable: 503,
+};
+
+const PUBLIC_SITE_PAGE_TEXT: Record<PublicSitePageKind, { title: string; message: string }> = {
+  // Same page for a draft, an unpublished site and an unknown address (T022–T023).
+  'not-found': {
+    title: 'Site introuvable',
+    message: 'Aucun site n’est publié à cette adresse. Vérifiez l’adresse saisie.',
+  },
+  unavailable: {
+    title: 'Site momentanément indisponible',
+    message:
+      'Ce site ne peut pas être affiché pour le moment. Veuillez réessayer dans quelques instants.',
+  },
+};
+
+/**
+ * The French page a visitor of `<sub>.<base>` gets instead of a site (step 13): a standalone HTML
+ * document with inline styles and no external resource, served with `PUBLIC_SITE_PAGE_STATUS`.
+ * The backend sends it in production, the Vite dev server in dev.
+ */
+export function publicSiteStatusPage(kind: PublicSitePageKind): string {
+  const { title, message } = PUBLIC_SITE_PAGE_TEXT[kind];
+  return `<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>${title}</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+        box-sizing: border-box; background: #f7f8fa; color: #0f172a;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      main { max-width: 32rem; text-align: center; }
+      p.code { margin: 0; font: 600 0.875rem/1 ui-monospace, monospace; color: #64748b; }
+      h1 { margin: 12px 0 8px; font-size: 1.75rem; }
+      p { margin: 0; line-height: 1.6; color: #475569; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="code">${PUBLIC_SITE_PAGE_STATUS[kind]}</p>
+      <h1>${title}</h1>
+      <p>${message}</p>
+    </main>
+  </body>
+</html>
+`;
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -15,7 +15,8 @@ import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
 
 // Step 13: publish on a subdomain, unpublish, draft protection (T021–T023), against the local
-// PostgreSQL 16, with DATA_DIR pointed at a temporary folder and SITES_BASE_URL at the dev value.
+// PostgreSQL 16, with DATA_DIR pointed at a temporary folder, SITES_BASE_URL at the dev value and
+// PUBLIC_SITE_DIR at a fake frontend build.
 // Business names carry a per-run id so subdomains don't collide with other runs' leftovers.
 
 /** A real 1×1 PNG. */
@@ -38,10 +39,14 @@ describe('Publishing on a subdomain (e2e)', () => {
   let prisma: PrismaService;
   let plans: PlanService;
   let dataDir: string;
+  let bundleDir: string;
   const previousEnv = {
     DATA_DIR: process.env.DATA_DIR,
     SITES_BASE_URL: process.env.SITES_BASE_URL,
+    PUBLIC_SITE_DIR: process.env.PUBLIC_SITE_DIR,
   };
+  /** The fake public bundle's page, recognisable in answers. */
+  const BUNDLE_PAGE = '<!doctype html><title>Bundle public</title><div id="root"></div>';
   const emails: string[] = [];
   const run = randomUUID().slice(0, 8);
 
@@ -86,11 +91,20 @@ describe('Publishing on a subdomain (e2e)', () => {
   /** `GET /api/public/site` as a visitor of `<sub>.localhost:3000`. */
   const visit = (subdomain: string) =>
     http().get('/api/public/site').set('Host', `${subdomain}.localhost:3000`);
+  /** A page of `<sub>.localhost:3000` itself, outside /api. */
+  const page = (subdomain: string, path = '/') =>
+    http().get(path).set('Host', `${subdomain}.localhost:3000`);
 
   beforeAll(async () => {
     dataDir = mkdtempSync(join(tmpdir(), 'siteforge-data-'));
     process.env.DATA_DIR = dataDir;
     process.env.SITES_BASE_URL = 'http://localhost:3000';
+    bundleDir = mkdtempSync(join(tmpdir(), 'siteforge-bundle-'));
+    mkdirSync(join(bundleDir, 'assets'));
+    writeFileSync(join(bundleDir, 'public-site.html'), BUNDLE_PAGE);
+    writeFileSync(join(bundleDir, 'assets', 'public-site-abc123.js'), 'console.log("site");');
+    writeFileSync(join(bundleDir, '.env'), 'SECRET=1');
+    process.env.PUBLIC_SITE_DIR = bundleDir;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -103,6 +117,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     await prisma.client.deleteMany({ where: { email: { in: emails } } });
     await app.close();
     rmSync(dataDir, { recursive: true, force: true });
+    rmSync(bundleDir, { recursive: true, force: true });
     for (const [key, value] of Object.entries(previousEnv)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
@@ -260,6 +275,59 @@ describe('Publishing on a subdomain (e2e)', () => {
     await http().get('/api/public/site').set('Host', 'localhost:3000').expect(404);
     await http().get('/api/public/site').set('Host', `a.brouillon-${run}.localhost`).expect(404);
     await http().get('/api/public/site').set('Host', `brouillon-${run}.example.com`).expect(404);
+  }, 30_000);
+
+  it('serves the public bundle on a published site’s host, and the French 404 page otherwise', async () => {
+    const notFound = (res: request.Response) => {
+      expect(res.headers['content-type']).toMatch(/^text\/html/);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).toContain('Site introuvable');
+      expect(res.text).not.toContain('Bundle public');
+    };
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Pages Publiques ${run}`);
+    const subdomain = `pages-publiques-${run}`;
+    // Never published (T023), then a draft holding the subdomain.
+    await page(subdomain).expect(404).expect(notFound);
+    await prisma.site.update({ where: { id: siteId }, data: { subdomain } });
+    await page(subdomain).expect(404).expect(notFound);
+
+    await publish(cookie, siteId).expect(200);
+    const res = await page(subdomain).expect(200).expect('Cache-Control', 'no-store');
+    expect(res.headers['content-type']).toMatch(/^text\/html/);
+    expect(res.text).toBe(BUNDLE_PAGE);
+    await page(subdomain, '/index.html').expect(200);
+    await http().head('/').set('Host', `${subdomain}.localhost:3000`).expect(200);
+    // The bundle's assets, and nothing else from its folder.
+    const asset = await page(subdomain, '/assets/public-site-abc123.js').expect(200);
+    expect(asset.text).toContain('console.log');
+    expect(asset.headers['cache-control']).toContain('immutable');
+    await page(subdomain, '/assets/absent.js').expect(404).expect(notFound);
+    await page(subdomain, '/assets/../.env').expect(404);
+    await page(subdomain, '/assets/%2e%2e/.env').expect(404);
+    await page(subdomain, '/.env').expect(404).expect(notFound);
+    await page(subdomain, '/contact').expect(404).expect(notFound);
+    await http().post('/').set('Host', `${subdomain}.localhost:3000`).expect(404);
+    // The API keeps answering on the site's host.
+    await visit(subdomain).expect(200);
+
+    // Without a build, a published site is « momentanément indisponible » (503).
+    renameSync(join(bundleDir, 'public-site.html'), join(bundleDir, 'public-site.off'));
+    try {
+      const down = await page(subdomain).expect(503);
+      expect(down.text).toContain('momentanément indisponible');
+    } finally {
+      renameSync(join(bundleDir, 'public-site.off'), join(bundleDir, 'public-site.html'));
+    }
+
+    // Unpublished (T022): the same 404 page as an unknown or reserved subdomain.
+    await unpublish(cookie, siteId).expect(200);
+    await page(subdomain).expect(404).expect(notFound);
+    await page(`inconnu-${run}`).expect(404).expect(notFound);
+    await page('www', '/assets/public-site-abc123.js').expect(404);
+    // Other hosts (the builder, the base domain) never get these pages.
+    const builder = await http().get('/').set('Host', 'localhost:3000').expect(404);
+    expect(builder.text).not.toContain('Site introuvable');
   }, 30_000);
 
   it('gives colliding names -2, -3… and prefers the chosen domain’s label', async () => {
