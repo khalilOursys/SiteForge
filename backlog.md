@@ -92,13 +92,13 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T009
 
 ### T011 : Composants de sections
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** En cours
 - **Description :** Accueil (hero), à propos, services, formulaire de contact, pied de page.
 - **Critères d'acceptation :** Chaque composant s'affiche à partir du JSON, sur ordinateur et sur mobile.
 - **Dépendances :** T001
 
 ### T012 : Moteur de rendu des pages
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
 - **Description :** Transforme le plan du site en pages à partir des composants de sections.
 - **Critères d'acceptation :** Un plan de quatre sections s'affiche comme une seule page.
 - **Dépendances :** T010, T011

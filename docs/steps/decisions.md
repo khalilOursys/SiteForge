@@ -21,3 +21,5 @@ A step asks only for the keys not listed here. Edit a line to change a decision;
 - **logo-max-size**: 2 MB, as in the prototype. (step 05, 2026-12-01)
 - **business-required-fields**: Name, activity and description are required, plus at least one of email or phone. (step 05, 2026-12-01)
 - **svg-policy**: Accept SVG and sanitize it server-side (strip scripts, event handlers and external references). (step 05, 2026-12-01)
+- **page-structure**: The vitrine site is one page of ordered sections with anchor navigation; the Pack 2 shop pages stay separate routes. (step 06, 2026-12-02)
+- **schema-lib**: Zod schemas in `shared/`, also exported as JSON Schema (`z.toJSONSchema`) for Gemini's structured output. (step 06, 2026-12-02)

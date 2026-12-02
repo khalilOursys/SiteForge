@@ -5,6 +5,7 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { FilesModule } from './files/files.module';
 import { HealthController } from './health/health.controller';
+import { PlansModule } from './plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
@@ -19,6 +20,7 @@ import { SitesModule } from './sites/sites.module';
     RateLimitModule,
     SitesModule,
     FilesModule,
+    PlansModule,
   ],
   controllers: [HealthController],
   providers: [
