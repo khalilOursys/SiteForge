@@ -18,6 +18,7 @@ import {
 import { Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { isPublishedFile, sectionImageOf } from '../publishing/published-snapshot';
 
 export const INVALID_PLAN_MESSAGE = 'Le plan du site est invalide.';
 export const CORRUPTED_PLAN_MESSAGE = 'Le plan enregistré pour ce site est illisible.';
@@ -26,12 +27,6 @@ export const INVALID_SECTION_MESSAGE =
   'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The `image` of a hero or about section's content, else null. */
-function imageOf(content: unknown): string | null {
-  const image = (content as { image?: unknown } | null)?.image;
-  return typeof image === 'string' ? image : null;
-}
 
 function isSectionType(type: string): type is SectionType {
   return (SECTION_TYPES as readonly string[]).includes(type);
@@ -157,13 +152,19 @@ export class PlanService {
       this.prisma.section.update({ where: { id: section.id }, data: { content: parsed.data } }),
       this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
     ]);
-    // A replaced or removed section image uploaded to this site (step 12) is deleted from disk.
-    const previous = this.files.pathFromUrl(imageOf(section.content));
+    // A replaced or removed section image uploaded to this site (step 12) is deleted from disk,
+    // unless the published snapshot still shows it (step 13; deleted at the next publication).
+    const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
+    const previous = pathFromUrl(sectionImageOf(section.content));
     if (
       previous?.includes(`/${siteId.toLowerCase()}/`) &&
-      previous !== this.files.pathFromUrl(imageOf(parsed.data))
+      previous !== pathFromUrl(sectionImageOf(parsed.data))
     ) {
-      await this.files.remove(previous);
+      const site = await this.prisma.site.findUnique({
+        where: { id: siteId },
+        select: { publishedSnapshot: true },
+      });
+      if (!site || !isPublishedFile(site, previous, pathFromUrl)) await this.files.remove(previous);
     }
     return { id: section.id, type: section.type, content: parsed.data } as PlanSection;
   }

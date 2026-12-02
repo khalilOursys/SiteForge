@@ -52,8 +52,14 @@ export interface SiteResponse {
   afnicAcknowledged: boolean;
   /** Successful generations of the plan (step 07). */
   generationCount: number;
-  /** When the site was (last) published; null for a draft. */
+  /** Start of the current online period (first publication since the last unpublish); null for a draft. */
   publishedAt: Date | null;
+  /** Latest publish or republish, i.e. the date of what the public site shows; null for a draft. */
+  lastPublishedAt: Date | null;
+  /** Subdomain given at the first publication (step 13), kept while unpublished; null before. */
+  subdomain: string | null;
+  /** `http(s)://<subdomain>.<base>` (SITES_BASE_URL), or null without a subdomain. */
+  publicUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

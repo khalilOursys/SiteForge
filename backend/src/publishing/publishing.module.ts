@@ -1,0 +1,20 @@
+import { Module } from '@nestjs/common';
+import { CatalogueModule } from '../catalogue/catalogue.module';
+import { FilesModule } from '../files/files.module';
+import { PlansModule } from '../plans/plans.module';
+import { SitesModule } from '../sites/sites.module';
+import { PublicSiteResolver } from './public-site.resolver';
+import { PublicSiteController, PublishingController } from './publishing.controller';
+import { PublishingService } from './publishing.service';
+
+/**
+ * Publishing on a subdomain (step 13): publish / unpublish routes, and the host → site resolver
+ * behind `GET /api/public/site`.
+ */
+@Module({
+  imports: [SitesModule, PlansModule, FilesModule, CatalogueModule],
+  controllers: [PublishingController, PublicSiteController],
+  providers: [PublishingService, PublicSiteResolver],
+  exports: [PublicSiteResolver],
+})
+export class PublishingModule {}

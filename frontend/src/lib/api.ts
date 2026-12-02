@@ -164,8 +164,14 @@ export interface ApiSite {
   afnicAcknowledged: boolean;
   /** Successful generations of the plan. */
   generationCount: number;
-  /** ISO date of the (simulated) publication, or null for a draft. */
+  /** Start of the current online period (step 13), or null for a draft. */
   publishedAt: string | null;
+  /** Latest publish or republish: the date of what the public site shows; null for a draft. */
+  lastPublishedAt: string | null;
+  /** Subdomain given at the first publication, kept while unpublished; null before. */
+  subdomain: string | null;
+  /** `http(s)://<subdomain>.<base>`, or null without a subdomain. */
+  publicUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -188,8 +194,6 @@ export interface ApiSitePatch {
   /** The chosen domain (step 09); null clears it. The API sets its status from its own checks. */
   domain?: string | null;
   afnicAcknowledged?: boolean;
-  /** Simulated publishing until step 13: `published` sets `publishedAt`, `draft` clears it. */
-  status?: 'draft' | 'published';
 }
 
 /** The client's sites, most recently updated first. */
@@ -204,6 +208,19 @@ export function createSite(data: { name?: string; pack: ApiPack; style?: StylePr
 /** 400 with French messages when the business info is incomplete; 404 if the site is gone. */
 export function updateSite(id: string, patch: ApiSitePatch) {
   return apiRequest<ApiSite>('PATCH', `/sites/${encodeURIComponent(id)}`, patch);
+}
+
+/**
+ * Publishes the site on its subdomain, or republishes it (step 13): the public site then shows the
+ * draft as it is now. 400 when it has no plan yet.
+ */
+export function publishSite(id: string) {
+  return apiRequest<ApiSite>('POST', `/sites/${encodeURIComponent(id)}/publish`);
+}
+
+/** Takes the site offline at once (back to draft); its subdomain stays reserved (step 13). */
+export function unpublishSite(id: string) {
+  return apiRequest<ApiSite>('POST', `/sites/${encodeURIComponent(id)}/unpublish`);
 }
 
 /**

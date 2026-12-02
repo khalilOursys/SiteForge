@@ -63,12 +63,17 @@ describe('Catalogue and orders (e2e)', () => {
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];
   }
 
+  /**
+   * A new site, marked published in the database: since step 13 the public routes answer only for
+   * published sites (drafts: `test/publishing.e2e-spec.ts`), and they check nothing else.
+   */
   async function newSite(owner: string, pack: 'ecommerce' | 'showcase' = 'ecommerce') {
     const res = await http()
       .post('/api/sites')
       .set('Cookie', owner)
       .send({ name: 'Atelier Lin & Coton', pack })
       .expect(201);
+    await prisma.site.update({ where: { id: res.body.id }, data: { status: 'published' } });
     return res.body.id as string;
   }
 

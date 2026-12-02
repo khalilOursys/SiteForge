@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module';
+import { SitesUrlService } from './sites-url.service';
 import { SitesController } from './sites.controller';
 import { SitesService } from './sites.service';
 
 @Module({
   imports: [FilesModule],
   controllers: [SitesController],
-  providers: [SitesService],
-  exports: [SitesService],
+  providers: [SitesService, SitesUrlService],
+  exports: [SitesService, SitesUrlService],
 })
 export class SitesModule {}

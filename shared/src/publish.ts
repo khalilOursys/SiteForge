@@ -1,0 +1,136 @@
+// Publishing on a subdomain (step 13, T021–T023): subdomain rules and the public site's shape.
+import type { ShopCatalogue } from './catalogue.js';
+import type { SitePlanV2 } from './plan.js';
+
+/**
+ * Words that are never given to a site as its subdomain (decision `subdomain-naming`): the
+ * platform's own hosts and usual service names. A site whose slug is one of them gets `-2`.
+ */
+export const RESERVED_SUBDOMAINS: readonly string[] = [
+  'www',
+  'api',
+  'admin',
+  'app',
+  'mail',
+  'webmail',
+  'smtp',
+  'imap',
+  'pop',
+  'ftp',
+  'mx',
+  'ns',
+  'ns1',
+  'ns2',
+  'dns',
+  'static',
+  'assets',
+  'cdn',
+  'files',
+  'media',
+  'dev',
+  'test',
+  'staging',
+  'preview',
+  'demo',
+  'beta',
+  'status',
+  'support',
+  'help',
+  'aide',
+  'docs',
+  'blog',
+  'login',
+  'auth',
+  'account',
+  'compte',
+  'dashboard',
+  'billing',
+  'siteforge',
+];
+
+/** A DNS label is at most 63 characters; the slug keeps room for a `-NNN` collision suffix. */
+export const SUBDOMAIN_MAX_LENGTH = 63;
+export const SUBDOMAIN_SLUG_MAX_LENGTH = 50;
+/** Slug used when the source holds no letter or digit at all. */
+export const SUBDOMAIN_FALLBACK = 'site';
+
+/**
+ * `Boulangerie Lefèvre & Fils` → `boulangerie-lefevre-et-fils`: lowercase ASCII letters, digits
+ * and single inner hyphens, at most `SUBDOMAIN_SLUG_MAX_LENGTH` characters. Empty when nothing is
+ * left (the caller then uses `SUBDOMAIN_FALLBACK`).
+ */
+export function subdomainSlug(source: string): string {
+  return String(source || '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/&/g, '-et-')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, SUBDOMAIN_SLUG_MAX_LENGTH)
+    .replace(/-+$/, '');
+}
+
+export function isReservedSubdomain(value: string): boolean {
+  return RESERVED_SUBDOMAINS.includes(value);
+}
+
+/**
+ * A subdomain the platform can give a site: 1–63 of a-z, 0-9 and single inner hyphens (no `--`,
+ * so no `xn--` either), not reserved.
+ */
+export function isValidSubdomain(value: string): boolean {
+  return (
+    value.length <= SUBDOMAIN_MAX_LENGTH &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) &&
+    !isReservedSubdomain(value)
+  );
+}
+
+/** `base`, `base-2`, `base-3`…: the `n`-th candidate (n ≥ 1) for a slug. */
+export function subdomainCandidate(base: string, n: number): string {
+  return n <= 1 ? base : `${base}-${n}`;
+}
+
+/**
+ * The subdomain a request's host names under `baseDomain`, or null: `boulangerie.localhost:3000`
+ * with base `localhost` → `boulangerie`. Case and the port are ignored; only one label is accepted
+ * (`a.b.localhost` → null), and it must be a valid, non-reserved subdomain.
+ */
+export function subdomainFromHost(host: string | undefined, baseDomain: string): string | null {
+  if (!host || !baseDomain) return null;
+  const hostname = host.trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  const base = baseDomain.trim().toLowerCase().replace(/\.$/, '');
+  if (!hostname.endsWith(`.${base}`)) return null;
+  const sub = hostname.slice(0, -(base.length + 1));
+  return isValidSubdomain(sub) ? sub : null;
+}
+
+/** French messages of the publishing routes. */
+export const PUBLISH_MESSAGES = {
+  planRequired: 'Générez le site (étape 5) avant de le publier.',
+  notPublished: 'Ce site n’est pas publié.',
+  siteNotFound: 'Site introuvable.',
+} as const;
+
+/**
+ * What `GET /api/public/site` returns for a published site (decision `publish-model`): the
+ * snapshot taken at the last publication (plan, logo, domain), plus the live public catalogue of a
+ * Pack 2 shop (`visibleCatalogue()`), since products, prices and stock are never snapshotted.
+ */
+export interface PublicSite {
+  id: string;
+  pack: 'showcase' | 'ecommerce';
+  subdomain: string;
+  /** The domain chosen in the builder (`label.tld`), or null. Not where the site is served yet. */
+  domain: string | null;
+  plan: SitePlanV2;
+  logo: { url: string; alt: string } | null;
+  /** ISO date of the publication the snapshot comes from. */
+  publishedAt: string;
+  /** Pack 2 only; null for a showcase site. */
+  catalogue: ShopCatalogue | null;
+}

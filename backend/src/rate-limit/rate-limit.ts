@@ -4,11 +4,13 @@ import type { AuthRequest } from '../auth/auth.types';
 
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
- * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order')`, and then by
+ * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site')`,
+ * and then by
  * every rule of that group. Counters are shared by all the routes of a group (register and login
  * draw on one budget).
  */
-export type RateLimitGroup = 'auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order';
+export type RateLimitGroup =
+  'auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -36,6 +38,8 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   catalogue:
     'Trop de requêtes. Veuillez patienter quelques secondes avant de recharger la boutique.',
   order: 'Trop de commandes envoyées. Veuillez réessayer dans quelques minutes.',
+  'public-site':
+    'Trop de requêtes. Veuillez patienter quelques secondes avant de recharger la page.',
 };
 
 /**
@@ -129,6 +133,16 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
       limit: 100,
       windowMs: HOUR_MS,
       tracker: (req) => String((req.params as Record<string, unknown> | undefined)?.id ?? ''),
+    },
+  ],
+  // A published site's visitors (step 13, GET /api/public/site): one call per page load, so the
+  // budget is wide; it stops one address from hammering the database.
+  'public-site': [
+    {
+      name: 'public-site-ip',
+      limit: 120,
+      windowMs: MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
     },
   ],
 };

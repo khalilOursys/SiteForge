@@ -1,0 +1,99 @@
+import { sitePlanSchema, type SitePlanV2 } from '@siteforge/shared';
+import type { Site } from '../generated/prisma/client';
+
+/**
+ * `site.published_snapshot` (step 13, decision `publish-model`): what the public site shows,
+ * copied from the draft at each publication. Later edits stay in the draft until « Republier ».
+ * Products, prices and stock are not in it: the storefront and orders always use live data.
+ */
+export interface PublishedSnapshot {
+  version: 1;
+  /** The plan with its header (name, slogan, palette, meta). */
+  plan: SitePlanV2;
+  /** Logo path relative to DATA_DIR, as in `site.logo_path`. */
+  logoPath: string | null;
+  logoAlt: string | null;
+  /** The domain chosen in the builder (`label.tld`). */
+  domain: string | null;
+}
+
+/** The content's `image` (hero and about sections), else null. */
+export function sectionImageOf(content: unknown): string | null {
+  const image = (content as { image?: unknown } | null)?.image;
+  return typeof image === 'string' && image ? image : null;
+}
+
+/** A stored snapshot, re-validated; null when absent or unreadable. */
+export function readSnapshot(value: unknown): PublishedSnapshot | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as Partial<Record<keyof PublishedSnapshot, unknown>>;
+  if (candidate.version !== 1) return null;
+  const plan = sitePlanSchema.safeParse(candidate.plan);
+  if (!plan.success) return null;
+  const text = (field: unknown) => (typeof field === 'string' && field ? field : null);
+  return {
+    version: 1,
+    plan: plan.data,
+    logoPath: text(candidate.logoPath),
+    logoAlt: text(candidate.logoAlt),
+    domain: text(candidate.domain),
+  };
+}
+
+/** The snapshot of `site` with `plan` (the draft as it is now). */
+export function takeSnapshot(
+  site: Pick<Site, 'logoPath' | 'logoAlt' | 'fullDomain'>,
+  plan: SitePlanV2,
+): PublishedSnapshot {
+  return {
+    version: 1,
+    plan,
+    logoPath: site.logoPath,
+    logoAlt: site.logoAlt,
+    domain: site.fullDomain,
+  };
+}
+
+/**
+ * Stored files a snapshot shows: its logo and its sections' images, as paths relative to DATA_DIR.
+ * `pathFromUrl` is `FilesService.pathFromUrl` (foreign URLs give null and are skipped).
+ */
+export function snapshotFiles(
+  snapshot: PublishedSnapshot | null,
+  pathFromUrl: (url: string | null) => string | null,
+): Set<string> {
+  const paths = new Set<string>();
+  if (!snapshot) return paths;
+  if (snapshot.logoPath) paths.add(snapshot.logoPath);
+  for (const page of snapshot.plan.pages) {
+    for (const section of page.sections) {
+      const path = pathFromUrl(sectionImageOf(section.content));
+      if (path) paths.add(path);
+    }
+  }
+  return paths;
+}
+
+/**
+ * Whether a stored file is still shown by the site's published snapshot, so a draft edit that
+ * replaces or removes it must leave it on disk until the next publication.
+ */
+export function isPublishedFile(
+  site: Pick<Site, 'publishedSnapshot'>,
+  path: string,
+  pathFromUrl: (url: string | null) => string | null,
+): boolean {
+  return snapshotFiles(readSnapshot(site.publishedSnapshot), pathFromUrl).has(path);
+}
+
+/**
+ * The public routes of a generated site by id (contact form, catalogue, orders) answer only for a
+ * published site (T022, T023), or for its owner, who tests them in the builder's preview of a
+ * draft. Everyone else gets the same 404 as for an unknown site.
+ */
+export function isPubliclyReachable(
+  site: Pick<Site, 'status' | 'clientId'>,
+  viewerClientId: string | null | undefined,
+): boolean {
+  return site.status === 'published' || (!!viewerClientId && site.clientId === viewerClientId);
+}

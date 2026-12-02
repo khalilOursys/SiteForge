@@ -168,19 +168,19 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E04 Publication
 
 ### T021 : Publier un site sur un sous-domaine
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
 - **Description :** Attribuer un sous-domaine unique ; passer le statut à publié.
 - **Critères d'acceptation :** Le site publié reçoit son propre sous-domaine et le statut est publié.
 - **Dépendances :** T012, T019
 
 ### T022 : Dépublier
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
 - **Description :** Le client met un site hors ligne.
 - **Critères d'acceptation :** Un site dépublié renvoie 404 publiquement.
 - **Dépendances :** T021
 
 ### T023 : Protection des brouillons
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** En cours
 - **Description :** Les sites en brouillon ne doivent pas être accessibles sur leur sous-domaine.
 - **Critères d'acceptation :** Un site en brouillon renvoie 404 sur son sous-domaine.
 - **Dépendances :** T021

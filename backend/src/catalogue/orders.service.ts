@@ -71,14 +71,15 @@ export class OrdersService {
   }
 
   /**
-   * `POST /api/public/sites/:id/orders`. 404 unknown site or not a shop; 400 invalid details or
+   * `POST /api/public/sites/:id/orders`. 404 unknown site, not published (unless `viewerClientId`
+   * owns it: the builder's preview) or not a shop; 400 invalid details or
    * cart; 409 when a product is gone, not on sale, or short of stock (every line's message).
    * In one transaction: prices recomputed from the database, stock decremented only where enough
    * is left (so two visitors can't both buy the last unit), order saved with status `new`.
    * A filled honeypot gets the same answer without anything being saved.
    */
-  async place(siteId: string, body: unknown): Promise<ShopOrder> {
-    const shop = await this.catalogue.findShop(siteId);
+  async place(siteId: string, body: unknown, viewerClientId: string | null): Promise<ShopOrder> {
+    const shop = await this.catalogue.findShop(siteId, viewerClientId);
     const input = parseBody(orderRequestSchema, body);
     const quantities = this.mergeLines(input.items);
 

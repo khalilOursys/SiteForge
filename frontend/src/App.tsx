@@ -29,9 +29,11 @@ import {
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
   placeOrder as apiPlaceOrder,
+  publishSite as apiPublishSite,
   register as apiRegister,
   sendContactMessage as apiSendContactMessage,
   toApiPack,
+  unpublishSite as apiUnpublishSite,
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
@@ -518,9 +520,27 @@ export default function App() {
   );
 
   /** Step 8: the simulated publication, saved on the API (step 13 makes it real). */
+  /**
+   * Step 8: publish (or republish) and unpublish on the API (step 13). Returns the French error to
+   * show, or null.
+   */
   const handleSetStatus = useCallback(
-    (site: SiteProject, status: SiteStatus) => saveSiteToApi(site, { status }),
-    [saveSiteToApi],
+    async (site: SiteProject, status: SiteStatus): Promise<string | null> => {
+      try {
+        const saved =
+          status === 'published' ? await apiPublishSite(site.id) : await apiUnpublishSite(site.id);
+        patchSite(site.id, (s) => ({
+          ...s,
+          status: saved.status,
+          publishedAt: saved.publishedAt,
+          updatedAt: saved.updatedAt,
+        }));
+        return null;
+      } catch (error) {
+        return apiErrorMessage(error, 'La publication a échoué. Veuillez réessayer.');
+      }
+    },
+    [patchSite],
   );
 
   /** Step 2 → 3: the site exists on the API with its pack from here on. */
