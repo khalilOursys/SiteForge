@@ -128,9 +128,9 @@ export function SitesDashboard({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span
-                        className={`font-semibold ${site.status === 'publie' ? 'text-emerald-700' : 'text-slate-600'}`}
+                        className={`font-semibold ${site.status === 'published' ? 'text-emerald-700' : 'text-slate-600'}`}
                       >
-                        {site.status === 'publie' ? 'Publié' : 'Brouillon'}
+                        {site.status === 'published' ? 'Publié' : 'Brouillon'}
                       </span>
                       {site.id === activeSiteId && (
                         <>
@@ -164,7 +164,7 @@ export function SitesDashboard({
                       Catalogue ({site.products.length})
                     </button>
                   )}
-                  {site.status === 'publie' && site.plan && (
+                  {site.status === 'published' && site.plan && (
                     <button
                       type="button"
                       onClick={() => onViewPublished(site.id)}
@@ -273,21 +273,20 @@ export function LegalPage({
       ) : (
         <div className="space-y-4 text-sm leading-relaxed text-slate-600">
           <section className="space-y-1">
-            <h2 className="text-base font-bold text-slate-950">
-              1. Stockage local dans ce prototype
-            </h2>
+            <h2 className="text-base font-bold text-slate-950">1. Où sont stockées les données</h2>
             <p>
-              Toutes les données (compte, sites, images, catalogue, panier et commandes) sont
-              stockées uniquement dans votre navigateur via{' '}
-              <span className="font-mono text-xs">localStorage</span>.
+              Votre compte, vos sites, leurs images, le catalogue et les commandes sont enregistrés
+              sur le serveur de l’application (base de données et fichiers). Seul le panier des
+              visiteurs d’une boutique reste dans leur navigateur (
+              <span className="font-mono text-xs">localStorage</span>).
             </p>
           </section>
           <section className="space-y-1">
             <h2 className="text-base font-bold text-slate-950">2. Sécurité des mots de passe</h2>
             <p>
-              Les mots de passe sont hachés localement via{' '}
-              <span className="font-mono text-xs">SubtleCrypto</span> SHA-256 et ne sont jamais
-              enregistrés en clair.
+              Les mots de passe sont hachés sur le serveur avec{' '}
+              <span className="font-mono text-xs">Argon2id</span> et ne sont jamais enregistrés en
+              clair.
             </p>
           </section>
           <section className="space-y-1">

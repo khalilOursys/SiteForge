@@ -1,15 +1,10 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  PayloadTooLargeException,
-  UnsupportedMediaTypeException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { domainPolicyError, parseDomain } from '@siteforge/shared';
 import { DOMAIN_MESSAGES } from '../domains/dto';
 import type { Prisma, Site } from '../generated/prisma/client';
-import { FilesService } from '../files/files.service';
-import { detectLogoKind, LOGO_MAX_BYTES, LOGO_MESSAGES, sanitizeSvg } from '../files/logo-file';
+import { FILES_URL_PREFIX, FilesService } from '../files/files.service';
+import { LOGO_MESSAGES } from '../files/logo-file';
+import { checkUploadedImage } from '../files/uploaded-image';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSiteDto, MESSAGES, UpdatePaletteDto, UpdateSiteDto } from './dto';
 import {
@@ -72,6 +67,8 @@ export function toSiteResponse(site: Site): SiteResponse {
     domainStatus: site.domainStatus,
     domainCheckedAt: site.domainCheckedAt,
     afnicAcknowledged: site.afnicAcknowledged,
+    generationCount: site.generationCount,
+    publishedAt: site.publishedAt,
     createdAt: site.createdAt,
     updatedAt: site.updatedAt,
   };
@@ -125,8 +122,18 @@ export class SitesService {
       if (missing.length > 0) throw new BadRequestException(missing);
     }
 
-    const { domain, ...columns } = changes;
+    const { domain, status, ...columns } = changes;
     const data: Prisma.SiteUpdateInput = { ...columns };
+    // Simulated publishing until step 13: keep the first publication date while it stays online.
+    if (status !== undefined) {
+      data.status = status;
+      data.publishedAt =
+        status === 'published'
+          ? current.status === 'published'
+            ? current.publishedAt
+            : new Date()
+          : null;
+    }
     // The style's palette until the logo palette replaces it (step 08).
     if (changes.style && changes.style !== current.style) {
       data.palette = { ...STYLE_PALETTES[changes.style] };
@@ -208,14 +215,7 @@ export class SitesService {
   ): Promise<SiteResponse> {
     if (!file?.buffer?.length) throw new BadRequestException(LOGO_MESSAGES.missingFile);
     const current = await this.findOwned(clientId, siteId);
-    // Multer already stops at the limit; this guards any other path in.
-    if (file.buffer.length > LOGO_MAX_BYTES) {
-      throw new PayloadTooLargeException(LOGO_MESSAGES.tooLarge);
-    }
-    const kind = detectLogoKind(file.buffer);
-    if (!kind) throw new UnsupportedMediaTypeException(LOGO_MESSAGES.unsupportedType);
-    const data = kind === 'svg' ? sanitizeSvg(file.buffer) : file.buffer;
-    if (!data) throw new BadRequestException(LOGO_MESSAGES.invalidSvg);
+    const { kind, data } = checkUploadedImage(file);
 
     const logoPath = await this.files.saveLogo(current.id, kind, data);
     let site: Site;
@@ -242,6 +242,33 @@ export class SitesService {
     });
     if (current.logoPath) await this.files.remove(current.logoPath);
     return toSiteResponse(site);
+  }
+
+  /**
+   * Deletes the site (step 12): pages, sections, catalogue, orders and contact messages go with it
+   * (ON DELETE CASCADE), then every stored file of the site. Immediate for now; step 22 adds a
+   * recovery window.
+   */
+  async remove(clientId: string, siteId: string): Promise<void> {
+    const current = await this.findOwned(clientId, siteId);
+    await this.prisma.site.delete({ where: { id: current.id } });
+    await this.files.removeSiteFiles(current.id);
+  }
+
+  /**
+   * Stores an image of the plan's sections (hero, about; step 12) and returns its URL, which the
+   * editor then puts in the section's content. Same checks as the logo.
+   */
+  async uploadImage(
+    clientId: string,
+    siteId: string,
+    file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    if (!file?.buffer?.length) throw new BadRequestException(LOGO_MESSAGES.missingFile);
+    const current = await this.findOwned(clientId, siteId);
+    const { kind, data } = checkUploadedImage(file);
+    const path = await this.files.saveImage('images', current.id, kind, data);
+    return { url: `${FILES_URL_PREFIX}${path}` };
   }
 
   /** The client's site, or 404 (also for another client's site and a malformed id). */

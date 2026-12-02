@@ -16,6 +16,7 @@ import {
   type SitePlanV2,
 } from '@siteforge/shared';
 import { Prisma } from '../generated/prisma/client';
+import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const INVALID_PLAN_MESSAGE = 'Le plan du site est invalide.';
@@ -25,6 +26,12 @@ export const INVALID_SECTION_MESSAGE =
   'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The `image` of a hero or about section's content, else null. */
+function imageOf(content: unknown): string | null {
+  const image = (content as { image?: unknown } | null)?.image;
+  return typeof image === 'string' ? image : null;
+}
 
 function isSectionType(type: string): type is SectionType {
   return (SECTION_TYPES as readonly string[]).includes(type);
@@ -49,7 +56,10 @@ export function formatPlanIssues(error: {
 export class PlanService {
   private readonly logger = new Logger(PlanService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FilesService,
+  ) {}
 
   /**
    * Validates `input` and replaces the site's pages and sections with it, in one transaction.
@@ -126,7 +136,7 @@ export class PlanService {
     if (!UUID_PATTERN.test(sectionId)) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
     const section = await this.prisma.section.findFirst({
       where: { id: sectionId, page: { siteId } },
-      select: { id: true, type: true },
+      select: { id: true, type: true, content: true },
     });
     if (!section) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
     if (!isSectionType(section.type)) {
@@ -147,6 +157,14 @@ export class PlanService {
       this.prisma.section.update({ where: { id: section.id }, data: { content: parsed.data } }),
       this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
     ]);
+    // A replaced or removed section image uploaded to this site (step 12) is deleted from disk.
+    const previous = this.files.pathFromUrl(imageOf(section.content));
+    if (
+      previous?.includes(`/${siteId.toLowerCase()}/`) &&
+      previous !== this.files.pathFromUrl(imageOf(parsed.data))
+    ) {
+      await this.files.remove(previous);
+    }
     return { id: section.id, type: section.type, content: parsed.data } as PlanSection;
   }
 

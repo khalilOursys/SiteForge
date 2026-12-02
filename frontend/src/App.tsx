@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from 'motion/react';
-import { AlertTriangle, ArrowUpRight, Check, ExternalLink, Layers, LogOut, X } from 'lucide-react';
+import { ArrowUpRight, Check, ExternalLink, Layers, LogOut, X } from 'lucide-react';
 import type {
   CartItem,
   DomainSimMode,
   GeneratedRoute,
+  OrderConfirmation,
   PackType,
+  ShopOrder,
   SiteProject,
-  StoreOrder,
+  SiteStatus,
 } from './types/builder';
 import {
   ApiError,
@@ -16,12 +18,17 @@ import {
   type AuthClient,
   createSite as apiCreateSite,
   deleteLogo as apiDeleteLogo,
+  deleteSite as apiDeleteSite,
+  fetchAccountExport,
+  fetchCatalogue,
   fetchCurrentClient,
+  fetchOrders,
   generateSite as apiGenerateSite,
   type GenerationSimulation,
   login as apiLogin,
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
+  placeOrder as apiPlaceOrder,
   register as apiRegister,
   sendContactMessage as apiSendContactMessage,
   toApiPack,
@@ -29,17 +36,9 @@ import {
   uploadLogo as apiUploadLogo,
 } from './lib/api';
 import { businessInfoPatch } from './lib/businessInfo';
-import {
-  createEmptySite,
-  exportUserDataGdpr,
-  generateId,
-  loadAllSites,
-  loadCarts,
-  measureStorageUsage,
-  saveAllSites,
-  saveCarts,
-} from './lib/storage';
-import { createDefaultRoute } from './lib/storefront';
+import { loadClientSites, siteFromApi } from './lib/sites';
+import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
+import { createDefaultRoute, getActiveProducts } from './lib/storefront';
 import {
   Step1Account,
   Step2Pack,
@@ -90,10 +89,14 @@ export default function App() {
   });
 
   // The session is a server-side cookie (step 04): the client comes from GET /api/auth/me.
-  // Sites stay in localStorage, keyed by the API client id, until step 12.
+  // Since step 12 the client's sites come from the API (with their plan, catalogue and orders)
+  // and live only in memory here; only shop visitors' carts stay in localStorage
+  // (decision `cart-storage`).
   const [currentUser, setCurrentUser] = useState<AuthClient | null>(null);
   const [authStatus, setAuthStatus] = useState<'loading' | 'ready'>('loading');
-  const [sites, setSites] = useState<SiteProject[]>(() => loadAllSites());
+  const [sites, setSites] = useState<SiteProject[]>([]);
+  const [sitesStatus, setSitesStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const creatingFirstSite = useRef(false);
   const [carts, setCarts] = useState<Record<string, CartItem[]>>(() => loadCarts());
 
   const [view, setView] = useState<AppView>('home');
@@ -104,21 +107,20 @@ export default function App() {
   const [previewRoute, setPreviewRoute] = useState<GeneratedRoute>(() => createDefaultRoute());
   const [publishedSiteId, setPublishedSiteId] = useState<string | null>(null);
   const [publishedRoute, setPublishedRoute] = useState<GeneratedRoute>(() => createDefaultRoute());
-  const [lastOrderConfirmation, setLastOrderConfirmation] = useState<StoreOrder | null>(null);
+  const [lastOrderConfirmation, setLastOrderConfirmation] = useState<OrderConfirmation | null>(
+    null,
+  );
 
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [quotaInfo, setQuotaInfo] = useState(() => ({
-    ...measureStorageUsage(),
-    quotaExceeded: false,
-  }));
 
+  // `sites` only ever holds the logged-in client's sites (emptied on logout).
   const userSites = useMemo(
     () =>
       currentUser
-        ? sites
-            .filter((s) => s.userId === currentUser.id)
-            .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        ? [...sites].sort(
+            (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+          )
         : [],
     [currentUser, sites],
   );
@@ -137,11 +139,6 @@ export default function App() {
     [publishedSiteId, sites],
   );
 
-  const refreshQuota = useCallback((quotaExceeded = false) => {
-    const usage = measureStorageUsage();
-    setQuotaInfo({ ...usage, quotaExceeded });
-  }, []);
-
   const showToast = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
     const id = generateId('toast');
     setToasts((prev) => [...prev, { id, message, tone }]);
@@ -156,6 +153,7 @@ export default function App() {
     fetchCurrentClient()
       .then((client) => {
         if (cancelled) return;
+        if (client) setSitesStatus('loading');
         setCurrentUser(client);
         if (client) setWizardStep((step) => (step === 1 ? 2 : step));
       })
@@ -172,20 +170,49 @@ export default function App() {
     };
   }, [showToast]);
 
-  // Ensure logged-in user always has at least one active site project
+  // Load the client's sites from the API after login or session restore (step 12).
+  const currentUserId = currentUser?.id ?? null;
   useEffect(() => {
-    if (!currentUser) return;
+    // `sitesStatus` is set to 'loading' where the client is set (session restore, login).
+    if (!currentUserId) return;
+    let cancelled = false;
+    loadClientSites()
+      .then((loaded) => {
+        if (cancelled) return;
+        setSites(loaded);
+        setSitesStatus('ready');
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setSitesStatus('error');
+        showToast(apiErrorMessage(error, 'Impossible de charger vos sites.'), 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, showToast]);
+
+  // A logged-in client always has a site to work on: the first one is created on the API.
+  useEffect(() => {
+    if (!currentUser || sitesStatus !== 'ready') return;
     if (userSites.length === 0) {
-      const fresh = createEmptySite(currentUser.id);
-      const next = [...sites, fresh];
-      const res = saveAllSites(next);
-      setSites(next);
-      setActiveSiteId(fresh.id);
-      refreshQuota(res.quotaExceeded);
+      if (creatingFirstSite.current) return;
+      creatingFirstSite.current = true;
+      apiCreateSite({ pack: 'showcase' })
+        .then((created) => {
+          setSites((prev) => (prev.length === 0 ? [siteFromApi(created)] : prev));
+          setActiveSiteId(created.id);
+        })
+        .catch((error: unknown) => {
+          showToast(apiErrorMessage(error, 'Impossible de créer votre premier site.'), 'error');
+        })
+        .finally(() => {
+          creatingFirstSite.current = false;
+        });
     } else if (!activeSiteId || !userSites.some((s) => s.id === activeSiteId)) {
       setActiveSiteId(userSites[0].id);
     }
-  }, [currentUser, userSites, activeSiteId, sites, refreshQuota]);
+  }, [currentUser, sitesStatus, userSites, activeSiteId, showToast]);
 
   // Close confirm modal or published overlay on Escape
   useEffect(() => {
@@ -202,49 +229,45 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmModal, publishedSiteId]);
 
-  const persistSites = useCallback(
-    (nextSites: SiteProject[]) => {
-      const res = saveAllSites(nextSites);
-      if (res.quotaExceeded) {
-        refreshQuota(true);
-        showToast(
-          'Quota de stockage local presque saturé. Réduisez la taille de vos images ou supprimez un site.',
-          'error',
-        );
-        return false;
-      }
-      setSites(nextSites);
-      refreshQuota(false);
-      return true;
-    },
-    [refreshQuota, showToast],
-  );
-
+  /**
+   * Visitors' carts stay in the browser (decision `cart-storage`), one per site id. False (and a
+   * toast) when the browser refuses to store it.
+   */
   const persistCarts = useCallback(
     (nextCarts: Record<string, CartItem[]>) => {
-      const res = saveCarts(nextCarts);
-      if (res.quotaExceeded) {
-        refreshQuota(true);
-        showToast('Impossible de mettre à jour le panier : stockage local plein.', 'error');
+      if (!saveCarts(nextCarts).ok) {
+        showToast('Impossible de mettre à jour le panier dans ce navigateur.', 'error');
         return false;
       }
       setCarts(nextCarts);
-      refreshQuota(false);
       return true;
     },
-    [refreshQuota, showToast],
+    [showToast],
   );
 
+  /** Applies `change` to the latest in-memory copy of a site (safe after an `await`). */
+  const patchSite = useCallback((siteId: string, change: (site: SiteProject) => SiteProject) => {
+    setSites((prev) => prev.map((s) => (s.id === siteId ? change(s) : s)));
+  }, []);
+
+  // Stable while the active site stays the same (Step 7 uses it in an effect).
+  const activeSiteKey = activeSite?.id ?? null;
+  const patchActiveSite = useCallback(
+    (change: (site: SiteProject) => SiteProject) => {
+      if (activeSiteKey) patchSite(activeSiteKey, change);
+    },
+    [activeSiteKey, patchSite],
+  );
+
+  /**
+   * Local edits from the wizard steps (form fields, the Step 6 plan). They are saved to the API
+   * by each step's own call (Continue, autosave, upload…), not here.
+   */
   const handleUpdateSite = useCallback(
     (updated: SiteProject) => {
-      const stamped: SiteProject = { ...updated, updatedAt: new Date().toISOString() };
-      // A step may hold a copy from before an API save stored `remoteId`: never drop it.
-      const nextSites = sites.map((s) =>
-        s.id === stamped.id ? { ...stamped, remoteId: stamped.remoteId ?? s.remoteId } : s,
-      );
-      persistSites(nextSites);
+      patchSite(updated.id, () => ({ ...updated, updatedAt: new Date().toISOString() }));
     },
-    [sites, persistSites],
+    [patchSite],
   );
 
   const handleAuthSubmit = useCallback(
@@ -282,8 +305,10 @@ export default function App() {
           : 'Une erreur est survenue. Veuillez réessayer.';
       }
 
+      setSites([]);
+      setSitesStatus('loading');
       setCurrentUser(client);
-      // The effect above selects the client's first site, or creates one.
+      // The effects above load the client's sites and select the first one (or create it).
       setActiveSiteId(null);
       setPreviewRoute(createDefaultRoute());
       setLastOrderConfirmation(null);
@@ -311,6 +336,8 @@ export default function App() {
       return;
     }
     setCurrentUser(null);
+    setSites([]);
+    setSitesStatus('idle');
     setActiveSiteId(null);
     setPublishedSiteId(null);
     setView('wizard');
@@ -318,64 +345,69 @@ export default function App() {
     showToast('Vous avez été déconnecté.', 'success');
   }, [showToast]);
 
-  const handleExportGdpr = useCallback(() => {
+  /** « Télécharger mes données »: the API's GDPR export (step 12), saved as a JSON file. */
+  const handleExportGdpr = useCallback(async () => {
     if (!currentUser) return;
-    exportUserDataGdpr(currentUser, userSites, carts);
-    showToast('Export JSON RGPD téléchargé.', 'success');
-  }, [currentUser, userSites, carts, showToast]);
+    try {
+      const data = await fetchAccountExport();
+      downloadJson(data, `siteforge-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`);
+      showToast('Export JSON RGPD téléchargé.', 'success');
+    } catch (error) {
+      showToast(apiErrorMessage(error, 'L’export de vos données a échoué.'), 'error');
+    }
+  }, [currentUser, showToast]);
 
-  const handleCreateSite = useCallback(() => {
+  const handleCreateSite = useCallback(async () => {
     if (!currentUser) {
       setView('wizard');
       setWizardStep(1);
       return;
     }
-    const fresh = createEmptySite(currentUser.id);
-    if (persistSites([...sites, fresh])) {
-      setActiveSiteId(fresh.id);
+    try {
+      const created = await apiCreateSite({ pack: 'showcase' });
+      setSites((prev) => [siteFromApi(created), ...prev]);
+      setActiveSiteId(created.id);
       setPreviewRoute(createDefaultRoute());
       setLastOrderConfirmation(null);
       setView('wizard');
       setWizardStep(2);
       showToast('Nouveau projet de site créé.', 'success');
+    } catch (error) {
+      showToast(apiErrorMessage(error, 'La création du site a échoué.'), 'error');
     }
-  }, [currentUser, sites, persistSites, showToast]);
+  }, [currentUser, showToast]);
 
   const handleDeleteSite = useCallback(
     (target: SiteProject) => {
       const label = target.plan?.businessName || target.name || 'ce site';
       setConfirmModal({
         title: `Supprimer définitivement « ${label} » ?`,
-        body: 'Cette action supprime immédiatement les pages, textes, images téléversées, produits, commandes et le panier local associés à ce site. Note : un délai de récupération de 30 jours est prévu en production (à confirmer), mais la suppression est immédiate dans ce prototype.',
+        body: 'Cette action supprime immédiatement les pages, textes, images téléversées, produits et commandes de ce site. Note : un délai de récupération de 30 jours est prévu en production (à confirmer), mais la suppression est immédiate pour l’instant.',
         confirmLabel: 'Supprimer le site',
-        onConfirm: () => {
-          const nextSites = sites.filter((s) => s.id !== target.id);
-          const nextCarts = { ...carts };
-          delete nextCarts[target.id];
-          persistSites(nextSites);
-          persistCarts(nextCarts);
-          if (publishedSiteId === target.id) {
-            setPublishedSiteId(null);
-          }
-          if (activeSiteId === target.id) {
-            const remaining = nextSites.filter((s) => s.userId === currentUser?.id);
-            setActiveSiteId(remaining[0]?.id || null);
-          }
+        onConfirm: async () => {
           setConfirmModal(null);
+          try {
+            await apiDeleteSite(target.id);
+          } catch (error) {
+            // Already gone from the API: it only has to leave the list.
+            if (!(error instanceof ApiError && error.status === 404)) {
+              showToast(apiErrorMessage(error, 'La suppression du site a échoué.'), 'error');
+              return;
+            }
+          }
+          setSites((prev) => prev.filter((s) => s.id !== target.id));
+          if (carts[target.id]) {
+            const nextCarts = { ...carts };
+            delete nextCarts[target.id];
+            persistCarts(nextCarts);
+          }
+          if (publishedSiteId === target.id) setPublishedSiteId(null);
+          if (activeSiteId === target.id) setActiveSiteId(null);
           showToast('Site et données associées supprimés.', 'success');
         },
       });
     },
-    [
-      sites,
-      carts,
-      persistSites,
-      persistCarts,
-      publishedSiteId,
-      activeSiteId,
-      currentUser,
-      showToast,
-    ],
+    [carts, persistCarts, publishedSiteId, activeSiteId, showToast],
   );
 
   const handleSelectPack = useCallback(
@@ -407,55 +439,27 @@ export default function App() {
     [currentUser, showToast],
   );
 
-  /** Applies `change` to the latest stored copy of a site (not a possibly stale prop) and saves it. */
-  const updateLatestSite = useCallback(
-    (siteId: string, change: (site: SiteProject) => SiteProject) => {
-      const now = new Date().toISOString();
-      const latest = loadAllSites();
-      return persistSites(
-        latest.map((s) => (s.id === siteId ? { ...change(s), updatedAt: now } : s)),
-      );
-    },
-    [persistSites],
-  );
-
   /**
-   * Runs `action` on the site's API copy (step 05): creates it there first if it has none yet, or
-   * again if the API no longer has it (404, e.g. a reset database). The API id is kept in the local
-   * site as `remoteId`.
+   * Applies `patch` to the site on the API. Returns the French error to show, or null. The local
+   * form state stays as typed; only the API's timestamps and counters are taken back.
    */
-  const withRemoteSite = useCallback(
-    async <T,>(site: SiteProject, action: (remoteId: string) => Promise<T>): Promise<T> => {
-      const known = loadAllSites().find((s) => s.id === site.id)?.remoteId ?? site.remoteId;
-      if (known) {
-        try {
-          return await action(known);
-        } catch (error) {
-          if (!(error instanceof ApiError && error.status === 404)) throw error;
-        }
-      }
-      const created = await apiCreateSite({
-        name: site.name.trim() || undefined,
-        pack: toApiPack(site.pack),
-        style: site.style,
-      });
-      updateLatestSite(site.id, (s) => ({ ...s, remoteId: created.id }));
-      return action(created.id);
-    },
-    [updateLatestSite],
-  );
-
-  /** Applies `patch` to the site on the API. Returns the French error to show, or null. */
   const saveSiteToApi = useCallback(
     async (site: SiteProject, patch: ApiSitePatch): Promise<string | null> => {
       try {
-        await withRemoteSite(site, (remoteId) => apiUpdateSite(remoteId, patch));
+        const saved = await apiUpdateSite(site.id, patch);
+        patchSite(site.id, (s) => ({
+          ...s,
+          status: saved.status,
+          publishedAt: saved.publishedAt,
+          generationCount: saved.generationCount,
+          updatedAt: saved.updatedAt,
+        }));
         return null;
       } catch (error) {
         return apiErrorMessage(error, 'L’enregistrement a échoué. Veuillez réessayer.');
       }
     },
-    [withRemoteSite],
+    [patchSite],
   );
 
   /**
@@ -463,9 +467,8 @@ export default function App() {
    * plan. Rejects with an `ApiError` carrying the French message to show.
    */
   const handleGenerateSite = useCallback(
-    (site: SiteProject, simulate?: GenerationSimulation) =>
-      withRemoteSite(site, (remoteId) => apiGenerateSite(remoteId, simulate)),
-    [withRemoteSite],
+    (site: SiteProject, simulate?: GenerationSimulation) => apiGenerateSite(site.id, simulate),
+    [],
   );
 
   /** Step 4: the logo goes to the API, which stores it and returns its URL. */
@@ -475,46 +478,49 @@ export default function App() {
         site.logo.alt.trim() ||
         `Logo de ${site.name && site.name !== 'Nouveau site' ? site.name : 'l’entreprise'}`;
       try {
-        const saved = await withRemoteSite(site, (remoteId) => apiUploadLogo(remoteId, file, alt));
-        updateLatestSite(site.id, (s) => ({
+        const saved = await apiUploadLogo(site.id, file, alt);
+        patchSite(site.id, (s) => ({
           ...s,
           logo: {
             url: saved.logoUrl ?? '',
-            dataUrl: '',
             alt: saved.logoAlt ?? alt,
             fileName: file.name,
             sizeBytes: file.size,
           },
+          updatedAt: saved.updatedAt,
         }));
         return null;
       } catch (error) {
         return apiErrorMessage(error, 'Le téléversement a échoué. Veuillez réessayer.');
       }
     },
-    [withRemoteSite, updateLatestSite],
+    [patchSite],
   );
 
-  /** Step 4: removes the logo on the API (when the site is there) and locally. */
+  /** Step 4: removes the logo on the API and locally. */
   const handleRemoveLogo = useCallback(
     async (site: SiteProject): Promise<string | null> => {
-      const remoteId = loadAllSites().find((s) => s.id === site.id)?.remoteId ?? site.remoteId;
-      if (remoteId) {
-        try {
-          await apiDeleteLogo(remoteId);
-        } catch (error) {
-          // Already gone from the API: only the local copy is left to clear.
-          if (!(error instanceof ApiError && error.status === 404)) {
-            return apiErrorMessage(error, 'La suppression du logo a échoué. Veuillez réessayer.');
-          }
+      try {
+        await apiDeleteLogo(site.id);
+      } catch (error) {
+        // Already gone from the API: only the local copy is left to clear.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          return apiErrorMessage(error, 'La suppression du logo a échoué. Veuillez réessayer.');
         }
       }
-      updateLatestSite(site.id, (s) => ({
+      patchSite(site.id, (s) => ({
         ...s,
-        logo: { url: '', dataUrl: '', alt: '', fileName: '', sizeBytes: 0 },
+        logo: { url: '', alt: '', fileName: '', sizeBytes: 0 },
       }));
       return null;
     },
-    [updateLatestSite],
+    [patchSite],
+  );
+
+  /** Step 8: the simulated publication, saved on the API (step 13 makes it real). */
+  const handleSetStatus = useCallback(
+    (site: SiteProject, status: SiteStatus) => saveSiteToApi(site, { status }),
+    [saveSiteToApi],
   );
 
   /** Step 2 → 3: the site exists on the API with its pack from here on. */
@@ -558,7 +564,7 @@ export default function App() {
 
       const onAddToCart = (productId: string, qty: number) => {
         if (!targetSite) return;
-        const prod = targetSite.products.find((p) => p.id === productId && p.status === 'actif');
+        const prod = getActiveProducts(targetSite).find((p) => p.id === productId);
         if (!prod || prod.stock <= 0) {
           showToast('Ce produit est en rupture de stock.', 'error');
           return;
@@ -597,7 +603,12 @@ export default function App() {
         showToast('Article retiré du panier.', 'success');
       };
 
-      const onPlaceOrder = (customer: StoreOrder['customer']): StoreOrder | null => {
+      /**
+       * The order goes to the shop's public route (step 12): the API recomputes the prices from
+       * its database, checks and decrements the stock, and saves the order. The cart is emptied
+       * and the site's catalogue and orders reloaded only when it succeeds.
+       */
+      const onPlaceOrder = async (customer: ShopOrder['customer']): Promise<ShopOrder | null> => {
         if (!targetSite) return null;
         if (
           !customer.name ||
@@ -610,58 +621,39 @@ export default function App() {
           showToast('Veuillez remplir tous les champs obligatoires de livraison.', 'error');
           return null;
         }
-
-        const items = siteCart
-          .map((ci) => {
-            const prod = targetSite.products.find((p) => p.id === ci.productId);
-            if (!prod) return null;
-            const qty = Math.min(ci.quantity, Math.max(1, prod.stock));
-            return {
-              productId: prod.id,
-              name: prod.name,
-              unitPrice: prod.price,
-              quantity: qty,
-              lineTotal: Math.round(prod.price * qty * 100) / 100,
-            };
-          })
-          .filter((x): x is NonNullable<typeof x> => x !== null);
-
-        if (items.length === 0) {
+        if (siteCart.length === 0) {
           showToast('Votre panier est vide.', 'error');
           return null;
         }
 
-        const total = Math.round(items.reduce((acc, it) => acc + it.lineTotal, 0) * 100) / 100;
-        const order: StoreOrder = {
-          id: `CMD-${Date.now().toString(36).toUpperCase().slice(-6)}`,
-          siteId: targetSite.id,
-          status: 'nouvelle',
-          createdAt: new Date().toISOString(),
-          customer,
-          items,
-          total,
-        };
-
-        const updatedProducts = targetSite.products.map((p) => {
-          const ordered = items.find((i) => i.productId === p.id);
-          return ordered ? { ...p, stock: Math.max(0, p.stock - ordered.quantity) } : p;
-        });
-
-        handleUpdateSite({
-          ...targetSite,
-          products: updatedProducts,
-          orders: [order, ...targetSite.orders],
-        });
+        let order: ShopOrder;
+        try {
+          order = await apiPlaceOrder(targetSite.id, { customer, items: siteCart });
+        } catch (error) {
+          showToast(apiErrorMessage(error, 'La commande n’a pas pu être enregistrée.'), 'error');
+          return null;
+        }
 
         persistCarts({ ...carts, [siteId]: [] });
-        setLastOrderConfirmation(order);
-        showToast(`Commande ${order.id} enregistrée (statut : nouvelle).`, 'success');
+        setLastOrderConfirmation({ ...order, siteId: targetSite.id });
+        showToast(`Commande ${order.reference} enregistrée (statut : nouvelle).`, 'success');
+        // New stock levels and the order itself, as the owner will see them.
+        void Promise.all([fetchCatalogue(targetSite.id), fetchOrders(targetSite.id)])
+          .then(([catalogue, orders]) =>
+            patchSite(targetSite.id, (s) => ({
+              ...s,
+              categories: catalogue.categories,
+              products: catalogue.products,
+              orders,
+            })),
+          )
+          .catch(() => undefined);
         return order;
       };
 
       return { siteCart, onAddToCart, onUpdateCartQty, onRemoveFromCart, onPlaceOrder };
     },
-    [carts, persistCarts, handleUpdateSite, showToast],
+    [carts, persistCarts, patchSite, showToast],
   );
 
   const previewStore = makeStoreHandlers(activeSite);
@@ -772,9 +764,9 @@ export default function App() {
                     ? 'text-sky-400 hover:text-sky-300'
                     : 'text-[#0284c7] hover:text-[#0369a1]'
                 }`}
-                title="Basculer vers la version sans framework (HTML, CSS et JS natifs)"
+                title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
               >
-                <span>HTML/JS</span>
+                <span>Démo HTML/JS</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </nav>
@@ -862,36 +854,13 @@ export default function App() {
               className={`ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold ${
                 isLandingDark ? 'text-sky-400' : 'text-[#0284c7]'
               }`}
+              title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
             >
-              <span>HTML/JS</span>
+              <span>Démo HTML/JS</span>
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>
         </header>
-
-        {/* Quota Warning Banner */}
-        <AnimatePresence>
-          {(quotaInfo.nearLimit || quotaInfo.quotaExceeded) && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              role="alert"
-              className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
-            >
-              <div className="mx-auto flex max-w-7xl items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                <span>
-                  <strong>
-                    Stockage local proche de la limite ({quotaInfo.label} · {quotaInfo.pct} %).
-                  </strong>{' '}
-                  Les images sont stockées en data URL dans votre navigateur. Allégez vos fichiers
-                  ou supprimez les sites inutilisés.
-                </span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* 8-Step Horizontal Wizard Stepper */}
         {view === 'wizard' && (
@@ -916,7 +885,7 @@ export default function App() {
                       Boolean(
                         activeSite?.pack === 'ecommerce' && activeSite.products.length > 0,
                       )) ||
-                    (step === 8 && activeSite?.status === 'publie'));
+                    (step === 8 && activeSite?.status === 'published'));
 
                 return (
                   <button
@@ -1001,9 +970,11 @@ export default function App() {
                 )}
                 <span aria-hidden="true">·</span>
                 <span
-                  className={activeSite.status === 'publie' ? 'font-semibold text-emerald-700' : ''}
+                  className={
+                    activeSite.status === 'published' ? 'font-semibold text-emerald-700' : ''
+                  }
                 >
-                  {activeSite.status === 'publie' ? 'Publié' : 'Brouillon'}
+                  {activeSite.status === 'published' ? 'Publié' : 'Brouillon'}
                 </span>
               </div>
               <button
@@ -1168,7 +1139,8 @@ export default function App() {
               {view === 'wizard' && wizardStep === 7 && activeSite && (
                 <Step7Catalogue
                   site={activeSite}
-                  onUpdateSite={handleUpdateSite}
+                  onPatchSite={patchActiveSite}
+                  onSavePack={(site) => saveSiteToApi(site, { pack: toApiPack(site.pack) })}
                   onGoToStep={handleGoToStep}
                   onOpenStorePreview={() => {
                     setPreviewRoute({ ...createDefaultRoute(), page: 'boutique' });
@@ -1191,6 +1163,7 @@ export default function App() {
                     setPublishedSiteId(activeSite.id);
                     setPublishedRoute(createDefaultRoute());
                   }}
+                  onSetStatus={handleSetStatus}
                   onToast={showToast}
                 />
               )}
@@ -1260,7 +1233,7 @@ export default function App() {
                   : 'text-[#0284c7] hover:text-[#0369a1]'
               }`}
             >
-              <span>Version HTML / CSS / JS</span>
+              <span>Démo hors ligne HTML / CSS / JS</span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>
@@ -1308,13 +1281,9 @@ export default function App() {
                   onPlaceOrder={publishedStore.onPlaceOrder}
                   onToast={showToast}
                   lastOrderConfirmation={lastOrderConfirmation}
-                  onSendContact={
-                    publishedSite.remoteId
-                      ? async (message) => {
-                          await apiSendContactMessage(publishedSite.remoteId!, message);
-                        }
-                      : undefined
-                  }
+                  onSendContact={async (message) => {
+                    await apiSendContactMessage(publishedSite.id, message);
+                  }}
                 />
               </div>
             </motion.div>

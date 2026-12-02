@@ -7,7 +7,7 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { LOGO_MESSAGES } from '../files/logo-file';
+import { LOGO_MESSAGES } from './logo-file';
 
 export const INVALID_UPLOAD_MESSAGE =
   'Envoi du fichier invalide. Réessayez avec un seul fichier PNG, JPG ou SVG.';
@@ -27,9 +27,12 @@ const MULTIPART_ERRORS = [
   /^Malformed part header$/,
 ];
 
-/** Gives the logo upload route French messages for the errors multer raises in English. */
+/**
+ * Gives the image upload routes (logo, category and product images) French messages for the
+ * errors multer raises in English.
+ */
 @Catch(HttpException)
-export class LogoUploadFilter implements ExceptionFilter {
+export class ImageUploadFilter implements ExceptionFilter {
   catch(exception: HttpException, host: ArgumentsHost): void {
     const res = host.switchToHttp().getResponse<Response>();
     let error = exception;

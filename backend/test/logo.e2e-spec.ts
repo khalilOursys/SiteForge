@@ -12,7 +12,7 @@ import { FILE_NOT_FOUND_MESSAGE } from '../src/files/files.service';
 import { LOGO_MAX_BYTES, LOGO_MESSAGES } from '../src/files/logo-file';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
-import { INVALID_UPLOAD_MESSAGE } from '../src/sites/logo-upload.filter';
+import { INVALID_UPLOAD_MESSAGE } from '../src/files/image-upload.filter';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env), with DATA_DIR pointed at a

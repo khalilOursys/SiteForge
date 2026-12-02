@@ -79,7 +79,7 @@ async function sendChanges(
  * right away when the editor closes.
  */
 export function usePlanAutosave(
-  remoteId: string | undefined,
+  siteId: string | undefined,
   plan: SitePlanV2 | null,
   onToast: (message: string, tone?: 'success' | 'error') => void,
 ): AutosaveState {
@@ -104,7 +104,7 @@ export function usePlanAutosave(
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    if (!remoteId) return;
+    if (!siteId) return;
     if (inFlightRef.current) {
       // A run is already going: its loop picks up the edits made meanwhile.
       return;
@@ -129,7 +129,7 @@ export function usePlanAutosave(
         }
 
         setState({ status: 'saving', message: '' });
-        const { done, error } = await sendChanges(remoteId, changes);
+        const { done, error } = await sendChanges(siteId, changes);
         savedRef.current = applySaved(saved, done);
         if (error) {
           const message =
@@ -147,19 +147,19 @@ export function usePlanAutosave(
     } finally {
       inFlightRef.current = false;
     }
-  }, [remoteId]);
+  }, [siteId]);
 
   // Read the saved plan when the editor opens (or the site gets its API id).
   const hasPlan = Boolean(plan);
   useEffect(() => {
     let cancelled = false;
     savedRef.current = null;
-    if (!remoteId || !hasPlan) {
+    if (!siteId || !hasPlan) {
       return () => {
         cancelled = true;
       };
     }
-    fetchSitePlan(remoteId)
+    fetchSitePlan(siteId)
       .then((serverPlan) => {
         if (cancelled) return;
         const local = latestRef.current;
@@ -184,7 +184,7 @@ export function usePlanAutosave(
     return () => {
       cancelled = true;
     };
-  }, [remoteId, hasPlan, flush]);
+  }, [siteId, hasPlan, flush]);
 
   // Every edit restarts the timer.
   useEffect(() => {
@@ -203,6 +203,6 @@ export function usePlanAutosave(
     [flush],
   );
 
-  if (!remoteId || !plan) return { status: 'off', message: NOT_ON_SERVER_MESSAGE };
+  if (!siteId || !plan) return { status: 'off', message: NOT_ON_SERVER_MESSAGE };
   return state;
 }

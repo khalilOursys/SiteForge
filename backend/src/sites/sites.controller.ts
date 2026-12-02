@@ -15,9 +15,9 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
-import { LOGO_MAX_BYTES } from '../files/logo-file';
+import { ImageUploadFilter } from '../files/image-upload.filter';
+import { IMAGE_UPLOAD_LIMITS } from '../files/uploaded-image';
 import { CreateSiteDto, LogoUploadDto, UpdatePaletteDto, UpdateSiteDto } from './dto';
-import { LogoUploadFilter } from './logo-upload.filter';
 import { SitesService } from './sites.service';
 import type { SiteResponse } from './sites.types';
 
@@ -74,12 +74,8 @@ export class SitesController {
    */
   @Post(':id/logo')
   @HttpCode(HttpStatus.OK)
-  @UseFilters(LogoUploadFilter)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 5, fieldSize: 1024, parts: 6 },
-    }),
-  )
+  @UseFilters(ImageUploadFilter)
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
   uploadLogo(
     @CurrentClient() client: AuthClient,
     @Param('id') id: string,
@@ -87,6 +83,28 @@ export class SitesController {
     @Body() dto: LogoUploadDto,
   ): Promise<SiteResponse> {
     return this.sites.setLogo(client.id, id, file, dto.alt ?? undefined);
+  }
+
+  /** 204. Deletes the site, its content and its files at once (no recovery window until step 22). */
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<void> {
+    return this.sites.remove(client.id, id);
+  }
+
+  /**
+   * An image for a section of the plan (multipart `file`, PNG, JPG or SVG, ≤ 2 MB). 201
+   * `{ url }`; the Step 6 editor then saves it in the section's content.
+   */
+  @Post(':id/images')
+  @UseFilters(ImageUploadFilter)
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
+  uploadImage(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    return this.sites.uploadImage(client.id, id, file);
   }
 
   @Delete(':id/logo')

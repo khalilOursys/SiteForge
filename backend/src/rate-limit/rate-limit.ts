@@ -4,10 +4,11 @@ import type { AuthRequest } from '../auth/auth.types';
 
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
- * `@RateLimit('auth' | 'generation' | 'contact' | 'domain')`, and then by every rule of that group.
- * Counters are shared by all the routes of a group (register and login draw on one budget).
+ * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order')`, and then by
+ * every rule of that group. Counters are shared by all the routes of a group (register and login
+ * draw on one budget).
  */
-export type RateLimitGroup = 'auth' | 'generation' | 'contact' | 'domain';
+export type RateLimitGroup = 'auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -32,6 +33,9 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   contact: 'Trop de messages envoyés. Veuillez réessayer dans quelques minutes.',
   domain:
     'Limite de 10 vérifications par minute atteinte. Patientez quelques secondes avant de réessayer.',
+  catalogue:
+    'Trop de requêtes. Veuillez patienter quelques secondes avant de recharger la boutique.',
+  order: 'Trop de commandes envoyées. Veuillez réessayer dans quelques minutes.',
 };
 
 /**
@@ -102,4 +106,29 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
   // prototype. Cached answers count too. It doesn't protect the RDAP registries, whose limits are
   // per server IP: `RdapService` handles those (one request at a time, pause after a 429).
   domain: [{ name: 'domain', limit: 10, windowMs: MINUTE_MS, tracker: clientOrIp }],
+  // Public storefront of a Pack 2 site (step 12, chosen with the endpoints). Reading the catalogue
+  // is generous (a visitor loads it once per visit); it stops scraping from one address.
+  catalogue: [
+    {
+      name: 'catalogue-ip',
+      limit: 60,
+      windowMs: MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
+    },
+  ],
+  // Placing an order writes rows and takes stock: spam from one address, a flood on one shop.
+  order: [
+    {
+      name: 'order-ip',
+      limit: 10,
+      windowMs: 10 * MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
+    },
+    {
+      name: 'order-site',
+      limit: 100,
+      windowMs: HOUR_MS,
+      tracker: (req) => String((req.params as Record<string, unknown> | undefined)?.id ?? ''),
+    },
+  ],
 };

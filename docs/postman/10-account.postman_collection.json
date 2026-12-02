@@ -1,0 +1,30 @@
+{
+  "info": {
+    "name": "SiteForge 10 - Account",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`: run Register or Login (02 Auth) first.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Export my data (GDPR)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/me/export",
+        "description": "200 JSON download (`Content-Disposition: attachment`, `Cache-Control: no-store`): `{ format, exportedAt, note, account, sites }`, each site with its tagline, plan, catalogue, orders and contact messages. No password hash, no sessions. The « Télécharger mes données » button of « Mes sites » uses it (step 12)."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Export - logged out (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/export",
+            "description": "Run 02 Auth › Logout first (or delete the sf_session cookie). 401."
+          }
+        }
+      ]
+    }
+  ]
+}

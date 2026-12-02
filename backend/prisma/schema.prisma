@@ -40,6 +40,21 @@ enum DomainStatus {
   @@map("domain_status")
 }
 
+/// Product status (step 12): active = « actif » (sold on the storefront), draft = « brouillon ».
+enum ProductStatus {
+  active
+  draft
+
+  @@map("product_status")
+}
+
+/// Order status (step 12): new = « nouvelle ». Step 25 adds the rest of the workflow.
+enum OrderStatus {
+  new
+
+  @@map("order_status")
+}
+
 /// A customer account (UserAccount in the prototype).
 model Client {
   id           String   @id @default(uuid()) @db.Uuid
@@ -127,6 +142,9 @@ model Site {
   client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
   pages           Page[]
   contactMessages ContactMessage[]
+  categories      Category[]
+  products        Product[]
+  orders          Order[]
 
   @@index([clientId])
   @@map("site")
@@ -204,4 +222,136 @@ model DomainCheck {
   // Cache lookup: WHERE domain = ? AND expires_at > now(). Also serves lookups by domain alone.
   @@index([domain, expiresAt])
   @@map("verification_domaine")
+}
+
+// Pack 2 catalogue and orders (step 12). Prices are integer cents (decision `price-storage`);
+// the API speaks euros. Images are files under DATA_DIR (`products/<siteId>/<uuid>.<ext>`, decision
+// `product-images`), never data URLs.
+
+/// A shop category. Level 1 when `parentId` is null, else a subcategory of a level-1 category of
+/// the same site: two levels at most, enforced by `CatalogueService` (a parent can't have a parent).
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  siteId      String   @map("site_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String
+  description String   @default("")
+  /// Path of the image in file storage, or null.
+  imagePath   String?  @map("image_path")
+  imageAlt    String   @default("") @map("image_alt")
+  /// Display order among its siblings (the prototype's `order`).
+  position    Int      @default(0)
+  /// Hidden categories never show on the storefront, nor do empty ones (`visibleCatalogue()`).
+  visible     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site     Site       @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  /// Deleting a category deletes its subcategories (as in the prototype).
+  parent   Category?  @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: Cascade)
+  children Category[] @relation("CategoryChildren")
+  products Product[]
+
+  @@index([siteId])
+  @@index([parentId])
+  @@map("categorie")
+}
+
+/// A product of a Pack 2 shop.
+model Product {
+  id                  String        @id @default(uuid()) @db.Uuid
+  siteId              String        @map("site_id") @db.Uuid
+  /// A category (level 1 or 2) of the same site, checked by `CatalogueService`.
+  categoryId          String        @map("category_id") @db.Uuid
+  name                String
+  description         String        @default("")
+  /// Selling price in cents (≥ 0, CHECK constraint).
+  priceCents          Int           @map("price_cents")
+  /// Crossed-out price in cents, higher than `priceCents` when set.
+  compareAtPriceCents Int?          @map("compare_at_price_cents")
+  /// Units in stock (≥ 0, CHECK constraint). An order decrements it.
+  stock               Int           @default(0)
+  status              ProductStatus
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site       Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  /// NO ACTION (checked at the end of the statement): a category that still holds products can't
+  /// be deleted (the service answers 409 first), but deleting the whole site still cascades.
+  category   Category       @relation(fields: [categoryId], references: [id], onDelete: NoAction)
+  images     ProductImage[]
+  orderItems OrderItem[]
+
+  // Storefront and owner lists: a site's products, newest first.
+  @@index([siteId, createdAt])
+  @@index([categoryId])
+  @@map("produit")
+}
+
+/// An image of a product, in display order.
+model ProductImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  /// Path in file storage (`products/<siteId>/<uuid>.<png|jpg|svg>`).
+  path      String
+  alt       String   @default("")
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+  @@map("image_produit")
+}
+
+/// An order placed on a Pack 2 storefront, without payment (online payment comes in step 28).
+model Order {
+  id                 String      @id @default(uuid()) @db.Uuid
+  siteId             String      @map("site_id") @db.Uuid
+  /// Shown to the visitor, e.g. « CMD-7K2M9QXA »; unique per site.
+  reference          String
+  status             OrderStatus @default(new)
+  customerName       String      @map("customer_name")
+  /// Lowercased.
+  customerEmail      String      @map("customer_email")
+  customerPhone      String      @map("customer_phone")
+  customerAddress    String      @map("customer_address")
+  customerPostalCode String      @map("customer_postal_code")
+  customerCity       String      @map("customer_city")
+  customerNotes      String      @default("") @map("customer_notes")
+  /// Sum of the lines, recomputed by the server from the database prices.
+  totalCents         Int         @map("total_cents")
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site  Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@unique([siteId, reference])
+  // The owner's list: a site's orders, newest first.
+  @@index([siteId, createdAt])
+  @@map("commande")
+}
+
+/// A line of an order: a snapshot of the product's name and price when the order was placed.
+model OrderItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  /// Null once the product is deleted; the snapshot below stays.
+  productId      String?  @map("product_id") @db.Uuid
+  productName    String   @map("product_name")
+  unitPriceCents Int      @map("unit_price_cents")
+  quantity       Int
+  lineTotalCents Int      @map("line_total_cents")
+  position       Int
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("ligne_commande")
 }

@@ -13,6 +13,7 @@ import type {
   DomainSimMode,
   PackType,
   SiteProject,
+  SiteStatus,
   StylePreset,
 } from '../types/builder';
 import {
@@ -631,9 +632,9 @@ export function Step3Domain({
           Vérifiez la disponibilité de votre nom de domaine
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Notre serveur interroge le registre du domaine via RDAP (
-          <span className="font-mono text-xs">rdap.org</span>). Vérifiez un nom pour continuer : le
-          résultat s’affiche avant l’étape suivante.
+          Notre serveur interroge directement le registre de l’extension via RDAP (par exemple{' '}
+          <span className="font-mono text-xs">rdap.nic.fr</span> pour le .fr). Vérifiez un nom pour
+          continuer : le résultat s’affiche avant l’étape suivante.
         </p>
       </MotionBlock>
 
@@ -834,7 +835,7 @@ export function Step3Domain({
                 onChange={(e) => onDomainSimModeChange(e.target.value as DomainSimMode)}
                 className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
               >
-                <option value="live">Réel — RDAP via le serveur (rdap.org)</option>
+                <option value="live">Réel — RDAP du registre, via le serveur</option>
                 <option value="sim-404">Simuler HTTP 404 → libre (à confirmer)</option>
                 <option value="sim-200">Simuler HTTP 200 → pris</option>
                 <option value="sim-error">Simuler erreur réseau / 503 → inconnu</option>
@@ -1617,11 +1618,14 @@ export function Step8Publish({
   onGoToStep,
   onGoToSites,
   onOpenPublishedViewer,
+  onSetStatus,
   onToast,
 }: {
   site: SiteProject;
   domainSimMode: DomainSimMode;
   onUpdateSite: (next: SiteProject) => void;
+  /** Saves the (simulated) publication on the API; the French error to show, or null. */
+  onSetStatus: (site: SiteProject, status: SiteStatus) => Promise<string | null>;
   /** Saves the domain on the API so its status follows the re-check (step 09). */
   onSaveDomain: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
@@ -1671,11 +1675,11 @@ export function Step8Publish({
       );
       return;
     }
-    onUpdateSite({
-      ...checkedSite,
-      status: 'publie',
-      publishedAt: new Date().toISOString(),
-    });
+    const error = await onSetStatus(checkedSite, 'published');
+    if (error) {
+      onToast(error, 'error');
+      return;
+    }
     onToast(`Site publié sur https://${checkedSite.domain.fullDomain} (simulation).`, 'success');
   };
 
@@ -1786,23 +1790,23 @@ export function Step8Publish({
           variant="slide-right"
           delay={0.14}
           className={`space-y-4 rounded-2xl p-6 ${
-            site.status === 'publie' ? 'studio-dark-panel text-slate-100' : 'studio-surface'
+            site.status === 'published' ? 'studio-dark-panel text-slate-100' : 'studio-surface'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
             <h2
-              className={`text-lg font-bold ${site.status === 'publie' ? 'text-white' : 'text-slate-950'}`}
+              className={`text-lg font-bold ${site.status === 'published' ? 'text-white' : 'text-slate-950'}`}
             >
               Statut de publication
             </h2>
             <span
-              className={`text-xs font-semibold ${site.status === 'publie' ? 'text-emerald-400' : 'text-slate-600'}`}
+              className={`text-xs font-semibold ${site.status === 'published' ? 'text-emerald-400' : 'text-slate-600'}`}
             >
-              {site.status === 'publie' ? 'Publié' : 'Brouillon'}
+              {site.status === 'published' ? 'Publié' : 'Brouillon'}
             </span>
           </div>
 
-          {site.status === 'publie' ? (
+          {site.status === 'published' ? (
             <>
               <div className="space-y-1.5 rounded-xl border border-white/10 bg-white/[0.05] p-4 text-sm text-slate-200">
                 <p className="font-bold text-white">Votre site est en ligne (hébergement simulé)</p>
@@ -1824,9 +1828,10 @@ export function Step8Publish({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    onUpdateSite({ ...site, status: 'brouillon' });
-                    onToast('Le site a été dépublié et repassé en brouillon.', 'success');
+                  onClick={async () => {
+                    const error = await onSetStatus(site, 'draft');
+                    if (error) onToast(error, 'error');
+                    else onToast('Le site a été dépublié et repassé en brouillon.', 'success');
                   }}
                   className="min-h-[42px] rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20 cursor-pointer"
                 >
