@@ -22,6 +22,7 @@ import type { Category, Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { checkUploadedImage } from '../files/uploaded-image';
 import { PrismaService } from '../prisma/prisma.service';
+import { isPubliclyReachable } from '../publishing/published-snapshot';
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
 import { toShopCategory, toShopProduct, type ProductWithImages } from './catalogue.mappers';
 import { parseBody } from './parse-body';
@@ -73,22 +74,27 @@ export class CatalogueService {
   /**
    * What a storefront visitor may see (`visibleCatalogue()` from `shared`): visible categories
    * that hold an active product, and the active products of those categories. 404 for an unknown
-   * site, and for a site that isn't a Pack 2 shop. Any existing shop answers for now; step 13
-   * restricts the public routes to published sites.
+   * site, and for a site that isn't a Pack 2 shop. Only a published shop answers, or a draft to its
+   * owner (`viewerClientId`, the builder's preview; step 13).
    */
-  async getPublicCatalogue(siteId: string): Promise<ShopCatalogue> {
-    await this.findShop(siteId);
+  async getPublicCatalogue(siteId: string, viewerClientId: string | null): Promise<ShopCatalogue> {
+    await this.findShop(siteId, viewerClientId);
     return visibleCatalogue(await this.getCatalogue(siteId));
   }
 
-  /** A Pack 2 site for the public routes, or 404. */
-  async findShop(siteId: string): Promise<{ id: string }> {
+  /**
+   * A Pack 2 site for the public routes, or 404: unknown, not published (unless `viewerClientId`
+   * owns it; step 13, T022–T023) or not a shop.
+   */
+  async findShop(siteId: string, viewerClientId: string | null): Promise<{ id: string }> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
     const site = await this.prisma.site.findUnique({
       where: { id: siteId },
-      select: { id: true, pack: true },
+      select: { id: true, pack: true, status: true, clientId: true },
     });
-    if (!site) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+    if (!site || !isPubliclyReachable(site, viewerClientId)) {
+      throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+    }
     if (site.pack !== 'ecommerce') throw new NotFoundException(SHOP_NOT_FOUND_MESSAGE);
     return { id: site.id };
   }

@@ -1,0 +1,474 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { PUBLISH_MESSAGES, type PlanSection, type PublicSite } from '@siteforge/shared';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { SESSION_COOKIE } from '../src/auth/session-cookie';
+import { PlanService } from '../src/plans/plan.service';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
+import { v2Sample } from './plan-fixtures';
+
+// Step 13: publish on a subdomain, unpublish, draft protection (T021–T023), against the local
+// PostgreSQL 16, with DATA_DIR pointed at a temporary folder, SITES_BASE_URL at the dev value and
+// PUBLIC_SITE_DIR at a fake frontend build.
+// Business names carry a per-run id so subdomains don't collide with other runs' leftovers.
+
+/** A real 1×1 PNG. */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const CUSTOMER = {
+  name: 'Camille Durand',
+  email: 'camille@example.fr',
+  phone: '06 12 34 56 78',
+  address: '12 rue des Lilas',
+  postalCode: '69003',
+  city: 'Lyon',
+};
+
+describe('Publishing on a subdomain (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let plans: PlanService;
+  let dataDir: string;
+  let bundleDir: string;
+  const previousEnv = {
+    DATA_DIR: process.env.DATA_DIR,
+    SITES_BASE_URL: process.env.SITES_BASE_URL,
+    PUBLIC_SITE_DIR: process.env.PUBLIC_SITE_DIR,
+  };
+  /** The fake public bundle's page, recognisable in answers. */
+  const BUNDLE_PAGE = '<!doctype html><title>Bundle public</title><div id="root"></div>';
+  const emails: string[] = [];
+  const run = randomUUID().slice(0, 8);
+
+  const http = () => request(app.getHttpServer());
+  const diskPath = (url: string) => join(dataDir, url.replace(/^\/api\/files\//, ''));
+
+  async function newClient(): Promise<string> {
+    const email = `publish-${randomUUID()}@siteforge.test`;
+    emails.push(email);
+    const res = await http()
+      .post('/api/auth/register')
+      .send({ name: 'Client publication', email, password: 'motdepasse-solide' })
+      .expect(201);
+    const header = res.headers['set-cookie'] as unknown as string[];
+    return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];
+  }
+
+  /** A site with a saved plan named `businessName` (the plan's name becomes the site's). */
+  async function siteWithPlan(
+    cookie: string,
+    businessName: string,
+    pack: 'showcase' | 'ecommerce' = 'showcase',
+  ) {
+    const res = await http()
+      .post('/api/sites')
+      .set('Cookie', cookie)
+      .send({ name: businessName, pack })
+      .expect(201);
+    const siteId = res.body.id as string;
+    const plan = await plans.savePlan(siteId, { ...v2Sample(), businessName });
+    const hero = plan.pages[0].sections.find((s) => s.type === 'hero') as Extract<
+      PlanSection,
+      { type: 'hero' }
+    >;
+    return { siteId, hero };
+  }
+
+  const publish = (cookie: string, siteId: string) =>
+    http().post(`/api/sites/${siteId}/publish`).set('Cookie', cookie);
+  const unpublish = (cookie: string, siteId: string) =>
+    http().post(`/api/sites/${siteId}/unpublish`).set('Cookie', cookie);
+  /** `GET /api/public/site` as a visitor of `<sub>.localhost:3000`. */
+  const visit = (subdomain: string) =>
+    http().get('/api/public/site').set('Host', `${subdomain}.localhost:3000`);
+  /** A page of `<sub>.localhost:3000` itself, outside /api. */
+  const page = (subdomain: string, path = '/') =>
+    http().get(path).set('Host', `${subdomain}.localhost:3000`);
+
+  beforeAll(async () => {
+    dataDir = mkdtempSync(join(tmpdir(), 'siteforge-data-'));
+    process.env.DATA_DIR = dataDir;
+    process.env.SITES_BASE_URL = 'http://localhost:3000';
+    bundleDir = mkdtempSync(join(tmpdir(), 'siteforge-bundle-'));
+    mkdirSync(join(bundleDir, 'assets'));
+    writeFileSync(join(bundleDir, 'public-site.html'), BUNDLE_PAGE);
+    writeFileSync(join(bundleDir, 'assets', 'public-site-abc123.js'), 'console.log("site");');
+    writeFileSync(join(bundleDir, '.env'), 'SECRET=1');
+    process.env.PUBLIC_SITE_DIR = bundleDir;
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    plans = app.get(PlanService);
+  });
+
+  afterAll(async () => {
+    await prisma.client.deleteMany({ where: { email: { in: emails } } });
+    await app.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(bundleDir, { recursive: true, force: true });
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it('refuses to publish a site without a plan, and another client’s site', async () => {
+    const cookie = await newClient();
+    const res = await http()
+      .post('/api/sites')
+      .set('Cookie', cookie)
+      .send({ name: 'Sans plan', pack: 'showcase' })
+      .expect(201);
+    const noPlan = await publish(cookie, res.body.id).expect(400);
+    expect(noPlan.body.message).toEqual([PUBLISH_MESSAGES.planRequired]);
+
+    const { siteId } = await siteWithPlan(cookie, `Autre client ${run}`);
+    const stranger = await newClient();
+    await publish(stranger, siteId)
+      .expect(404)
+      .expect((r) => expect(r.body.message).toBe(SITE_NOT_FOUND_MESSAGE));
+    await unpublish(stranger, siteId).expect(404);
+    await http().post(`/api/sites/${siteId}/publish`).expect(401);
+  }, 30_000);
+
+  it('publishes on its own subdomain and serves the snapshot from the host (T021)', async () => {
+    const cookie = await newClient();
+    const name = `Fleurs de Lison ${run}`;
+    const { siteId } = await siteWithPlan(cookie, name);
+
+    const res = await publish(cookie, siteId).expect(200);
+    const subdomain = `fleurs-de-lison-${run}`;
+    expect(res.body).toMatchObject({
+      id: siteId,
+      status: 'published',
+      subdomain,
+      publicUrl: `http://${subdomain}.localhost:3000`,
+      publishedAt: expect.any(String),
+      lastPublishedAt: res.body.publishedAt,
+    });
+
+    const site = await visit(subdomain).expect(200).expect('Cache-Control', 'no-store');
+    const body = site.body as PublicSite;
+    expect(body).toMatchObject({
+      id: siteId,
+      pack: 'showcase',
+      subdomain,
+      domain: null,
+      logo: null,
+      catalogue: null,
+      publishedAt: res.body.lastPublishedAt,
+    });
+    expect(body.plan.businessName).toBe(name);
+    expect(body.plan.pages[0].sections.length).toBeGreaterThan(0);
+
+    // Case and a trailing dot don't matter; a trusted proxy's X-Forwarded-Host is honored.
+    await http()
+      .get('/api/public/site')
+      .set('Host', `${subdomain.toUpperCase()}.LOCALHOST.:3000`)
+      .expect(200);
+    await http()
+      .get('/api/public/site')
+      .set('Host', 'localhost:3001')
+      .set('X-Forwarded-Host', `${subdomain}.localhost:3000`)
+      .expect(200);
+
+    // The owner's sites list shows it too.
+    const list = await http().get('/api/sites').set('Cookie', cookie).expect(200);
+    expect(list.body[0]).toMatchObject({ id: siteId, subdomain, status: 'published' });
+  }, 30_000);
+
+  it('keeps edits in the draft until « Republier », with the same subdomain', async () => {
+    const cookie = await newClient();
+    const { siteId, hero } = await siteWithPlan(cookie, `Atelier Bois ${run}`);
+    const first = await publish(cookie, siteId).expect(200);
+    const subdomain = first.body.subdomain as string;
+
+    await http()
+      .patch(`/api/sites/${siteId}/sections/${hero.id}`)
+      .set('Cookie', cookie)
+      .send({ content: { ...hero.content, title: 'Nouveau titre en brouillon' } })
+      .expect(200);
+    await http()
+      .patch(`/api/sites/${siteId}/palette`)
+      .set('Cookie', cookie)
+      .send({ primary: '#123456', secondary: '#654321', accent: '#abcdef' })
+      .expect(200);
+
+    const heroTitle = (site: PublicSite) =>
+      site.plan.pages[0].sections.find((s) => s.type === 'hero')?.content.title;
+    const before = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(heroTitle(before)).toBe(hero.content.title);
+    expect(before.plan.palette.primary).not.toBe('#123456');
+
+    const again = await publish(cookie, siteId).expect(200);
+    expect(again.body).toMatchObject({
+      subdomain,
+      status: 'published',
+      publishedAt: first.body.publishedAt,
+    });
+    expect(Date.parse(again.body.lastPublishedAt)).toBeGreaterThanOrEqual(
+      Date.parse(first.body.lastPublishedAt),
+    );
+    const after = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(heroTitle(after)).toBe('Nouveau titre en brouillon');
+    expect(after.plan.palette.primary).toBe('#123456');
+  }, 30_000);
+
+  it('answers 404 once unpublished, keeps the subdomain reserved, and republishes on it (T022)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Garage Central ${run}`);
+    const subdomain = (await publish(cookie, siteId).expect(200)).body.subdomain as string;
+    await visit(subdomain).expect(200);
+
+    const res = await unpublish(cookie, siteId).expect(200);
+    expect(res.body).toMatchObject({
+      status: 'draft',
+      publishedAt: null,
+      lastPublishedAt: null,
+      subdomain,
+      publicUrl: `http://${subdomain}.localhost:3000`,
+    });
+    await visit(subdomain)
+      .expect(404)
+      .expect((r) => expect(r.body.message).toBe(SITE_NOT_FOUND_MESSAGE));
+    // Unpublishing twice is harmless.
+    await unpublish(cookie, siteId).expect(200);
+
+    // Another site with the same name can't take the reserved subdomain.
+    const twinCookie = await newClient();
+    const { siteId: twin } = await siteWithPlan(twinCookie, `Garage Central ${run}`);
+    expect((await publish(twinCookie, twin).expect(200)).body.subdomain).toBe(`${subdomain}-2`);
+
+    const back = await publish(cookie, siteId).expect(200);
+    expect(back.body.subdomain).toBe(subdomain);
+    await visit(subdomain).expect(200);
+  }, 30_000);
+
+  it('answers 404 for a draft, unknown or reserved subdomains and foreign hosts (T023)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Brouillon ${run}`);
+    // Never published: no subdomain yet, and its would-be host is unknown.
+    await visit(`brouillon-${run}`).expect(404);
+    // A draft holding a subdomain (set directly) is still hidden.
+    await prisma.site.update({ where: { id: siteId }, data: { subdomain: `brouillon-${run}` } });
+    await visit(`brouillon-${run}`)
+      .expect(404)
+      .expect((r) => expect(r.body.message).toBe(SITE_NOT_FOUND_MESSAGE));
+    // A published status without a snapshot (never through the API) is hidden too.
+    await prisma.site.update({ where: { id: siteId }, data: { status: 'published' } });
+    await visit(`brouillon-${run}`).expect(404);
+
+    await visit(`inconnu-${run}`).expect(404);
+    await visit('www').expect(404);
+    await http().get('/api/public/site').set('Host', 'localhost:3000').expect(404);
+    await http().get('/api/public/site').set('Host', `a.brouillon-${run}.localhost`).expect(404);
+    await http().get('/api/public/site').set('Host', `brouillon-${run}.example.com`).expect(404);
+  }, 30_000);
+
+  it('serves the public bundle on a published site’s host, and the French 404 page otherwise', async () => {
+    const notFound = (res: request.Response) => {
+      expect(res.headers['content-type']).toMatch(/^text\/html/);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).toContain('Site introuvable');
+      expect(res.text).not.toContain('Bundle public');
+    };
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Pages Publiques ${run}`);
+    const subdomain = `pages-publiques-${run}`;
+    // Never published (T023), then a draft holding the subdomain.
+    await page(subdomain).expect(404).expect(notFound);
+    await prisma.site.update({ where: { id: siteId }, data: { subdomain } });
+    await page(subdomain).expect(404).expect(notFound);
+
+    await publish(cookie, siteId).expect(200);
+    const res = await page(subdomain).expect(200).expect('Cache-Control', 'no-store');
+    expect(res.headers['content-type']).toMatch(/^text\/html/);
+    expect(res.text).toBe(BUNDLE_PAGE);
+    await page(subdomain, '/index.html').expect(200);
+    await http().head('/').set('Host', `${subdomain}.localhost:3000`).expect(200);
+    // The bundle's assets, and nothing else from its folder.
+    const asset = await page(subdomain, '/assets/public-site-abc123.js').expect(200);
+    expect(asset.text).toContain('console.log');
+    expect(asset.headers['cache-control']).toContain('immutable');
+    await page(subdomain, '/assets/absent.js').expect(404).expect(notFound);
+    await page(subdomain, '/assets/../.env').expect(404);
+    await page(subdomain, '/assets/%2e%2e/.env').expect(404);
+    await page(subdomain, '/.env').expect(404).expect(notFound);
+    await page(subdomain, '/contact').expect(404).expect(notFound);
+    await http().post('/').set('Host', `${subdomain}.localhost:3000`).expect(404);
+    // The API keeps answering on the site's host.
+    await visit(subdomain).expect(200);
+
+    // Without a build, a published site is « momentanément indisponible » (503).
+    renameSync(join(bundleDir, 'public-site.html'), join(bundleDir, 'public-site.off'));
+    try {
+      const down = await page(subdomain).expect(503);
+      expect(down.text).toContain('momentanément indisponible');
+    } finally {
+      renameSync(join(bundleDir, 'public-site.off'), join(bundleDir, 'public-site.html'));
+    }
+
+    // Unpublished (T022): the same 404 page as an unknown or reserved subdomain.
+    await unpublish(cookie, siteId).expect(200);
+    await page(subdomain).expect(404).expect(notFound);
+    await page(`inconnu-${run}`).expect(404).expect(notFound);
+    await page('www', '/assets/public-site-abc123.js').expect(404);
+    // Other hosts (the builder, the base domain) never get these pages.
+    const builder = await http().get('/').set('Host', 'localhost:3000').expect(404);
+    expect(builder.text).not.toContain('Site introuvable');
+  }, 30_000);
+
+  it('gives colliding names -2, -3… and prefers the chosen domain’s label', async () => {
+    const cookie = await newClient();
+    const name = `Salon Coiffure ${run}`;
+    const base = `salon-coiffure-${run}`;
+    const subdomains: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const { siteId } = await siteWithPlan(cookie, name);
+      subdomains.push((await publish(cookie, siteId).expect(200)).body.subdomain as string);
+    }
+    expect(subdomains).toEqual([base, `${base}-2`, `${base}-3`]);
+
+    const { siteId } = await siteWithPlan(cookie, `Nom commercial ${run}`);
+    await http()
+      .patch(`/api/sites/${siteId}`)
+      .set('Cookie', cookie)
+      .send({ domain: `maison-lefevre-${run}.fr` })
+      .expect(200);
+    expect((await publish(cookie, siteId).expect(200)).body.subdomain).toBe(
+      `maison-lefevre-${run}`,
+    );
+  }, 60_000);
+
+  it('serves a shop with its live public catalogue, and hides a draft shop’s public routes', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Boutique Lin ${run}`, 'ecommerce');
+    const category = await http()
+      .post(`/api/sites/${siteId}/categories`)
+      .set('Cookie', cookie)
+      .send({ name: 'Linge' })
+      .expect(201);
+    const product = await http()
+      .post(`/api/sites/${siteId}/products`)
+      .set('Cookie', cookie)
+      .send({ name: 'Nappe', categoryId: category.body.id, price: 30, stock: 4 })
+      .expect(201);
+
+    // Draft: visitors get 404 on every public route; the owner's preview still works.
+    const contact = {
+      name: 'Camille',
+      email: 'camille@example.fr',
+      message: 'Bonjour, livrez-vous à Lyon ?',
+    };
+    await http().get(`/api/public/sites/${siteId}/catalogue`).expect(404);
+    await http()
+      .post(`/api/public/sites/${siteId}/orders`)
+      .send({ customer: CUSTOMER, items: [{ productId: product.body.id, quantity: 1 }] })
+      .expect(404)
+      .expect((r) => expect(r.body.message).toBe(SITE_NOT_FOUND_MESSAGE));
+    await http().post(`/api/public/sites/${siteId}/contact`).send(contact).expect(404);
+    await http().get(`/api/public/sites/${siteId}/catalogue`).set('Cookie', cookie).expect(200);
+    await http()
+      .post(`/api/public/sites/${siteId}/contact`)
+      .set('Cookie', cookie)
+      .send(contact)
+      .expect(201);
+    // Another client's session is just a visitor.
+    await http()
+      .get(`/api/public/sites/${siteId}/catalogue`)
+      .set('Cookie', await newClient())
+      .expect(404);
+
+    const subdomain = (await publish(cookie, siteId).expect(200)).body.subdomain as string;
+    const site = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(site.pack).toBe('ecommerce');
+    expect(site.catalogue?.products.map((p) => p.name)).toEqual(['Nappe']);
+
+    // Products stay live: a price change shows at once, without republishing.
+    await http()
+      .patch(`/api/sites/${siteId}/products/${product.body.id}`)
+      .set('Cookie', cookie)
+      .send({ price: 25 })
+      .expect(200);
+    const live = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(live.catalogue?.products[0].price).toBe(25);
+
+    // Published: visitors reach the public routes.
+    await http().get(`/api/public/sites/${siteId}/catalogue`).expect(200);
+    await http()
+      .post(`/api/public/sites/${siteId}/orders`)
+      .send({ customer: CUSTOMER, items: [{ productId: product.body.id, quantity: 1 }] })
+      .expect(201);
+    await http().post(`/api/public/sites/${siteId}/contact`).send(contact).expect(201);
+
+    // Unpublished again: 404 for visitors on the host and the routes by id.
+    await unpublish(cookie, siteId).expect(200);
+    await visit(subdomain).expect(404);
+    await http().get(`/api/public/sites/${siteId}/catalogue`).expect(404);
+  }, 60_000);
+
+  it('keeps the files the published site shows until the next publication', async () => {
+    const cookie = await newClient();
+    const { siteId, hero } = await siteWithPlan(cookie, `Studio Yoga ${run}`);
+    const upload = async (route: 'logo' | 'images') =>
+      (
+        await http()
+          .post(`/api/sites/${siteId}/${route}`)
+          .set('Cookie', cookie)
+          .attach('file', PNG, { filename: 'image.png', contentType: 'image/png' })
+          .expect(route === 'logo' ? 200 : 201)
+      ).body as { logoUrl?: string; url?: string };
+    const saveHeroImage = (image: string) =>
+      http()
+        .patch(`/api/sites/${siteId}/sections/${hero.id}`)
+        .set('Cookie', cookie)
+        .send({ content: { ...hero.content, image } })
+        .expect(200);
+
+    const logo1 = (await upload('logo')).logoUrl!;
+    const image1 = (await upload('images')).url!;
+    await saveHeroImage(image1);
+    const subdomain = (await publish(cookie, siteId).expect(200)).body.subdomain as string;
+    const published = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(published.logo).toEqual({ url: logo1, alt: expect.any(String) });
+
+    // Replaced in the draft: the published site still shows the old files, so they stay.
+    const logo2 = (await upload('logo')).logoUrl!;
+    const image2 = (await upload('images')).url!;
+    await saveHeroImage(image2);
+    expect(existsSync(diskPath(logo1))).toBe(true);
+    expect(existsSync(diskPath(image1))).toBe(true);
+    expect(((await visit(subdomain).expect(200)).body as PublicSite).logo?.url).toBe(logo1);
+
+    // A draft-only file that is replaced again goes at once.
+    const image3 = (await upload('images')).url!;
+    await saveHeroImage(image3);
+    expect(existsSync(diskPath(image2))).toBe(false);
+
+    // Republishing releases the old files.
+    await publish(cookie, siteId).expect(200);
+    expect(existsSync(diskPath(logo1))).toBe(false);
+    expect(existsSync(diskPath(image1))).toBe(false);
+    expect(existsSync(diskPath(logo2))).toBe(true);
+    expect(existsSync(diskPath(image3))).toBe(true);
+
+    // Unpublishing after another draft change releases what only the snapshot used.
+    await http().delete(`/api/sites/${siteId}/logo`).set('Cookie', cookie).expect(200);
+    expect(existsSync(diskPath(logo2))).toBe(true);
+    await unpublish(cookie, siteId).expect(200);
+    expect(existsSync(diskPath(logo2))).toBe(false);
+    expect(existsSync(diskPath(image3))).toBe(true);
+  }, 60_000);
+});

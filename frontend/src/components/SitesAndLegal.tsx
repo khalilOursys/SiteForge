@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import type { AuthClient } from '../lib/api';
 import type { SiteProject } from '../types/builder';
 import { formatDateTimeFr, logoSrc } from '../lib/storage';
@@ -9,7 +10,6 @@ interface SitesDashboardProps {
   activeSiteId: string | null;
   onCreateSite: () => void;
   onOpenSite: (siteId: string, step: number) => void;
-  onViewPublished: (siteId: string) => void;
   onDeleteSite: (site: SiteProject) => void;
   onExportGdpr: () => void;
   onGoToLogin: () => void;
@@ -21,7 +21,6 @@ export function SitesDashboard({
   activeSiteId,
   onCreateSite,
   onOpenSite,
-  onViewPublished,
   onDeleteSite,
   onExportGdpr,
   onGoToLogin,
@@ -164,14 +163,17 @@ export function SitesDashboard({
                       Catalogue ({site.products.length})
                     </button>
                   )}
-                  {site.status === 'published' && site.plan && (
-                    <button
-                      type="button"
-                      onClick={() => onViewPublished(site.id)}
-                      className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                  {site.status === 'published' && site.publicUrl && (
+                    <a
+                      href={site.publicUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
                     >
-                      Voir le site publié
-                    </button>
+                      <span>Voir le site publié</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      <span className="sr-only">(nouvel onglet)</span>
+                    </a>
                   )}
                 </div>
 

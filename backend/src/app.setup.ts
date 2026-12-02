@@ -2,6 +2,9 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import type { Express } from 'express';
+import { DEFAULT_PUBLIC_SITE_DIR, publicSitePages } from './publishing/public-site-pages';
+import { PublicSiteResolver } from './publishing/public-site.resolver';
+import { SitesUrlService } from './sites/sites-url.service';
 
 /**
  * Express `trust proxy` from TRUST_PROXY (default `loopback`: trust X-Forwarded-For only from a
@@ -15,11 +18,21 @@ function trustProxyValue(raw: string): string | number | boolean {
 
 /** Global HTTP setup shared by main.ts and the e2e tests. */
 export function configureApp(app: INestApplication): void {
-  const trustProxy = app.get(ConfigService).get<string>('TRUST_PROXY', 'loopback');
+  const config = app.get(ConfigService);
+  const trustProxy = config.get<string>('TRUST_PROXY', 'loopback');
   // So that req.ip, used by the rate limits and stored on sessions, is the real client IP.
   (app.getHttpAdapter().getInstance() as Express).set('trust proxy', trustProxyValue(trustProxy));
   app.setGlobalPrefix('api');
   // Fills req.cookies; the session cookie is read by AuthGuard and the auth routes.
   app.use(cookieParser());
+  // Published sites' pages on `<sub>.<base>` hosts, outside /api (step 13): the public bundle
+  // built by Vite (PUBLIC_SITE_DIR, default ../frontend/dist) or the French 404 page.
+  app.use(
+    publicSitePages(
+      app.get(PublicSiteResolver),
+      app.get(SitesUrlService),
+      config.get<string>('PUBLIC_SITE_DIR')?.trim() || DEFAULT_PUBLIC_SITE_DIR,
+    ),
+  );
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 }

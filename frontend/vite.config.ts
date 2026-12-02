@@ -3,12 +3,18 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { publicSitePagesDev } from './vite.public-site.ts';
+
+/** The NestJS backend in dev (backend/.env PORT). */
+const API_TARGET = 'http://localhost:3001';
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      // Dev only: published sites on http://<sub>.localhost:3000 (step 13).
+      publicSitePagesDev(API_TARGET),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -33,6 +39,16 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      // Two pages: the builder, and the published sites' bundle (step 13), which the backend
+      // serves on <sub>.<base> hosts from dist/public-site.html and dist/assets/.
+      rolldownOptions: {
+        input: {
+          main: path.resolve(import.meta.dirname, 'index.html'),
+          'public-site': path.resolve(import.meta.dirname, 'public-site.html'),
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
@@ -44,11 +60,13 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
-      // Dev only: forward API calls to the NestJS backend (backend/.env PORT).
+      // Dev only: forward API calls to the NestJS backend. `xfwd` adds X-Forwarded-Host, so the
+      // backend (which trusts loopback proxies) sees the <sub>.localhost host of a public site.
       proxy: {
         '/api': {
-          target: 'http://localhost:3001',
+          target: API_TARGET,
           changeOrigin: true,
+          xfwd: true,
         },
       },
     },

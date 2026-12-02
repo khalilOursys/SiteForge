@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { contactMessageSchema } from '@siteforge/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { isPubliclyReachable } from '../publishing/published-snapshot';
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,11 +20,15 @@ export class ContactService {
 
   /**
    * Validates the message with the shared `contactMessageSchema` (400 with its French messages)
-   * and saves it. 404 when the site doesn't exist. A filled honeypot (`website`) gets the same
-   * answer but nothing is saved, so a bot can't tell.
-   * Any existing site accepts messages for now; step 13 restricts this to published sites.
+   * and saves it. 404 when the site doesn't exist or isn't published (step 13), unless
+   * `viewerClientId` owns it (the builder's preview of a draft). A filled honeypot (`website`) gets
+   * the same answer but nothing is saved, so a bot can't tell.
    */
-  async receive(siteId: string, body: unknown): Promise<ContactReceipt> {
+  async receive(
+    siteId: string,
+    body: unknown,
+    viewerClientId: string | null,
+  ): Promise<ContactReceipt> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
 
     const parsed = contactMessageSchema.safeParse(body ?? {});
@@ -35,8 +40,13 @@ export class ContactService {
       });
     }
 
-    const site = await this.prisma.site.findUnique({ where: { id: siteId }, select: { id: true } });
-    if (!site) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+    const site = await this.prisma.site.findUnique({
+      where: { id: siteId },
+      select: { id: true, status: true, clientId: true },
+    });
+    if (!site || !isPubliclyReachable(site, viewerClientId)) {
+      throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+    }
 
     const { name, email, message, website } = parsed.data;
     if (website?.trim()) return { status: 'received' };

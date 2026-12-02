@@ -3,3 +3,4 @@ export * from './plan.js';
 export * from './contact.js';
 export * from './domain.js';
 export * from './catalogue.js';
+export * from './publish.js';

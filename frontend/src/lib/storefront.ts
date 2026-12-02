@@ -4,8 +4,10 @@ import {
   type ProductCreateInput,
 } from '@siteforge/shared';
 import type {
+  CartItem,
   GeneratedRoute,
   ShopCategory,
+  ShopOrder,
   ShopProduct,
   SiteProject,
   StoreFilters,
@@ -37,6 +39,51 @@ export const PRODUCT_STATUS_LABELS: Record<ShopProduct['status'], string> = {
 export const ORDER_STATUS_LABELS: Record<string, string> = { new: 'nouvelle' };
 
 const byPosition = (a: ShopCategory, b: ShopCategory) => a.position - b.position;
+
+/*
+ * Cart rules (decision `cart-storage`: the cart stays in the browser, one per site), shared by the
+ * builder's preview and the published sites (step 13). The order route checks the stock again.
+ */
+
+/** The cart with `qty` more of `product` (at least 1), capped at its stock. */
+export function cartWithAdded(cart: CartItem[], product: ShopProduct, qty: number): CartItem[] {
+  const safeQty = Math.max(1, Math.floor(qty) || 1);
+  const existing = cart.find((i) => i.productId === product.id);
+  const quantity = Math.min(product.stock, (existing ? existing.quantity : 0) + safeQty);
+  return existing
+    ? cart.map((i) => (i.productId === product.id ? { ...i, quantity } : i))
+    : [...cart, { productId: product.id, quantity }];
+}
+
+/** The cart with a line's quantity moved by `delta`, capped at `maxStock`; a line at 0 goes. */
+export function cartWithQuantityChange(
+  cart: CartItem[],
+  productId: string,
+  delta: number,
+  maxStock: number,
+): CartItem[] {
+  return cart
+    .map((i) =>
+      i.productId === productId ? { ...i, quantity: Math.min(maxStock, i.quantity + delta) } : i,
+    )
+    .filter((i) => i.quantity > 0);
+}
+
+export function cartWithout(cart: CartItem[], productId: string): CartItem[] {
+  return cart.filter((i) => i.productId !== productId);
+}
+
+/** Every required delivery field is filled (the notes are optional). */
+export function isDeliveryComplete(customer: ShopOrder['customer']): boolean {
+  return Boolean(
+    customer.name &&
+    customer.email &&
+    customer.phone &&
+    customer.address &&
+    customer.postalCode &&
+    customer.city,
+  );
+}
 
 function visibleIds(site: SiteProject) {
   return visibleCatalogueIds(site.categories || [], site.products || []);

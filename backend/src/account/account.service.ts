@@ -4,6 +4,7 @@ import { CatalogueService } from '../catalogue/catalogue.service';
 import { OrdersService } from '../catalogue/orders.service';
 import { PlanService } from '../plans/plan.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SitesUrlService } from '../sites/sites-url.service';
 import { toSiteResponse } from '../sites/sites.service';
 import type { SiteResponse } from '../sites/sites.types';
 
@@ -51,6 +52,7 @@ export class AccountService {
     private readonly plans: PlanService,
     private readonly catalogue: CatalogueService,
     private readonly orders: OrdersService,
+    private readonly urls: SitesUrlService,
   ) {}
 
   async export(clientId: string): Promise<AccountExport> {
@@ -88,7 +90,7 @@ export class AccountService {
         }),
       ]);
       exported.push({
-        ...toSiteResponse(site),
+        ...toSiteResponse(site, this.urls),
         tagline: site.tagline,
         plan,
         catalogue,

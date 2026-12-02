@@ -273,7 +273,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/public/sites/{{siteId}}/catalogue",
-        "description": "Public, no cookie. 200 `{ categories, products }` with the storefront rule applied on the server: a category shows only if it is visible and holds at least one active product; draft products and products of hidden categories are left out. 404 « Boutique introuvable. » for a showcase site."
+        "description": "Public, no cookie. 200 `{ categories, products }` with the storefront rule applied on the server: a category shows only if it is visible and holds at least one active product; draft products and products of hidden categories are left out. 404 « Boutique introuvable. » for a showcase site. Since step 13 the site must be published (11 Publishing › Publish site): for a draft this route answers 404 like an unknown site, unless the owner’s session cookie is sent (the builder’s preview), which Postman does after Login."
       }
     },
     {
@@ -296,7 +296,7 @@
           }
         },
         "url": "{{baseUrl}}/public/sites/{{siteId}}/orders",
-        "description": "Public, no cookie. 201 with the order: reference, status « new », lines with the name and unit price read from the database, total in euros. Only productId and quantity are taken from the cart; stock is decremented in the same transaction. Every customer field is required except notes. A filled `website` (honeypot) gets a fake receipt and saves nothing."
+        "description": "Public, no cookie. 201 with the order: reference, status « new », lines with the name and unit price read from the database, total in euros. Only productId and quantity are taken from the cart; stock is decremented in the same transaction. Every customer field is required except notes. A filled `website` (honeypot) gets a fake receipt and saves nothing. Since step 13 the site must be published (11 Publishing › Publish site): for a draft this route answers 404 like an unknown site, unless the owner’s session cookie is sent (the builder’s preview), which Postman does after Login."
       }
     },
     {
@@ -505,7 +505,7 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/public/sites/00000000-0000-0000-0000-000000000000/catalogue",
-            "description": "404 « Site introuvable. » (« Boutique introuvable. » for an existing showcase site)."
+            "description": "404 « Site introuvable. » (« Boutique introuvable. » for an existing showcase site). Same 404 for a draft sent without the owner’s cookie (step 13)."
           }
         }
       ]

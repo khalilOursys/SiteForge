@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Response } from 'express';
 import type { AuthRequest } from './auth.types';
-import { IS_PUBLIC_KEY } from './decorators';
+import { IS_PUBLIC_KEY, OPTIONAL_SESSION_KEY } from './decorators';
 import { readSessionCookie, setSessionCookie } from './session-cookie';
 import { SessionsService } from './sessions.service';
 
@@ -22,17 +22,32 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) return true;
+    const targets = [context.getHandler(), context.getClass()];
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets);
+    if (isPublic) {
+      // `@OptionalSession()`: a public route that still recognizes a logged-in client.
+      if (this.reflector.getAllAndOverride<boolean>(OPTIONAL_SESSION_KEY, targets)) {
+        await this.attachSession(context);
+      }
+      return true;
+    }
 
+    if (!(await this.attachSession(context))) {
+      throw new UnauthorizedException(NOT_LOGGED_IN_MESSAGE);
+    }
+    return true;
+  }
+
+  /**
+   * Validates the session cookie, if any, and sets `request.client` and `request.sessionId`
+   * (re-sending the cookie when the expiry slides). False when there is no valid session.
+   */
+  private async attachSession(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
     const request = http.getRequest<AuthRequest>();
     const token = readSessionCookie(request.cookies);
     const session = token ? await this.sessions.validate(token) : null;
-    if (!token || !session) throw new UnauthorizedException(NOT_LOGGED_IN_MESSAGE);
+    if (!token || !session) return false;
 
     request.client = session.client;
     request.sessionId = session.sessionId;

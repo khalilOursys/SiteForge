@@ -92,7 +92,14 @@ export interface SiteProject {
   orders: ShopOrder[];
   createdAt: string;
   updatedAt: string;
+  /** Start of the current online period; null for a draft. */
   publishedAt: string | null;
+  /** Latest publish or republish: the date of what the public site shows (step 13). */
+  lastPublishedAt: string | null;
+  /** Given at the first publication and kept while unpublished (step 13); null before. */
+  subdomain: string | null;
+  /** `http(s)://<subdomain>.<base>` (`http://<sub>.localhost:3000` in dev), or null. */
+  publicUrl: string | null;
 }
 
 export type GeneratedPageKey =

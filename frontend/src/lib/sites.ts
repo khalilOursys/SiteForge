@@ -1,9 +1,10 @@
-import { parseDomain } from '@siteforge/shared';
+import { parseDomain, type PublicSite } from '@siteforge/shared';
 import type { DomainInfo, PackType, SiteProject } from '../types/builder';
 import {
   type ApiPack,
   type ApiSite,
   fetchCatalogue,
+  fetchPublicSite,
   fetchOrders,
   fetchSitePlan,
   listSites,
@@ -87,6 +88,9 @@ export function siteFromApi(api: ApiSite, details: SiteDetails = EMPTY_SITE_DETA
     createdAt: api.createdAt,
     updatedAt: api.updatedAt,
     publishedAt: api.publishedAt,
+    lastPublishedAt: api.lastPublishedAt,
+    subdomain: api.subdomain,
+    publicUrl: api.publicUrl,
   };
 }
 
@@ -104,4 +108,53 @@ export async function loadSiteDetails(siteId: string): Promise<SiteDetails> {
 export async function loadClientSites(): Promise<SiteProject[]> {
   const sites = await listSites();
   return Promise.all(sites.map(async (api) => siteFromApi(api, await loadSiteDetails(api.id))));
+}
+
+/**
+ * A published site as its visitors see it (step 13): the snapshot of `GET /api/public/site` (plan,
+ * logo, domain) and, for a shop, its public catalogue, in the `SiteProject` shape that
+ * `GeneratedSiteView` renders. Owner-only fields (business info, orders) stay empty.
+ */
+export function siteFromPublic(site: PublicSite): SiteProject {
+  const parsed = site.domain ? parseDomain(site.domain) : null;
+  return {
+    id: site.id,
+    name: site.plan.businessName,
+    pack: fromApiPack(site.pack),
+    status: 'published',
+    domain: {
+      name: parsed?.label ?? '',
+      tld: parsed?.tld ?? '.fr',
+      fullDomain: parsed?.domain ?? '',
+      status: null,
+      checkedAt: null,
+      message: '',
+      afnicAcknowledged: false,
+    },
+    logo: {
+      url: site.logo?.url ?? '',
+      alt: site.logo?.alt ?? '',
+      fileName: '',
+      sizeBytes: 0,
+    },
+    description: '',
+    business: { activity: '', email: '', phone: '', address: '', city: '', postalCode: '' },
+    style: site.plan.meta?.style ?? 'moderne',
+    generationCount: 0,
+    plan: site.plan,
+    categories: site.catalogue?.categories ?? [],
+    products: site.catalogue?.products ?? [],
+    orders: [],
+    createdAt: site.publishedAt,
+    updatedAt: site.publishedAt,
+    publishedAt: site.publishedAt,
+    lastPublishedAt: site.publishedAt,
+    subdomain: site.subdomain,
+    publicUrl: null,
+  };
+}
+
+/** The published site of the current host, as a `SiteProject`. */
+export async function loadPublicSite(): Promise<SiteProject> {
+  return siteFromPublic(await fetchPublicSite());
 }

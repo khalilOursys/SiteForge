@@ -29,16 +29,24 @@ import {
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
   placeOrder as apiPlaceOrder,
+  publishSite as apiPublishSite,
   register as apiRegister,
-  sendContactMessage as apiSendContactMessage,
   toApiPack,
+  unpublishSite as apiUnpublishSite,
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
 import { businessInfoPatch } from './lib/businessInfo';
 import { loadClientSites, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
-import { createDefaultRoute, getActiveProducts } from './lib/storefront';
+import {
+  cartWithAdded,
+  cartWithout,
+  cartWithQuantityChange,
+  createDefaultRoute,
+  getActiveProducts,
+  isDeliveryComplete,
+} from './lib/storefront';
 import {
   Step1Account,
   Step2Pack,
@@ -50,7 +58,6 @@ import {
 import { Step6PreviewEditor } from './components/Step6PreviewEditor';
 import { Step7Catalogue } from './components/Step7Catalogue';
 import { LegalPage, SitesDashboard } from './components/SitesAndLegal';
-import { GeneratedSiteView } from './components/GeneratedSiteView';
 import { LandingHomePage } from './components/LandingHomePage';
 
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
@@ -105,8 +112,6 @@ export default function App() {
 
   const [domainSimMode, setDomainSimMode] = useState<DomainSimMode>('live');
   const [previewRoute, setPreviewRoute] = useState<GeneratedRoute>(() => createDefaultRoute());
-  const [publishedSiteId, setPublishedSiteId] = useState<string | null>(null);
-  const [publishedRoute, setPublishedRoute] = useState<GeneratedRoute>(() => createDefaultRoute());
   const [lastOrderConfirmation, setLastOrderConfirmation] = useState<OrderConfirmation | null>(
     null,
   );
@@ -133,11 +138,6 @@ export default function App() {
     }
     return userSites[0] || null;
   }, [currentUser, activeSiteId, userSites]);
-
-  const publishedSite = useMemo(
-    () => (publishedSiteId ? sites.find((s) => s.id === publishedSiteId) || null : null),
-    [publishedSiteId, sites],
-  );
 
   const showToast = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
     const id = generateId('toast');
@@ -214,20 +214,14 @@ export default function App() {
     }
   }, [currentUser, sitesStatus, userSites, activeSiteId, showToast]);
 
-  // Close confirm modal or published overlay on Escape
+  // Close the confirm modal on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (confirmModal) {
-          setConfirmModal(null);
-        } else if (publishedSiteId) {
-          setPublishedSiteId(null);
-        }
-      }
+      if (e.key === 'Escape' && confirmModal) setConfirmModal(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmModal, publishedSiteId]);
+  }, [confirmModal]);
 
   /**
    * Visitors' carts stay in the browser (decision `cart-storage`), one per site id. False (and a
@@ -339,7 +333,6 @@ export default function App() {
     setSites([]);
     setSitesStatus('idle');
     setActiveSiteId(null);
-    setPublishedSiteId(null);
     setView('wizard');
     setWizardStep(1);
     showToast('Vous avez été déconnecté.', 'success');
@@ -401,13 +394,12 @@ export default function App() {
             delete nextCarts[target.id];
             persistCarts(nextCarts);
           }
-          if (publishedSiteId === target.id) setPublishedSiteId(null);
           if (activeSiteId === target.id) setActiveSiteId(null);
           showToast('Site et données associées supprimés.', 'success');
         },
       });
     },
-    [carts, persistCarts, publishedSiteId, activeSiteId, showToast],
+    [carts, persistCarts, activeSiteId, showToast],
   );
 
   const handleSelectPack = useCallback(
@@ -517,10 +509,30 @@ export default function App() {
     [patchSite],
   );
 
-  /** Step 8: the simulated publication, saved on the API (step 13 makes it real). */
+  /**
+   * Step 8: publish (or republish) and unpublish on the API (step 13). Returns the French error to
+   * show, or null.
+   */
   const handleSetStatus = useCallback(
-    (site: SiteProject, status: SiteStatus) => saveSiteToApi(site, { status }),
-    [saveSiteToApi],
+    async (site: SiteProject, status: SiteStatus): Promise<string | null> => {
+      try {
+        const saved =
+          status === 'published' ? await apiPublishSite(site.id) : await apiUnpublishSite(site.id);
+        patchSite(site.id, (s) => ({
+          ...s,
+          status: saved.status,
+          publishedAt: saved.publishedAt,
+          lastPublishedAt: saved.lastPublishedAt,
+          subdomain: saved.subdomain,
+          publicUrl: saved.publicUrl,
+          updatedAt: saved.updatedAt,
+        }));
+        return null;
+      } catch (error) {
+        return apiErrorMessage(error, 'La publication a échoué. Veuillez réessayer.');
+      }
+    },
+    [patchSite],
   );
 
   /** Step 2 → 3: the site exists on the API with its pack from here on. */
@@ -556,7 +568,8 @@ export default function App() {
     [saveSiteToApi],
   );
 
-  // Cart & Order handlers (bound to a specific siteId so both preview & published overlay work)
+  // Cart & order handlers of the Step 6 preview's shop (published sites have their own, in
+  // src/public/, with the same rules from lib/storefront.ts).
   const makeStoreHandlers = useCallback(
     (targetSite: SiteProject | null) => {
       const siteId = targetSite?.id || '';
@@ -569,15 +582,7 @@ export default function App() {
           showToast('Ce produit est en rupture de stock.', 'error');
           return;
         }
-        const safeQty = Math.max(1, Math.floor(qty) || 1);
-        const existing = siteCart.find((i) => i.productId === productId);
-        const desiredQty = (existing ? existing.quantity : 0) + safeQty;
-        const clampedQty = Math.min(prod.stock, desiredQty);
-        const nextSiteCart = existing
-          ? siteCart.map((i) => (i.productId === productId ? { ...i, quantity: clampedQty } : i))
-          : [...siteCart, { productId, quantity: clampedQty }];
-
-        if (persistCarts({ ...carts, [siteId]: nextSiteCart })) {
+        if (persistCarts({ ...carts, [siteId]: cartWithAdded(siteCart, prod, qty) })) {
           showToast(`« ${prod.name} » ajouté au panier.`, 'success');
         }
       };
@@ -586,20 +591,15 @@ export default function App() {
         if (!targetSite) return;
         const prod = targetSite.products.find((p) => p.id === productId);
         const maxStock = prod ? prod.stock : 99;
-        const nextSiteCart = siteCart
-          .map((i) =>
-            i.productId === productId
-              ? { ...i, quantity: Math.min(maxStock, i.quantity + delta) }
-              : i,
-          )
-          .filter((i) => i.quantity > 0);
-        persistCarts({ ...carts, [siteId]: nextSiteCart });
+        persistCarts({
+          ...carts,
+          [siteId]: cartWithQuantityChange(siteCart, productId, delta, maxStock),
+        });
       };
 
       const onRemoveFromCart = (productId: string) => {
         if (!targetSite) return;
-        const nextSiteCart = siteCart.filter((i) => i.productId !== productId);
-        persistCarts({ ...carts, [siteId]: nextSiteCart });
+        persistCarts({ ...carts, [siteId]: cartWithout(siteCart, productId) });
         showToast('Article retiré du panier.', 'success');
       };
 
@@ -610,14 +610,7 @@ export default function App() {
        */
       const onPlaceOrder = async (customer: ShopOrder['customer']): Promise<ShopOrder | null> => {
         if (!targetSite) return null;
-        if (
-          !customer.name ||
-          !customer.email ||
-          !customer.phone ||
-          !customer.address ||
-          !customer.postalCode ||
-          !customer.city
-        ) {
+        if (!isDeliveryComplete(customer)) {
           showToast('Veuillez remplir tous les champs obligatoires de livraison.', 'error');
           return null;
         }
@@ -657,7 +650,6 @@ export default function App() {
   );
 
   const previewStore = makeStoreHandlers(activeSite);
-  const publishedStore = makeStoreHandlers(publishedSite);
 
   const totalUserGenerations = useMemo(
     () => userSites.reduce((sum, s) => sum + (s.generationCount || 0), 0),
@@ -1049,10 +1041,6 @@ export default function App() {
                     setWizardStep(step);
                     setView('wizard');
                   }}
-                  onViewPublished={(siteId) => {
-                    setPublishedSiteId(siteId);
-                    setPublishedRoute(createDefaultRoute());
-                  }}
                   onDeleteSite={handleDeleteSite}
                   onExportGdpr={handleExportGdpr}
                   onGoToLogin={() => handleGoToStep(1)}
@@ -1159,10 +1147,6 @@ export default function App() {
                   onSaveDomain={handleSaveDomain}
                   onGoToStep={handleGoToStep}
                   onGoToSites={() => setView('sites')}
-                  onOpenPublishedViewer={() => {
-                    setPublishedSiteId(activeSite.id);
-                    setPublishedRoute(createDefaultRoute());
-                  }}
                   onSetStatus={handleSetStatus}
                   onToast={showToast}
                 />
@@ -1238,57 +1222,6 @@ export default function App() {
             </a>
           </div>
         </footer>
-
-        {/* Full-Screen Published Site Viewer */}
-        <AnimatePresence>
-          {publishedSite && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              className="fixed inset-0 z-50 flex flex-col bg-white"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Aperçu du site publié"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-4 py-3 text-xs text-slate-200 sm:px-6">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-semibold text-emerald-400">Hébergement simulé</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono text-white">
-                    https://{publishedSite.domain.fullDomain || 'mon-entreprise.fr'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPublishedSiteId(null)}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Retour à l’atelier</span>
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                <GeneratedSiteView
-                  site={publishedSite}
-                  route={publishedRoute}
-                  onRouteChange={setPublishedRoute}
-                  cart={publishedStore.siteCart}
-                  onAddToCart={publishedStore.onAddToCart}
-                  onUpdateCartQty={publishedStore.onUpdateCartQty}
-                  onRemoveFromCart={publishedStore.onRemoveFromCart}
-                  onPlaceOrder={publishedStore.onPlaceOrder}
-                  onToast={showToast}
-                  lastOrderConfirmation={lastOrderConfirmation}
-                  onSendContact={async (message) => {
-                    await apiSendContactMessage(publishedSite.id, message);
-                  }}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Accessible Confirmation Modal */}
         <AnimatePresence>

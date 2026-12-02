@@ -8,8 +8,9 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES } from '../src/rate-limit/rate-limit';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 
-// Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). One client and site per
-// run, deleted at the end (cascade to the messages).
+// Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). One client and published
+// site per run, deleted at the end (cascade to the messages). Drafts answer 404 to visitors since
+// step 13: `test/publishing.e2e-spec.ts` checks that.
 // The `contact` rate limit (5 per 10 min per IP) counts every request below, refused ones
 // included, and the app (with its in-memory counters) is fresh for this file: the sixth call is
 // the one over the limit.
@@ -42,6 +43,7 @@ describe('Contact form (e2e)', () => {
           create: {
             name: 'Site contact',
             pack: 'showcase',
+            status: 'published',
             style: 'moderne',
             palette: { primary: '#000000', secondary: '#ffffff', accent: '#ff0000' },
           },

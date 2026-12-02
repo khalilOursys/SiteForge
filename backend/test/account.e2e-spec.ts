@@ -12,11 +12,10 @@ import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { MESSAGES } from '../src/sites/dto';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
 
-// Step 12: GDPR export, site deletion, section images and the simulated publish status, against
+// Step 12: GDPR export, site deletion, section images and the site status fields, against
 // the local PostgreSQL 16, with DATA_DIR pointed at a temporary folder.
 
 /** A real 1×1 PNG. */
@@ -99,8 +98,10 @@ describe('Account export, site deletion and section images (e2e)', () => {
       .set('Cookie', cookie)
       .send({ name: 'Bouquet du marché', categoryId: cat.body.id, price: 35, stock: 4 })
       .expect(201);
+    // The site is a draft: its public routes answer its owner only (the builder's preview).
     await http()
       .post(`/api/public/sites/${siteId}/orders`)
+      .set('Cookie', cookie)
       .send({
         customer: {
           name: 'Léa Martin',
@@ -115,6 +116,7 @@ describe('Account export, site deletion and section images (e2e)', () => {
       .expect(201);
     await http()
       .post(`/api/public/sites/${siteId}/contact`)
+      .set('Cookie', cookie)
       .send({ name: 'Léa', email: 'lea@example.fr', message: 'Livrez-vous le dimanche matin ?' })
       .expect(201);
 
@@ -220,39 +222,24 @@ describe('Account export, site deletion and section images (e2e)', () => {
     expect(notImage.body.message).toMatch(/Format non pris en charge/);
   }, 30_000);
 
-  it('persists the simulated publish status and its date', async () => {
+  it('ignores a status sent to PATCH: publishing has its own routes since step 13', async () => {
     const cookie = await newClient();
     const siteId = await newSite(cookie, 'showcase');
     const created = await http().get(`/api/sites/${siteId}`).set('Cookie', cookie).expect(200);
-    expect(created.body).toMatchObject({ status: 'draft', publishedAt: null, generationCount: 0 });
+    expect(created.body).toMatchObject({
+      status: 'draft',
+      publishedAt: null,
+      lastPublishedAt: null,
+      subdomain: null,
+      publicUrl: null,
+      generationCount: 0,
+    });
 
-    const published = await http()
-      .patch(`/api/sites/${siteId}`)
-      .set('Cookie', cookie)
-      .send({ status: 'published' })
-      .expect(200);
-    expect(published.body.status).toBe('published');
-    expect(published.body.publishedAt).toEqual(expect.any(String));
-
-    // Publishing again keeps the first date; going back to draft clears it.
-    const again = await http()
-      .patch(`/api/sites/${siteId}`)
-      .set('Cookie', cookie)
-      .send({ status: 'published' })
-      .expect(200);
-    expect(again.body.publishedAt).toBe(published.body.publishedAt);
     await http()
       .patch(`/api/sites/${siteId}`)
       .set('Cookie', cookie)
-      .send({ status: 'draft' })
+      .send({ status: 'published' })
       .expect(200)
       .expect((r) => expect(r.body).toMatchObject({ status: 'draft', publishedAt: null }));
-
-    const invalid = await http()
-      .patch(`/api/sites/${siteId}`)
-      .set('Cookie', cookie)
-      .send({ status: 'publie' })
-      .expect(400);
-    expect(invalid.body.message).toEqual([MESSAGES.invalidStatus]);
   }, 30_000);
 });

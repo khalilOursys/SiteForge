@@ -1,0 +1,88 @@
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { PUBLISH_MESSAGES, visibleCatalogue, type PublicSite } from '@siteforge/shared';
+import type { Site } from '../generated/prisma/client';
+import { CatalogueService } from '../catalogue/catalogue.service';
+import { FILES_URL_PREFIX } from '../files/files.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { SitesUrlService } from '../sites/sites-url.service';
+import { readSnapshot, type PublishedSnapshot } from './published-snapshot';
+
+export const PUBLIC_SITE_UNREADABLE_MESSAGE =
+  'Ce site est momentanément indisponible. Veuillez réessayer plus tard.';
+
+/** A published site found from a request's host, with its snapshot. */
+export interface ResolvedSite {
+  site: Site;
+  snapshot: PublishedSnapshot;
+}
+
+/**
+ * Host → published site (step 13, T022–T023): `<sub>.<base>` → the site with that subdomain, only
+ * while it is published. Drafts, unpublished sites, unknown subdomains and foreign hosts all get
+ * the same 404 « Site introuvable. », so nothing tells them apart.
+ */
+@Injectable()
+export class PublicSiteResolver {
+  private readonly logger = new Logger(PublicSiteResolver.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly urls: SitesUrlService,
+    private readonly catalogue: CatalogueService,
+  ) {}
+
+  /** The published site behind `host`, or null. */
+  async find(host: string | undefined): Promise<ResolvedSite | null> {
+    const subdomain = this.urls.subdomainOf(host);
+    if (!subdomain) return null;
+    const site = await this.prisma.site.findUnique({ where: { subdomain } });
+    if (!site || site.status !== 'published' || !site.publishedSnapshot) return null;
+    const snapshot = readSnapshot(site.publishedSnapshot);
+    if (!snapshot) {
+      // Never written that way by the API: a manual edit or a bug. Logged, not shown.
+      this.logger.error(`Published snapshot of site ${site.id} is unreadable`);
+      throw new InternalServerErrorException(PUBLIC_SITE_UNREADABLE_MESSAGE);
+    }
+    return { site, snapshot };
+  }
+
+  /** Like `find()`, but 404 when there is no published site. */
+  async resolve(host: string | undefined): Promise<ResolvedSite> {
+    const resolved = await this.find(host);
+    if (!resolved) throw new NotFoundException(PUBLISH_MESSAGES.siteNotFound);
+    return resolved;
+  }
+
+  /**
+   * `GET /api/public/site`: the snapshot (plan, logo, domain) and, for a Pack 2 shop, the live
+   * public catalogue (`visibleCatalogue()`).
+   */
+  async publicSite(host: string | undefined): Promise<PublicSite> {
+    const { site, snapshot } = await this.resolve(host);
+    const catalogue =
+      site.pack === 'ecommerce'
+        ? visibleCatalogue(await this.catalogue.getCatalogue(site.id))
+        : null;
+    return {
+      id: site.id,
+      pack: site.pack,
+      // `find()` looked the site up by its subdomain.
+      subdomain: site.subdomain as string,
+      domain: snapshot.domain,
+      plan: snapshot.plan,
+      logo: snapshot.logoPath
+        ? {
+            url: `${FILES_URL_PREFIX}${snapshot.logoPath}`,
+            alt: snapshot.logoAlt || `Logo de ${snapshot.plan.businessName}`,
+          }
+        : null,
+      publishedAt: (site.lastPublishedAt ?? site.publishedAt ?? new Date()).toISOString(),
+      catalogue,
+    };
+  }
+}

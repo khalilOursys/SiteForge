@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 03 - Sites",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment. Update site (domain) needs `domain`, saved by 08 Domains → Check domain (available).\n\nStep 12: Publish / Unpublish save the status only (simulated publishing until step 13). Delete site removes the site, its plan, catalogue, orders and files at once: run it last.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment. Update site (domain) needs `domain`, saved by 08 Domains → Check domain (available).\n\nPublishing moved to 11 Publishing in step 13 (`POST /api/sites/:id/publish|unpublish`): a `status` sent to PATCH /api/sites/:id is ignored (stripped). Site responses carry `subdomain`, `publicUrl` and `lastPublishedAt`. Delete site removes the site, its plan, catalogue, orders and files at once: run it last.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -124,52 +124,6 @@
         },
         "url": "{{baseUrl}}/sites/{{siteId}}",
         "description": "Step 09: the domain chosen in wizard step 3 (`label.tld`, case-insensitive; `\"\"` or null clears it) and the AFNIC acknowledgement (kept only for a .fr domain, else set to false). The status is never sent: the API copies `domainStatus` and `domainCheckedAt` from its newest `verification_domaine` row for that domain (null when it was never checked live, e.g. only simulated). Run 08 Domains → Check domain (available) first. 200 with the site (`domain`, `domainStatus`, `domainCheckedAt`, `afnicAcknowledged`)."
-      }
-    },
-    {
-      "name": "Publish site",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"status\": \"published\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": "{{baseUrl}}/sites/{{siteId}}",
-        "description": "200 with the site: status « published » and publishedAt set (kept on later publishes). Simulated publishing until step 13: nothing is served on the domain."
-      }
-    },
-    {
-      "name": "Unpublish site",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"status\": \"draft\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": "{{baseUrl}}/sites/{{siteId}}",
-        "description": "200 with the site: status « draft », publishedAt back to null."
       }
     },
     {
@@ -296,29 +250,6 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}",
             "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement (pas de tiret au début ni à la fin, ni « -- » en 3e et 4e position), avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. A non-boolean `afnicAcknowledged` answers 400 « La confirmation des règles AFNIC doit valoir true ou false. ». A .fr name the AFNIC charter forbids (e.g. `co.fr`) gets 400 `message: [\"Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l’AFNIC. Choisissez un autre nom.\"]` (step 10)."
-          }
-        },
-        {
-          "name": "Update site - invalid status (400)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"online\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": "{{baseUrl}}/sites/{{siteId}}",
-            "description": "400 with the French message about the status: only draft | published."
           }
         },
         {

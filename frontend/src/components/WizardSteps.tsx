@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2 } from 'lucide-react';
 import {
   DOMAIN_TLDS,
   domainPolicyError,
@@ -1607,7 +1607,7 @@ export function Step5Generate({
 }
 
 /* ==========================================================================
-   Step 8: Publish & Simulated Hosting
+   Step 8: Publish on the site's subdomain (step 13)
    ========================================================================== */
 
 export function Step8Publish({
@@ -1617,29 +1617,30 @@ export function Step8Publish({
   onSaveDomain,
   onGoToStep,
   onGoToSites,
-  onOpenPublishedViewer,
   onSetStatus,
   onToast,
 }: {
   site: SiteProject;
   domainSimMode: DomainSimMode;
   onUpdateSite: (next: SiteProject) => void;
-  /** Saves the (simulated) publication on the API; the French error to show, or null. */
+  /**
+   * Publishes (or republishes) or unpublishes the site on the API (step 13); the French error to
+   * show, or null.
+   */
   onSetStatus: (site: SiteProject, status: SiteStatus) => Promise<string | null>;
   /** Saves the domain on the API so its status follows the re-check (step 09). */
   onSaveDomain: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
   onGoToSites: () => void;
-  onOpenPublishedViewer: () => void;
   onToast: (msg: string, tone?: 'success' | 'error') => void;
 }) {
   const [checking, setChecking] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const dom = site.domain;
   const hasDomain = Boolean(dom.fullDomain);
   const hasPlan = Boolean(site.plan);
-  const isFrBlocked = dom.tld === '.fr' && !dom.afnicAcknowledged;
-  const isDomainReady = hasDomain && dom.status === 'libre' && !isFrBlocked;
+  const isPublished = site.status === 'published';
 
   /** `fresh` skips the server's cache (« Re-vérifier maintenant », « Réessayer »). */
   const recheckDomain = async (fresh: boolean) => {
@@ -1663,25 +1664,41 @@ export function Step8Publish({
     return updated;
   };
 
-  const handlePublish = async () => {
-    const checkedSite = await recheckDomain(false);
-    if (!checkedSite) return;
-    if (checkedSite.domain.status !== 'libre') {
-      onToast(
-        checkedSite.domain.status === 'pris'
-          ? 'Publication annulée : ce domaine est désormais pris.'
-          : 'Publication en attente : la vérification RDAP est incertaine (« inconnu »). Réessayez.',
-        'error',
-      );
-      return;
-    }
-    const error = await onSetStatus(checkedSite, 'published');
+  /**
+   * Publishes on the site's subdomain, republishes the current draft (decision `publish-model`),
+   * or unpublishes. The chosen domain isn't needed yet: it is attached in step 26.
+   */
+  const changeStatus = async (status: SiteStatus) => {
+    setPublishing(true);
+    const error = await onSetStatus(site, status);
+    setPublishing(false);
     if (error) {
       onToast(error, 'error');
       return;
     }
-    onToast(`Site publié sur https://${checkedSite.domain.fullDomain} (simulation).`, 'success');
+    onToast(
+      status === 'draft'
+        ? 'Le site a été dépublié : il n’est plus accessible en ligne.'
+        : isPublished
+          ? 'Vos modifications sont en ligne.'
+          : 'Votre site est en ligne.',
+      'success',
+    );
   };
+
+  /** The public address, opened in a new tab. */
+  const publicLink = site.publicUrl && (
+    <a
+      href={site.publicUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`break-all font-mono underline underline-offset-4 ${
+        isPublished ? 'text-blue-300 hover:text-blue-200' : 'text-blue-700 hover:text-blue-800'
+      }`}
+    >
+      {site.publicUrl}
+    </a>
+  );
 
   return (
     <div className="space-y-6">
@@ -1689,8 +1706,8 @@ export function Step8Publish({
         <p className="font-mono text-xs text-slate-500">Étape 8 sur 8 · Publication</p>
         <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl">Publiez votre site web</h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Re-vérifiez le nom de domaine via RDAP puis publiez ou dépubliez votre site sur son URL
-          simulée.
+          Mettez votre site en ligne sur son adresse SiteForge, republiez-le après vos modifications
+          ou dépubliez-le à tout moment.
         </p>
       </MotionBlock>
 
@@ -1715,7 +1732,7 @@ export function Step8Publish({
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-600">Statut RDAP</span>
+              <span className="text-slate-600">Disponibilité (RDAP)</span>
               <span
                 className={`font-semibold ${
                   dom.status === 'libre'
@@ -1726,7 +1743,7 @@ export function Step8Publish({
                 }`}
               >
                 {dom.status === 'libre'
-                  ? 'Libre (à confirmer)'
+                  ? 'Libre'
                   : dom.status === 'pris'
                     ? 'Pris'
                     : dom.status === 'inconnu'
@@ -1753,6 +1770,11 @@ export function Step8Publish({
               </div>
             )}
           </div>
+
+          <p className="text-xs text-slate-500">
+            Le nom de domaine choisi sera rattaché à votre site dans une prochaine version. En
+            attendant, votre site est publié sur son adresse SiteForge.
+          </p>
 
           {hasDomain ? (
             <div className="flex flex-wrap gap-2">
@@ -1806,34 +1828,49 @@ export function Step8Publish({
             </span>
           </div>
 
-          {site.status === 'published' ? (
+          {isPublished ? (
             <>
               <div className="space-y-1.5 rounded-xl border border-white/10 bg-white/[0.05] p-4 text-sm text-slate-200">
-                <p className="font-bold text-white">Votre site est en ligne (hébergement simulé)</p>
-                <p>
-                  URL simulée :{' '}
-                  <strong className="font-mono text-blue-300">https://{dom.fullDomain}</strong>
-                </p>
+                <p className="font-bold text-white">Votre site est en ligne</p>
+                <p>Adresse : {publicLink}</p>
                 <p className="text-xs text-slate-400 tabular-nums">
-                  Publié le {formatDateTimeFr(site.publishedAt)}
+                  En ligne depuis le {formatDateTimeFr(site.publishedAt)}
+                  {site.lastPublishedAt && site.lastPublishedAt !== site.publishedAt && (
+                    <> · dernière publication le {formatDateTimeFr(site.lastPublishedAt)}</>
+                  )}
                 </p>
               </div>
+              <p className="text-xs text-slate-400">
+                Les modifications faites depuis la dernière publication restent en brouillon :
+                cliquez sur « Republier » pour les mettre en ligne.
+              </p>
               <div className="flex flex-wrap gap-2.5">
+                {site.publicUrl && (
+                  <a
+                    href={site.publicUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985]"
+                  >
+                    <span>Ouvrir le site publié</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only">(nouvel onglet)</span>
+                  </a>
+                )}
                 <button
                   type="button"
-                  onClick={onOpenPublishedViewer}
-                  className="min-h-[42px] rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985] cursor-pointer"
+                  disabled={!hasPlan || publishing}
+                  onClick={() => changeStatus('published')}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:opacity-50 cursor-pointer"
                 >
-                  Ouvrir le site publié
+                  {publishing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  <span>Republier</span>
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    const error = await onSetStatus(site, 'draft');
-                    if (error) onToast(error, 'error');
-                    else onToast('Le site a été dépublié et repassé en brouillon.', 'success');
-                  }}
-                  className="min-h-[42px] rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20 cursor-pointer"
+                  disabled={publishing}
+                  onClick={() => changeStatus('draft')}
+                  className="min-h-[42px] rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
                 >
                   Dépublier
                 </button>
@@ -1842,17 +1879,33 @@ export function Step8Publish({
           ) : (
             <>
               <p className="text-sm text-slate-600">
-                Lors de la publication, une vérification RDAP est contrôlée puis le site devient
-                accessible sur son URL simulée.
+                La publication met en ligne la version actuelle de votre site. Vos modifications
+                suivantes resteront en brouillon jusqu’à ce que vous le republiiez.
               </p>
+              {site.subdomain ? (
+                <p className="text-sm text-slate-600">
+                  Adresse réservée pour votre site : {publicLink}
+                </p>
+              ) : (
+                <p className="text-sm text-slate-600">
+                  Une adresse lui sera attribuée à partir de votre nom de domaine ou du nom de votre
+                  entreprise.
+                </p>
+              )}
               <button
                 type="button"
-                disabled={!hasPlan || !isDomainReady || checking}
-                onClick={handlePublish}
-                className="min-h-[44px] w-full rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
+                disabled={!hasPlan || publishing}
+                onClick={() => changeStatus('published')}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
               >
-                Publier mon site sur {hasDomain ? dom.fullDomain : 'mon domaine'}
+                {publishing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                <span>{publishing ? 'Publication…' : 'Publier mon site'}</span>
               </button>
+              {!hasPlan && (
+                <p className="text-xs text-red-700">
+                  Générez d’abord votre site (étape 5) pour pouvoir le publier.
+                </p>
+              )}
             </>
           )}
         </MotionBlock>

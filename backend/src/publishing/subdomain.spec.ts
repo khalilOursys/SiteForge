@@ -1,0 +1,143 @@
+import { ConfigService } from '@nestjs/config';
+import {
+  isValidSubdomain,
+  subdomainFromHost,
+  subdomainSlug,
+  SUBDOMAIN_SLUG_MAX_LENGTH,
+} from '@siteforge/shared';
+import { v2Sample } from '../../test/plan-fixtures';
+import { parseSitesBaseUrl, SitesUrlService } from '../sites/sites-url.service';
+import {
+  isPubliclyReachable,
+  readSnapshot,
+  snapshotFiles,
+  takeSnapshot,
+} from './published-snapshot';
+import { firstFreeSubdomain, subdomainBaseOf } from './publishing.service';
+
+const urls = (value?: string) =>
+  new SitesUrlService({ get: () => value } as unknown as ConfigService);
+
+describe('subdomain rules (step 13)', () => {
+  it('slugs business names and domain labels', () => {
+    expect(subdomainSlug('Boulangerie Lefèvre & Fils')).toBe('boulangerie-lefevre-et-fils');
+    expect(subdomainSlug('  L’Atelier de Zoé  ')).toBe('l-atelier-de-zoe');
+    expect(subdomainSlug('Cœur de Bœuf')).toBe('coeur-de-boeuf');
+    expect(subdomainSlug('---Déjà--vu!!!')).toBe('deja-vu');
+    expect(subdomainSlug('★★★')).toBe('');
+    const long = subdomainSlug('a'.repeat(30) + ' ' + 'b'.repeat(30));
+    expect(long.length).toBeLessThanOrEqual(SUBDOMAIN_SLUG_MAX_LENGTH);
+    expect(long.endsWith('-')).toBe(false);
+  });
+
+  it('validates subdomains: one clean label, not reserved', () => {
+    expect(isValidSubdomain('fleurs-de-lison')).toBe(true);
+    expect(isValidSubdomain('a1')).toBe(true);
+    for (const bad of [
+      '',
+      '-a',
+      'a-',
+      'a--b',
+      'xn--bcher-kva',
+      'A',
+      'a.b',
+      'a_b',
+      'a'.repeat(64),
+    ]) {
+      expect(isValidSubdomain(bad)).toBe(false);
+    }
+    for (const reserved of ['www', 'api', 'admin', 'app', 'mail']) {
+      expect(isValidSubdomain(reserved)).toBe(false);
+    }
+  });
+
+  it('reads the subdomain from a host under the base domain', () => {
+    expect(subdomainFromHost('fleurs.localhost:3000', 'localhost')).toBe('fleurs');
+    expect(subdomainFromHost('FLEURS.Localhost.', 'localhost')).toBe('fleurs');
+    expect(subdomainFromHost('fleurs.sites.exemple.fr', 'sites.exemple.fr')).toBe('fleurs');
+    expect(subdomainFromHost('localhost:3000', 'localhost')).toBeNull();
+    expect(subdomainFromHost('a.fleurs.localhost', 'localhost')).toBeNull();
+    expect(subdomainFromHost('www.localhost', 'localhost')).toBeNull();
+    expect(subdomainFromHost('fleurs.evil-localhost', 'localhost')).toBeNull();
+    expect(subdomainFromHost('fleurs.example.com', 'localhost')).toBeNull();
+    expect(subdomainFromHost(undefined, 'localhost')).toBeNull();
+  });
+
+  it('picks the first free candidate, skipping reserved words', () => {
+    expect(firstFreeSubdomain('fleurs', new Set())).toBe('fleurs');
+    expect(firstFreeSubdomain('fleurs', new Set(['fleurs', 'fleurs-2']))).toBe('fleurs-3');
+    expect(firstFreeSubdomain('app', new Set())).toBe('app-2');
+    expect(firstFreeSubdomain('fleurs', new Set(['fleurs', 'fleurs-3']))).toBe('fleurs-2');
+  });
+
+  it('starts from the domain label, else the name, else « site »', () => {
+    expect(subdomainBaseOf({ domainLabel: 'maison-lefevre', name: 'Autre nom' })).toBe(
+      'maison-lefevre',
+    );
+    expect(subdomainBaseOf({ domainLabel: null, name: 'Garage du Pont' })).toBe('garage-du-pont');
+    expect(subdomainBaseOf({ domainLabel: null, name: '★' })).toBe('site');
+  });
+});
+
+describe('SITES_BASE_URL', () => {
+  it('defaults to the dev URL and builds public URLs from it', () => {
+    const dev = urls(undefined);
+    expect(dev.baseDomain).toBe('localhost');
+    expect(dev.publicUrl('fleurs')).toBe('http://fleurs.localhost:3000');
+    expect(dev.publicUrl(null)).toBeNull();
+    expect(dev.subdomainOf('fleurs.localhost:3000')).toBe('fleurs');
+
+    const prod = urls('https://sites.exemple.fr');
+    expect(prod.baseDomain).toBe('sites.exemple.fr');
+    expect(prod.publicUrl('fleurs')).toBe('https://fleurs.sites.exemple.fr');
+  });
+
+  it('refuses anything but http(s)://host[:port]', () => {
+    for (const bad of [
+      'localhost',
+      'ftp://localhost',
+      'http://localhost/sites',
+      'http://localhost?x=1',
+      'http://user:pw@localhost',
+    ]) {
+      expect(() => parseSitesBaseUrl(bad)).toThrow(/SITES_BASE_URL/);
+    }
+  });
+});
+
+describe('published snapshot', () => {
+  const pathFromUrl = (url: string | null) =>
+    url?.startsWith('/api/files/') ? url.slice('/api/files/'.length) : null;
+
+  it('round-trips through JSON and lists the files it shows', () => {
+    const plan = v2Sample();
+    const hero = plan.pages[0].sections.find((s) => s.type === 'hero')!;
+    (hero.content as { image: string }).image = '/api/files/images/s/1.png';
+    const snapshot = takeSnapshot(
+      { logoPath: 'logos/s/l.png', logoAlt: 'Logo', fullDomain: 'fleurs.fr' },
+      plan,
+    );
+    const read = readSnapshot(JSON.parse(JSON.stringify(snapshot)));
+    expect(read).toEqual(snapshot);
+    // The sample's about image is an external URL: not a stored file.
+    expect([...snapshotFiles(read, pathFromUrl)].sort()).toEqual([
+      'images/s/1.png',
+      'logos/s/l.png',
+    ]);
+  });
+
+  it('reads nothing from a missing or broken snapshot', () => {
+    expect(readSnapshot(null)).toBeNull();
+    expect(readSnapshot({ version: 2, plan: v2Sample() })).toBeNull();
+    expect(readSnapshot({ version: 1, plan: { pages: [] } })).toBeNull();
+    expect(snapshotFiles(null, pathFromUrl).size).toBe(0);
+  });
+
+  it('opens the public routes to published sites and to the owner only', () => {
+    const draft = { status: 'draft' as const, clientId: 'owner' };
+    expect(isPubliclyReachable(draft, null)).toBe(false);
+    expect(isPubliclyReachable(draft, 'someone-else')).toBe(false);
+    expect(isPubliclyReachable(draft, 'owner')).toBe(true);
+    expect(isPubliclyReachable({ ...draft, status: 'published' }, null)).toBe(true);
+  });
+});

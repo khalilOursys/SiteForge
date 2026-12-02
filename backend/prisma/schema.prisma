@@ -130,14 +130,22 @@ model Site {
   planMeta Json?   @map("plan_meta")
 
   /// Path of the uploaded logo in file storage (not a data URL).
-  logoPath        String?   @map("logo_path")
-  logoAlt         String?   @map("logo_alt")
-  /// Publication subdomain (step 13), unique across all sites.
-  subdomain       String?   @unique
-  generationCount Int       @default(0) @map("generation_count")
-  publishedAt     DateTime? @map("published_at") @db.Timestamptz(3)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  logoPath          String?   @map("logo_path")
+  logoAlt           String?   @map("logo_alt")
+  /// Publication subdomain (step 13), unique across all sites. Given on the first publication and
+  /// kept afterwards, also while the site is unpublished (decision `subdomain-naming`).
+  subdomain         String?   @unique
+  generationCount   Int       @default(0) @map("generation_count")
+  /// Start of the current online period: set when a draft is published, kept on republish,
+  /// cleared on unpublish.
+  publishedAt       DateTime? @map("published_at") @db.Timestamptz(3)
+  /// Time of the latest publish or republish (the snapshot's date); cleared on unpublish.
+  lastPublishedAt   DateTime? @map("last_published_at") @db.Timestamptz(3)
+  /// What the public site shows (step 13, decision `publish-model`): `PublishedSnapshot` in
+  /// `src/publishing/` (plan, logo, domain at the last publication). Null while not published.
+  publishedSnapshot Json?     @map("published_snapshot")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
   pages           Page[]

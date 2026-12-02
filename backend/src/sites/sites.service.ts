@@ -6,7 +6,9 @@ import { FILES_URL_PREFIX, FilesService } from '../files/files.service';
 import { LOGO_MESSAGES } from '../files/logo-file';
 import { checkUploadedImage } from '../files/uploaded-image';
 import { PrismaService } from '../prisma/prisma.service';
+import { isPublishedFile } from '../publishing/published-snapshot';
 import { CreateSiteDto, MESSAGES, UpdatePaletteDto, UpdateSiteDto } from './dto';
+import { SitesUrlService } from './sites-url.service';
 import {
   DEFAULT_SITE_NAME,
   STYLE_PALETTES,
@@ -46,7 +48,8 @@ export function missingBusinessInfo(
   return missing;
 }
 
-export function toSiteResponse(site: Site): SiteResponse {
+/** The API shape of a site; `urls` builds its public URL from its subdomain. */
+export function toSiteResponse(site: Site, urls: Pick<SitesUrlService, 'publicUrl'>): SiteResponse {
   return {
     id: site.id,
     name: site.name,
@@ -69,6 +72,9 @@ export function toSiteResponse(site: Site): SiteResponse {
     afnicAcknowledged: site.afnicAcknowledged,
     generationCount: site.generationCount,
     publishedAt: site.publishedAt,
+    lastPublishedAt: site.lastPublishedAt,
+    subdomain: site.subdomain,
+    publicUrl: urls.publicUrl(site.subdomain),
     createdAt: site.createdAt,
     updatedAt: site.updatedAt,
   };
@@ -79,7 +85,13 @@ export class SitesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
+    private readonly urls: SitesUrlService,
   ) {}
+
+  /** The API shape of a site (with its public URL). */
+  toResponse(site: Site): SiteResponse {
+    return toSiteResponse(site, this.urls);
+  }
 
   async create(clientId: string, dto: CreateSiteDto): Promise<SiteResponse> {
     const style: StylePreset = dto.style ?? 'moderne';
@@ -92,7 +104,7 @@ export class SitesService {
         palette: { ...STYLE_PALETTES[style] },
       },
     });
-    return toSiteResponse(site);
+    return this.toResponse(site);
   }
 
   async list(clientId: string): Promise<SiteResponse[]> {
@@ -100,11 +112,11 @@ export class SitesService {
       where: { clientId },
       orderBy: { updatedAt: 'desc' },
     });
-    return sites.map(toSiteResponse);
+    return sites.map((site) => this.toResponse(site));
   }
 
   async get(clientId: string, siteId: string): Promise<SiteResponse> {
-    return toSiteResponse(await this.findOwned(clientId, siteId));
+    return this.toResponse(await this.findOwned(clientId, siteId));
   }
 
   async update(clientId: string, siteId: string, dto: UpdateSiteDto): Promise<SiteResponse> {
@@ -122,18 +134,9 @@ export class SitesService {
       if (missing.length > 0) throw new BadRequestException(missing);
     }
 
-    const { domain, status, ...columns } = changes;
+    // The status changes only through the publish and unpublish routes (step 13).
+    const { domain, ...columns } = changes;
     const data: Prisma.SiteUpdateInput = { ...columns };
-    // Simulated publishing until step 13: keep the first publication date while it stays online.
-    if (status !== undefined) {
-      data.status = status;
-      data.publishedAt =
-        status === 'published'
-          ? current.status === 'published'
-            ? current.publishedAt
-            : new Date()
-          : null;
-    }
     // The style's palette until the logo palette replaces it (step 08).
     if (changes.style && changes.style !== current.style) {
       data.palette = { ...STYLE_PALETTES[changes.style] };
@@ -146,7 +149,7 @@ export class SitesService {
     }
 
     const site = await this.prisma.site.update({ where: { id: current.id }, data });
-    return toSiteResponse(site);
+    return this.toResponse(site);
   }
 
   /**
@@ -200,7 +203,7 @@ export class SitesService {
       accent: dto.accent,
     } satisfies SitePalette;
     const site = await this.prisma.site.update({ where: { id: current.id }, data: { palette } });
-    return toSiteResponse(site);
+    return this.toResponse(site);
   }
 
   /**
@@ -228,9 +231,10 @@ export class SitesService {
       await this.files.remove(logoPath);
       throw error;
     }
-    if (current.logoPath && current.logoPath !== logoPath)
-      await this.files.remove(current.logoPath);
-    return toSiteResponse(site);
+    if (current.logoPath && current.logoPath !== logoPath) {
+      await this.removeDraftFile(current, current.logoPath);
+    }
+    return this.toResponse(site);
   }
 
   /** Removes the logo and its file. */
@@ -240,8 +244,8 @@ export class SitesService {
       where: { id: current.id },
       data: { logoPath: null, logoAlt: null },
     });
-    if (current.logoPath) await this.files.remove(current.logoPath);
-    return toSiteResponse(site);
+    if (current.logoPath) await this.removeDraftFile(current, current.logoPath);
+    return this.toResponse(site);
   }
 
   /**
@@ -269,6 +273,15 @@ export class SitesService {
     const { kind, data } = checkUploadedImage(file);
     const path = await this.files.saveImage('images', current.id, kind, data);
     return { url: `${FILES_URL_PREFIX}${path}` };
+  }
+
+  /**
+   * Deletes a file the draft stopped using, unless the published snapshot still shows it (step 13):
+   * that one goes at the next publish or unpublish.
+   */
+  private async removeDraftFile(site: Site, path: string): Promise<void> {
+    if (isPublishedFile(site, path, (url) => this.files.pathFromUrl(url))) return;
+    await this.files.remove(path);
   }
 
   /** The client's site, or 404 (also for another client's site and a malformed id). */
