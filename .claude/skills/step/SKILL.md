@@ -68,7 +68,8 @@ Run the part's verification commands (lint, build, tests, or the listed checks).
 When the part's checks pass:
 - Tick the part in the progress file, set `Last session`, and write the **Next action** for the next part.
 - Commit according to `docs/steps/decisions.md` → `commit-policy`. Never push unless the user asks or the decision says so.
-- If this was the **last part**, check every acceptance criterion in the step file's **Done when** section. Then set the step to `done` in STATUS.md and the progress file, and set its tickets to `**Statut :** Terminé` in `backlog.md`. A criterion that only the user can confirm (lawyer review, beta customers, a second person deploying, a real VPS) stays open until the user confirms it. In that case leave the step `blocked` with the reason.
+- If this was the **last part**, check every acceptance criterion in the step file's **Done when** section. Then set the step to `done` in STATUS.md and the progress file, and set its tickets to `**Statut :** Terminé` in `backlog.md`.
+- If this was the **last part** and the step added or changed API routes (any `@Controller`, route decorator or DTO under `backend/src/`), update the Postman files in `docs/postman/` (decision `postman-collections`) and include them in the step's last commit. A criterion that only the user can confirm (lawyer review, beta customers, a second person deploying, a real VPS) stays open until the user confirms it. In that case leave the step `blocked` with the reason.
 
 ## 7. End the turn
 

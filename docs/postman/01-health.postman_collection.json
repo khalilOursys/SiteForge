@@ -1,0 +1,17 @@
+{
+  "info": {
+    "name": "SiteForge 01 - Health",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "description": "200 when the API and the database are up."
+      }
+    }
+  ]
+}

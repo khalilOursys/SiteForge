@@ -1,0 +1,106 @@
+{
+  "info": {
+    "name": "SiteForge 06 - Contact (public)",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Send contact message",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Claire Dupont\",\n  \"email\": \"claire.dupont@exemple.fr\",\n  \"message\": \"Bonjour, faites-vous des gâteaux sur commande pour un anniversaire ?\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/contact",
+        "description": "Public, no session needed. 201 { status: 'received' }. Message: 10 to 2000 characters. 429 after 5 per 10 minutes."
+      }
+    },
+    {
+      "name": "Send contact message (honeypot filled)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Bot\",\n  \"email\": \"bot@spam.fr\",\n  \"message\": \"Achetez nos produits miracles maintenant !\",\n  \"website\": \"http://spam.example\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/contact",
+        "description": "Same 201 answer as a real message, but nothing is saved."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Contact - invalid message (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"pas-un-email\",\n  \"message\": \"Court\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/contact",
+            "description": "400 with « Indiquez votre nom. », « Adresse e-mail invalide. » and the message length rule."
+          }
+        },
+        {
+          "name": "Contact - unknown site (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Claire Dupont\",\n  \"email\": \"claire.dupont@exemple.fr\",\n  \"message\": \"Bonjour, êtes-vous ouverts le dimanche ?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/public/sites/00000000-0000-0000-0000-000000000000/contact",
+            "description": "404."
+          }
+        }
+      ]
+    }
+  ]
+}

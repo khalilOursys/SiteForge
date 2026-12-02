@@ -1,0 +1,143 @@
+{
+  "info": {
+    "name": "SiteForge 03 - Sites",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create site",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  pm.environment.set('siteId', pm.response.json().id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pack\": \"showcase\",\n  \"name\": \"Boulangerie Martin\",\n  \"style\": \"chaleureux\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites",
+        "description": "201 with a draft site; its id is saved in {{siteId}}. pack: showcase | ecommerce (required). style: moderne | editorial | chaleureux | minimaliste (optional). name optional."
+      }
+    },
+    {
+      "name": "List my sites",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/sites",
+        "description": "The client's sites, most recently updated first."
+      }
+    },
+    {
+      "name": "Get site",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/sites/{{siteId}}",
+        "description": "200, or 404 if the site belongs to another client."
+      }
+    },
+    {
+      "name": "Update site (business info)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Boulangerie Martin\",\n  \"activity\": \"Boulangerie\",\n  \"description\": \"Pain artisanal et viennoiseries faits maison depuis 1998, au cœur de Lyon.\",\n  \"email\": \"contact@boulangerie-martin.fr\",\n  \"phone\": \"04 78 12 34 56\",\n  \"address\": \"12 rue de la République\",\n  \"city\": \"Lyon\",\n  \"postalCode\": \"69001\",\n  \"style\": \"chaleureux\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}",
+        "description": "Partial update: a field left out is unchanged; an empty string clears an optional field. Generation needs name, activity, description (20 to 1500 characters) and an email or a phone."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Create site - invalid pack (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pack\": \"foo\",\n  \"style\": \"baroque\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites",
+            "description": "400 « Pack invalide… » and « Style visuel invalide. »"
+          }
+        },
+        {
+          "name": "Update site - invalid fields (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Trop court\",\n  \"postalCode\": \"123\",\n  \"email\": \"pas-un-email\",\n  \"phone\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}",
+            "description": "400 with one French message per invalid field."
+          }
+        },
+        {
+          "name": "Get site - unknown id (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/sites/00000000-0000-0000-0000-000000000000",
+            "description": "404. A site owned by another account answers the same."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "info": {
+    "name": "SiteForge 04 - Logo & files",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Upload logo",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.environment.set('logoUrl', pm.response.json().logoUrl);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": [],
+              "description": "Choose a PNG, JPG or SVG (2 MB max)"
+            },
+            {
+              "key": "alt",
+              "type": "text",
+              "value": "Logo de la Boulangerie Martin"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/logo",
+        "description": "Pick a file in the `file` field of the Body tab before sending. 200 with the site; its logoUrl is saved in {{logoUrl}}. 413 over 2 MB, 415 wrong type, 400 broken SVG."
+      }
+    },
+    {
+      "name": "Get logo file",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}{{logoUrl}}",
+        "description": "Public. Serves the uploaded logo (logoUrl already starts with /api/files/)."
+      }
+    },
+    {
+      "name": "Delete logo",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/sites/{{siteId}}/logo",
+        "description": "200 with the site, logoUrl back to null."
+      }
+    }
+  ]
+}
