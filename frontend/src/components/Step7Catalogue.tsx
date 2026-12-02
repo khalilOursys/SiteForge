@@ -1,23 +1,38 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import type {
-  CatalogueCategory,
-  CatalogueProduct,
-  ProductImage,
-  SiteProject,
-} from '../types/builder';
-import { formatDateTimeFr, formatEur, generateId, readUploadedImageFile } from '../lib/storage';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
+import {
+  addProductImage,
+  apiErrorMessage,
+  createCategory,
+  createProduct,
+  deleteCategory,
+  deleteCategoryImage,
+  deleteProduct,
+  deleteProductImage,
+  fetchCatalogue,
+  fetchOrders,
+  updateCategory,
+  updateProduct,
+  uploadCategoryImage,
+} from '../lib/api';
+import { checkImageFile, formatDateTimeFr, formatEur } from '../lib/storage';
 import {
   createSampleCatalogueData,
   getActiveProducts,
   getLevel1Categories,
   getSubcategoriesOf,
   getVisibleLevel1Categories,
+  ORDER_STATUS_LABELS,
+  PRODUCT_STATUS_LABELS,
 } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
 
 interface Step7CatalogueProps {
   site: SiteProject;
-  onUpdateSite: (next: SiteProject) => void;
+  /** Applies a change to the latest in-memory copy of the site (after an API answer). */
+  onPatchSite: (change: (site: SiteProject) => SiteProject) => void;
+  /** Saves the site's pack on the API; the French error to show, or null. */
+  onSavePack: (site: SiteProject) => Promise<string | null>;
   onGoToStep: (step: number) => void;
   onOpenStorePreview: () => void;
   onToast: (message: string, tone?: 'success' | 'error') => void;
@@ -29,15 +44,33 @@ interface Step7CatalogueProps {
   }) => void;
 }
 
+/** An image in the product form: already on the API (`id`), or a file to upload on save. */
+interface DraftImage {
+  id?: string;
+  url: string;
+  alt: string;
+  file?: File;
+}
+
+/** Euros typed in a form (« 12,50 » or « 12.50 ») → a number, or NaN. */
+const parseEuros = (value: string) => Number.parseFloat(value.replace(',', '.'));
+
+/**
+ * Step 7 (Pack 2): categories, products and orders, all on the API since step 12. Every change is
+ * sent first and the screen shows the API's answer; validation messages come from the shared
+ * schemas (French).
+ */
 export function Step7Catalogue({
   site,
-  onUpdateSite,
+  onPatchSite,
+  onSavePack,
   onGoToStep,
   onOpenStorePreview,
   onToast,
   onConfirmAction,
 }: Step7CatalogueProps) {
   const [tab, setTab] = useState<'categories' | 'produits' | 'commandes'>('categories');
+  const [busy, setBusy] = useState(false);
 
   // Category form state
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
@@ -46,7 +79,9 @@ export function Step7Catalogue({
   const [catDesc, setCatDesc] = useState('');
   const [catOrder, setCatOrder] = useState(1);
   const [catVisible, setCatVisible] = useState(true);
+  /** Preview: the saved image's URL or a local object URL for `catImageFile`. */
   const [catImage, setCatImage] = useState('');
+  const [catImageFile, setCatImageFile] = useState<File | null>(null);
   const [catImageAlt, setCatImageAlt] = useState('');
 
   // Product form state
@@ -56,10 +91,25 @@ export function Step7Catalogue({
   const [prodPrice, setProdPrice] = useState('');
   const [prodCompare, setProdCompare] = useState('');
   const [prodStock, setProdStock] = useState('10');
-  const [prodStatus, setProdStatus] = useState<'actif' | 'brouillon'>('actif');
+  const [prodStatus, setProdStatus] = useState<ShopProduct['status']>('active');
   const [prodDesc, setProdDesc] = useState('');
-  const [prodImages, setProdImages] = useState<ProductImage[]>([]);
+  const [prodImages, setProdImages] = useState<DraftImage[]>([]);
   const [prodImgAltDraft, setProdImgAltDraft] = useState('');
+
+  // The orders tab shows the API's latest list (orders arrive from the storefront).
+  const siteId = site.id;
+  useEffect(() => {
+    if (tab !== 'commandes') return;
+    let cancelled = false;
+    fetchOrders(siteId)
+      .then((orders) => {
+        if (!cancelled) onPatchSite((s) => ({ ...s, orders }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, siteId, onPatchSite]);
 
   if (site.pack !== 'ecommerce') {
     return (
@@ -75,11 +125,20 @@ export function Step7Catalogue({
         <MotionBlock className="flex flex-wrap gap-3 rounded-2xl border border-slate-900/10 bg-white p-6 shadow-sm">
           <button
             type="button"
-            onClick={() => {
-              onUpdateSite({ ...site, pack: 'ecommerce' });
+            disabled={busy}
+            onClick={async () => {
+              const next: SiteProject = { ...site, pack: 'ecommerce' };
+              setBusy(true);
+              const error = await onSavePack(next);
+              setBusy(false);
+              if (error) {
+                onToast(error, 'error');
+                return;
+              }
+              onPatchSite((s) => ({ ...s, pack: 'ecommerce' }));
               onToast('Pack 2 (Site e-commerce) activé.', 'success');
             }}
-            className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+            className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
           >
             Passer au Pack 2 : Site e-commerce
           </button>
@@ -100,6 +159,41 @@ export function Step7Catalogue({
   const activeProducts = getActiveProducts(site);
   const catsById = new Map(site.categories.map((c) => [c.id, c]));
 
+  /** Runs one API action with the form locked; errors become a toast. True when it succeeded. */
+  const run = async (action: () => Promise<void>, fallback: string): Promise<boolean> => {
+    setBusy(true);
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      onToast(apiErrorMessage(error, fallback), 'error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const putCategory = (category: ShopCategory) =>
+    onPatchSite((s) => ({
+      ...s,
+      categories: s.categories.some((c) => c.id === category.id)
+        ? s.categories.map((c) => (c.id === category.id ? category : c))
+        : [...s.categories, category],
+    }));
+
+  const putProduct = (product: ShopProduct) =>
+    onPatchSite((s) => ({
+      ...s,
+      products: s.products.some((p) => p.id === product.id)
+        ? s.products.map((p) => (p.id === product.id ? product : p))
+        : [product, ...s.products],
+    }));
+
+  const reloadCatalogue = async () => {
+    const catalogue = await fetchCatalogue(site.id);
+    onPatchSite((s) => ({ ...s, categories: catalogue.categories, products: catalogue.products }));
+  };
+
   const resetCatForm = () => {
     setEditingCatId(null);
     setCatName('');
@@ -108,33 +202,53 @@ export function Step7Catalogue({
     setCatOrder(level1.length + 1);
     setCatVisible(true);
     setCatImage('');
+    setCatImageFile(null);
     setCatImageAlt('');
   };
 
-  const startEditCat = (c: CatalogueCategory) => {
+  const startEditCat = (c: ShopCategory) => {
     setEditingCatId(c.id);
     setCatName(c.name);
     setCatParentId(c.parentId || '');
     setCatDesc(c.description);
-    setCatOrder(c.order);
+    setCatOrder(c.position);
     setCatVisible(c.visible);
-    setCatImage(c.image);
+    setCatImage(c.imageUrl ?? '');
+    setCatImageFile(null);
     setCatImageAlt(c.imageAlt);
   };
 
-  const handleCatImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleCatImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    try {
-      const res = await readUploadedImageFile(file);
-      setCatImage(res.dataUrl);
-      if (!catImageAlt) setCatImageAlt(res.fileName);
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Image invalide.', 'error');
+    const error = checkImageFile(file);
+    if (error) {
+      onToast(error, 'error');
+      return;
     }
+    // Sent with « Enregistrer »; previewed until then.
+    setCatImageFile(file);
+    setCatImage(URL.createObjectURL(file));
+    if (!catImageAlt) setCatImageAlt(file.name.replace(/\.[^.]+$/, ''));
   };
 
-  const handleCategorySubmit = (e: FormEvent) => {
+  const toggleCategoryVisible = (category: ShopCategory) =>
+    run(async () => {
+      putCategory(await updateCategory(site.id, category.id, { visible: !category.visible }));
+    }, 'La catégorie n’a pas pu être modifiée.');
+
+  const removeCategory = (category: ShopCategory) =>
+    run(async () => {
+      await deleteCategory(site.id, category.id);
+      onPatchSite((s) => ({
+        ...s,
+        categories: s.categories.filter((c) => c.id !== category.id && c.parentId !== category.id),
+      }));
+      onToast('Catégorie supprimée.', 'success');
+    }, 'La catégorie n’a pas pu être supprimée.');
+
+  const handleCategorySubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = catName.trim();
     if (!trimmed) {
@@ -160,23 +274,28 @@ export function Step7Catalogue({
       return;
     }
 
-    const record: CatalogueCategory = {
-      id: editingCatId || generateId('cat'),
+    const editing = editingCatId ? site.categories.find((c) => c.id === editingCatId) : null;
+    const input = {
       name: trimmed,
       description: catDesc.trim(),
-      image: catImage,
       imageAlt: catImageAlt.trim() || trimmed,
-      order: Number(catOrder) || 0,
+      position: Math.max(0, Math.round(Number(catOrder) || 0)),
       visible: catVisible,
       parentId,
     };
-
-    const nextCategories = editingCatId
-      ? site.categories.map((c) => (c.id === editingCatId ? record : c))
-      : [...site.categories, record];
-
-    onUpdateSite({ ...site, categories: nextCategories });
-    onToast(editingCatId ? 'Catégorie mise à jour.' : 'Catégorie ajoutée.', 'success');
+    const ok = await run(async () => {
+      let category = editing
+        ? await updateCategory(site.id, editing.id, input)
+        : await createCategory(site.id, input);
+      if (catImageFile) {
+        category = await uploadCategoryImage(site.id, category.id, catImageFile, input.imageAlt);
+      } else if (!catImage && category.imageUrl) {
+        category = await deleteCategoryImage(site.id, category.id);
+      }
+      putCategory(category);
+    }, 'La catégorie n’a pas pu être enregistrée.');
+    if (!ok) return;
+    onToast(editing ? 'Catégorie mise à jour.' : 'Catégorie ajoutée.', 'success');
     resetCatForm();
   };
 
@@ -187,49 +306,61 @@ export function Step7Catalogue({
     setProdPrice('');
     setProdCompare('');
     setProdStock('10');
-    setProdStatus('actif');
+    setProdStatus('active');
     setProdDesc('');
     setProdImages([]);
     setProdImgAltDraft('');
   };
 
-  const startEditProd = (p: CatalogueProduct) => {
+  const startEditProd = (p: ShopProduct) => {
     setEditingProdId(p.id);
     setProdName(p.name);
     setProdCatId(p.categoryId);
-    setProdPrice(Number(p.price).toFixed(2));
-    setProdCompare(p.compareAtPrice !== null ? Number(p.compareAtPrice).toFixed(2) : '');
+    setProdPrice(p.price.toFixed(2));
+    setProdCompare(p.compareAtPrice !== null ? p.compareAtPrice.toFixed(2) : '');
     setProdStock(String(p.stock));
     setProdStatus(p.status);
     setProdDesc(p.description);
-    setProdImages(p.images.map((i) => ({ ...i })));
+    setProdImages(p.images.map((i) => ({ id: i.id, url: i.url, alt: i.alt })));
   };
 
-  const handleProdImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleProdImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    try {
-      const res = await readUploadedImageFile(file);
-      setProdImages((prev) => [
-        ...prev,
-        { dataUrl: res.dataUrl, alt: prodImgAltDraft.trim() || res.fileName },
-      ]);
-      setProdImgAltDraft('');
-      e.target.value = '';
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Image invalide.', 'error');
+    const error = checkImageFile(file);
+    if (error) {
+      onToast(error, 'error');
+      return;
     }
+    // Uploaded with « Enregistrer »; previewed until then.
+    setProdImages((prev) => [
+      ...prev,
+      {
+        url: URL.createObjectURL(file),
+        alt: prodImgAltDraft.trim() || file.name.replace(/\.[^.]+$/, ''),
+        file,
+      },
+    ]);
+    setProdImgAltDraft('');
   };
 
-  const handleProductSubmit = (e: FormEvent) => {
+  const removeProduct = (product: ShopProduct) =>
+    run(async () => {
+      await deleteProduct(site.id, product.id);
+      onPatchSite((s) => ({ ...s, products: s.products.filter((p) => p.id !== product.id) }));
+      onToast('Produit supprimé.', 'success');
+    }, 'Le produit n’a pas pu être supprimé.');
+
+  const handleProductSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const name = prodName.trim();
-    const price = Math.round(parseFloat(prodPrice) * 100) / 100;
+    const price = Math.round(parseEuros(prodPrice) * 100) / 100;
     const compareAtPrice =
-      prodCompare !== '' && Number.isFinite(parseFloat(prodCompare))
-        ? Math.round(parseFloat(prodCompare) * 100) / 100
+      prodCompare.trim() !== '' && Number.isFinite(parseEuros(prodCompare))
+        ? Math.round(parseEuros(prodCompare) * 100) / 100
         : null;
-    const stock = Math.max(0, parseInt(prodStock, 10) || 0);
+    const stock = Math.max(0, Number.parseInt(prodStock, 10) || 0);
 
     if (!name || !prodCatId || !Number.isFinite(price) || price < 0) {
       onToast('Veuillez renseigner le nom, la catégorie et un prix valide en euros.', 'error');
@@ -240,28 +371,58 @@ export function Step7Catalogue({
       return;
     }
 
-    const existing = editingProdId ? site.products.find((p) => p.id === editingProdId) : null;
-    const record: CatalogueProduct = {
-      id: editingProdId || generateId('prod'),
+    const editing = editingProdId ? site.products.find((p) => p.id === editingProdId) : null;
+    const input = {
       name,
       categoryId: prodCatId,
       price,
       compareAtPrice,
-      images: prodImages,
       description: prodDesc.trim(),
       stock,
       status: prodStatus,
-      createdAt: existing ? existing.createdAt : new Date().toISOString(),
     };
-
-    const nextProducts = editingProdId
-      ? site.products.map((p) => (p.id === editingProdId ? record : p))
-      : [...site.products, record];
-
-    onUpdateSite({ ...site, products: nextProducts });
-    onToast(editingProdId ? 'Produit mis à jour.' : 'Produit ajouté au catalogue.', 'success');
+    const ok = await run(async () => {
+      let product = editing
+        ? await updateProduct(site.id, editing.id, input)
+        : await createProduct(site.id, input);
+      // Images removed from the form, then the new ones in their order.
+      const kept = new Set(prodImages.filter((i) => i.id).map((i) => i.id));
+      for (const image of product.images) {
+        if (!kept.has(image.id)) product = await deleteProductImage(site.id, product.id, image.id);
+      }
+      for (const image of prodImages) {
+        if (image.file) {
+          product = await addProductImage(site.id, product.id, image.file, image.alt.trim());
+        }
+      }
+      putProduct(product);
+    }, 'Le produit n’a pas pu être enregistré.');
+    if (!ok) return;
+    onToast(editing ? 'Produit mis à jour.' : 'Produit ajouté au catalogue.', 'success');
     resetProdForm();
   };
+
+  /** Creates the sample categories (parents first) and products through the API. */
+  const addSamples = () =>
+    run(async () => {
+      const sample = createSampleCatalogueData();
+      const ids = new Map<string, string>();
+      try {
+        for (const category of sample.categories) {
+          const parentId = category.parent ? (ids.get(category.parent) ?? null) : null;
+          const created = await createCategory(site.id, { ...category.input, parentId });
+          ids.set(category.key, created.id);
+        }
+        for (const product of sample.products) {
+          const categoryId = ids.get(product.category);
+          if (categoryId) await createProduct(site.id, { ...product.input, categoryId });
+        }
+      } finally {
+        // Whatever was created shows, even if a later request failed.
+        await reloadCatalogue().catch(() => undefined);
+      }
+      onToast('Catégories et produits d’exemple ajoutés.', 'success');
+    }, 'Les exemples n’ont pas pu être ajoutés.');
 
   return (
     <div className="space-y-6">
@@ -280,16 +441,9 @@ export function Step7Catalogue({
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            onClick={() => {
-              const sample = createSampleCatalogueData();
-              onUpdateSite({
-                ...site,
-                categories: [...site.categories, ...sample.categories],
-                products: [...site.products, ...sample.products],
-              });
-              onToast('Catégories et produits d’exemple ajoutés.', 'success');
-            }}
-            className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+            disabled={busy}
+            onClick={() => void addSamples()}
+            className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
           >
             Ajouter des exemples (Vêtements & Accessoires)
           </button>
@@ -456,7 +610,10 @@ export function Step7Catalogue({
                     />
                     <button
                       type="button"
-                      onClick={() => setCatImage('')}
+                      onClick={() => {
+                        setCatImage('');
+                        setCatImageFile(null);
+                      }}
                       className="text-xs text-red-700 underline cursor-pointer"
                     >
                       Retirer
@@ -479,7 +636,9 @@ export function Step7Catalogue({
 
               <button
                 type="submit"
-                className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                disabled={busy}
+                aria-busy={busy}
+                className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer disabled:cursor-wait disabled:opacity-70"
               >
                 {editingCatId ? 'Enregistrer la catégorie' : 'Ajouter la catégorie'}
               </button>
@@ -511,9 +670,9 @@ export function Step7Catalogue({
                       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70">
                         <div className="flex items-center gap-3">
                           <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-500">
-                            {cat.image ? (
+                            {cat.imageUrl ? (
                               <img
-                                src={cat.image}
+                                src={cat.imageUrl}
                                 alt={cat.imageAlt || cat.name}
                                 className="h-full w-full object-cover"
                               />
@@ -524,7 +683,7 @@ export function Step7Catalogue({
                           <div>
                             <div className="font-semibold text-slate-950">{cat.name}</div>
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
-                              <span>Ordre {cat.order}</span>
+                              <span>Ordre {cat.position}</span>
                               <span aria-hidden="true">·</span>
                               <span>
                                 {activeDirect} actif{activeDirect > 1 ? 's' : ''}
@@ -546,14 +705,8 @@ export function Step7Catalogue({
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              onUpdateSite({
-                                ...site,
-                                categories: site.categories.map((c) =>
-                                  c.id === cat.id ? { ...c, visible: !c.visible } : c,
-                                ),
-                              })
-                            }
+                            disabled={busy}
+                            onClick={() => void toggleCategoryVisible(cat)}
                             className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                           >
                             {cat.visible ? 'Masquer' : 'Afficher'}
@@ -570,17 +723,9 @@ export function Step7Catalogue({
                             onClick={() =>
                               onConfirmAction({
                                 title: `Supprimer la catégorie « ${cat.name} » ?`,
-                                body: 'Les éventuelles sous-catégories rattachées seront également supprimées. Les produits existants resteront dans le catalogue.',
+                                body: 'Les éventuelles sous-catégories rattachées seront également supprimées. Une catégorie qui contient encore des produits ne peut pas être supprimée : déplacez ou supprimez d’abord ces produits.',
                                 confirmLabel: 'Supprimer',
-                                onConfirm: () => {
-                                  onUpdateSite({
-                                    ...site,
-                                    categories: site.categories.filter(
-                                      (c) => c.id !== cat.id && c.parentId !== cat.id,
-                                    ),
-                                  });
-                                  onToast('Catégorie supprimée.', 'success');
-                                },
+                                onConfirm: () => void removeCategory(cat),
                               })
                             }
                             className="min-h-[34px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
@@ -607,7 +752,7 @@ export function Step7Catalogue({
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
                                 <span>Niveau 2</span>
                                 <span aria-hidden="true">·</span>
-                                <span>Ordre {sub.order}</span>
+                                <span>Ordre {sub.position}</span>
                                 <span aria-hidden="true">·</span>
                                 <span>
                                   {subActive} actif{subActive > 1 ? 's' : ''}
@@ -627,14 +772,8 @@ export function Step7Catalogue({
                             <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  onUpdateSite({
-                                    ...site,
-                                    categories: site.categories.map((c) =>
-                                      c.id === sub.id ? { ...c, visible: !c.visible } : c,
-                                    ),
-                                  })
-                                }
+                                disabled={busy}
+                                onClick={() => void toggleCategoryVisible(sub)}
                                 className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                               >
                                 {sub.visible ? 'Masquer' : 'Afficher'}
@@ -648,12 +787,8 @@ export function Step7Catalogue({
                               </button>
                               <button
                                 type="button"
-                                onClick={() =>
-                                  onUpdateSite({
-                                    ...site,
-                                    categories: site.categories.filter((c) => c.id !== sub.id),
-                                  })
-                                }
+                                disabled={busy}
+                                onClick={() => void removeCategory(sub)}
                                 className="min-h-[34px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                               >
                                 Supprimer
@@ -795,11 +930,11 @@ export function Step7Catalogue({
                     <select
                       id="rp-status"
                       value={prodStatus}
-                      onChange={(e) => setProdStatus(e.target.value as 'actif' | 'brouillon')}
+                      onChange={(e) => setProdStatus(e.target.value as ShopProduct['status'])}
                       className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
-                      <option value="actif">Actif (visible)</option>
-                      <option value="brouillon">Brouillon (masqué)</option>
+                      <option value="active">Actif (visible)</option>
+                      <option value="draft">Brouillon (masqué)</option>
                     </select>
                   </div>
                 </div>
@@ -842,14 +977,10 @@ export function Step7Catalogue({
                     <div className="flex flex-wrap gap-2 pt-1">
                       {prodImages.map((img, idx) => (
                         <div
-                          key={idx}
+                          key={img.id ?? img.url}
                           className="w-20 overflow-hidden rounded-lg border border-slate-200"
                         >
-                          <img
-                            src={img.dataUrl}
-                            alt={img.alt}
-                            className="h-14 w-full object-cover"
-                          />
+                          <img src={img.url} alt={img.alt} className="h-14 w-full object-cover" />
                           <button
                             type="button"
                             onClick={() =>
@@ -867,7 +998,9 @@ export function Step7Catalogue({
 
                 <button
                   type="submit"
-                  className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                  disabled={busy}
+                  aria-busy={busy}
+                  className="min-h-[44px] w-full rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer disabled:cursor-wait disabled:opacity-70"
                 >
                   {editingProdId ? 'Enregistrer le produit' : 'Ajouter le produit'}
                 </button>
@@ -921,9 +1054,9 @@ export function Step7Catalogue({
                           <td className="px-4 py-3 text-right tabular-nums">{p.stock}</td>
                           <td className="px-4 py-3">
                             <span
-                              className={`text-xs font-semibold ${p.status === 'actif' ? 'text-emerald-700' : 'text-slate-500'}`}
+                              className={`text-xs font-semibold ${p.status === 'active' ? 'text-emerald-700' : 'text-slate-500'}`}
                             >
-                              {p.status === 'actif' ? 'Actif' : 'Brouillon'}
+                              {PRODUCT_STATUS_LABELS[p.status]}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -937,13 +1070,8 @@ export function Step7Catalogue({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  onUpdateSite({
-                                    ...site,
-                                    products: site.products.filter((item) => item.id !== p.id),
-                                  });
-                                  onToast('Produit supprimé.', 'success');
-                                }}
+                                disabled={busy}
+                                onClick={() => void removeProduct(p)}
                                 className="min-h-[32px] rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                               >
                                 Suppr.
@@ -989,9 +1117,11 @@ export function Step7Catalogue({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <strong className="font-mono text-sm text-slate-950">{ord.id}</strong>
+                      <strong className="font-mono text-sm text-slate-950">{ord.reference}</strong>
                       <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-emerald-700">Statut : {ord.status}</span>
+                      <span className="font-semibold text-emerald-700">
+                        Statut : {ORDER_STATUS_LABELS[ord.status] ?? ord.status}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{formatDateTimeFr(ord.createdAt)}</span>
                     </div>

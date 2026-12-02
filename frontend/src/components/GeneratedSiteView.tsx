@@ -4,11 +4,12 @@ import { ArrowLeft, ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react'
 import { findSection, type ContactMessageInput, type SectionType } from '@siteforge/shared';
 import type {
   CartItem,
-  CatalogueProduct,
+  OrderConfirmation,
   GeneratedRoute,
   SiteProject,
   StoreFilters,
-  StoreOrder,
+  ShopOrder,
+  ShopProduct,
 } from '../types/builder';
 import { formatEur, logoSrc, sanitizeHexColor } from '../lib/storage';
 import {
@@ -19,6 +20,7 @@ import {
   getProductsForSubcategoryView,
   getVisibleLevel1Categories,
   getVisibleSubcategories,
+  ORDER_STATUS_LABELS,
 } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
 import { EditorialSvg } from './sections/EditorialSvg';
@@ -34,10 +36,10 @@ interface GeneratedSiteViewProps {
   onAddToCart: (productId: string, qty: number) => void;
   onUpdateCartQty: (productId: string, delta: number) => void;
   onRemoveFromCart: (productId: string) => void;
-  onPlaceOrder: (customer: StoreOrder['customer']) => StoreOrder | null;
+  onPlaceOrder: (customer: ShopOrder['customer']) => Promise<ShopOrder | null>;
   /** Unused since the contact form reports inline (step 06); kept for the callers. */
   onToast?: (message: string, tone?: 'success' | 'error') => void;
-  lastOrderConfirmation: StoreOrder | null;
+  lastOrderConfirmation: OrderConfirmation | null;
   /**
    * Sends the vitrine's contact form (published viewer). Left out (Step 6 preview), the form is a
    * preview that sends nothing.
@@ -88,6 +90,7 @@ export function GeneratedSiteView({
     inStockOnly: false,
   });
   const [pdpQty, setPdpQty] = useState(1);
+  const [placingOrder, setPlacingOrder] = useState(false);
   const [shopMenuOpen, setShopMenuOpen] = useState(false);
   const [activeParentMenuId, setActiveParentMenuId] = useState<string | null>(null);
   const shopMenuRef = useRef<HTMLDivElement | null>(null);
@@ -224,7 +227,7 @@ export function GeneratedSiteView({
     onRouteChange({ ...createDefaultRoute(), page: 'produit', productId, selectedImageIdx: 0 });
   };
 
-  const renderProductCard = (product: CatalogueProduct, idx: number) => {
+  const renderProductCard = (product: ShopProduct, idx: number) => {
     const firstImg = product.images?.[0];
     const cat = site.categories.find((c) => c.id === product.categoryId);
     const hasOldPrice =
@@ -244,9 +247,9 @@ export function GeneratedSiteView({
           className="aspect-[4/3] w-full overflow-hidden border-b border-slate-900/10 bg-slate-50 cursor-pointer"
           aria-label={`Voir le produit ${product.name}`}
         >
-          {firstImg?.dataUrl ? (
+          {firstImg?.url ? (
             <img
-              src={firstImg.dataUrl}
+              src={firstImg.url}
               alt={firstImg.alt || product.name}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
@@ -357,10 +360,13 @@ export function GeneratedSiteView({
     </MotionBlock>
   );
 
-  const handleCheckout = (e: FormEvent<HTMLFormElement>) => {
+  const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const created = onPlaceOrder({
+    if (placingOrder) return;
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    setPlacingOrder(true);
+    const created = await onPlaceOrder({
       name: String(fd.get('name') || '').trim(),
       email: String(fd.get('email') || '').trim(),
       phone: String(fd.get('phone') || '').trim(),
@@ -369,9 +375,8 @@ export function GeneratedSiteView({
       city: String(fd.get('city') || '').trim(),
       notes: String(fd.get('notes') || '').trim(),
     });
-    if (created) {
-      e.currentTarget.reset();
-    }
+    setPlacingOrder(false);
+    if (created) form.reset();
   };
 
   return (
@@ -712,9 +717,9 @@ export function GeneratedSiteView({
                             className="aspect-[4/3] w-full overflow-hidden border-b border-slate-900/10 bg-slate-50 cursor-pointer"
                             aria-label={`Ouvrir la catégorie ${cat.name}`}
                           >
-                            {cat.image ? (
+                            {cat.imageUrl ? (
                               <img
-                                src={cat.image}
+                                src={cat.imageUrl}
                                 alt={cat.imageAlt || cat.name}
                                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
@@ -1076,9 +1081,9 @@ export function GeneratedSiteView({
                 <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
                   <MotionBlock variant="slide-left">
                     <div className="aspect-[4/3] overflow-hidden rounded-xl border border-slate-900/10 bg-slate-50 shadow-xs">
-                      {activeImg?.dataUrl ? (
+                      {activeImg?.url ? (
                         <img
-                          src={activeImg.dataUrl}
+                          src={activeImg.url}
                           alt={activeImg.alt || product.name}
                           className="h-full w-full object-cover"
                         />
@@ -1106,7 +1111,7 @@ export function GeneratedSiteView({
                             aria-label={`Afficher l'image ${idx + 1}`}
                           >
                             <img
-                              src={img.dataUrl}
+                              src={img.url}
                               alt={img.alt || product.name}
                               className="h-full w-full object-cover"
                             />
@@ -1229,11 +1234,13 @@ export function GeneratedSiteView({
                 {lastOrderConfirmation && lastOrderConfirmation.siteId === site.id && (
                   <MotionBlock className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
                     <p className="font-bold">
-                      Commande enregistrée — statut : {lastOrderConfirmation.status}
+                      Commande enregistrée — statut :{' '}
+                      {ORDER_STATUS_LABELS[lastOrderConfirmation.status] ??
+                        lastOrderConfirmation.status}
                     </p>
                     <p className="mt-1">
-                      Référence <span className="font-mono">{lastOrderConfirmation.id}</span> ·
-                      Total :{' '}
+                      Référence <span className="font-mono">{lastOrderConfirmation.reference}</span>{' '}
+                      · Total :{' '}
                       <strong className="tabular-nums">
                         {formatEur(lastOrderConfirmation.total)}
                       </strong>
@@ -1439,10 +1446,13 @@ export function GeneratedSiteView({
                         </div>
                         <button
                           type="submit"
-                          className="min-h-[44px] w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                          disabled={placingOrder}
+                          aria-busy={placingOrder}
+                          className="min-h-[44px] w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:cursor-wait disabled:opacity-70"
                           style={{ backgroundColor: primary }}
                         >
-                          Valider la commande ({formatEur(grandTotal)})
+                          {placingOrder ? 'Envoi de la commande…' : 'Valider la commande'} (
+                          {formatEur(grandTotal)})
                         </button>
                       </form>
                     </MotionBlock>

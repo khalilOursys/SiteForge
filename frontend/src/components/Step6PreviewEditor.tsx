@@ -6,10 +6,12 @@ import type {
   GeneratedRoute,
   SitePalette,
   SiteProject,
-  StoreOrder,
+  OrderConfirmation,
+  ShopOrder,
   StylePreset,
 } from '../types/builder';
-import { logoSrc, readUploadedImageFile, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
+import { apiErrorMessage, uploadSectionImage } from '../lib/api';
+import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
 import {
   contrastRatio,
   extractPalette,
@@ -88,9 +90,9 @@ interface Step6PreviewEditorProps {
   onAddToCart: (productId: string, qty: number) => void;
   onUpdateCartQty: (productId: string, delta: number) => void;
   onRemoveFromCart: (productId: string) => void;
-  onPlaceOrder: (customer: StoreOrder['customer']) => StoreOrder | null;
+  onPlaceOrder: (customer: ShopOrder['customer']) => Promise<ShopOrder | null>;
   onToast: (message: string, tone?: 'success' | 'error') => void;
-  lastOrderConfirmation: StoreOrder | null;
+  lastOrderConfirmation: OrderConfirmation | null;
 }
 
 export function Step6PreviewEditor({
@@ -129,7 +131,7 @@ export function Step6PreviewEditor({
   const currentProposal = proposal?.key === proposalKey ? proposal.value : null;
 
   // Edits change the local plan at once (the preview follows); this mirrors them to the API.
-  const autosave = usePlanAutosave(site.remoteId, site.plan, onToast);
+  const autosave = usePlanAutosave(site.id, site.plan, onToast);
 
   if (!site.plan) {
     return (
@@ -189,17 +191,24 @@ export function Step6PreviewEditor({
   };
 
   const handleSectionImageUpload = async (sectionId: string, e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+    const localError = checkImageFile(file);
+    if (localError) {
+      onToast(localError, 'error');
+      input.value = '';
+      return;
+    }
     try {
-      const res = await readUploadedImageFile(file);
-      setSectionImage(sectionId, { image: res.dataUrl });
-      onToast('Image mise à jour dans l’aperçu.', 'success');
+      // Stored on the API (step 12); the section then holds its URL, saved by the autosave.
+      const url = await uploadSectionImage(site.id, file);
+      setSectionImage(sectionId, { image: url });
+      onToast('Image enregistrée et mise à jour dans l’aperçu.', 'success');
     } catch (err) {
-      onToast(
-        err instanceof Error ? err.message : 'Erreur lors du chargement de l’image.',
-        'error',
-      );
+      onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de l’image.'), 'error');
+    } finally {
+      input.value = '';
     }
   };
 

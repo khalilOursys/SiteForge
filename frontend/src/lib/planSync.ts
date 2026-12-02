@@ -45,9 +45,9 @@ export function sameStructure(a: SitePlanV2, b: SitePlanV2): boolean {
 }
 
 /**
- * The section as the API should store it. Images uploaded in Step 6 are data URLs kept in the
- * browser until step 12 (the API only stores image URLs), so a data-URL image is replaced by the
- * image the server already has.
+ * The section as the API should store it. Since step 12 Step 6 uploads images to the API and
+ * puts their URL in the section; a data-URL image (a plan edited before that) is never sent: the
+ * image the server already has is kept instead.
  */
 export function toServerSection(section: PlanSection, saved?: PlanSection): PlanSection {
   if (section.type !== 'hero' && section.type !== 'about') return section;

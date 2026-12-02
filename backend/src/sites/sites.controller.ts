@@ -85,6 +85,28 @@ export class SitesController {
     return this.sites.setLogo(client.id, id, file, dto.alt ?? undefined);
   }
 
+  /** 204. Deletes the site, its content and its files at once (no recovery window until step 22). */
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<void> {
+    return this.sites.remove(client.id, id);
+  }
+
+  /**
+   * An image for a section of the plan (multipart `file`, PNG, JPG or SVG, ≤ 2 MB). 201
+   * `{ url }`; the Step 6 editor then saves it in the section's content.
+   */
+  @Post(':id/images')
+  @UseFilters(ImageUploadFilter)
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
+  uploadImage(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<{ url: string }> {
+    return this.sites.uploadImage(client.id, id, file);
+  }
+
   @Delete(':id/logo')
   removeLogo(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<SiteResponse> {
     return this.sites.removeLogo(client.id, id);

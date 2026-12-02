@@ -9,18 +9,24 @@ import { LOGO_CONTENT_TYPES, type LogoKind } from './logo-file';
 export const FILE_NOT_FOUND_MESSAGE = 'Fichier introuvable.';
 
 /**
- * Folders of stored images: site logos (step 05), and category and product images (step 12,
- * decision `product-images`).
+ * Folders of stored images, one sub-folder per site: logos (step 05), category and product
+ * images (step 12, decision `product-images`), and the images of the plan's sections (step 12).
  */
-export type ImageFolder = 'logos' | 'products';
+export const IMAGE_FOLDERS = ['logos', 'products', 'images'] as const;
+export type ImageFolder = (typeof IMAGE_FOLDERS)[number];
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const SITE_ID = new RegExp(`^${UUID}$`);
 
 /**
  * The only paths this service ever writes, and the only ones it serves:
- * `<logos|products>/<siteId>/<uuid>.<png|jpg|svg>`. Anything else (`..`, backslashes, other
- * folders) is refused before touching the disk.
+ * `<logos|products|images>/<siteId>/<uuid>.<png|jpg|svg>`. Anything else (`..`, backslashes,
+ * other folders) is refused before touching the disk.
  */
-const STORED_PATH =
-  /^(logos|products)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|svg)$/;
+const STORED_PATH = new RegExp(`^(${IMAGE_FOLDERS.join('|')})/${UUID}/${UUID}\\.(png|jpg|svg)$`);
+
+/** Prefix of the URLs files are served at (`FilesController`). */
+export const FILES_URL_PREFIX = '/api/files/';
 
 export interface StoredFile {
   stream: ReadStream;
@@ -61,6 +67,34 @@ export class FilesService {
     await mkdir(dirname(absolute), { recursive: true });
     await writeFile(absolute, data, { flag: 'wx' });
     return path;
+  }
+
+  /**
+   * Deletes every stored file of a site (all its folders), referenced or not. Used when the site
+   * itself is deleted.
+   */
+  async removeSiteFiles(siteId: string): Promise<void> {
+    const id = siteId.toLowerCase();
+    if (!SITE_ID.test(id)) {
+      this.logger.warn(`Not deleting files of unexpected site id ${JSON.stringify(siteId)}`);
+      return;
+    }
+    for (const folder of IMAGE_FOLDERS) {
+      const absolute = resolve(this.root, folder, id);
+      if (!absolute.startsWith(this.root + sep)) continue;
+      try {
+        await rm(absolute, { recursive: true, force: true });
+      } catch (error) {
+        this.logger.error(`Could not delete ${folder}/${id}: ${String(error)}`);
+      }
+    }
+  }
+
+  /** The stored path behind a served URL (`/api/files/<path>`), or null for any other URL. */
+  pathFromUrl(url: string | null | undefined): string | null {
+    if (!url?.startsWith(FILES_URL_PREFIX)) return null;
+    const path = url.slice(FILES_URL_PREFIX.length);
+    return STORED_PATH.test(path) ? path : null;
   }
 
   /** Deletes stored files (see `remove()`), one after the other. */

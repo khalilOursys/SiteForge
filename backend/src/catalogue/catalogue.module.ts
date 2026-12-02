@@ -11,5 +11,6 @@ import { ShopController } from './shop.controller';
   imports: [SitesModule, FilesModule],
   controllers: [CatalogueController, ShopController],
   providers: [CatalogueService, OrdersService],
+  exports: [CatalogueService, OrdersService],
 })
 export class CatalogueModule {}

@@ -1,10 +1,10 @@
-import type { SitePlanV2 } from '@siteforge/shared';
+import type { ShopCategory, ShopOrder, ShopProduct, SitePlanV2 } from '@siteforge/shared';
 
 export type PackType = 'vitrine' | 'ecommerce';
-export type SiteStatus = 'brouillon' | 'publie';
+/** API values (decision `enum-values`); the UI shows « Brouillon » / « Publié ». */
+export type SiteStatus = 'draft' | 'published';
 export type DomainStatus = 'pris' | 'libre' | 'inconnu' | null;
 export type StylePreset = 'moderne' | 'editorial' | 'chaleureux' | 'minimaliste';
-export type ProductStatus = 'actif' | 'brouillon';
 export type DomainSimMode = 'live' | 'sim-404' | 'sim-200' | 'sim-error';
 export type AiSimMode = 'normal' | 'invalid-once' | 'invalid-always';
 
@@ -45,8 +45,8 @@ export interface LogoInfo {
 }
 
 // The site plan (step 06) is the section-based v2 plan of `@siteforge/shared`: pages of ordered
-// sections (hero, about, services, contact, footer). Plans stored in the old fixed four-page shape
-// are converted when read (`loadAllSites()` → `upgradeStoredPlan()` in `lib/storage.ts`).
+// sections (hero, about, services, contact, footer). It comes from the API
+// (`GET /api/sites/:id/plan`, step 12).
 export type {
   SitePalette,
   SiteHighlight,
@@ -54,64 +54,24 @@ export type {
   SitePlanV2 as SitePlan,
 } from '@siteforge/shared';
 
-export interface CatalogueCategory {
-  id: string;
-  name: string;
-  description: string;
-  image: string;
-  imageAlt: string;
-  order: number;
-  visible: boolean;
-  parentId: string | null;
-}
+// Pack 2 catalogue and orders (step 12): the API's shapes from `@siteforge/shared`
+// (`shared/src/catalogue.ts`). Prices are euros; statuses are English (`active | draft`, `new`)
+// and shown with French labels (« actif », « brouillon », « nouvelle »).
+export type {
+  ProductStatus,
+  ShopCategory,
+  ShopOrder,
+  ShopOrderCustomer,
+  ShopProduct,
+  ShopProductImage,
+} from '@siteforge/shared';
 
-export interface ProductImage {
-  dataUrl: string;
-  alt: string;
-}
-
-export interface CatalogueProduct {
-  id: string;
-  name: string;
-  categoryId: string;
-  price: number;
-  compareAtPrice: number | null;
-  images: ProductImage[];
-  description: string;
-  stock: number;
-  status: ProductStatus;
-  createdAt: string;
-}
+/** The confirmation shown after an order: the API's order and the site it was placed on. */
+export type OrderConfirmation = import('@siteforge/shared').ShopOrder & { siteId: string };
 
 export interface CartItem {
   productId: string;
   quantity: number;
-}
-
-export interface OrderLineItem {
-  productId: string;
-  name: string;
-  unitPrice: number;
-  quantity: number;
-  lineTotal: number;
-}
-
-export interface StoreOrder {
-  id: string;
-  siteId: string;
-  createdAt: string;
-  status: 'nouvelle';
-  customer: {
-    name: string;
-    email: string;
-    phone: string;
-    address: string;
-    postalCode: string;
-    city: string;
-    notes: string;
-  };
-  items: OrderLineItem[];
-  total: number;
 }
 
 /**
@@ -127,14 +87,13 @@ export interface BusinessInfo {
   postalCode: string;
 }
 
+/**
+ * A site in the app's memory. Since step 12 the API is its only store: `id` is the API id, the
+ * fields come from `GET /api/sites` (+ its plan, catalogue and orders), and nothing is kept in
+ * localStorage. Wizard fields typed but not yet saved live only here until their step saves them.
+ */
 export interface SiteProject {
   id: string;
-  /**
-   * Id of the same site on the API (step 05), set when the wizard first saves it there.
-   * The local copy stays the source of truth for everything else until step 12.
-   */
-  remoteId?: string;
-  userId: string;
   name: string;
   pack: PackType;
   status: SiteStatus;
@@ -145,9 +104,9 @@ export interface SiteProject {
   style: StylePreset;
   generationCount: number;
   plan: SitePlanV2 | null;
-  categories: CatalogueCategory[];
-  products: CatalogueProduct[];
-  orders: StoreOrder[];
+  categories: ShopCategory[];
+  products: ShopProduct[];
+  orders: ShopOrder[];
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;

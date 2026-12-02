@@ -12,9 +12,9 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { DOMAIN_MESSAGES } from '../domains/dto';
-import type { PackType } from '../generated/prisma/client';
+import type { PackType, SiteStatus } from '../generated/prisma/client';
 import { INVALID_PHONE_MESSAGE, IsPhone } from './phone';
-import { PACK_TYPES, STYLE_PRESETS, type StylePreset } from './sites.types';
+import { PACK_TYPES, SITE_STATUSES, STYLE_PRESETS, type StylePreset } from './sites.types';
 
 export const NAME_MAX_LENGTH = 100;
 export const ACTIVITY_MAX_LENGTH = 120;
@@ -46,6 +46,7 @@ export const MESSAGES = {
   taglineTooLong: `Le slogan ne doit pas dépasser ${TAGLINE_MAX_LENGTH} caractères.`,
   invalidColor: 'Couleur invalide : utilisez le format #rrggbb (par exemple #1d4ed8).',
   invalidAfnic: 'La confirmation des règles AFNIC doit valoir true ou false.',
+  invalidStatus: 'Statut invalide : choisissez « draft » (brouillon) ou « published » (publié).',
 } as const;
 
 /** Trims strings; leaves anything else to the validators. */
@@ -179,6 +180,14 @@ export class UpdateSiteDto {
   @IsOptional()
   @IsBoolean({ message: MESSAGES.invalidAfnic })
   afnicAcknowledged?: boolean;
+
+  /**
+   * Simulated publishing (step 12): `published` sets `publishedAt`, `draft` clears it. Step 13
+   * replaces it with the real publish and unpublish routes.
+   */
+  @IsOptional()
+  @IsIn(SITE_STATUSES, { message: MESSAGES.invalidStatus })
+  status?: SiteStatus;
 }
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;

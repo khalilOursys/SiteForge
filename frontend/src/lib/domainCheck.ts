@@ -19,7 +19,7 @@ export const DOMAIN_CACHE_MINUTES = DOMAIN_CACHE_TTL_MS / 60_000;
 export const DOMAIN_CHECKS_PER_MINUTE = 10;
 
 /** French labels of the API statuses (decision `enum-values`). */
-const STATUS_FR: Record<DomainCheckResult['status'], Exclude<DomainStatus, null>> = {
+export const DOMAIN_STATUS_FR: Record<DomainCheckResult['status'], Exclude<DomainStatus, null>> = {
   available: 'libre',
   taken: 'pris',
   unknown: 'inconnu',
@@ -94,7 +94,7 @@ export async function checkDomainAvailability(
     return {
       ok: true,
       result: {
-        status: STATUS_FR[result.status],
+        status: DOMAIN_STATUS_FR[result.status],
         checkedAt: Date.parse(result.checkedAt),
         message: domainCheckMessage(result),
         fromCache: result.fromCache,

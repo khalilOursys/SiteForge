@@ -5,6 +5,7 @@ export const STYLE_PRESETS = ['moderne', 'editorial', 'chaleureux', 'minimaliste
 export type StylePreset = (typeof STYLE_PRESETS)[number];
 
 export const PACK_TYPES = ['showcase', 'ecommerce'] as const satisfies readonly PackType[];
+export const SITE_STATUSES = ['draft', 'published'] as const satisfies readonly SiteStatus[];
 
 export interface SitePalette {
   primary: string;
@@ -49,6 +50,10 @@ export interface SiteResponse {
   domainStatus: DomainStatus | null;
   domainCheckedAt: Date | null;
   afnicAcknowledged: boolean;
+  /** Successful generations of the plan (step 07). */
+  generationCount: number;
+  /** When the site was (last) published; null for a draft. */
+  publishedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

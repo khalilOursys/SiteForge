@@ -1,9 +1,18 @@
 import type {
+  CategoryCreateInput,
+  CategoryUpdateInput,
   ContactMessageInput,
   DomainCheckResult,
   DomainCheckStatus,
   DomainSimulation,
+  OrderRequestInput,
   PlanSection,
+  ProductCreateInput,
+  ProductUpdateInput,
+  ShopCatalogue,
+  ShopCategory,
+  ShopOrder,
+  ShopProduct,
   SitePalette,
   SitePlanV2,
 } from '@siteforge/shared';
@@ -120,7 +129,7 @@ export async function fetchCurrentClient(): Promise<AuthClient | null> {
   }
 }
 
-/* Sites (step 05). The wizard mirrors its local site on the API; the rest stays local until step 12. */
+/* Sites (step 05; since step 12 the API is the only copy: nothing about a site stays in the browser). */
 
 /** Pack values on the API (decision `enum-values`); the prototype keeps its French values. */
 export type ApiPack = 'showcase' | 'ecommerce';
@@ -153,6 +162,10 @@ export interface ApiSite {
   domainStatus: DomainCheckStatus | null;
   domainCheckedAt: string | null;
   afnicAcknowledged: boolean;
+  /** Successful generations of the plan. */
+  generationCount: number;
+  /** ISO date of the (simulated) publication, or null for a draft. */
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -175,6 +188,13 @@ export interface ApiSitePatch {
   /** The chosen domain (step 09); null clears it. The API sets its status from its own checks. */
   domain?: string | null;
   afnicAcknowledged?: boolean;
+  /** Simulated publishing until step 13: `published` sets `publishedAt`, `draft` clears it. */
+  status?: 'draft' | 'published';
+}
+
+/** The client's sites, most recently updated first. */
+export function listSites() {
+  return apiRequest<ApiSite[]>('GET', '/sites');
 }
 
 export function createSite(data: { name?: string; pack: ApiPack; style?: StylePreset }) {
@@ -199,6 +219,125 @@ export function uploadLogo(siteId: string, file: File, alt: string) {
 
 export function deleteLogo(siteId: string) {
   return apiRequest<ApiSite>('DELETE', `/sites/${encodeURIComponent(siteId)}/logo`);
+}
+
+/** Deletes the site, its content and its files at once (step 12; a recovery window comes in step 22). */
+export async function deleteSite(siteId: string): Promise<void> {
+  await apiRequest<null>('DELETE', `/sites/${encodeURIComponent(siteId)}`);
+}
+
+/** Uploads an image for a section of the plan (hero, about) and returns its URL. */
+export async function uploadSectionImage(siteId: string, file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await apiRequest<{ url: string }>(
+    'POST',
+    `/sites/${encodeURIComponent(siteId)}/images`,
+    form,
+  );
+  return res.url;
+}
+
+/** GDPR export (step 12): the account and every site, without the password hash or sessions. */
+export function fetchAccountExport() {
+  return apiRequest<unknown>('GET', '/me/export');
+}
+
+/* Pack 2 catalogue and orders (step 12). Prices are euros; the API stores cents. Validation
+   errors carry the French messages of the shared schemas (`shared/src/catalogue.ts`). */
+
+const sitePath = (siteId: string) => `/sites/${encodeURIComponent(siteId)}`;
+
+/** Everything, hidden categories and drafts included (the owner's view). */
+export function fetchCatalogue(siteId: string) {
+  return apiRequest<ShopCatalogue>('GET', `${sitePath(siteId)}/catalogue`);
+}
+
+export function createCategory(siteId: string, input: CategoryCreateInput) {
+  return apiRequest<ShopCategory>('POST', `${sitePath(siteId)}/categories`, input);
+}
+
+export function updateCategory(siteId: string, categoryId: string, input: CategoryUpdateInput) {
+  return apiRequest<ShopCategory>(
+    'PATCH',
+    `${sitePath(siteId)}/categories/${encodeURIComponent(categoryId)}`,
+    input,
+  );
+}
+
+/** 409 while the category or one of its subcategories still holds products. */
+export async function deleteCategory(siteId: string, categoryId: string): Promise<void> {
+  await apiRequest<null>(
+    'DELETE',
+    `${sitePath(siteId)}/categories/${encodeURIComponent(categoryId)}`,
+  );
+}
+
+export function uploadCategoryImage(siteId: string, categoryId: string, file: File, alt: string) {
+  const form = new FormData();
+  form.append('alt', alt);
+  form.append('file', file);
+  return apiRequest<ShopCategory>(
+    'POST',
+    `${sitePath(siteId)}/categories/${encodeURIComponent(categoryId)}/image`,
+    form,
+  );
+}
+
+export function deleteCategoryImage(siteId: string, categoryId: string) {
+  return apiRequest<ShopCategory>(
+    'DELETE',
+    `${sitePath(siteId)}/categories/${encodeURIComponent(categoryId)}/image`,
+  );
+}
+
+export function createProduct(siteId: string, input: ProductCreateInput) {
+  return apiRequest<ShopProduct>('POST', `${sitePath(siteId)}/products`, input);
+}
+
+export function updateProduct(siteId: string, productId: string, input: ProductUpdateInput) {
+  return apiRequest<ShopProduct>(
+    'PATCH',
+    `${sitePath(siteId)}/products/${encodeURIComponent(productId)}`,
+    input,
+  );
+}
+
+export async function deleteProduct(siteId: string, productId: string): Promise<void> {
+  await apiRequest<null>('DELETE', `${sitePath(siteId)}/products/${encodeURIComponent(productId)}`);
+}
+
+/** Appends an image to the product; returns the product with its images. */
+export function addProductImage(siteId: string, productId: string, file: File, alt: string) {
+  const form = new FormData();
+  form.append('alt', alt);
+  form.append('file', file);
+  return apiRequest<ShopProduct>(
+    'POST',
+    `${sitePath(siteId)}/products/${encodeURIComponent(productId)}/images`,
+    form,
+  );
+}
+
+export function deleteProductImage(siteId: string, productId: string, imageId: string) {
+  return apiRequest<ShopProduct>(
+    'DELETE',
+    `${sitePath(siteId)}/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`,
+  );
+}
+
+/** The shop's orders, newest first. */
+export function fetchOrders(siteId: string) {
+  return apiRequest<ShopOrder[]>('GET', `${sitePath(siteId)}/orders`);
+}
+
+/**
+ * A storefront visitor's order (public route). The API reads names, prices and stock from the
+ * database; rejects with an `ApiError`: 400 invalid details, 404 not a shop, 409 product
+ * unavailable or short of stock, 429 too many orders.
+ */
+export function placeOrder(siteId: string, order: OrderRequestInput) {
+  return apiRequest<ShopOrder>('POST', `/public/sites/${encodeURIComponent(siteId)}/orders`, order);
 }
 
 /* Plan editing (step 08): the Step 6 editor autosaves through these. */

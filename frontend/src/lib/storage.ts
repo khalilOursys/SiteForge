@@ -1,29 +1,15 @@
-import { isLegacyPlan, legacyPlanToV2, PLAN_VERSION } from '@siteforge/shared';
-import type {
-  BusinessInfo,
-  CartItem,
-  LogoInfo,
-  SitePalette,
-  SitePlan,
-  SiteProject,
-  StylePreset,
-  UserAccount,
-} from '../types/builder';
+import type { CartItem, LogoInfo, SitePalette, StylePreset } from '../types/builder';
 
+/**
+ * The only localStorage key the React app still uses (step 12): shop visitors' carts (decision
+ * `cart-storage`). Accounts, sessions, sites, catalogues and orders are on the API. The frozen
+ * vanilla demo keeps its own `atelier_web_v1_*` keys (users, session, sites, domain cache…).
+ */
 export const STORAGE_KEYS = {
-  // `users` and `session` are read only by the frozen vanilla demo: the React app's accounts and
-  // sessions are on the server since step 04.
-  users: 'atelier_web_v1_users',
-  session: 'atelier_web_v1_session',
-  sites: 'atelier_web_v1_sites',
-  // The frozen vanilla demo also keeps `atelier_web_v1_domain_cache` and
-  // `atelier_web_v1_domain_rate_limit`; the React app's domain check is on the server (step 09).
   carts: 'atelier_web_v1_carts',
 } as const;
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-export const STORAGE_LIMIT_ESTIMATE = 5 * 1024 * 1024;
-export const STORAGE_WARN_RATIO = 0.75;
 
 export const STYLE_PALETTES: Record<StylePreset, SitePalette> = {
   moderne: { primary: '#1d4ed8', secondary: '#0f172a', accent: '#0f766e' },
@@ -84,158 +70,24 @@ export function writeStorage<T>(key: string, value: T): { ok: boolean; quotaExce
   }
 }
 
-export function measureStorageUsage(): {
-  bytes: number;
-  label: string;
-  pct: number;
-  nearLimit: boolean;
-} {
-  let bytes = 0;
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i);
-      if (!k) continue;
-      const v = window.localStorage.getItem(k);
-      bytes += (k.length + (v ? v.length : 0)) * 2;
-    }
-  } catch {
-    bytes = 0;
-  }
-  const ratio = bytes / STORAGE_LIMIT_ESTIMATE;
-  const pct = Math.min(100, Math.round(ratio * 100));
-  const label =
-    bytes >= 1024 * 1024
-      ? `${(bytes / (1024 * 1024)).toFixed(2)} Mo`
-      : `${Math.round(bytes / 1024)} Ko`;
-  return { bytes, label, pct, nearLimit: ratio >= STORAGE_WARN_RATIO };
-}
-
-export const EMPTY_BUSINESS_INFO: BusinessInfo = {
-  activity: '',
-  email: '',
-  phone: '',
-  address: '',
-  city: '',
-  postalCode: '',
-};
-
-/** Sites saved before step 05 (or by the vanilla demo) have no `business` block: filled in empty. */
-/**
- * Plan read from storage → v2 plan. A plan in the old fixed four-page shape is converted
- * (`legacyPlanToV2`); a v2 plan is kept as it is, even when an edit left it failing the strict
- * schema (e.g. a blank title), so a stored plan is never dropped for that; anything unreadable
- * becomes null (the site then shows « Aucun plan de site généré »).
- * The converted plan is written back with the site's next save. The frozen vanilla demo can't
- * read v2 plans (decision `vanilla-version`).
- */
-export function upgradeStoredPlan(value: unknown): SitePlan | null {
-  if (isLegacyPlan(value)) {
-    try {
-      return legacyPlanToV2(value);
-    } catch {
-      return null;
-    }
-  }
-  if (
-    value &&
-    typeof value === 'object' &&
-    (value as { version?: unknown }).version === PLAN_VERSION &&
-    Array.isArray((value as { pages?: unknown }).pages) &&
-    (value as { pages: unknown[] }).pages.length > 0
-  ) {
-    return value as SitePlan;
-  }
-  return null;
-}
-
-export function loadAllSites(): SiteProject[] {
-  return readStorage<SiteProject[]>(STORAGE_KEYS.sites, []).map((site) => ({
-    ...site,
-    business: { ...EMPTY_BUSINESS_INFO, ...site.business },
-    plan: upgradeStoredPlan(site.plan),
-  }));
-}
-
-export function saveAllSites(sites: SiteProject[]) {
-  return writeStorage(STORAGE_KEYS.sites, sites);
-}
-
 export function loadCarts(): Record<string, CartItem[]> {
   return readStorage<Record<string, CartItem[]>>(STORAGE_KEYS.carts, {});
 }
 
+/** Shop visitors' carts, one per site id: the only site data the React app keeps in the browser. */
 export function saveCarts(carts: Record<string, CartItem[]>) {
   return writeStorage(STORAGE_KEYS.carts, carts);
 }
 
-export function createEmptySite(userId: string): SiteProject {
-  const now = new Date().toISOString();
-  return {
-    id: generateId('site'),
-    userId,
-    name: 'Nouveau site',
-    pack: 'vitrine',
-    status: 'brouillon',
-    domain: {
-      name: '',
-      tld: '.fr',
-      fullDomain: '',
-      status: null,
-      checkedAt: null,
-      message: '',
-      afnicAcknowledged: false,
-    },
-    logo: {
-      dataUrl: '',
-      alt: '',
-      fileName: '',
-      sizeBytes: 0,
-    },
-    description: '',
-    business: { ...EMPTY_BUSINESS_INFO },
-    style: 'moderne',
-    generationCount: 0,
-    plan: null,
-    categories: [],
-    products: [],
-    orders: [],
-    createdAt: now,
-    updatedAt: now,
-    publishedAt: null,
-  };
-}
-
-export function exportUserDataGdpr(
-  user: Pick<UserAccount, 'id' | 'name' | 'email' | 'createdAt'>,
-  userSites: SiteProject[],
-  carts: Record<string, CartItem[]>,
-) {
-  const userCarts: Record<string, CartItem[]> = {};
-  userSites.forEach((s) => {
-    if (carts[s.id]) userCarts[s.id] = carts[s.id];
-  });
-
-  const payload = {
-    exportFormat: 'Atelier Web — Export RGPD (v1)',
-    exportedAt: new Date().toISOString(),
-    noteSecurite: 'Les hachages de mots de passe et secrets sont exclus de cet export.',
-    compte: {
-      id: user.id,
-      nom: user.name,
-      email: user.email,
-      creeLe: user.createdAt,
-    },
-    sites: userSites,
-    paniersLocaux: userCarts,
-  };
-
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+/** Saves `data` as a pretty-printed JSON file through a temporary download link. */
+export function downloadJson(data: unknown, fileName: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: 'application/json;charset=utf-8',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `atelier-web-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -260,29 +112,4 @@ export function checkImageFile(file: File): string | null {
     return 'Le fichier dépasse la taille maximale autorisée de 2 Mo.';
   }
   return null;
-}
-
-/**
- * Page and product images, still kept as data URLs in the browser until step 12 (the logo goes to
- * the API since step 05).
- */
-export function readUploadedImageFile(
-  file: File,
-): Promise<{ dataUrl: string; fileName: string; sizeBytes: number }> {
-  return new Promise((resolve, reject) => {
-    const error = checkImageFile(file);
-    if (error) {
-      reject(new Error(error));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () =>
-      resolve({
-        dataUrl: String(reader.result || ''),
-        fileName: file.name,
-        sizeBytes: file.size,
-      });
-    reader.onerror = () => reject(new Error('Impossible de lire le fichier sélectionné.'));
-    reader.readAsDataURL(file);
-  });
 }
