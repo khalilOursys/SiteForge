@@ -194,19 +194,19 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E05 Bêta et exploitation
 
 ### T024 : Vérification de la mise en page mobile
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Créateur et sites d'exemple vérifiés sur téléphone.
 - **Critères d'acceptation :** Le créateur et les sites d'exemple sont utilisables à 375 px de large.
 - **Dépendances :** T012, T014
 
 ### T025 : Vérification d'accessibilité de base
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Contrôles de contraste et de texte alternatif sur les sites générés.
 - **Critères d'acceptation :** Les contrôles passent sur les sites d'exemple.
 - **Dépendances :** T012
 
 ### T026 : Conditions d'utilisation et politique de confidentialité en français
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Rédaction des documents ; relecture par un juriste en droit français.
 - **Critères d'acceptation :** Documents relus et liés depuis la page d'inscription.
 - **Dépendances :** Aucune

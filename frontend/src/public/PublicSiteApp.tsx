@@ -79,7 +79,7 @@ function StatusScreen({
           <button
             type="button"
             onClick={action.onClick}
-            className="min-h-[42px] rounded-lg bg-slate-950 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
+            className="min-h-11 rounded-lg bg-slate-950 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
           >
             {action.label}
           </button>
@@ -269,7 +269,7 @@ export function PublicSiteApp() {
                 type="button"
                 onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
                 aria-label="Fermer la notification"
-                className="opacity-70 hover:opacity-100 cursor-pointer"
+                className="-my-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

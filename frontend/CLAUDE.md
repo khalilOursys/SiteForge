@@ -28,7 +28,7 @@ ESLint and Prettier are shared at the repo root (`eslint.config.mjs`, `.prettier
 
 Run only the vanilla version without Node: `python3 -m http.server 8000 --directory vanilla`.
 
-There is no automated test suite. The README has a manual test checklist (in French) for the React app on the API. Use it to check behavior after a change.
+There is no unit test suite. The README has a manual test checklist (in French) for the React app on the API. Use it to check behavior after a change. The Playwright checks at the repo root (`npm run e2e`, `e2e/`, step 18) click through the builder and two published sample sites at 375 px and 1280 px; their flows rely on the French button labels and the `id`s of the form fields, so update `e2e/flows.ts` when you rename them. Mobile rules from step 18 (`docs/qa/mobile-375.md`): controls are at least 44 px high (`min-h-11`, or `h-11 w-11` for icon buttons), no text under 12 px (`text-xs`), and wide tables get a stacked layout under `@2xl` (see the cart in `GeneratedSiteView.tsx`).
 
 ## Architecture
 

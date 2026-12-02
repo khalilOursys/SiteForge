@@ -694,7 +694,7 @@ export default function App() {
                 setView('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`shrink-0 whitespace-nowrap text-left text-lg font-bold tracking-tight transition-opacity hover:opacity-75 cursor-pointer ${
+              className={`min-h-11 shrink-0 whitespace-nowrap text-left text-lg font-bold tracking-tight transition-opacity hover:opacity-75 cursor-pointer ${
                 isLandingDark ? 'text-slate-50' : 'text-[#0f172a]'
               }`}
               style={{ fontFamily: 'var(--font-display)' }}
@@ -769,7 +769,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
                     isLandingDark
                       ? 'border-white/15 bg-white/[0.06] text-slate-100 hover:border-white/30 hover:bg-white/[0.12]'
                       : 'border-slate-300 bg-white text-[#0f172a] hover:border-[#0f172a] hover:bg-slate-50'
@@ -782,7 +782,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleGoToStep(1)}
-                  className={`min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
+                  className={`min-h-11 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
                     isLandingDark
                       ? 'bg-slate-50 text-slate-950 hover:bg-white'
                       : 'bg-[#0284c7] text-white hover:bg-[#0369a1]'
@@ -796,14 +796,14 @@ export default function App() {
 
           {/* Mobile Secondary Navigation Strip */}
           <div
-            className={`flex items-center gap-4 overflow-x-auto border-t px-4 py-2 md:hidden ${
+            className={`flex items-center gap-4 overflow-x-auto border-t px-4 md:hidden ${
               isLandingDark ? 'border-white/10 bg-[#080a0f]/95' : 'border-slate-200/70 bg-white/95'
             }`}
           >
             <button
               type="button"
               onClick={() => setView('home')}
-              className={`shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'home'
                   ? isLandingDark
                     ? 'text-sky-400 underline underline-offset-4'
@@ -818,7 +818,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setView('wizard')}
-              className={`shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'wizard'
                   ? 'text-[#0284c7] underline underline-offset-4'
                   : isLandingDark
@@ -831,7 +831,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setView('sites')}
-              className={`shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'sites'
                   ? 'text-[#0284c7] underline underline-offset-4'
                   : isLandingDark
@@ -843,7 +843,7 @@ export default function App() {
             </button>
             <a
               href="/vanilla/index.html"
-              className={`ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold ${
+              className={`ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold ${
                 isLandingDark ? 'text-sky-400' : 'text-[#0284c7]'
               }`}
               title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
@@ -886,7 +886,7 @@ export default function App() {
                     disabled={isLocked}
                     aria-current={isCurrent ? 'step' : undefined}
                     onClick={() => handleGoToStep(step)}
-                    className={`relative flex min-h-[38px] shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
                       isCurrent
                         ? 'text-blue-800'
                         : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950'
@@ -900,7 +900,7 @@ export default function App() {
                       />
                     )}
                     <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-md font-mono text-[11px] ${
+                      className={`flex h-5 w-5 items-center justify-center rounded-md font-mono text-xs ${
                         isCurrent
                           ? 'bg-blue-700 text-white'
                           : isDone
@@ -972,7 +972,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('sites')}
-                className="font-semibold text-blue-700 hover:underline cursor-pointer"
+                className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline cursor-pointer"
               >
                 Changer de site ({userSites.length})
               </button>
@@ -1173,7 +1173,7 @@ export default function App() {
                   setView('mentions');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`transition-colors underline-offset-4 hover:underline cursor-pointer ${
+                className={`inline-flex min-h-11 items-center transition-colors underline-offset-4 hover:underline cursor-pointer ${
                   isLandingDark ? 'hover:text-slate-100' : 'hover:text-[#0f172a]'
                 }`}
               >
@@ -1186,7 +1186,7 @@ export default function App() {
                   setView('cgu');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`transition-colors underline-offset-4 hover:underline cursor-pointer ${
+                className={`inline-flex min-h-11 items-center transition-colors underline-offset-4 hover:underline cursor-pointer ${
                   isLandingDark ? 'hover:text-slate-100' : 'hover:text-[#0f172a]'
                 }`}
               >
@@ -1199,7 +1199,7 @@ export default function App() {
                   setView('confidentialite');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`transition-colors underline-offset-4 hover:underline cursor-pointer ${
+                className={`inline-flex min-h-11 items-center transition-colors underline-offset-4 hover:underline cursor-pointer ${
                   isLandingDark ? 'hover:text-slate-100' : 'hover:text-[#0f172a]'
                 }`}
               >
@@ -1211,7 +1211,7 @@ export default function App() {
 
             <a
               href="/vanilla/index.html"
-              className={`inline-flex items-center gap-1 font-medium transition-colors hover:underline underline-offset-4 ${
+              className={`inline-flex min-h-11 items-center gap-1 font-medium transition-colors hover:underline underline-offset-4 ${
                 isLandingDark
                   ? 'text-sky-400 hover:text-sky-300'
                   : 'text-[#0284c7] hover:text-[#0369a1]'
@@ -1253,7 +1253,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmModal(null)}
-                    className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
                   >
                     Annuler
                   </button>
@@ -1264,7 +1264,7 @@ export default function App() {
                       setConfirmModal(null);
                       fn();
                     }}
-                    className="min-h-[40px] rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 cursor-pointer"
+                    className="min-h-11 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 cursor-pointer"
                   >
                     {confirmModal.confirmLabel}
                   </button>
@@ -1299,7 +1299,7 @@ export default function App() {
                   type="button"
                   onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
                   aria-label="Fermer la notification"
-                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                  className="-my-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

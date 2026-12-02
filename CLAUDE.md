@@ -19,6 +19,7 @@ npm run db:migrate -w backend # apply the Prisma migrations to the local databas
 npm run dev                  # shared (tsc watch) + backend (:3001, watch) + Vite (:3000); Vite proxies /api to the backend
 npm run build                # shared → backend → frontend
 npm test                     # backend Jest tests (unit + e2e; needs the local PostgreSQL running)
+npm run e2e                  # Playwright browser checks at 375 and 1280 px (step 18; first `npm run e2e:install`)
 npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
 npm run format               # Prettier (format:check to verify only)
 npm run dev -w frontend      # one workspace only (same for build, lint)
@@ -30,7 +31,7 @@ React is at http://localhost:3000/, the frozen vanilla demo at `/vanilla/index.h
 
 Lint and format are shared at the root (`eslint.config.mjs`, `.prettierrc`, `.editorconfig`). `frontend/vanilla/`, `backlog.md`, `docs/` and `.claude/` are excluded from Prettier, and `frontend/vanilla/` from ESLint. TypeScript versions differ on purpose: the root (ESLint, `shared`, `backend`) uses TS 6.0 because typescript-eslint supports only TS < 6.1 and the Nest CLI and ts-jest need the TS JS API, while `frontend` keeps TS 7 for its own `tsc`. Node ≥ 22. Line endings are LF everywhere (`.gitattributes`).
 
-The frontend has no automated tests; `frontend/README.md` has a manual test checklist (in French). Backend tests run with `npm test`.
+The frontend has no unit tests; `frontend/README.md` has a manual test checklist (in French). Backend tests run with `npm test`. Since step 18, `npm run e2e` (Playwright, `playwright.config.ts` and `e2e/`, decision `ui-check-tool`) drives the builder and two sample published sites in Chromium at 375 px and 1280 px: it starts its own API on :3201 (`SITE_GENERATOR=stub`, `DATA_DIR=e2e/.data`) and Vite on :3200 (`API_PROXY_TARGET`), screenshots and measures every screen (overflow, tap targets under 44 px, text under 12 px) into `e2e/.output/`, and deletes its `e2e-…@siteforge.test` accounts at the end. `e2e/README.md` has the details; the results are in `docs/qa/`.
 
 ## What the backend is meant to replace
 

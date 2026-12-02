@@ -35,7 +35,7 @@ export function SitesDashboard({
         <button
           type="button"
           onClick={onGoToLogin}
-          className="mt-5 min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          className="mt-5 min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
         >
           Aller à la connexion
         </button>
@@ -60,14 +60,14 @@ export function SitesDashboard({
           <button
             type="button"
             onClick={onExportGdpr}
-            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
           >
             Télécharger mes données
           </button>
           <button
             type="button"
             onClick={onCreateSite}
-            className="min-h-[40px] rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+            className="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
           >
             Créer un nouveau site
           </button>
@@ -83,7 +83,7 @@ export function SitesDashboard({
           <button
             type="button"
             onClick={onCreateSite}
-            className="mt-5 min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+            className="mt-5 min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
           >
             Créer mon premier site
           </button>
@@ -150,7 +150,7 @@ export function SitesDashboard({
                   <button
                     type="button"
                     onClick={() => onOpenSite(site.id, site.plan ? 6 : 2)}
-                    className="min-h-[36px] rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                    className="min-h-11 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
                   >
                     {site.plan ? 'Modifier dans l’aperçu' : 'Continuer l’assistant'}
                   </button>
@@ -158,7 +158,7 @@ export function SitesDashboard({
                     <button
                       type="button"
                       onClick={() => onOpenSite(site.id, 7)}
-                      className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer tabular-nums"
+                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer tabular-nums"
                     >
                       Catalogue ({site.products.length})
                     </button>
@@ -168,7 +168,7 @@ export function SitesDashboard({
                       href={site.publicUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
                     >
                       <span>Voir le site publié</span>
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -180,7 +180,7 @@ export function SitesDashboard({
                 <button
                   type="button"
                   onClick={() => onDeleteSite(site)}
-                  className="min-h-[36px] rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                  className="min-h-11 rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                 >
                   Supprimer le site
                 </button>
@@ -306,7 +306,7 @@ export function LegalPage({
         <button
           type="button"
           onClick={onBack}
-          className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           Retour à l’accueil
         </button>

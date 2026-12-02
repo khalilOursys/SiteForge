@@ -143,7 +143,7 @@ export function Step6PreviewEditor({
         <button
           type="button"
           onClick={() => onGoToStep(5)}
-          className="mt-5 min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          className="mt-5 min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
         >
           Aller à l’étape 5 (Génération IA)
         </button>
@@ -228,14 +228,14 @@ export function Step6PreviewEditor({
           <button
             type="button"
             onClick={() => onGoToStep(5)}
-            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
           >
             ← Retour
           </button>
           <button
             type="button"
             onClick={() => onGoToStep(site.pack === 'ecommerce' ? 7 : 8)}
-            className="min-h-[40px] rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+            className="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
           >
             {site.pack === 'ecommerce'
               ? 'Gérer le catalogue (Étape 7) →'
@@ -262,7 +262,7 @@ export function Step6PreviewEditor({
                 role="tab"
                 aria-selected={editorTab === tab}
                 onClick={() => setEditorTab(tab)}
-                className={`min-h-[36px] flex-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-11 flex-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                   editorTab === tab
                     ? 'bg-white text-slate-950 shadow-xs'
                     : 'text-slate-600 hover:text-slate-950'
@@ -305,10 +305,10 @@ export function Step6PreviewEditor({
                             style={{ backgroundColor: currentProposal.palette[key] }}
                             aria-hidden="true"
                           />
-                          <span className="block text-[11px] font-semibold text-slate-700">
+                          <span className="block text-xs font-semibold text-slate-700">
                             {short}
                           </span>
-                          <span className="block font-mono text-[11px] text-slate-500">
+                          <span className="block font-mono text-xs text-slate-500">
                             {currentProposal.palette[key]}
                           </span>
                         </li>
@@ -317,7 +317,7 @@ export function Step6PreviewEditor({
                     <div className="flex flex-wrap gap-2">
                       {samePalette(plan.palette, currentProposal.palette) ? (
                         <p
-                          className="inline-flex min-h-[36px] items-center text-xs font-semibold text-emerald-700"
+                          className="inline-flex min-h-11 items-center text-xs font-semibold text-emerald-700"
                           role="status"
                         >
                           ✓ Palette appliquée
@@ -330,7 +330,7 @@ export function Step6PreviewEditor({
                               d.palette = { ...currentProposal.palette };
                             })
                           }
-                          className="min-h-[36px] rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                          className="min-h-11 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
                         >
                           Accepter
                         </button>
@@ -340,7 +340,7 @@ export function Step6PreviewEditor({
                         aria-expanded={showPaletteChoices}
                         aria-controls="palette-choices"
                         onClick={() => setShowPaletteChoices((v) => !v)}
-                        className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                       >
                         Choisir une autre palette
                       </button>
@@ -367,7 +367,7 @@ export function Step6PreviewEditor({
                               d.palette = { ...STYLE_PALETTES[preset] };
                             })
                           }
-                          className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                         >
                           {STYLE_NAMES[preset]}
                         </button>
@@ -400,11 +400,11 @@ export function Step6PreviewEditor({
                             aria-label={`Code hexadécimal ${label}`}
                             value={plan.palette[key]}
                             onChange={(e) => handleColorChange(key, e.target.value)}
-                            className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"
+                            className="min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"
                           />
                         </div>
                         {ratio !== null && ratio < PALETTE_MIN_CONTRAST[key] && (
-                          <p className="text-[11px] text-amber-700">
+                          <p className="text-xs text-amber-700">
                             {`Contraste faible sur fond blanc (${frNumber(ratio, 1)}:1, minimum conseillé ${frNumber(PALETTE_MIN_CONTRAST[key])}:1) : le texte risque d’être difficile à lire.`}
                           </p>
                         )}
@@ -430,7 +430,7 @@ export function Step6PreviewEditor({
                       d.businessName = e.target.value;
                     })
                   }
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
               <div className="space-y-1">
@@ -445,7 +445,7 @@ export function Step6PreviewEditor({
                       d.tagline = e.target.value;
                     })
                   }
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
 
@@ -461,7 +461,7 @@ export function Step6PreviewEditor({
                       id="ed-section"
                       value={editedSection.id}
                       onChange={(e) => setEditedSectionId(e.target.value)}
-                      className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                      className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
                       {sections.map((section, idx) => (
                         <option key={section.id} value={section.id}>
@@ -498,7 +498,7 @@ export function Step6PreviewEditor({
                     type="file"
                     accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
                     onChange={(e) => handleSectionImageUpload(hero.id, e)}
-                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
                   />
                   {hero.content.image && (
                     <button
@@ -516,7 +516,7 @@ export function Step6PreviewEditor({
                     id="img-hero-alt"
                     value={hero.content.imageAlt}
                     onChange={(e) => setSectionImage(hero.id, { imageAlt: e.target.value })}
-                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   />
                 </div>
               )}
@@ -533,7 +533,7 @@ export function Step6PreviewEditor({
                     type="file"
                     accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
                     onChange={(e) => handleSectionImageUpload(about.id, e)}
-                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
                   />
                   {about.content.image && (
                     <button
@@ -551,7 +551,7 @@ export function Step6PreviewEditor({
                     id="img-about-alt"
                     value={about.content.imageAlt}
                     onChange={(e) => setSectionImage(about.id, { imageAlt: e.target.value })}
-                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   />
                 </div>
               )}
@@ -585,7 +585,7 @@ export function Step6PreviewEditor({
               <button
                 type="button"
                 onClick={() => setDevice('desktop')}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
                   device === 'desktop' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
                 }`}
               >
@@ -595,7 +595,7 @@ export function Step6PreviewEditor({
               <button
                 type="button"
                 onClick={() => setDevice('mobile')}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
                   device === 'mobile' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
                 }`}
               >

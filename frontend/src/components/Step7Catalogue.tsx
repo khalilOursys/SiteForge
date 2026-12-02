@@ -138,14 +138,14 @@ export function Step7Catalogue({
               onPatchSite((s) => ({ ...s, pack: 'ecommerce' }));
               onToast('Pack 2 (Site e-commerce) activé.', 'success');
             }}
-            className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
           >
             Passer au Pack 2 : Site e-commerce
           </button>
           <button
             type="button"
             onClick={() => onGoToStep(8)}
-            className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+            className="min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
           >
             Passer à la publication (Étape 8) →
           </button>
@@ -443,14 +443,14 @@ export function Step7Catalogue({
             type="button"
             disabled={busy}
             onClick={() => void addSamples()}
-            className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
           >
             Ajouter des exemples (Vêtements & Accessoires)
           </button>
           <button
             type="button"
             onClick={onOpenStorePreview}
-            className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
           >
             Tester la boutique en aperçu
           </button>
@@ -475,7 +475,7 @@ export function Step7Catalogue({
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+              className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 tab === t.id
                   ? 'bg-white text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-950'
@@ -523,7 +523,7 @@ export function Step7Catalogue({
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
                   placeholder="Ex. : Vêtements"
-                  className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
 
@@ -535,7 +535,7 @@ export function Step7Catalogue({
                   id="rcat-parent"
                   value={catParentId}
                   onChange={(e) => setCatParentId(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                 >
                   <option value="">Aucune — Catégorie (niveau 1)</option>
                   {level1
@@ -576,7 +576,7 @@ export function Step7Catalogue({
                     min={0}
                     value={catOrder}
                     onChange={(e) => setCatOrder(parseInt(e.target.value, 10) || 0)}
-                    className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                   />
                 </div>
                 <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
@@ -599,7 +599,7 @@ export function Step7Catalogue({
                   type="file"
                   accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
                   onChange={handleCatImageUpload}
-                  className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
                 />
                 {catImage && (
                   <div className="flex items-center gap-3">
@@ -630,7 +630,7 @@ export function Step7Catalogue({
                   id="rcat-alt"
                   value={catImageAlt}
                   onChange={(e) => setCatImageAlt(e.target.value)}
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
 
@@ -707,14 +707,14 @@ export function Step7Catalogue({
                             type="button"
                             disabled={busy}
                             onClick={() => void toggleCategoryVisible(cat)}
-                            className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                           >
                             {cat.visible ? 'Masquer' : 'Afficher'}
                           </button>
                           <button
                             type="button"
                             onClick={() => startEditCat(cat)}
-                            className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                           >
                             Modifier
                           </button>
@@ -728,7 +728,7 @@ export function Step7Catalogue({
                                 onConfirm: () => void removeCategory(cat),
                               })
                             }
-                            className="min-h-[34px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                            className="min-h-11 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                           >
                             Supprimer
                           </button>
@@ -774,14 +774,14 @@ export function Step7Catalogue({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void toggleCategoryVisible(sub)}
-                                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                               >
                                 {sub.visible ? 'Masquer' : 'Afficher'}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => startEditCat(sub)}
-                                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                               >
                                 Modifier
                               </button>
@@ -789,7 +789,7 @@ export function Step7Catalogue({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void removeCategory(sub)}
-                                className="min-h-[34px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                                className="min-h-11 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                               >
                                 Supprimer
                               </button>
@@ -843,7 +843,7 @@ export function Step7Catalogue({
                     required
                     value={prodName}
                     onChange={(e) => setProdName(e.target.value)}
-                    className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                     placeholder="Ex. : T-shirt coton lourd"
                   />
                 </div>
@@ -857,7 +857,7 @@ export function Step7Catalogue({
                     required
                     value={prodCatId}
                     onChange={(e) => setProdCatId(e.target.value)}
-                    className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   >
                     <option value="">Sélectionnez une catégorie…</option>
                     {level1.map((cat) => (
@@ -886,7 +886,7 @@ export function Step7Catalogue({
                       required
                       value={prodPrice}
                       onChange={(e) => setProdPrice(e.target.value)}
-                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                      className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                       placeholder="49.90"
                     />
                   </div>
@@ -901,7 +901,7 @@ export function Step7Catalogue({
                       min={0}
                       value={prodCompare}
                       onChange={(e) => setProdCompare(e.target.value)}
-                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                      className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                       placeholder="69.90"
                     />
                   </div>
@@ -920,7 +920,7 @@ export function Step7Catalogue({
                       required
                       value={prodStock}
                       onChange={(e) => setProdStock(e.target.value)}
-                      className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                      className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                     />
                   </div>
                   <div className="space-y-1">
@@ -931,7 +931,7 @@ export function Step7Catalogue({
                       id="rp-status"
                       value={prodStatus}
                       onChange={(e) => setProdStatus(e.target.value as ShopProduct['status'])}
-                      className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                      className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
                       <option value="active">Actif (visible)</option>
                       <option value="draft">Brouillon (masqué)</option>
@@ -961,7 +961,7 @@ export function Step7Catalogue({
                     value={prodImgAltDraft}
                     onChange={(e) => setProdImgAltDraft(e.target.value)}
                     placeholder="Vue de face du produit"
-                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                   />
                   <label htmlFor="rp-img" className="block text-xs font-semibold">
                     Ajouter une image (PNG/JPG/SVG, 2 Mo max)
@@ -971,7 +971,7 @@ export function Step7Catalogue({
                     type="file"
                     accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
                     onChange={handleProdImageUpload}
-                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
                   />
                   {prodImages.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -986,7 +986,7 @@ export function Step7Catalogue({
                             onClick={() =>
                               setProdImages((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="w-full border-t border-slate-200 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+                            className="w-full border-t border-slate-200 py-1 text-xs font-medium text-red-700 hover:bg-red-50 cursor-pointer"
                           >
                             Retirer
                           </button>
@@ -1064,7 +1064,7 @@ export function Step7Catalogue({
                               <button
                                 type="button"
                                 onClick={() => startEditProd(p)}
-                                className="min-h-[32px] rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                                className="min-h-11 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                               >
                                 Modifier
                               </button>
@@ -1072,7 +1072,7 @@ export function Step7Catalogue({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void removeProduct(p)}
-                                className="min-h-[32px] rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                                className="min-h-11 rounded-md border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                               >
                                 Suppr.
                               </button>
@@ -1101,7 +1101,7 @@ export function Step7Catalogue({
               <button
                 type="button"
                 onClick={onOpenStorePreview}
-                className="mt-4 min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+                className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
               >
                 Tester la boutique et passer une commande
               </button>
@@ -1181,14 +1181,14 @@ export function Step7Catalogue({
         <button
           type="button"
           onClick={() => onGoToStep(6)}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           ← Retour à l’aperçu
         </button>
         <button
           type="button"
           onClick={() => onGoToStep(8)}
-          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          className="min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
         >
           Continuer vers la publication →
         </button>

@@ -14,10 +14,15 @@
     "test": "npm run build -w shared && npm test -w backend",
     "lint": "eslint . && npm run build -w shared && npm run lint --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "e2e": "playwright test",
+    "e2e:install": "playwright install chromium",
+    "e2e:report": "playwright show-report e2e/.output/report"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "concurrently": "^10.0.7",
     "eslint": "^10.1.0",
     "eslint-config-prettier": "^10.1.8",

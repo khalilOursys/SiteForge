@@ -302,7 +302,7 @@ export function GeneratedSiteView({
           <button
             type="button"
             onClick={() => openProduct(product.id)}
-            className="mt-2 min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 cursor-pointer"
+            className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 cursor-pointer"
           >
             Voir le produit
           </button>
@@ -326,7 +326,7 @@ export function GeneratedSiteView({
           value={filters.search}
           onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
           placeholder="Nom ou description…"
-          className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
         />
       </div>
 
@@ -340,7 +340,7 @@ export function GeneratedSiteView({
           onChange={(e) =>
             setFilters((f) => ({ ...f, sort: e.target.value as StoreFilters['sort'] }))
           }
-          className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
         >
           <option value="newest">Nouveautés</option>
           <option value="price-asc">Prix croissant</option>
@@ -348,7 +348,7 @@ export function GeneratedSiteView({
         </select>
       </div>
 
-      <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm text-slate-800">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-800">
         <input
           type="checkbox"
           checked={filters.inStockOnly}
@@ -386,7 +386,7 @@ export function GeneratedSiteView({
         <button
           type="button"
           onClick={() => navigateTo('hero')}
-          className="flex items-center gap-3 text-left font-bold tracking-tight cursor-pointer"
+          className="flex min-h-11 items-center gap-3 text-left font-bold tracking-tight cursor-pointer"
           style={{ color: secondary, fontFamily: 'var(--font-display)' }}
         >
           {logoSrc(site.logo) && (
@@ -422,7 +422,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex min-h-11 items-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                       style={{
                         borderColor: active ? primary : 'transparent',
                         color: active ? primary : '#475569',
@@ -439,7 +439,7 @@ export function GeneratedSiteView({
                         setShopMenuOpen((prev) => !prev);
                         setActiveParentMenuId(null);
                       }}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-500 @xl:h-6 @xl:w-6 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
                     >
                       <ChevronDown
                         className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -467,10 +467,10 @@ export function GeneratedSiteView({
                             type="button"
                             role="menuitem"
                             onClick={() => navigate('boutique')}
-                            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
+                            className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
                           >
                             <span>Toute la boutique</span>
-                            <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                            <span className="font-mono text-xs text-slate-400 tabular-nums">
                               {getActiveProducts(site).length}
                             </span>
                           </button>
@@ -510,11 +510,11 @@ export function GeneratedSiteView({
                                         type="button"
                                         role="menuitem"
                                         onClick={() => openCategory(cat.id)}
-                                        className="flex flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium cursor-pointer"
+                                        className="flex min-h-11 flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium cursor-pointer"
                                         style={{ color: isCatActive ? primary : '#0f172a' }}
                                       >
                                         <span className="truncate">{cat.name}</span>
-                                        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                                        <span className="font-mono text-xs text-slate-400 tabular-nums">
                                           {catCount}
                                         </span>
                                       </button>
@@ -530,7 +530,7 @@ export function GeneratedSiteView({
                                               curr === cat.id ? null : cat.id,
                                             );
                                           }}
-                                          className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-white hover:text-slate-900 cursor-pointer"
+                                          className="mr-1 inline-flex h-11 w-11 shrink-0 @xl:h-7 @xl:w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-white hover:text-slate-900 cursor-pointer"
                                         >
                                           <ChevronRight
                                             className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -555,7 +555,7 @@ export function GeneratedSiteView({
                                           className="mt-1 ml-3 border-l border-slate-200 pl-2 @xl:absolute @xl:left-full @xl:top-0 @xl:z-50 @xl:mt-0 @xl:ml-0 @xl:border-l-0 @xl:pl-1.5"
                                         >
                                           <div className="space-y-0.5 py-0.5 @xl:w-56 @xl:rounded-xl @xl:border @xl:border-slate-900/12 @xl:bg-white @xl:p-1.5 @xl:shadow-xl">
-                                            <div className="hidden px-3 py-1.5 text-[11px] font-semibold text-slate-400 @xl:block">
+                                            <div className="hidden px-3 py-1.5 text-xs font-semibold text-slate-400 @xl:block">
                                               {cat.name}
                                             </div>
                                             {childSubs.map((sub) => {
@@ -570,7 +570,7 @@ export function GeneratedSiteView({
                                                   type="button"
                                                   role="menuitem"
                                                   onClick={() => openSubcategory(cat.id, sub.id)}
-                                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                                                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
                                                     isSubActive
                                                       ? 'bg-slate-100 font-semibold'
                                                       : 'hover:bg-slate-50'
@@ -580,7 +580,7 @@ export function GeneratedSiteView({
                                                   }}
                                                 >
                                                   <span className="truncate">{sub.name}</span>
-                                                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                                                  <span className="font-mono text-xs text-slate-400 tabular-nums">
                                                     {subCount}
                                                   </span>
                                                 </button>
@@ -608,7 +608,7 @@ export function GeneratedSiteView({
                 key={item.key}
                 type="button"
                 onClick={() => navigateTo(item.key)}
-                className="border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-11 items-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 style={{
                   borderColor: active ? primary : 'transparent',
                   color: active ? primary : '#475569',
@@ -624,7 +624,7 @@ export function GeneratedSiteView({
           <button
             type="button"
             onClick={() => navigate('panier')}
-            className="inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-transform hover:-translate-y-0.5 tabular-nums whitespace-nowrap cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-transform hover:-translate-y-0.5 tabular-nums whitespace-nowrap cursor-pointer"
             style={{ backgroundColor: primary }}
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
@@ -657,7 +657,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="text-sm font-semibold underline underline-offset-4 cursor-pointer"
+                      className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 cursor-pointer"
                       style={{ color: primary }}
                     >
                       Voir toute la boutique
@@ -757,7 +757,7 @@ export function GeneratedSiteView({
                             <button
                               type="button"
                               onClick={() => openCategory(cat.id)}
-                              className="mt-auto min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
+                              className="mt-auto min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
                             >
                               Explorer la catégorie
                             </button>
@@ -786,7 +786,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-[42px] rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                      className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
                       style={{ backgroundColor: primary }}
                     >
                       Retour à la boutique
@@ -811,7 +811,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="underline cursor-pointer"
+                    className="inline-flex min-h-11 items-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     Boutique
@@ -853,7 +853,7 @@ export function GeneratedSiteView({
                             <button
                               type="button"
                               onClick={() => openSubcategory(cat.id, sub.id)}
-                              className="mt-auto min-h-[36px] rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                              className="mt-auto min-h-11 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                             >
                               Voir la sous-catégorie
                             </button>
@@ -880,7 +880,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => setFilters({ search: '', sort: 'newest', inStockOnly: false })}
-                      className="mt-4 min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold cursor-pointer"
+                      className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold cursor-pointer"
                     >
                       Réinitialiser les filtres
                     </button>
@@ -914,7 +914,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-[42px] rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                      className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
                       style={{ backgroundColor: primary }}
                     >
                       Retour à la boutique
@@ -938,7 +938,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="underline cursor-pointer"
+                    className="inline-flex min-h-11 items-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     Boutique
@@ -947,7 +947,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => openCategory(parent.id)}
-                    className="underline cursor-pointer"
+                    className="inline-flex min-h-11 items-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     {parent.name}
@@ -971,7 +971,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => openCategory(parent.id)}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Retour à {parent.name}</span>
@@ -986,7 +986,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => setFilters({ search: '', sort: 'newest', inStockOnly: false })}
-                      className="mt-4 min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold cursor-pointer"
+                      className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold cursor-pointer"
                     >
                       Réinitialiser les filtres
                     </button>
@@ -1012,7 +1012,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-[42px] rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
+                      className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
                       style={{ backgroundColor: primary }}
                     >
                       Retour à la boutique
@@ -1041,7 +1041,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="underline cursor-pointer"
+                    className="inline-flex min-h-11 items-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     Boutique
@@ -1052,7 +1052,7 @@ export function GeneratedSiteView({
                       <button
                         type="button"
                         onClick={() => openCategory(parentCat.id)}
-                        className="underline cursor-pointer"
+                        className="inline-flex min-h-11 items-center underline cursor-pointer"
                         style={{ color: primary }}
                       >
                         {parentCat.name}
@@ -1067,7 +1067,7 @@ export function GeneratedSiteView({
                         onClick={() =>
                           parentCat ? openSubcategory(parentCat.id, cat.id) : openCategory(cat.id)
                         }
-                        className="underline cursor-pointer"
+                        className="inline-flex min-h-11 items-center underline cursor-pointer"
                         style={{ color: primary }}
                       >
                         {cat.name}
@@ -1225,7 +1225,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                   >
                     Continuer les achats
                   </button>
@@ -1259,7 +1259,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-[42px] rounded-lg px-5 py-2 text-sm font-semibold text-white cursor-pointer"
+                      className="mt-4 min-h-11 rounded-lg px-5 py-2 text-sm font-semibold text-white cursor-pointer"
                       style={{ backgroundColor: primary }}
                     >
                       Parcourir la boutique
@@ -1268,7 +1268,63 @@ export function GeneratedSiteView({
                 ) : (
                   <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
                     <MotionBlock className="lg:col-span-7 space-y-3">
-                      <div className="overflow-x-auto rounded-xl border border-slate-900/10 bg-white">
+                      {/* Narrow screens (375 px): one card per line instead of the 5-column table. */}
+                      <div className="rounded-xl border border-slate-900/10 bg-white @2xl:hidden">
+                        <ul className="divide-y divide-slate-200">
+                          {lines.map((line) => (
+                            <li key={line.product.id} className="space-y-2 px-4 py-3 text-sm">
+                              <div className="flex items-start justify-between gap-3">
+                                <span className="font-semibold">{line.product.name}</span>
+                                <span className="shrink-0 font-semibold tabular-nums">
+                                  {formatEur(line.lineTotal)}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-600 tabular-nums">
+                                Prix unitaire : {formatEur(line.unitPrice)}
+                              </p>
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+                                  <button
+                                    type="button"
+                                    aria-label={`Diminuer la quantité de ${line.product.name}`}
+                                    onClick={() => onUpdateCartQty(line.product.id, -1)}
+                                    className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    −
+                                  </button>
+                                  <span
+                                    className="min-w-[32px] text-center text-sm font-semibold tabular-nums"
+                                    aria-label={`Quantité : ${line.quantity}`}
+                                  >
+                                    {line.quantity}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Augmenter la quantité de ${line.product.name}`}
+                                    onClick={() => onUpdateCartQty(line.product.id, 1)}
+                                    className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => onRemoveFromCart(line.product.id)}
+                                  aria-label={`Retirer ${line.product.name} du panier`}
+                                  className="min-h-11 px-2 text-sm font-medium text-red-700 hover:underline cursor-pointer"
+                                >
+                                  Retirer
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 font-bold">
+                          <span>Total TTC</span>
+                          <span className="text-base tabular-nums">{formatEur(grandTotal)}</span>
+                        </div>
+                      </div>
+                      <div className="hidden overflow-x-auto rounded-xl border border-slate-900/10 bg-white @2xl:block">
                         <table className="w-full text-left text-sm">
                           <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
                             <tr>
@@ -1290,9 +1346,9 @@ export function GeneratedSiteView({
                                   <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
                                     <button
                                       type="button"
-                                      aria-label="Diminuer la quantité"
+                                      aria-label={`Diminuer la quantité de ${line.product.name}`}
                                       onClick={() => onUpdateCartQty(line.product.id, -1)}
-                                      className="h-8 w-8 font-bold hover:bg-slate-50 cursor-pointer"
+                                      className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
                                     >
                                       −
                                     </button>
@@ -1301,9 +1357,9 @@ export function GeneratedSiteView({
                                     </span>
                                     <button
                                       type="button"
-                                      aria-label="Augmenter la quantité"
+                                      aria-label={`Augmenter la quantité de ${line.product.name}`}
                                       onClick={() => onUpdateCartQty(line.product.id, 1)}
-                                      className="h-8 w-8 font-bold hover:bg-slate-50 cursor-pointer"
+                                      className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
                                     >
                                       +
                                     </button>
@@ -1316,7 +1372,8 @@ export function GeneratedSiteView({
                                   <button
                                     type="button"
                                     onClick={() => onRemoveFromCart(line.product.id)}
-                                    className="text-xs font-medium text-red-700 hover:underline cursor-pointer"
+                                    aria-label={`Retirer ${line.product.name} du panier`}
+                                    className="min-h-11 px-2 text-xs font-medium text-red-700 hover:underline cursor-pointer"
                                   >
                                     Retirer
                                   </button>
@@ -1362,7 +1419,7 @@ export function GeneratedSiteView({
                             id="ord-name"
                             name="name"
                             required
-                            className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm"
+                            className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                             placeholder="Claire Bernard"
                           />
                         </div>
@@ -1376,7 +1433,7 @@ export function GeneratedSiteView({
                               name="email"
                               type="email"
                               required
-                              className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm"
+                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                               placeholder="claire@exemple.fr"
                             />
                           </div>
@@ -1389,7 +1446,7 @@ export function GeneratedSiteView({
                               name="phone"
                               type="tel"
                               required
-                              className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm"
+                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                               placeholder="06 12 34 56 78"
                             />
                           </div>
@@ -1402,7 +1459,7 @@ export function GeneratedSiteView({
                             id="ord-address"
                             name="address"
                             required
-                            className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm"
+                            className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                             placeholder="22 avenue Victor Hugo"
                           />
                         </div>
@@ -1415,7 +1472,7 @@ export function GeneratedSiteView({
                               id="ord-postal"
                               name="postalCode"
                               required
-                              className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                               placeholder="75016"
                             />
                           </div>
@@ -1427,7 +1484,7 @@ export function GeneratedSiteView({
                               id="ord-city"
                               name="city"
                               required
-                              className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-sm"
+                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                               placeholder="Paris"
                             />
                           </div>

@@ -123,7 +123,7 @@ export function ContactSection({ content, palette, anchorId, onSend }: ContactSe
                 required
                 autoComplete="name"
                 maxLength={CONTACT_LIMITS.nameMax}
-                className="min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                 placeholder="Camille Martin"
               />
             </div>
@@ -138,7 +138,7 @@ export function ContactSection({ content, palette, anchorId, onSend }: ContactSe
                 required
                 autoComplete="email"
                 maxLength={CONTACT_LIMITS.emailMax}
-                className="min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
                 placeholder="camille@exemple.fr"
               />
             </div>
