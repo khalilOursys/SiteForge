@@ -9,7 +9,7 @@ import type {
   StoreFilters,
   StoreOrder,
 } from '../types/builder';
-import { formatEur, sanitizeHexColor } from '../lib/storage';
+import { formatEur, logoSrc, sanitizeHexColor } from '../lib/storage';
 import {
   applyStoreFiltersAndSort,
   createDefaultRoute,
@@ -356,9 +356,9 @@ export function GeneratedSiteView({
           className="flex items-center gap-3 text-left font-bold tracking-tight cursor-pointer"
           style={{ color: secondary, fontFamily: 'var(--font-display)' }}
         >
-          {site.logo?.dataUrl && (
+          {logoSrc(site.logo) && (
             <img
-              src={site.logo.dataUrl}
+              src={logoSrc(site.logo)}
               alt={site.logo.alt || plan.businessName}
               className="h-9 w-auto max-w-[120px] object-contain"
             />
@@ -821,17 +821,24 @@ export function GeneratedSiteView({
                 </h1>
                 <p className="text-base text-slate-600">{plan.pages.contact.intro}</p>
                 <div className="space-y-2.5 rounded-xl border border-slate-900/10 bg-slate-50 p-5 text-sm text-slate-700">
-                  <div>
-                    <strong className="text-slate-900">Adresse :</strong>{' '}
-                    {plan.pages.contact.address}
-                  </div>
-                  <div>
-                    <strong className="text-slate-900">Téléphone :</strong>{' '}
-                    <span className="tabular-nums">{plan.pages.contact.phone}</span>
-                  </div>
-                  <div>
-                    <strong className="text-slate-900">E-mail :</strong> {plan.pages.contact.email}
-                  </div>
+                  {plan.pages.contact.address && (
+                    <div>
+                      <strong className="text-slate-900">Adresse :</strong>{' '}
+                      {plan.pages.contact.address}
+                    </div>
+                  )}
+                  {plan.pages.contact.phone && (
+                    <div>
+                      <strong className="text-slate-900">Téléphone :</strong>{' '}
+                      <span className="tabular-nums">{plan.pages.contact.phone}</span>
+                    </div>
+                  )}
+                  {plan.pages.contact.email && (
+                    <div>
+                      <strong className="text-slate-900">E-mail :</strong>{' '}
+                      {plan.pages.contact.email}
+                    </div>
+                  )}
                   <div>
                     <strong className="text-slate-900">Horaires :</strong>{' '}
                     {plan.pages.contact.hours}

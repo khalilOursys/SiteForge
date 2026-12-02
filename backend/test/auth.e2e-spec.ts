@@ -208,7 +208,9 @@ describe('Auth rate limit per IP (e2e)', () => {
     const blocked = await login('203.0.113.10').expect(429);
     expect(blocked.body.message).toBe(RATE_LIMIT_MESSAGES.auth);
     await login('203.0.113.20').expect(401);
-  });
+    // 21 logins, each an Argon2id verify against the dummy hash (~0.2 s): past Jest's 5 s default
+    // when the other suites run in parallel.
+  }, 30_000);
 });
 
 describe('Generation rate limit per client (e2e)', () => {

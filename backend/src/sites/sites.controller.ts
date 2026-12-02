@@ -1,0 +1,82 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { AuthClient } from '../auth/auth.types';
+import { CurrentClient } from '../auth/decorators';
+import { LOGO_MAX_BYTES } from '../files/logo-file';
+import { CreateSiteDto, LogoUploadDto, UpdateSiteDto } from './dto';
+import { LogoUploadFilter } from './logo-upload.filter';
+import { SitesService } from './sites.service';
+import type { SiteResponse } from './sites.types';
+
+/** The logged-in client's sites. Another client's site answers 404, as if it didn't exist. */
+@Controller('sites')
+export class SitesController {
+  constructor(private readonly sites: SitesService) {}
+
+  /** 201 with a new draft site. */
+  @Post()
+  create(@CurrentClient() client: AuthClient, @Body() dto: CreateSiteDto): Promise<SiteResponse> {
+    return this.sites.create(client.id, dto);
+  }
+
+  /** The client's sites, most recently updated first. */
+  @Get()
+  list(@CurrentClient() client: AuthClient): Promise<SiteResponse[]> {
+    return this.sites.list(client.id);
+  }
+
+  @Get(':id')
+  get(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<SiteResponse> {
+    return this.sites.get(client.id, id);
+  }
+
+  /** Partial update: business info, name, pack, style, logo alt text. 400 with French messages. */
+  @Patch(':id')
+  update(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateSiteDto,
+  ): Promise<SiteResponse> {
+    return this.sites.update(client.id, id, dto);
+  }
+
+  /**
+   * Multipart: the file in `file` (PNG, JPG or SVG, at most 2 MB), optional `alt`. Kept in memory,
+   * checked, then written under DATA_DIR. 200 with the site and its `logoUrl`; 413 too large,
+   * 415 wrong type, 400 broken SVG or upload, all in French.
+   */
+  @Post(':id/logo')
+  @HttpCode(HttpStatus.OK)
+  @UseFilters(LogoUploadFilter)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 5, fieldSize: 1024, parts: 6 },
+    }),
+  )
+  uploadLogo(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() dto: LogoUploadDto,
+  ): Promise<SiteResponse> {
+    return this.sites.setLogo(client.id, id, file, dto.alt ?? undefined);
+  }
+
+  @Delete(':id/logo')
+  removeLogo(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<SiteResponse> {
+    return this.sites.removeLogo(client.id, id);
+  }
+}

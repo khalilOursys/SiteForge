@@ -11,13 +11,20 @@ import type {
 } from './types/builder';
 import {
   ApiError,
+  type ApiSitePatch,
   type AuthClient,
+  createSite as apiCreateSite,
+  deleteLogo as apiDeleteLogo,
   fetchCurrentClient,
   login as apiLogin,
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
   register as apiRegister,
+  toApiPack,
+  updateSite as apiUpdateSite,
+  uploadLogo as apiUploadLogo,
 } from './lib/api';
+import { businessInfoPatch } from './lib/businessInfo';
 import {
   createEmptySite,
   exportUserDataGdpr,
@@ -44,6 +51,11 @@ import { GeneratedSiteView } from './components/GeneratedSiteView';
 import { LandingHomePage } from './components/LandingHomePage';
 
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
+
+/** The French message of an API error, or `fallback` for anything else. */
+function apiErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.message : fallback;
+}
 
 interface ToastItem {
   id: string;
@@ -226,7 +238,10 @@ export default function App() {
   const handleUpdateSite = useCallback(
     (updated: SiteProject) => {
       const stamped: SiteProject = { ...updated, updatedAt: new Date().toISOString() };
-      const nextSites = sites.map((s) => (s.id === stamped.id ? stamped : s));
+      // A step may hold a copy from before an API save stored `remoteId`: never drop it.
+      const nextSites = sites.map((s) =>
+        s.id === stamped.id ? { ...stamped, remoteId: stamped.remoteId ?? s.remoteId } : s,
+      );
       persistSites(nextSites);
     },
     [sites, persistSites],
@@ -390,6 +405,126 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [currentUser, showToast],
+  );
+
+  /** Applies `change` to the latest stored copy of a site (not a possibly stale prop) and saves it. */
+  const updateLatestSite = useCallback(
+    (siteId: string, change: (site: SiteProject) => SiteProject) => {
+      const now = new Date().toISOString();
+      const latest = loadAllSites();
+      return persistSites(
+        latest.map((s) => (s.id === siteId ? { ...change(s), updatedAt: now } : s)),
+      );
+    },
+    [persistSites],
+  );
+
+  /**
+   * Runs `action` on the site's API copy (step 05): creates it there first if it has none yet, or
+   * again if the API no longer has it (404, e.g. a reset database). The API id is kept in the local
+   * site as `remoteId`.
+   */
+  const withRemoteSite = useCallback(
+    async <T,>(site: SiteProject, action: (remoteId: string) => Promise<T>): Promise<T> => {
+      const known = loadAllSites().find((s) => s.id === site.id)?.remoteId ?? site.remoteId;
+      if (known) {
+        try {
+          return await action(known);
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 404)) throw error;
+        }
+      }
+      const created = await apiCreateSite({
+        name: site.name.trim() || undefined,
+        pack: toApiPack(site.pack),
+        style: site.style,
+      });
+      updateLatestSite(site.id, (s) => ({ ...s, remoteId: created.id }));
+      return action(created.id);
+    },
+    [updateLatestSite],
+  );
+
+  /** Applies `patch` to the site on the API. Returns the French error to show, or null. */
+  const saveSiteToApi = useCallback(
+    async (site: SiteProject, patch: ApiSitePatch): Promise<string | null> => {
+      try {
+        await withRemoteSite(site, (remoteId) => apiUpdateSite(remoteId, patch));
+        return null;
+      } catch (error) {
+        return apiErrorMessage(error, 'L’enregistrement a échoué. Veuillez réessayer.');
+      }
+    },
+    [withRemoteSite],
+  );
+
+  /** Step 4: the logo goes to the API, which stores it and returns its URL. */
+  const handleUploadLogo = useCallback(
+    async (site: SiteProject, file: File): Promise<string | null> => {
+      const alt =
+        site.logo.alt.trim() ||
+        `Logo de ${site.name && site.name !== 'Nouveau site' ? site.name : 'l’entreprise'}`;
+      try {
+        const saved = await withRemoteSite(site, (remoteId) => apiUploadLogo(remoteId, file, alt));
+        updateLatestSite(site.id, (s) => ({
+          ...s,
+          logo: {
+            url: saved.logoUrl ?? '',
+            dataUrl: '',
+            alt: saved.logoAlt ?? alt,
+            fileName: file.name,
+            sizeBytes: file.size,
+          },
+        }));
+        return null;
+      } catch (error) {
+        return apiErrorMessage(error, 'Le téléversement a échoué. Veuillez réessayer.');
+      }
+    },
+    [withRemoteSite, updateLatestSite],
+  );
+
+  /** Step 4: removes the logo on the API (when the site is there) and locally. */
+  const handleRemoveLogo = useCallback(
+    async (site: SiteProject): Promise<string | null> => {
+      const remoteId = loadAllSites().find((s) => s.id === site.id)?.remoteId ?? site.remoteId;
+      if (remoteId) {
+        try {
+          await apiDeleteLogo(remoteId);
+        } catch (error) {
+          // Already gone from the API: only the local copy is left to clear.
+          if (!(error instanceof ApiError && error.status === 404)) {
+            return apiErrorMessage(error, 'La suppression du logo a échoué. Veuillez réessayer.');
+          }
+        }
+      }
+      updateLatestSite(site.id, (s) => ({
+        ...s,
+        logo: { url: '', dataUrl: '', alt: '', fileName: '', sizeBytes: 0 },
+      }));
+      return null;
+    },
+    [updateLatestSite],
+  );
+
+  /** Step 2 → 3: the site exists on the API with its pack from here on. */
+  const handlePackContinue = useCallback(async () => {
+    if (!activeSite) return;
+    const error = await saveSiteToApi(activeSite, {
+      pack: toApiPack(activeSite.pack),
+      style: activeSite.style,
+    });
+    if (error) {
+      showToast(error, 'error');
+      return;
+    }
+    handleGoToStep(3);
+  }, [activeSite, saveSiteToApi, showToast, handleGoToStep]);
+
+  /** Step 4 → 5: the whole business info form, validated by the API. */
+  const handleSaveBusinessInfo = useCallback(
+    (site: SiteProject) => saveSiteToApi(site, businessInfoPatch(site)),
+    [saveSiteToApi],
   );
 
   // Cart & Order handlers (bound to a specific siteId so both preview & published overlay work)
@@ -952,6 +1087,7 @@ export default function App() {
                   site={activeSite}
                   onSelectPack={handleSelectPack}
                   onGoToStep={handleGoToStep}
+                  onContinue={handlePackContinue}
                 />
               )}
 
@@ -970,6 +1106,9 @@ export default function App() {
                 <Step4Brand
                   site={activeSite}
                   onUpdateSite={handleUpdateSite}
+                  onSave={handleSaveBusinessInfo}
+                  onUploadLogo={handleUploadLogo}
+                  onRemoveLogo={handleRemoveLogo}
                   onGoToStep={handleGoToStep}
                   onToast={showToast}
                 />

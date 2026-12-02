@@ -30,6 +30,12 @@ export interface DomainInfo {
 }
 
 export interface LogoInfo {
+  /**
+   * Where the API serves the uploaded logo (`/api/files/logos/…`, step 05). Empty or absent for a
+   * logo saved before that, which only has `dataUrl`. Read either through `logoSrc()`.
+   */
+  url?: string;
+  /** Data URL of a logo stored in the browser before step 05; empty for an uploaded one. */
   dataUrl: string;
   alt: string;
   fileName: string;
@@ -156,8 +162,26 @@ export interface StoreOrder {
   total: number;
 }
 
+/**
+ * Business info form (wizard step 4), saved on the API's site record since step 05.
+ * Empty strings mean "not filled in". Name and description stay on `SiteProject`.
+ */
+export interface BusinessInfo {
+  activity: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  postalCode: string;
+}
+
 export interface SiteProject {
   id: string;
+  /**
+   * Id of the same site on the API (step 05), set when the wizard first saves it there.
+   * The local copy stays the source of truth for everything else until step 12.
+   */
+  remoteId?: string;
   userId: string;
   name: string;
   pack: PackType;
@@ -165,6 +189,7 @@ export interface SiteProject {
   domain: DomainInfo;
   logo: LogoInfo;
   description: string;
+  business: BusinessInfo;
   style: StylePreset;
   generationCount: number;
   plan: SitePlan | null;
