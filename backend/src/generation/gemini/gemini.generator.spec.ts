@@ -46,7 +46,7 @@ const MODEL_OUTPUT = {
           type: 'hero',
           content: {
             title: 'Une mode choisie avec soin',
-            subtitle: 'Prêt-à-porter et accessoires sélectionnés à Lyon.',
+            subtitle: "Prêt-à-porter et accessoires sélectionnés à Lyon - l'essentiel.",
             ctaLabel: 'Découvrir la boutique',
             imageAlt: 'Portant de vêtements dans une boutique lumineuse',
             highlights: [{ title: 'Sélection soignée', text: 'Chaque pièce est choisie.' }],
@@ -178,7 +178,10 @@ describe('GeminiGenerator (T027)', () => {
       phone: '04 72 00 00 00',
       email: 'bonjour@valois.fr',
     });
-    expect(sections.find((s) => s.type === 'hero')?.content).toMatchObject({ image: '' });
+    expect(sections.find((s) => s.type === 'hero')?.content).toMatchObject({
+      image: '',
+      subtitle: 'Prêt-à-porter et accessoires sélectionnés à Lyon – l’essentiel.',
+    });
   });
 
   it('overwrites server-owned fields the model wrote anyway', async () => {

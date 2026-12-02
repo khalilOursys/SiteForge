@@ -1,10 +1,16 @@
 import { planJsonSchema, SECTION_TYPES, STYLE_PRESETS } from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
-import { buildGeminiPrompt, GEMINI_SYSTEM_INSTRUCTION, STYLE_TONES } from './prompt';
+import {
+  buildGeminiPrompt,
+  GEMINI_SYSTEM_INSTRUCTION,
+  STYLE_TONES,
+  writesInFirstPerson,
+} from './prompt';
 import {
   buildGeminiResponseSchema,
   contactAddress,
   geminiResponseSchema,
+  polishFrenchText,
   SERVER_CONTENT_FIELDS,
 } from './response-schema';
 
@@ -114,6 +120,19 @@ describe('buildGeminiPrompt (T027)', () => {
     expect(prompt).not.toMatch(/durand\.fr|06 00|Lilas|44000/);
   });
 
+  it('states the person: « je » only when the description is written that way', () => {
+    expect(prompt).toContain('Personne : « nous »');
+    const firstPerson = {
+      ...INPUT,
+      description: 'Je répare vos fuites et j’entretiens vos chaudières.',
+    };
+    expect(buildGeminiPrompt(firstPerson)).toContain('Personne : « je »');
+    expect(writesInFirstPerson('J’installe des cuisines.')).toBe(true);
+    expect(writesInFirstPerson("j'installe des cuisines")).toBe(true);
+    // « je » inside a word doesn't count.
+    expect(writesInFirstPerson('Jeux, jeunesse et objets anciens.')).toBe(false);
+  });
+
   it('has a tone for every style preset', () => {
     for (const style of STYLE_PRESETS) {
       expect(buildGeminiPrompt({ ...INPUT, style })).toContain(STYLE_TONES[style]);
@@ -136,6 +155,23 @@ describe('contactAddress', () => {
     expect(contactAddress(INPUT.contact)).toBe('3 impasse des Lilas, 44000');
     expect(contactAddress({ ...INPUT.contact, address: ' ', postalCode: '', city: 'Nantes' })).toBe(
       'Nantes',
+    );
+  });
+});
+
+describe('polishFrenchText', () => {
+  it('uses the French apostrophe and en dash, keeping the length', () => {
+    const text = "L'atelier d'Angers - pains et viennoiseries";
+    expect(polishFrenchText(text)).toBe('L’atelier d’Angers – pains et viennoiseries');
+    expect(polishFrenchText(text)).toHaveLength(text.length);
+    // Hyphens inside words stay.
+    expect(polishFrenchText('masseur-kinésithérapeute')).toBe('masseur-kinésithérapeute');
+    // « je » before a vowel is elided, except after a hyphen (inversion).
+    expect(polishFrenchText('Je exerce à Rennes et je accueille aussi à domicile.')).toBe(
+      'J’exerce à Rennes et j’accueille aussi à domicile.',
+    );
+    expect(polishFrenchText('Je vous reçois. Puis-je aider ? Jeune équipe.')).toBe(
+      'Je vous reçois. Puis-je aider ? Jeune équipe.',
     );
   });
 });

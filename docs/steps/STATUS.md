@@ -23,7 +23,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 08 | Palette from logo, live preview, editing saved | T013, T014, T015, T016 | MVP | 07 | Live preview and editing (local); no logo palette | done |
 | 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 02, 05 | Client-side RDAP, cache and rate limit | done |
 | 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | done |
-| 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | in progress |
+| 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | done |
 | 12 | Replace localStorage and mocks with the API | T028 | MVP | 04, 05, 07, 09 | Everything is in localStorage | todo |
 | 13 | Publish on a subdomain, unpublish, drafts | T021, T022, T023 | MVP | 06, 09, 12 | Simulated publishing viewer | todo |
 | 14 | Dockerfile and container limits | T036, T038 | MVP | 01, 02, 03 | None | todo |

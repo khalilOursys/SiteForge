@@ -140,15 +140,42 @@ function completeContent(type: unknown, content: unknown, input: GenerationInput
 }
 
 /**
- * Turns the model's JSON into a full plan: adds the server-owned fields and overwrites any the
- * model wrote anyway. Works on unknown input: what isn't the expected shape is left as is, for
- * `sitePlanSchema` to reject (and the service to retry).
+ * French typography and the one grammar slip the model makes (step 11 evaluation): the straight
+ * apostrophe becomes ’, a hyphen between spaces an en dash, and « je » before a vowel is elided
+ * (« Je exerce » → « J’exerce »; not after a hyphen: « puis-je avoir »). Never longer than the
+ * input, so the schema limits still hold.
+ */
+export function polishFrenchText(text: string): string {
+  return text
+    .replace(/'/g, '’')
+    .replace(/ - /g, ' – ')
+    .replace(/(?<![\p{L}-])([Jj])e (?=[aeiouyéèêëàâîïôûü])/gu, '$1’');
+}
+
+/** Applies `polishFrenchText` to every string of the model's output (not to object keys). */
+function polishStrings(value: unknown): unknown {
+  if (typeof value === 'string') return polishFrenchText(value);
+  if (Array.isArray(value)) return value.map(polishStrings);
+  if (isObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [key, polishStrings(child)]),
+    );
+  }
+  return value;
+}
+
+/**
+ * Turns the model's JSON into a full plan: polishes its French typography, adds the server-owned
+ * fields and overwrites any the model wrote anyway (those keep the site's own spelling). Works on
+ * unknown input: what isn't the expected shape is left as is, for `sitePlanSchema` to reject (and
+ * the service to retry).
  */
 export function completeGeminiPlan(
-  output: JsonObject,
+  modelOutput: JsonObject,
   input: GenerationInput,
   meta: GeminiPlanMeta,
 ): JsonObject {
+  const output = polishStrings(modelOutput) as JsonObject;
   const usedIds = new Set<string>();
   const sectionId = (type: unknown): string => {
     const base = typeof type === 'string' && /^[a-z]+$/.test(type) ? type : 'section';
