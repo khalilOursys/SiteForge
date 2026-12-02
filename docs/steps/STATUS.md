@@ -15,7 +15,7 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 | 06 | Section-based plan, section components, renderer | T011, T012 | MVP | 01 | Fixed 4-page plan renderer (not sections) | done |
 | 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | done |
 | 08 | Palette from logo, live preview, editing saved | T013, T014, T015, T016 | MVP | 07 | Live preview and editing (local); no logo palette | done |
-| 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 02, 05 | Client-side RDAP, cache and rate limit | todo |
+| 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 02, 05 | Client-side RDAP, cache and rate limit | in progress |
 | 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | todo |
 | 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | todo |
 | 12 | Replace localStorage and mocks with the API | T028 | MVP | 04, 05, 07, 09 | Everything is in localStorage | todo |

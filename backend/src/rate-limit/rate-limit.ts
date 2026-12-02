@@ -4,10 +4,10 @@ import type { AuthRequest } from '../auth/auth.types';
 
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
- * `@RateLimit('auth' | 'generation' | 'contact')`, and then by every rule of that group.
+ * `@RateLimit('auth' | 'generation' | 'contact' | 'domain')`, and then by every rule of that group.
  * Counters are shared by all the routes of a group (register and login draw on one budget).
  */
-export type RateLimitGroup = 'auth' | 'generation' | 'contact';
+export type RateLimitGroup = 'auth' | 'generation' | 'contact' | 'domain';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -30,6 +30,8 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   auth: 'Trop de tentatives. Veuillez patienter une minute avant de réessayer.',
   generation: 'Vous avez atteint la limite de générations. Veuillez réessayer plus tard.',
   contact: 'Trop de messages envoyés. Veuillez réessayer dans quelques minutes.',
+  domain:
+    'Limite de 10 vérifications par minute atteinte. Patientez quelques secondes avant de réessayer.',
 };
 
 /**
@@ -96,4 +98,7 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
       tracker: (req) => String((req.params as Record<string, unknown> | undefined)?.id ?? ''),
     },
   ],
+  // Domain checks (step 09, GET /api/domains/check): 10 per minute per client, as in the
+  // prototype. Cached answers count too; the limit protects rdap.org, which rate-limits us.
+  domain: [{ name: 'domain', limit: 10, windowMs: MINUTE_MS, tracker: clientOrIp }],
 };
