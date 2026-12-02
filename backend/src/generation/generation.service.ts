@@ -70,8 +70,9 @@ export function toGenerationInput(site: Site): GenerationInput {
 
 /**
  * Generation of a site plan (T008–T010): generate, validate with the shared `sitePlanSchema`,
- * retry once on invalid output or a generator error, then 502 with a French message. Invalid
- * output is never saved, so it can't reach the preview.
+ * retry once on invalid output or a generator error (unless the `GeneratorError` says it isn't
+ * retryable), then 502 with a French message. Invalid output is never saved, so it can't reach
+ * the preview.
  */
 @Injectable()
 export class GenerationService {
@@ -122,6 +123,8 @@ export class GenerationService {
               ? error.message
               : `unexpected ${error instanceof Error ? error.name : typeof error}`;
           this.logger.warn(`${label}: ${this.generator.name} failed: ${reason}`);
+          // A quota, an exhausted prepaid balance or a refused key fails the same way at once.
+          if (error instanceof GeneratorError && !error.retryable) break;
           continue;
         }
       }

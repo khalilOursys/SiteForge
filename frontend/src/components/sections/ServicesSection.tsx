@@ -5,7 +5,10 @@ interface ServicesSectionProps extends SectionProps<'services'> {
   onNavigate: (target: SectionNavTarget) => void;
 }
 
-/** Title, intro and one card per service with its price hint (« Sur devis » when empty). */
+/**
+ * Title, intro and one card per service. The price line shows only when the service has a price
+ * hint (decision `empty-price-display`): the AI must not invent prices, so it often leaves it empty.
+ */
 export function ServicesSection({ content, palette, anchorId, onNavigate }: ServicesSectionProps) {
   const { primary, secondary, accent } = palette;
 
@@ -32,12 +35,14 @@ export function ServicesSection({ content, palette, anchorId, onNavigate }: Serv
               {item.title}
             </h3>
             <p className="flex-1 text-sm text-slate-600">{item.description}</p>
-            <div
-              className="mt-4 border-t border-slate-900/10 pt-3 text-sm font-semibold tabular-nums"
-              style={{ color: secondary }}
-            >
-              {item.priceHint || 'Sur devis'}
-            </div>
+            {item.priceHint?.trim() && (
+              <div
+                className="mt-4 border-t border-slate-900/10 pt-3 text-sm font-semibold tabular-nums"
+                style={{ color: secondary }}
+              >
+                {item.priceHint}
+              </div>
+            )}
           </MotionBlock>
         ))}
       </div>

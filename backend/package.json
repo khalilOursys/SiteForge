@@ -15,6 +15,7 @@
     "db:reset": "prisma migrate reset",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "eval:generation": "tsx scripts/eval-generation.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
