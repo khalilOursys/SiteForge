@@ -23,7 +23,7 @@ All paths below are relative to the repo root (`git rev-parse --show-toplevel`).
 
 ## 1. Parse the arguments
 
-- No arguments, or `status`: read `docs/steps/STATUS.md`, show the table, name the next step that isn't `done` or `deferred` and whose dependencies are `done`, and stop. Mention `deferred` steps separately.
+- No arguments, or `status`: read `docs/steps/STATUS.md`, show the table, name the next step that isn't `done` or `deferred` and whose dependencies are `done`, taking steps in the **Run order** listed above the table (table order if there is none), and stop. Mention `deferred` steps separately.
 - `NN status`: show that step's progress file (parts done, next action, blockers), or say it hasn't started, and stop. Change nothing.
 - `NN` (accept `1` as `01`): start the step. If `docs/steps/progress/NN.md` already exists with status `in progress` or `blocked`, don't restart from scratch. Tell the user it was already started and resume as if `continue` had been given.
 - `NN continue`: resume. If no progress file exists, start the step normally.
