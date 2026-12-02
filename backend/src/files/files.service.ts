@@ -9,12 +9,18 @@ import { LOGO_CONTENT_TYPES, type LogoKind } from './logo-file';
 export const FILE_NOT_FOUND_MESSAGE = 'Fichier introuvable.';
 
 /**
+ * Folders of stored images: site logos (step 05), and category and product images (step 12,
+ * decision `product-images`).
+ */
+export type ImageFolder = 'logos' | 'products';
+
+/**
  * The only paths this service ever writes, and the only ones it serves:
- * `logos/<siteId>/<uuid>.<png|jpg|svg>`. Anything else (`..`, backslashes, other folders) is
- * refused before touching the disk.
+ * `<logos|products>/<siteId>/<uuid>.<png|jpg|svg>`. Anything else (`..`, backslashes, other
+ * folders) is refused before touching the disk.
  */
 const STORED_PATH =
-  /^logos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|svg)$/;
+  /^(logos|products)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|svg)$/;
 
 export interface StoredFile {
   stream: ReadStream;
@@ -38,13 +44,28 @@ export class FilesService {
   }
 
   /** Writes a new logo and returns its relative path. Each upload gets a fresh name. */
-  async saveLogo(siteId: string, kind: LogoKind, data: Buffer): Promise<string> {
-    const path = `logos/${siteId.toLowerCase()}/${randomUUID()}.${kind}`;
+  saveLogo(siteId: string, kind: LogoKind, data: Buffer): Promise<string> {
+    return this.saveImage('logos', siteId, kind, data);
+  }
+
+  /** Writes a new image of a site and returns its relative path, always a fresh name. */
+  async saveImage(
+    folder: ImageFolder,
+    siteId: string,
+    kind: LogoKind,
+    data: Buffer,
+  ): Promise<string> {
+    const path = `${folder}/${siteId.toLowerCase()}/${randomUUID()}.${kind}`;
     const absolute = this.absolute(path);
     if (!absolute) throw new Error(`Refusing to write ${path}`);
     await mkdir(dirname(absolute), { recursive: true });
     await writeFile(absolute, data, { flag: 'wx' });
     return path;
+  }
+
+  /** Deletes stored files (see `remove()`), one after the other. */
+  async removeAll(paths: Iterable<string | null | undefined>): Promise<void> {
+    for (const path of paths) if (path) await this.remove(path);
   }
 
   /** Deletes a stored file. A missing file or a path of another shape is ignored (and logged). */

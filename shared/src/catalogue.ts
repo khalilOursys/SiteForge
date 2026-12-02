@@ -1,0 +1,379 @@
+// Pack 2 catalogue and orders (step 12): request schemas, response shapes and the storefront
+// visibility rule, shared by the API and the frontend. Prices are euros in the API and the UI and
+// integer cents in the database (decision `price-storage`). Messages are French: owners and shop
+// visitors see them. Enum values are English (decision `enum-values`): the UI shows « actif »,
+// « brouillon », « nouvelle ».
+import { z } from 'zod';
+
+export const PRODUCT_STATUSES = ['active', 'draft'] as const;
+export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
+
+/** Step 25 adds the rest of the workflow (`order-statuses`). */
+export const ORDER_STATUSES = ['new'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const CATALOGUE_LIMITS = {
+  categoryNameMax: 80,
+  categoryDescriptionMax: 500,
+  imageAltMax: 200,
+  positionMax: 9999,
+  productNameMax: 120,
+  productDescriptionMax: 2000,
+  /** Euros. */
+  priceMax: 1_000_000,
+  stockMax: 1_000_000,
+  /** Safety cap per product; step 23 (`product-image-limits`) may lower it. */
+  productImagesMax: 10,
+  orderLinesMax: 50,
+  orderQuantityMax: 999,
+  customerNameMax: 100,
+  customerEmailMax: 254,
+  customerPhoneMax: 30,
+  customerAddressMax: 200,
+  customerPostalCodeMax: 10,
+  customerCityMax: 100,
+  customerNotesMax: 1000,
+} as const;
+
+export const CATALOGUE_MESSAGES = {
+  categoryNameRequired: 'Le nom de la catégorie est obligatoire.',
+  categoryNameTooLong: `Le nom de la catégorie ne doit pas dépasser ${CATALOGUE_LIMITS.categoryNameMax} caractères.`,
+  categoryDescriptionTooLong: `La description de la catégorie ne doit pas dépasser ${CATALOGUE_LIMITS.categoryDescriptionMax} caractères.`,
+  imageAltTooLong: `Le texte alternatif ne doit pas dépasser ${CATALOGUE_LIMITS.imageAltMax} caractères.`,
+  invalidPosition: `L’ordre d’affichage doit être un nombre entier entre 0 et ${CATALOGUE_LIMITS.positionMax}.`,
+  invalidVisible: 'La visibilité doit être vraie ou fausse.',
+  invalidParent: 'Une sous-catégorie ne peut être rattachée qu’à une catégorie de niveau 1.',
+  parentHasChildren:
+    'Cette catégorie contient déjà des sous-catégories et ne peut pas devenir une sous-catégorie.',
+  categoryHasProducts:
+    'Cette catégorie (ou l’une de ses sous-catégories) contient encore des produits. Déplacez-les ou supprimez-les d’abord.',
+  productNameRequired: 'Le nom du produit est obligatoire.',
+  productNameTooLong: `Le nom du produit ne doit pas dépasser ${CATALOGUE_LIMITS.productNameMax} caractères.`,
+  productDescriptionTooLong: `La description du produit ne doit pas dépasser ${CATALOGUE_LIMITS.productDescriptionMax} caractères.`,
+  categoryRequired: 'Choisissez une catégorie pour ce produit.',
+  invalidPrice:
+    'Prix invalide : indiquez un montant en euros, positif ou nul, avec au plus 2 décimales.',
+  invalidCompareAtPrice:
+    'Prix barré invalide : indiquez un montant en euros avec au plus 2 décimales, ou laissez-le vide.',
+  compareAtNotHigher: 'Le prix barré doit être strictement supérieur au prix de vente.',
+  invalidStock: 'Le stock doit être un nombre entier positif ou nul.',
+  invalidStatus: 'Statut invalide : choisissez « actif » ou « brouillon ».',
+  tooManyImages: `Un produit ne peut pas avoir plus de ${CATALOGUE_LIMITS.productImagesMax} images.`,
+  customerNameRequired: 'Indiquez votre nom.',
+  customerEmailInvalid: 'Adresse e-mail invalide.',
+  customerPhoneRequired: 'Indiquez votre numéro de téléphone.',
+  customerAddressRequired: 'Indiquez votre adresse de livraison.',
+  customerPostalCodeRequired: 'Indiquez votre code postal.',
+  customerCityRequired: 'Indiquez votre ville.',
+  fieldTooLong: 'Un des champs est trop long.',
+  cartEmpty: 'Votre panier est vide.',
+  tooManyLines: `Une commande ne peut pas contenir plus de ${CATALOGUE_LIMITS.orderLinesMax} articles différents.`,
+  invalidQuantity: `Quantité invalide : entre 1 et ${CATALOGUE_LIMITS.orderQuantityMax} par article.`,
+  invalidProduct: 'Un article du panier est invalide.',
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// Money
+
+/** Euros → integer cents. Callers check `isEuroAmount()` first. */
+export function eurosToCents(euros: number): number {
+  return Math.round(euros * 100);
+}
+
+/** Integer cents → euros (exact for the amounts the API stores). */
+export function centsToEuros(cents: number): number {
+  return cents / 100;
+}
+
+/** A finite amount of at least 0 euros, at most `priceMax`, with at most two decimals. */
+export function isEuroAmount(value: number): boolean {
+  if (!Number.isFinite(value) || value < 0 || value > CATALOGUE_LIMITS.priceMax) return false;
+  return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+}
+
+/** The crossed-out price must be strictly higher than the selling price (cents or euros). */
+export function compareAtPriceError(price: number, compareAtPrice: number | null): string | null {
+  return compareAtPrice !== null && compareAtPrice <= price
+    ? CATALOGUE_MESSAGES.compareAtNotHigher
+    : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Owner requests (session required)
+
+const uuid = (message: string) => z.string().regex(/^[0-9a-f-]{36}$/i, message);
+const euros = (message: string) => z.number({ error: message }).refine(isEuroAmount, { message });
+
+const categoryFields = {
+  name: z
+    .string({ error: CATALOGUE_MESSAGES.categoryNameRequired })
+    .trim()
+    .min(1, CATALOGUE_MESSAGES.categoryNameRequired)
+    .max(CATALOGUE_LIMITS.categoryNameMax, CATALOGUE_MESSAGES.categoryNameTooLong),
+  description: z
+    .string()
+    .trim()
+    .max(CATALOGUE_LIMITS.categoryDescriptionMax, CATALOGUE_MESSAGES.categoryDescriptionTooLong),
+  imageAlt: z.string().trim().max(CATALOGUE_LIMITS.imageAltMax, CATALOGUE_MESSAGES.imageAltTooLong),
+  position: z
+    .number({ error: CATALOGUE_MESSAGES.invalidPosition })
+    .int(CATALOGUE_MESSAGES.invalidPosition)
+    .min(0, CATALOGUE_MESSAGES.invalidPosition)
+    .max(CATALOGUE_LIMITS.positionMax, CATALOGUE_MESSAGES.invalidPosition),
+  visible: z.boolean({ error: CATALOGUE_MESSAGES.invalidVisible }),
+  /** null = level-1 category. The service checks that it is a level-1 category of the site. */
+  parentId: uuid(CATALOGUE_MESSAGES.invalidParent).nullable(),
+};
+
+/** `POST /api/sites/:id/categories`. The image is uploaded separately (multipart). */
+export const categoryCreateSchema = z.object({
+  name: categoryFields.name,
+  description: categoryFields.description.default(''),
+  imageAlt: categoryFields.imageAlt.default(''),
+  position: categoryFields.position.default(0),
+  visible: categoryFields.visible.default(true),
+  parentId: categoryFields.parentId.default(null),
+});
+export type CategoryCreateInput = z.input<typeof categoryCreateSchema>;
+
+/** `PATCH /api/sites/:id/categories/:categoryId`: a field left out is unchanged. */
+export const categoryUpdateSchema = z.object(categoryFields).partial();
+export type CategoryUpdateInput = z.input<typeof categoryUpdateSchema>;
+
+const productFields = {
+  name: z
+    .string({ error: CATALOGUE_MESSAGES.productNameRequired })
+    .trim()
+    .min(1, CATALOGUE_MESSAGES.productNameRequired)
+    .max(CATALOGUE_LIMITS.productNameMax, CATALOGUE_MESSAGES.productNameTooLong),
+  categoryId: uuid(CATALOGUE_MESSAGES.categoryRequired),
+  description: z
+    .string()
+    .trim()
+    .max(CATALOGUE_LIMITS.productDescriptionMax, CATALOGUE_MESSAGES.productDescriptionTooLong),
+  /** Euros, e.g. 12.5. */
+  price: euros(CATALOGUE_MESSAGES.invalidPrice),
+  /** Euros, or null for none. */
+  compareAtPrice: euros(CATALOGUE_MESSAGES.invalidCompareAtPrice).nullable(),
+  stock: z
+    .number({ error: CATALOGUE_MESSAGES.invalidStock })
+    .int(CATALOGUE_MESSAGES.invalidStock)
+    .min(0, CATALOGUE_MESSAGES.invalidStock)
+    .max(CATALOGUE_LIMITS.stockMax, CATALOGUE_MESSAGES.invalidStock),
+  status: z.enum(PRODUCT_STATUSES, { error: CATALOGUE_MESSAGES.invalidStatus }),
+};
+
+/** `POST /api/sites/:id/products`. Images are uploaded separately (multipart). */
+export const productCreateSchema = z
+  .object({
+    name: productFields.name,
+    categoryId: productFields.categoryId,
+    description: productFields.description.default(''),
+    price: productFields.price,
+    compareAtPrice: productFields.compareAtPrice.default(null),
+    stock: productFields.stock.default(0),
+    status: productFields.status.default('active'),
+  })
+  .superRefine((value, ctx) => {
+    const error = compareAtPriceError(value.price, value.compareAtPrice);
+    if (error) ctx.addIssue({ code: 'custom', path: ['compareAtPrice'], message: error });
+  });
+export type ProductCreateInput = z.input<typeof productCreateSchema>;
+
+/**
+ * `PATCH /api/sites/:id/products/:productId`: a field left out is unchanged. The service checks
+ * the crossed-out price against the merged product.
+ */
+export const productUpdateSchema = z.object(productFields).partial();
+export type ProductUpdateInput = z.input<typeof productUpdateSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Public order (storefront visitors, no session)
+
+const requiredText = (max: number, message: string) =>
+  z.string({ error: message }).trim().min(1, message).max(max, CATALOGUE_MESSAGES.fieldTooLong);
+
+export const orderCustomerSchema = z.object({
+  name: requiredText(CATALOGUE_LIMITS.customerNameMax, CATALOGUE_MESSAGES.customerNameRequired),
+  email: z
+    .string({ error: CATALOGUE_MESSAGES.customerEmailInvalid })
+    .trim()
+    .toLowerCase()
+    .max(CATALOGUE_LIMITS.customerEmailMax, CATALOGUE_MESSAGES.customerEmailInvalid)
+    .pipe(z.email(CATALOGUE_MESSAGES.customerEmailInvalid)),
+  phone: requiredText(CATALOGUE_LIMITS.customerPhoneMax, CATALOGUE_MESSAGES.customerPhoneRequired),
+  address: requiredText(
+    CATALOGUE_LIMITS.customerAddressMax,
+    CATALOGUE_MESSAGES.customerAddressRequired,
+  ),
+  postalCode: requiredText(
+    CATALOGUE_LIMITS.customerPostalCodeMax,
+    CATALOGUE_MESSAGES.customerPostalCodeRequired,
+  ),
+  city: requiredText(CATALOGUE_LIMITS.customerCityMax, CATALOGUE_MESSAGES.customerCityRequired),
+  notes: z
+    .string()
+    .trim()
+    .max(CATALOGUE_LIMITS.customerNotesMax, CATALOGUE_MESSAGES.fieldTooLong)
+    .default(''),
+});
+export type OrderCustomerInput = z.input<typeof orderCustomerSchema>;
+
+/**
+ * `POST /api/public/sites/:id/orders`: the visitor's cart (decision `cart-storage`: kept in the
+ * browser) and details. Only product ids and quantities are taken: the server reads the prices,
+ * names and stock from the database.
+ */
+export const orderRequestSchema = z.object({
+  customer: orderCustomerSchema,
+  items: z
+    .array(
+      z.object({
+        productId: uuid(CATALOGUE_MESSAGES.invalidProduct),
+        quantity: z
+          .number({ error: CATALOGUE_MESSAGES.invalidQuantity })
+          .int(CATALOGUE_MESSAGES.invalidQuantity)
+          .min(1, CATALOGUE_MESSAGES.invalidQuantity)
+          .max(CATALOGUE_LIMITS.orderQuantityMax, CATALOGUE_MESSAGES.invalidQuantity),
+      }),
+      { error: CATALOGUE_MESSAGES.cartEmpty },
+    )
+    .min(1, CATALOGUE_MESSAGES.cartEmpty)
+    .max(CATALOGUE_LIMITS.orderLinesMax, CATALOGUE_MESSAGES.tooManyLines),
+  /** Honeypot, as on the contact form: a filled value gets a fake receipt and nothing is saved. */
+  website: z.string().max(200).optional(),
+});
+export type OrderRequestInput = z.input<typeof orderRequestSchema>;
+/** What the server works with after parsing (trimmed, email lowercased, `notes` defaulted). */
+export type OrderRequest = z.output<typeof orderRequestSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Responses
+
+export interface ShopCategory {
+  id: string;
+  /** null for a level-1 category. */
+  parentId: string | null;
+  name: string;
+  description: string;
+  /** Served image (`/api/files/products/…`), or null. */
+  imageUrl: string | null;
+  imageAlt: string;
+  position: number;
+  visible: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShopProductImage {
+  id: string;
+  url: string;
+  alt: string;
+}
+
+export interface ShopProduct {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string;
+  /** Euros. */
+  price: number;
+  /** Euros, or null. */
+  compareAtPrice: number | null;
+  stock: number;
+  status: ProductStatus;
+  /** In display order. */
+  images: ShopProductImage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The whole catalogue of a site: categories by position, products newest first. */
+export interface ShopCatalogue {
+  categories: ShopCategory[];
+  products: ShopProduct[];
+}
+
+export interface ShopOrderItem {
+  /** null once the product has been deleted; the name and price are the order-time snapshot. */
+  productId: string | null;
+  name: string;
+  /** Euros. */
+  unitPrice: number;
+  quantity: number;
+  /** Euros. */
+  lineTotal: number;
+}
+
+export interface ShopOrderCustomer {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  postalCode: string;
+  city: string;
+  notes: string;
+}
+
+export interface ShopOrder {
+  id: string;
+  /** Shown to the visitor and the owner, e.g. « CMD-7K2M9QXA ». */
+  reference: string;
+  status: OrderStatus;
+  customer: ShopOrderCustomer;
+  items: ShopOrderItem[];
+  /** Euros. */
+  total: number;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Storefront visibility (ported from frontend `src/lib/storefront.ts`)
+
+type VisibilityCategory = Pick<ShopCategory, 'id' | 'parentId' | 'visible'>;
+type VisibilityProduct = Pick<ShopProduct, 'categoryId' | 'status'>;
+
+/**
+ * The storefront rule: a category shows only if it is `visible` and holds at least one `active`
+ * product. A level-1 category also shows when one of its subcategories shows. A subcategory
+ * shows only under a level-1 category that is itself visible. A product shows only if it is
+ * `active` and its category shows; drafts and products of hidden categories stay private.
+ * Returns the ids of what the storefront may show.
+ */
+export function visibleCatalogueIds(
+  categories: readonly VisibilityCategory[],
+  products: readonly (VisibilityProduct & { id: string })[],
+): { categoryIds: Set<string>; productIds: Set<string> } {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const withActiveProducts = new Set(
+    products.filter((p) => p.status === 'active').map((p) => p.categoryId),
+  );
+
+  const categoryIds = new Set<string>();
+  // Subcategories first: a level-1 category with no product of its own shows through them.
+  for (const sub of categories) {
+    if (!sub.parentId) continue;
+    const parent = byId.get(sub.parentId);
+    if (!parent || parent.parentId || !parent.visible) continue;
+    if (sub.visible && withActiveProducts.has(sub.id)) categoryIds.add(sub.id);
+  }
+  for (const cat of categories) {
+    if (cat.parentId || !cat.visible) continue;
+    const hasVisibleSub = categories.some((c) => c.parentId === cat.id && categoryIds.has(c.id));
+    if (withActiveProducts.has(cat.id) || hasVisibleSub) categoryIds.add(cat.id);
+  }
+
+  const productIds = new Set(
+    products.filter((p) => p.status === 'active' && categoryIds.has(p.categoryId)).map((p) => p.id),
+  );
+  return { categoryIds, productIds };
+}
+
+/** The part of a catalogue a storefront visitor may see (`visibleCatalogueIds()`). */
+export function visibleCatalogue(catalogue: ShopCatalogue): ShopCatalogue {
+  const { categoryIds, productIds } = visibleCatalogueIds(catalogue.categories, catalogue.products);
+  return {
+    categories: catalogue.categories.filter((c) => categoryIds.has(c.id)),
+    products: catalogue.products.filter((p) => productIds.has(p.id)),
+  };
+}

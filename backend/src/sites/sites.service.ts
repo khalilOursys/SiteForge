@@ -1,15 +1,10 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  PayloadTooLargeException,
-  UnsupportedMediaTypeException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { domainPolicyError, parseDomain } from '@siteforge/shared';
 import { DOMAIN_MESSAGES } from '../domains/dto';
 import type { Prisma, Site } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
-import { detectLogoKind, LOGO_MAX_BYTES, LOGO_MESSAGES, sanitizeSvg } from '../files/logo-file';
+import { LOGO_MESSAGES } from '../files/logo-file';
+import { checkUploadedImage } from '../files/uploaded-image';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSiteDto, MESSAGES, UpdatePaletteDto, UpdateSiteDto } from './dto';
 import {
@@ -208,14 +203,7 @@ export class SitesService {
   ): Promise<SiteResponse> {
     if (!file?.buffer?.length) throw new BadRequestException(LOGO_MESSAGES.missingFile);
     const current = await this.findOwned(clientId, siteId);
-    // Multer already stops at the limit; this guards any other path in.
-    if (file.buffer.length > LOGO_MAX_BYTES) {
-      throw new PayloadTooLargeException(LOGO_MESSAGES.tooLarge);
-    }
-    const kind = detectLogoKind(file.buffer);
-    if (!kind) throw new UnsupportedMediaTypeException(LOGO_MESSAGES.unsupportedType);
-    const data = kind === 'svg' ? sanitizeSvg(file.buffer) : file.buffer;
-    if (!data) throw new BadRequestException(LOGO_MESSAGES.invalidSvg);
+    const { kind, data } = checkUploadedImage(file);
 
     const logoPath = await this.files.saveLogo(current.id, kind, data);
     let site: Site;

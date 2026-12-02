@@ -15,9 +15,9 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
-import { LOGO_MAX_BYTES } from '../files/logo-file';
+import { ImageUploadFilter } from '../files/image-upload.filter';
+import { IMAGE_UPLOAD_LIMITS } from '../files/uploaded-image';
 import { CreateSiteDto, LogoUploadDto, UpdatePaletteDto, UpdateSiteDto } from './dto';
-import { LogoUploadFilter } from './logo-upload.filter';
 import { SitesService } from './sites.service';
 import type { SiteResponse } from './sites.types';
 
@@ -74,12 +74,8 @@ export class SitesController {
    */
   @Post(':id/logo')
   @HttpCode(HttpStatus.OK)
-  @UseFilters(LogoUploadFilter)
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 5, fieldSize: 1024, parts: 6 },
-    }),
-  )
+  @UseFilters(ImageUploadFilter)
+  @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
   uploadLogo(
     @CurrentClient() client: AuthClient,
     @Param('id') id: string,
