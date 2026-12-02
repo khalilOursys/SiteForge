@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 08 - Domains",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first.\n\nStep 09: `GET /api/domains/check` queries rdap.org (5 s timeout) and answers `DomainCheckResult` (`shared/src/domain.ts`): `status` `available | taken | unknown` (shown as libre, pris, inconnu), `httpStatus`, `reason` (why unknown: `timeout`, `network`, `unexpected-status`, `invalid-response`, `no-registry`), `fromCache`, `simulated`, `checkedAt`, `expiresAt`. Available and taken results are cached 10 minutes in `verification_domaine`; unknown is never cached and never available. Limit: 10 checks per minute per client (cached answers included), then 429. Check domain (available) saves `domain`, used by 03 Sites → Update site (domain).",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first.\n\nStep 09: `GET /api/domains/check` queries the RDAP registry of the extension directly (step 10: rdap.nic.fr for .fr, Verisign, PIR, GMO; rdap.org only for .eu), one request at a time per registry, with a pause after a 429 (5 s timeout) and answers `DomainCheckResult` (`shared/src/domain.ts`): `status` `available | taken | unknown` (shown as libre, pris, inconnu), `httpStatus`, `reason` (why unknown: `timeout`, `network`, `unexpected-status`, `invalid-response`, `no-registry`), `fromCache`, `simulated`, `checkedAt`, `expiresAt`. Available and taken results are cached 10 minutes in `verification_domaine`; unknown is never cached and never available. Limit: 10 checks per minute per client (cached answers included), then 429. Check domain (available) saves `domain`, used by 03 Sites → Update site (domain).\n\nStep 10 (study in docs/spec/rdap-afnic.md): the .fr names the AFNIC charter reserves or forbids (`co`, `bl`, `www`, `nic`…, and any name ending in `-gouv`) are refused with a 400 before any RDAP call, since RDAP would report the unregistered ones as free.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -25,7 +25,7 @@
             }
           ]
         },
-        "description": "200 `{ status: \"taken\", httpStatus: 200, fromCache: false, … }` on the first call (rdap.org redirects to the registry, which answers 200). 401 without a session."
+        "description": "200 `{ status: \"taken\", httpStatus: 200, fromCache: false, … }` on the first call (Verisign, the .com registry, answers 200). 401 without a session."
       }
     },
     {
@@ -48,7 +48,7 @@
             }
           ]
         },
-        "description": "200 `{ status: \"available\", httpStatus: 404, … }`: the registry answered 404 after rdap.org’s redirect. Use a name nobody holds (environment `domain`). A 404 does not always mean the name can be bought: the UI says « à confirmer ». Saves `domain`."
+        "description": "200 `{ status: \"available\", httpStatus: 404, … }`: the registry of the extension (rdap.nic.fr for a .fr) answered 404. Use a name nobody holds (environment `domain`). A 404 does not always mean the name can be bought: the UI says « à confirmer ». Saves `domain`."
       },
       "event": [
         {
@@ -82,7 +82,7 @@
             }
           ]
         },
-        "description": "Within 10 minutes of the previous check: 200 with `fromCache: true` and the same `checkedAt`; rdap.org is not called (T018)."
+        "description": "Within 10 minutes of the previous check: 200 with `fromCache: true` and the same `checkedAt`; RDAP is not called (T018)."
       }
     },
     {
@@ -132,7 +132,7 @@
             }
           ]
         },
-        "description": "200 `{ status: \"unknown\", httpStatus: 404, reason: \"no-registry\", expiresAt: null }`: rdap.org answers 404 itself (no redirect) because it knows no RDAP registry for .eu. That says nothing about the domain, so it is unknown, never available."
+        "description": "200 `{ status: \"unknown\", httpStatus: 404, reason: \"no-registry\", expiresAt: null }`: .eu has no RDAP server in the IANA bootstrap, so the service asks rdap.org, which answers 404 itself (no redirect). That says nothing about the domain, so it is unknown, never available."
       }
     },
     {
@@ -159,7 +159,7 @@
             }
           ]
         },
-        "description": "Decision `domain-sim`: `simulate=available|taken|error` answers 404 / 200 / 503 without calling rdap.org or touching the cache (`simulated: true`). Here 200 `{ status: \"unknown\", httpStatus: 503, reason: \"unexpected-status\" }`. Ignored when `NODE_ENV=production` (a live check runs instead)."
+        "description": "Decision `domain-sim`: `simulate=available|taken|error` answers 404 / 200 / 503 without calling RDAP or touching the cache (`simulated: true`). Here 200 `{ status: \"unknown\", httpStatus: 503, reason: \"unexpected-status\" }`. Ignored when `NODE_ENV=production` (a live check runs instead)."
       }
     },
     {
@@ -185,7 +185,7 @@
                 }
               ]
             },
-            "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement, avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. Only one label under an offered extension is accepted."
+            "description": "400 `message: [\"Nom de domaine invalide : lettres, chiffres et tirets uniquement (pas de tiret au début ni à la fin, ni « -- » en 3e et 4e position), avec une extension proposée (.fr, .com, .eu, .net, .org, .shop).\"]`. Only one label under an offered extension is accepted."
           }
         },
         {
@@ -209,6 +209,52 @@
               ]
             },
             "description": "400 « Nom de domaine invalide… »: .de is not one of the builder’s extensions."
+          }
+        },
+        {
+          "name": "Check domain - forbidden .fr name (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/domains/check?domain=co.fr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "domains",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "domain",
+                  "value": "co.fr"
+                }
+              ]
+            },
+            "description": "400 `message: [\"Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l’AFNIC. Choisissez un autre nom.\"]` (step 10, `domainPolicyError()`). co.fr is forbidden by the AFNIC naming charter (art. 2.6 § 39) and nobody holds it, so RDAP would answer 404 (« libre »). Same for the other listed names and any .fr name ending in `-gouv`. RDAP is not called. The same label under another extension (co.com) is checked normally."
+          }
+        },
+        {
+          "name": "Check domain - hyphens in 3rd and 4th position (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/domains/check?domain=ab--cd.fr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "domains",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "domain",
+                  "value": "ab--cd.fr"
+                }
+              ]
+            },
+            "description": "400 « Nom de domaine invalide… » (step 10): a label can't have « -- » in 3rd and 4th position unless it starts with `xn--` (encoded IDN). AFNIC itself answers 400 to such a name."
           }
         },
         {

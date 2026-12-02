@@ -99,6 +99,7 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
     },
   ],
   // Domain checks (step 09, GET /api/domains/check): 10 per minute per client, as in the
-  // prototype. Cached answers count too; the limit protects rdap.org, which rate-limits us.
+  // prototype. Cached answers count too. It doesn't protect the RDAP registries, whose limits are
+  // per server IP: `RdapService` handles those (one request at a time, pause after a 429).
   domain: [{ name: 'domain', limit: 10, windowMs: MINUTE_MS, tracker: clientOrIp }],
 };

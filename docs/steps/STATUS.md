@@ -22,7 +22,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 07 | Generation module (interface, stub, validation) | T008, T009, T010 | MVP | 05, 06 | Client-side mock and validation with 1 retry | done |
 | 08 | Palette from logo, live preview, editing saved | T013, T014, T015, T016 | MVP | 07 | Live preview and editing (local); no logo palette | done |
 | 09 | Domain check (RDAP service, cache, builder) | T017, T018, T019 | MVP | 02, 05 | Client-side RDAP, cache and rate limit | done |
-| 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | in progress |
+| 10 | Study: RDAP .fr and AFNIC rules | T020 | MVP | none | AFNIC text is a placeholder | done |
 | 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | todo |
 | 12 | Replace localStorage and mocks with the API | T028 | MVP | 04, 05, 07, 09 | Everything is in localStorage | todo |
 | 13 | Publish on a subdomain, unpublish, drafts | T021, T022, T023 | MVP | 06, 09, 12 | Simulated publishing viewer | todo |

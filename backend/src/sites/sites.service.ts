@@ -5,7 +5,7 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { parseDomain } from '@siteforge/shared';
+import { domainPolicyError, parseDomain } from '@siteforge/shared';
 import { DOMAIN_MESSAGES } from '../domains/dto';
 import type { Prisma, Site } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
@@ -145,7 +145,8 @@ export class SitesService {
   /**
    * Columns for the chosen domain (step 09). The status is never taken from the client: it's the
    * newest `verification_domaine` row of that domain (live checks only; null when there is none,
-   * e.g. after a simulated check). 400 « Nom de domaine invalide… » like the check route.
+   * e.g. after a simulated check). 400 « Nom de domaine invalide… », or the AFNIC message for a
+   * forbidden .fr name, like the check route.
    */
   private async domainColumns(domain: string | null) {
     if (domain === null) {
@@ -159,6 +160,8 @@ export class SitesService {
     }
     const parsed = parseDomain(domain);
     if (!parsed) throw new BadRequestException([DOMAIN_MESSAGES.invalidDomain]);
+    const policyError = domainPolicyError(parsed.label, parsed.tld);
+    if (policyError) throw new BadRequestException([policyError]);
     const latest = await this.prisma.domainCheck.findFirst({
       where: { domain: parsed.domain },
       orderBy: { checkedAt: 'desc' },

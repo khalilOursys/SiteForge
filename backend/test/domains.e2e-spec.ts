@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { jest } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DOMAIN_CACHE_TTL_MS } from '@siteforge/shared';
+import { AFNIC_FORBIDDEN_MESSAGE, DOMAIN_CACHE_TTL_MS } from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -17,8 +17,11 @@ import { MESSAGES } from '../src/sites/dto';
 // fetch is a Jest mock. Every domain is unique to the run, and its `verification_domaine` rows and
 // the clients are deleted afterwards.
 
-/** A Response as fetch returns it after following rdap.org's redirect to the registry. */
-function answer(status: number, body: string | null = null, redirected = true): Response {
+/**
+ * A Response as fetch returns it. The service asks the registry directly (.fr → rdap.nic.fr), so
+ * `redirected` is false except for an extension that goes through rdap.org (.eu).
+ */
+function answer(status: number, body: string | null = null, redirected = false): Response {
   const response = new Response(body, { status });
   Object.defineProperty(response, 'redirected', { value: redirected });
   return response;
@@ -94,6 +97,7 @@ describe('Domain check (e2e)', () => {
       'www.exemple.fr',
       'mon site.fr',
       '-exemple.fr',
+      'ab--cd.fr',
       'exemple',
     ]) {
       const res = await check({ domain }).expect(400);
@@ -102,6 +106,18 @@ describe('Domain check (e2e)', () => {
     const sim = await check({ domain: newDomain(), simulate: 'maybe' }).expect(400);
     expect(sim.body.message).toContain(DOMAIN_MESSAGES.invalidSimulation);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses the .fr names the AFNIC charter forbids, without asking RDAP (400)', async () => {
+    for (const domain of ['co.fr', 'WWW.fr', 'mairie-gouv.fr']) {
+      const res = await check({ domain }).expect(400);
+      expect(res.body.message).toEqual([AFNIC_FORBIDDEN_MESSAGE]);
+    }
+    // The same labels are fine under another extension.
+    fetchMock.mockResolvedValue(AVAILABLE());
+    await check({ domain: 'co.com', fresh: 'true' }).expect(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    domains.push('co.com');
   });
 
   it('caches an available result: a recheck within the TTL does not call RDAP (T018)', async () => {
@@ -177,14 +193,18 @@ describe('Domain check (e2e)', () => {
     const retry = await check({ domain }).expect(200);
     expect(retry.body).toMatchObject({ status: 'unknown', httpStatus: null, reason: 'network' });
 
-    // A 404 that rdap.org answers itself (no registry for the extension) is not « available ».
+    // .eu has no known registry, so rdap.org is asked: its own 404 (no redirect) is not « available ».
+    const euDomain = newDomain('.eu');
     fetchMock.mockResolvedValueOnce(answer(404, null, false));
-    const noRegistry = await check({ domain }).expect(200);
+    const noRegistry = await check({ domain: euDomain }).expect(200);
     expect(noRegistry.body).toMatchObject({ status: 'unknown', reason: 'no-registry' });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toBe(`https://rdap.org/domain/${euDomain}`);
 
     // Unknown rows are kept for the record, already expired.
-    const rows = await prisma.domainCheck.findMany({ where: { domain } });
+    const rows = await prisma.domainCheck.findMany({
+      where: { domain: { in: [domain, euDomain] } },
+    });
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(row.expiresAt.getTime()).toBe(row.checkedAt.getTime());
   });
@@ -295,6 +315,8 @@ describe('Domain check (e2e)', () => {
 
       const bad = await patch(siteId, { domain: 'www.exemple.fr' }).expect(400);
       expect(bad.body.message).toEqual([DOMAIN_MESSAGES.invalidDomain]);
+      const forbidden = await patch(siteId, { domain: 'co.fr' }).expect(400);
+      expect(forbidden.body.message).toEqual([AFNIC_FORBIDDEN_MESSAGE]);
       const badAck = await patch(siteId, { afnicAcknowledged: 'oui' }).expect(400);
       expect(badAck.body.message).toContain(MESSAGES.invalidAfnic);
 

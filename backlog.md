@@ -160,7 +160,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T017, T007
 
 ### T020 : Étude : confirmer la prise en charge du RDAP pour .fr et les règles de l'AFNIC
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Description :** Tester le registre ; consigner les résultats dans la spécification.
 - **Critères d'acceptation :** Résultats rédigés dans la spécification et questions ouvertes closes.
 - **Dépendances :** Aucune

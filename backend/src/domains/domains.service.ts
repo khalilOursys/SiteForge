@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DOMAIN_CACHE_TTL_MS,
+  domainPolicyError,
   parseDomain,
   type DomainCheckResult,
   type DomainSimulation,
@@ -41,6 +42,8 @@ export class DomainsService {
   async check(rawDomain: string, options: CheckDomainOptions = {}): Promise<DomainCheckResult> {
     const parsed = parseDomain(rawDomain);
     if (!parsed) throw new BadRequestException([DOMAIN_MESSAGES.invalidDomain]);
+    const policyError = domainPolicyError(parsed.label, parsed.tld);
+    if (policyError) throw new BadRequestException([policyError]);
     const { domain } = parsed;
 
     const simulate = this.isProduction() ? undefined : options.simulate;

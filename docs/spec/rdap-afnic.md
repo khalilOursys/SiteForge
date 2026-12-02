@@ -2,7 +2,7 @@
 
 - **Ticket :** T020 (étape 10)
 - **Date des tests :** 2 décembre 2026, entre 10 h 33 et 10 h 45 UTC
-- **Statut :** résultats consignés, questions ouvertes closes (section 7). Le texte d'éligibilité affiché dans l'assistant et les ajustements éventuels de `RdapService` sont traités dans la partie B de l'étape 10.
+- **Statut :** résultats consignés, questions ouvertes closes (section 7), recommandations appliquées dans l'étape 10, partie B (section 9).
 
 ## 1. Objet
 
@@ -163,3 +163,11 @@ Les termes « soumis à examen préalable » (art. 2.4) ne se repèrent pas en R
 - RDAP.ORG, page de présentation `https://about.rdap.org/` (« Copyright 2026 », sans date de mise à jour), consultée le 2 décembre 2026.
 - IETF, RFC 9224 (amorçage RDAP), RFC 9083 (réponses JSON du RDAP, `objectClassName`), RFC 5891 § 4.2.3.1 (tirets en 3e et 4e position).
 - Mesures : essais `curl` et Node du 2 décembre 2026 décrits en section 2.
+
+## 9. Suite donnée (étape 10, partie B, 2 décembre 2026)
+
+- **Texte d'éligibilité :** le bloc `.fr` de l'étape 3 de l'assistant affiche le texte validé le 2 décembre 2026 (décision `afnic-text-approval`) : les conditions de résidence ou de siège, l'exactitude des coordonnées, les noms réservés et le sens de « libre », la responsabilité du titulaire, un lien vers la charte en vigueur (`https://www.afnic.fr/observatoire-ressources/documents/charte-nommage/`) et la case « J'ai lu ces règles et je confirme que le titulaire du nom (moi-même ou mon entreprise) les respecte. ». Toute modification de ce texte demande une nouvelle validation.
+- **Registres interrogés directement** (conclusion 2, décision `rdap-fixes`) : `RdapService` appelle `rdap.nic.fr` pour le `.fr` et le registre indiqué par l'IANA pour `.com`, `.net`, `.org` et `.shop` ; rdap.org ne sert plus que pour `.eu`. Essai réel après la modification : `afnic.fr` « pris », un `.fr` aléatoire « libre », mêmes résultats en `.com` et `.org`, `europa.eu` « inconnu ».
+- **Une requête à la fois par registre et pause après un 429** (conclusion 3) : six vérifications `.fr` lancées en même temps passent l'une après l'autre en 0,45 s au total, sans 429, là où des requêtes parallèles brutes en recevaient. Après un 429, le registre n'est plus appelé pendant son `Retry-After`, plafonné à 60 s (10 s s'il manque ou vaut 0) ; la réponse est alors « inconnu » avec le message « limite temporairement les requêtes ». Le délai de 5 s est inchangé.
+- **Règles de nom plus strictes** (conclusion 5) : `shared/src/domain.ts` refuse les tirets en 3e et 4e position (sauf `xn--`) pour toutes les extensions, et, en `.fr`, les noms des § 38 et 39 de la charte et ceux qui finissent par `-gouv`, avec le message « Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l'AFNIC. Choisissez un autre nom. », dans l'assistant comme dans l'API.
+- **Non traité :** les noms accentués (conclusion 6) restent hors MVP. La liste des registres (`RDAP_REGISTRIES`) est une copie du bootstrap IANA : à revérifier quand une extension est ajoutée ou si `.eu` obtient un serveur RDAP (rdap.org le prendra alors en charge sans changement de code).
