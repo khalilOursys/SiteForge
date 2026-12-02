@@ -3,13 +3,19 @@
 Run a step with `/step NN`. Resume it in a new chat with `/step NN continue`. Show this table with `/step`.
 Statuses: `todo`, `deferred` (run later on purpose; `/step` doesn't propose it as the next step), `in progress`, `blocked`, `done`. The `/step` skill updates this file.
 
-Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP. Steps 02 and 03 were swapped on 2026-12-01 (decision `local-db`): step 02 now sets up Prisma and the schema on the local PostgreSQL 16, and step 03 (Docker Compose) is deferred until after the MVP features, before step 14.
+Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. The repo holds only the front-end prototype (`frontend/`, on localStorage), and `backend/` is empty. The "Prototype coverage" column shows what already exists client-side and can be reused. Step 33 (T063–T065, new frontend template) was added on 2026-12-01 for after the MVP. Steps 02 and 03 were swapped on 2026-12-01 (decision `local-db`): step 02 now sets up Prisma and the schema on the local PostgreSQL 16, and step 03 (Docker Compose) is deferred. On 2026-12-02 (decision `docker-last`), the Docker steps moved to the end: every step that doesn't need Docker runs first, in the run order below.
+
+**Run order** (decision `docker-last`):
+1. Without Docker, on the local PostgreSQL 16: 10, 11, 12, 13, 18, 19, then 21, 22, 23, 24, 25, then 27, 28, 31, 33, 30 (30 after 33, so the English interface is built on the new template).
+2. Docker and hosting, starting with step 03 (installs Docker Desktop): 03, 14, 15, 16, 17, 20, 26, 29, 32.
+
+While step 03 is `deferred`, `/step` never proposes the second group: 14 depends on 03, and 15, 16, 17, 20, 26, 29 and 32 depend on 03 or 14 directly or through 15 and 17.
 
 | Step | Title | Tickets | Phase | Depends on | Prototype coverage | Status |
 |---|---|---|---|---|---|---|
 | 01 | Monorepo foundations and NestJS backend | T001 | MVP | none | Template present; no backend, lint or format | done |
 | 02 | Local PostgreSQL 16, Prisma setup, schema v1 and first migration | T002 | MVP | 01 | Data shapes in `builder.ts` only; PostgreSQL 16 installed locally | done |
-| 03 | PostgreSQL with Docker Compose (deferred until after the MVP features) | T034 | MVP | 02 | None (Docker isn't installed locally) | deferred |
+| 03 | PostgreSQL with Docker Compose (deferred: first Docker step, after every non-Docker step) | T034 | MVP | 02 | None (Docker isn't installed locally) | deferred |
 | 04 | Sign-up, login, sessions, rate limiting | T003, T004, T005 | MVP | 02 | Client-side SHA-256 auth UI | done |
 | 05 | Business info form and logo upload | T007, T006 | MVP | 04 | Form and client-side upload validation (data URL) | done |
 | 06 | Section-based plan, section components, renderer | T011, T012 | MVP | 01 | Fixed 4-page plan renderer (not sections) | done |
@@ -28,7 +34,7 @@ Audit of 2026-12-01: every one of the 62 tickets in `backlog.md` is still open. 
 | 19 | Full manual test on the backend | T029 | MVP | 12, 13 | README checklist (FR) | todo |
 | 20 | Beta: 3 customers, then fixes | T041, T042 | MVP | 15, 19 | None | todo |
 | 21 | Manage sections, more section types | T043, T044 | V1 | 06, 08 | None (hours exist only as text) | todo |
-| 22 | Dashboard, deletion with a recovery window | T046, T047 | V1 | 12, 13, 17 | Sites dashboard (local); deletion is immediate | todo |
+| 22 | Dashboard, deletion with a recovery window | T046, T047 | V1 | 12, 13 (17 only for the backup wording) | Sites dashboard (local); deletion is immediate | todo |
 | 23 | Categories and products (management, images) | T048, T049 | V1 | 12 | Catalogue UI (local); no category reorder | todo |
 | 24 | Storefront: pages, product, cart, order | T050, T051, T052, T053 | V1 | 13, 23 | Full shop UI, local cart and orders | todo |
 | 25 | Orders in the dashboard, shop sections in the generator | T054, T055 | V1 | 22, 24 | Orders tab (status fixed at « nouvelle ») | todo |
