@@ -4,13 +4,31 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
-import { sitePlanSchema, type PlanMeta, type SitePlanV2 } from '@siteforge/shared';
+import {
+  sectionContentSchemas,
+  sitePlanSchema,
+  SECTION_TYPES,
+  type PlanMeta,
+  type PlanSection,
+  type SectionType,
+  type SitePlanV2,
+} from '@siteforge/shared';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const INVALID_PLAN_MESSAGE = 'Le plan du site est invalide.';
 export const CORRUPTED_PLAN_MESSAGE = 'Le plan enregistré pour ce site est illisible.';
+export const SECTION_NOT_FOUND_MESSAGE = 'Section introuvable.';
+export const INVALID_SECTION_MESSAGE =
+  'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isSectionType(type: string): type is SectionType {
+  return (SECTION_TYPES as readonly string[]).includes(type);
+}
 
 /** `pages.0.sections.1.content.title: Must not be blank`: one line per Zod issue. */
 export function formatPlanIssues(error: {
@@ -92,6 +110,44 @@ export class PlanService {
     const saved = await this.loadPlan(siteId);
     if (!saved) throw new InternalServerErrorException(CORRUPTED_PLAN_MESSAGE);
     return saved;
+  }
+
+  /**
+   * Replaces one section's content (T015), validated against the shared schema of that section's
+   * type (`sectionContentSchemas`); unknown keys are dropped. The section must belong to the site
+   * (404 otherwise, also for a malformed id). Also bumps the site's `updatedAt`.
+   * 400 with the French message first, then one line per problem.
+   */
+  async updateSectionContent(
+    siteId: string,
+    sectionId: string,
+    content: unknown,
+  ): Promise<PlanSection> {
+    if (!UUID_PATTERN.test(sectionId)) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
+    const section = await this.prisma.section.findFirst({
+      where: { id: sectionId, page: { siteId } },
+      select: { id: true, type: true },
+    });
+    if (!section) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
+    if (!isSectionType(section.type)) {
+      this.logger.error(`Section ${section.id} of site ${siteId} has unknown type ${section.type}`);
+      throw new InternalServerErrorException(CORRUPTED_PLAN_MESSAGE);
+    }
+
+    const parsed = sectionContentSchemas[section.type].safeParse(content);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: [INVALID_SECTION_MESSAGE, ...formatPlanIssues(parsed.error)],
+      });
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.section.update({ where: { id: section.id }, data: { content: parsed.data } }),
+      this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
+    ]);
+    return { id: section.id, type: section.type, content: parsed.data } as PlanSection;
   }
 
   /**

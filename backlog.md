@@ -104,25 +104,25 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T010, T011
 
 ### T013 : Couleurs à partir du logo ou valeurs par défaut
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Proposer une palette à partir du logo ou utiliser des couleurs par défaut.
 - **Critères d'acceptation :** Le client peut accepter la palette proposée ou en choisir une autre.
 - **Dépendances :** T012
 
 ### T014 : Aperçu en direct
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Aperçu du site généré dans le créateur.
 - **Critères d'acceptation :** L'aperçu se met à jour en moins de 2 secondes après une modification.
 - **Dépendances :** T012
 
 ### T015 : Modifier le texte des sections
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Le client modifie le texte de chaque section.
 - **Critères d'acceptation :** Le texte modifié est enregistré en base et affiché dans l'aperçu.
 - **Dépendances :** T014
 
 ### T016 : Modifier les couleurs
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Description :** Le client change la palette.
 - **Critères d'acceptation :** Le changement de couleur est enregistré et affiché dans l'aperçu.
 - **Dépendances :** T013, T014

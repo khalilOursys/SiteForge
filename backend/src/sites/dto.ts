@@ -22,6 +22,8 @@ export const DESCRIPTION_MAX_LENGTH = 1500;
 export const ADDRESS_MAX_LENGTH = 200;
 export const CITY_MAX_LENGTH = 100;
 export const LOGO_ALT_MAX_LENGTH = 200;
+/** Same bound as the plan's `tagline` in the shared schema. */
+export const TAGLINE_MAX_LENGTH = 200;
 
 export const MESSAGES = {
   nameRequired: 'Le nom de l’entreprise est obligatoire.',
@@ -39,6 +41,8 @@ export const MESSAGES = {
   logoAltTooLong: `Le texte alternatif du logo ne doit pas dépasser ${LOGO_ALT_MAX_LENGTH} caractères.`,
   invalidPack: 'Pack invalide : choisissez le site vitrine ou le site e-commerce.',
   invalidStyle: 'Style visuel invalide.',
+  taglineTooLong: `Le slogan ne doit pas dépasser ${TAGLINE_MAX_LENGTH} caractères.`,
+  invalidColor: 'Couleur invalide : utilisez le format #rrggbb (par exemple #1d4ed8).',
 } as const;
 
 /** Trims strings; leaves anything else to the validators. */
@@ -150,4 +154,33 @@ export class UpdateSiteDto {
   @IsString({ message: MESSAGES.logoAltTooLong })
   @MaxLength(LOGO_ALT_MAX_LENGTH, { message: MESSAGES.logoAltTooLong })
   logoAlt?: string | null;
+
+  /** The plan's tagline (Step 6 text editor, step 08). An empty string clears it. */
+  @Transform(trimOrNull)
+  @IsOptional()
+  @IsString({ message: MESSAGES.taglineTooLong })
+  @MaxLength(TAGLINE_MAX_LENGTH, { message: MESSAGES.taglineTooLong })
+  tagline?: string | null;
+}
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const lower = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+/** `PATCH /api/sites/:id/palette` (T016): the three colors, all required, as `#rrggbb`. */
+export class UpdatePaletteDto {
+  @Transform(lower)
+  @IsString({ message: MESSAGES.invalidColor })
+  @Matches(HEX_COLOR, { message: MESSAGES.invalidColor })
+  primary: string;
+
+  @Transform(lower)
+  @IsString({ message: MESSAGES.invalidColor })
+  @Matches(HEX_COLOR, { message: MESSAGES.invalidColor })
+  secondary: string;
+
+  @Transform(lower)
+  @IsString({ message: MESSAGES.invalidColor })
+  @Matches(HEX_COLOR, { message: MESSAGES.invalidColor })
+  accent: string;
 }

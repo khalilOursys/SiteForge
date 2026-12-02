@@ -1,4 +1,4 @@
-import type { ContactMessageInput, SitePlanV2 } from '@siteforge/shared';
+import type { ContactMessageInput, PlanSection, SitePalette, SitePlanV2 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
 /**
@@ -151,6 +151,8 @@ export interface ApiSitePatch {
   city?: string;
   postalCode?: string;
   logoAlt?: string;
+  /** The plan's tagline (step 08); an empty string clears it. */
+  tagline?: string;
 }
 
 export function createSite(data: { name?: string; pack: ApiPack; style?: StylePreset }) {
@@ -175,6 +177,31 @@ export function uploadLogo(siteId: string, file: File, alt: string) {
 
 export function deleteLogo(siteId: string) {
   return apiRequest<ApiSite>('DELETE', `/sites/${encodeURIComponent(siteId)}/logo`);
+}
+
+/* Plan editing (step 08): the Step 6 editor autosaves through these. */
+
+/** The saved plan, or null when the site was never generated on the API. */
+export async function fetchSitePlan(siteId: string): Promise<SitePlanV2 | null> {
+  const res = await apiRequest<{ plan: SitePlanV2 | null }>(
+    'GET',
+    `/sites/${encodeURIComponent(siteId)}/plan`,
+  );
+  return res.plan;
+}
+
+/** 400 « Couleur invalide… » unless all three colors are `#rrggbb`. */
+export function updateSitePalette(siteId: string, palette: SitePalette) {
+  return apiRequest<ApiSite>('PATCH', `/sites/${encodeURIComponent(siteId)}/palette`, palette);
+}
+
+/** 400 when the content doesn't match the section type's schema; 404 unknown section. */
+export function updateSectionContent(siteId: string, section: PlanSection) {
+  return apiRequest<PlanSection>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/sections/${encodeURIComponent(section.id)}`,
+    { content: section.content },
+  );
 }
 
 /**

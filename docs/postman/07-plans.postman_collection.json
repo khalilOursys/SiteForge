@@ -1,0 +1,107 @@
+{
+  "info": {
+    "name": "SiteForge 07 - Plans",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get plan",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const plan = pm.response.code === 200 ? pm.response.json().plan : null;",
+              "const hero = plan && plan.pages[0].sections.find((s) => s.type === \"hero\");",
+              "if (hero) {",
+              "  pm.environment.set('sectionId', hero.id);",
+              "  pm.environment.set('heroContent', JSON.stringify({ ...hero.content, title: 'Le meilleur pain du quartier' }));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/sites/{{siteId}}/plan",
+        "description": "200 `{ plan }`: the saved site plan v2 (`shared/src/plan.ts`), sections with their UUIDs, or `{ plan: null }` before the first generation. 401 without a session; 404 « Site introuvable. » (also another client’s site)."
+      }
+    },
+    {
+      "name": "Update section",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": {{heroContent}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
+        "description": "Step 08 (T015): replaces the whole `content` of one section, checked against the shared schema of that section’s type (unknown keys dropped). Run Get plan first: it fills `heroContent`. 200 with the section `{ id, type, content }`; 400 « Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur. » then one `path: message` line per problem; 401; 404 « Site introuvable. » or « Section introuvable. »."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Update section - blank title (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": {\n    \"title\": \"   \",\n    \"subtitle\": \"\",\n    \"ctaLabel\": \"\",\n    \"image\": \"\",\n    \"imageAlt\": \"\",\n    \"highlights\": [\n      {\n        \"title\": \"Fait maison\",\n        \"text\": \"\"\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
+            "description": "400: « Le contenu de la section est invalide… » then `title: Must not be blank`. Nothing is saved."
+          }
+        },
+        {
+          "name": "Update section - unknown section (404)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": {{heroContent}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/00000000-0000-0000-0000-000000000000",
+            "description": "404 « Section introuvable. » (also for a malformed id or a section of another site)."
+          }
+        }
+      ]
+    }
+  ]
+}

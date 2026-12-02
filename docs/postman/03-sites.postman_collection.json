@@ -69,7 +69,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Boulangerie Martin\",\n  \"activity\": \"Boulangerie\",\n  \"description\": \"Pain artisanal et viennoiseries faits maison depuis 1998, au cœur de Lyon.\",\n  \"email\": \"contact@boulangerie-martin.fr\",\n  \"phone\": \"04 78 12 34 56\",\n  \"address\": \"12 rue de la République\",\n  \"city\": \"Lyon\",\n  \"postalCode\": \"69001\",\n  \"style\": \"chaleureux\"\n}",
+          "raw": "{\n  \"name\": \"Boulangerie Martin\",\n  \"activity\": \"Boulangerie\",\n  \"description\": \"Pain artisanal et viennoiseries faits maison depuis 1998, au cœur de Lyon.\",\n  \"email\": \"contact@boulangerie-martin.fr\",\n  \"phone\": \"04 78 12 34 56\",\n  \"address\": \"12 rue de la République\",\n  \"city\": \"Lyon\",\n  \"postalCode\": \"69001\",\n  \"style\": \"chaleureux\",\n  \"tagline\": \"Le pain comme autrefois\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -77,7 +77,30 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}",
-        "description": "Partial update: a field left out is unchanged; an empty string clears an optional field. Generation needs name, activity, description (20 to 1500 characters) and an email or a phone."
+        "description": "Partial update: a field left out is unchanged; an empty string clears an optional field. Generation needs name, activity, description (20 to 1500 characters) and an email or a phone. `tagline` (step 08, at most 200 characters, empty clears it) is the plan’s slogan, edited in Step 6; `name` is also the plan’s business name. 200 with the site."
+      }
+    },
+    {
+      "name": "Update palette",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"primary\": \"#ad650e\",\n  \"secondary\": \"#14286e\",\n  \"accent\": \"#1da39a\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/palette",
+        "description": "Step 08 (T013, T016): replaces the site’s palette, which is also the plan’s palette (preview and next generation). The three colors are required, as `#rrggbb` (stored lowercased). 200 with the site; 400 « Couleur invalide : utilisez le format #rrggbb (par exemple #1d4ed8). »; 401 without a session; 404 « Site introuvable. »."
       }
     },
     {
@@ -135,6 +158,52 @@
             "method": "GET",
             "url": "{{baseUrl}}/sites/00000000-0000-0000-0000-000000000000",
             "description": "404. A site owned by another account answers the same."
+          }
+        },
+        {
+          "name": "Update palette - invalid color (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primary\": \"rouge\",\n  \"secondary\": \"#14286e\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/palette",
+            "description": "400 « Couleur invalide : utilisez le format #rrggbb (par exemple #1d4ed8). » for the bad and the missing color."
+          }
+        },
+        {
+          "name": "Update site - tagline too long (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tagline\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}",
+            "description": "400 « Le slogan ne doit pas dépasser 200 caractères. »"
           }
         }
       ]

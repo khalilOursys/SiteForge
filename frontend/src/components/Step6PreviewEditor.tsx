@@ -20,6 +20,7 @@ import {
 import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { usePlanAutosave, type AutosaveState } from './usePlanAutosave';
 
 const STYLE_NAMES: Record<StylePreset, string> = {
   moderne: 'Moderne',
@@ -54,6 +55,28 @@ function proposalNote(hasLogo: boolean, colorsFromLogo: number, styleName: strin
 /** `4.5` → `4,5` */
 const frNumber = (n: number, digits?: number) =>
   (digits === undefined ? String(n) : n.toFixed(digits)).replace('.', ',');
+
+/** « Enregistré / Enregistrement… / Erreur » next to the title (decision `save-mode`). */
+function SaveStatus({ state }: { state: AutosaveState }) {
+  const view = {
+    off: { label: 'Non enregistré en ligne', dot: 'bg-slate-400', text: 'text-slate-600' },
+    loading: { label: 'Synchronisation…', dot: 'bg-slate-400', text: 'text-slate-600' },
+    saving: { label: 'Enregistrement…', dot: 'bg-amber-500', text: 'text-amber-800' },
+    saved: { label: 'Enregistré', dot: 'bg-emerald-600', text: 'text-emerald-800' },
+    error: { label: 'Erreur d’enregistrement', dot: 'bg-red-600', text: 'text-red-800' },
+  }[state.status];
+  return (
+    <div role="status" aria-live="polite" className="max-w-md space-y-0.5">
+      <p className={`inline-flex items-center gap-2 text-xs font-semibold ${view.text}`}>
+        <span className={`h-2 w-2 shrink-0 rounded-full ${view.dot}`} aria-hidden="true" />
+        {view.label}
+      </p>
+      {state.message && (state.status === 'error' || state.status === 'off') && (
+        <p className="text-xs text-slate-600">{state.message}</p>
+      )}
+    </div>
+  );
+}
 
 interface Step6PreviewEditorProps {
   site: SiteProject;
@@ -104,6 +127,9 @@ export function Step6PreviewEditor({
     };
   }, [logoUrl, site.style]);
   const currentProposal = proposal?.key === proposalKey ? proposal.value : null;
+
+  // Edits change the local plan at once (the preview follows); this mirrors them to the API.
+  const autosave = usePlanAutosave(site.remoteId, site.plan, onToast);
 
   if (!site.plan) {
     return (
@@ -185,6 +211,9 @@ export function Step6PreviewEditor({
           <h1 className="mt-1 text-2xl font-bold text-slate-950 sm:text-3xl">
             Personnalisez votre site en temps réel
           </h1>
+          <div className="mt-2">
+            <SaveStatus state={autosave} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <button
