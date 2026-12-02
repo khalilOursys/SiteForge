@@ -1,10 +1,23 @@
-import { planJsonSchema, PLAN_VERSION } from '@siteforge/shared';
-import type { GenerateContentParameters, GenerateContentResponse } from '@google/genai';
+import { Logger } from '@nestjs/common';
+import {
+  FinishReason,
+  type GenerateContentParameters,
+  type GenerateContentResponse,
+} from '@google/genai';
 import type { GenerationInput, SiteGenerator } from '../generation.types';
+import { buildGeminiPrompt, GEMINI_SYSTEM_INSTRUCTION } from './prompt';
+import { completeGeminiPlan, geminiResponseSchema } from './response-schema';
 
 export const GEMINI_SOURCE_PREFIX = 'gemini';
-/** Used when `GEMINI_MODEL` is unset. Step 11 settles the model with the real prompt. */
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+/** Used when `GEMINI_MODEL` is unset (decision `gemini-model`). */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+/** Per attempt. The service makes at most two, so the client waits 90 s in the worst case. */
+export const GEMINI_TIMEOUT_MS = 45_000;
+/**
+ * Caps the cost of one answer (thinking tokens count too). A plan is about 2,000 tokens; an
+ * answer cut at the cap ends with `MAX_TOKENS` and is retried.
+ */
+export const GEMINI_MAX_OUTPUT_TOKENS = 8_192;
 
 /** The part of `GoogleGenAI` used here; tests pass a fake. */
 export interface GeminiModelsClient {
@@ -15,82 +28,121 @@ export interface GeminiModelsClient {
 
 /**
  * A generator failure with a message that is safe to log: it never contains the API key, the
- * request options or the SDK's own error text (which can echo the request).
+ * request options or the SDK's own error text (which can echo the request). `retryable` is false
+ * when an immediate second attempt can only fail the same way (quota, bad key or model).
  */
 export class GeneratorError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly retryable = true,
+  ) {
     super(message);
     this.name = 'GeneratorError';
   }
 }
 
-/** Maps any SDK error to a `GeneratorError` that keeps only the HTTP status. */
-export function toSafeGeminiError(error: unknown): GeneratorError {
-  const status =
-    error && typeof error === 'object' && typeof (error as { status?: unknown }).status === 'number'
-      ? (error as { status: number }).status
-      : undefined;
-  return new GeneratorError(
-    status ? `Gemini request failed (HTTP ${status})` : 'Gemini request failed (no HTTP status)',
-  );
+/** An API enum value (`RESOURCE_EXHAUSTED`, `SAFETY`…), or null for anything else. */
+function apiCode(value: unknown): string | null {
+  return typeof value === 'string' && /^[A-Z][A-Z_]{0,39}$/.test(value) ? value : null;
+}
+
+/** The `error.status` code of a Gemini error body (`INVALID_ARGUMENT`…), never its message. */
+function apiErrorStatus(message: unknown): string | null {
+  if (typeof message !== 'string') return null;
+  try {
+    const body: unknown = JSON.parse(message);
+    const error = (body as { error?: { status?: unknown } } | null)?.error;
+    return apiCode(error?.status);
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Skeleton of the Gemini prompt (T008). Step 11 (T027) writes the real one; this only gives the
- * business info and asks for JSON that fits `planJsonSchema` (structured output enforces it too).
+ * Maps any SDK error to a `GeneratorError` that keeps only the HTTP status and the API's error
+ * code. A timeout aborts the SDK's `fetch`, which rejects with an `AbortError` and no status.
  */
-export function buildGeminiPrompt(input: GenerationInput): string {
-  const { contact } = input;
-  return [
-    'Tu rédiges le contenu du site web d’une petite entreprise française, en français.',
-    'Réponds uniquement avec un objet JSON conforme au schéma fourni.',
-    `Nom : ${input.businessName}`,
-    `Activité : ${input.activity}`,
-    `Description : ${input.description}`,
-    `Type de site : ${input.pack === 'ecommerce' ? 'boutique en ligne' : 'site vitrine'}`,
-    `Style : ${input.style}`,
-    `Coordonnées : ${[
-      contact.email,
-      contact.phone,
-      contact.address,
-      contact.postalCode,
-      contact.city,
-    ]
-      .filter((value) => value.trim())
-      .join(' · ')}`,
-  ].join('\n');
+export function toSafeGeminiError(error: unknown, timeoutMs = GEMINI_TIMEOUT_MS): GeneratorError {
+  const fields = (error && typeof error === 'object' ? error : {}) as {
+    name?: unknown;
+    status?: unknown;
+    message?: unknown;
+  };
+  if (fields.name === 'AbortError' || fields.name === 'TimeoutError') {
+    return new GeneratorError(`Gemini request timed out (no answer within ${timeoutMs} ms)`);
+  }
+  const status = typeof fields.status === 'number' ? fields.status : undefined;
+  if (!status) return new GeneratorError('Gemini request failed (no HTTP status)');
+
+  const code = apiErrorStatus(fields.message);
+  const detail = code ? `HTTP ${status} ${code}` : `HTTP ${status}`;
+  if (status === 429) {
+    return new GeneratorError(`Gemini quota or rate limit exceeded (${detail})`, false);
+  }
+  if (status === 402) {
+    return new GeneratorError(`Gemini prepaid balance exhausted (${detail})`, false);
+  }
+  // 5xx and 408 may pass on a second try; other 4xx (bad key, unknown model, schema refused) won't.
+  return new GeneratorError(`Gemini request failed (${detail})`, status >= 500 || status === 408);
 }
 
 /**
- * Generator backed by Gemini through `@google/genai`. It's built in `generation.provider.ts` from
- * `GEMINI_API_KEY`, read through `ConfigService` only; the key lives inside the SDK client and
+ * Generator backed by Gemini through `@google/genai` (T027). It's built in `generation.provider.ts`
+ * from `GEMINI_API_KEY`, read through `ConfigService` only; the key lives inside the SDK client and
  * is never stored on this object, logged or put in an error.
+ *
+ * Request: the French system instruction and the business info (`prompt.ts`), structured output
+ * with `geminiResponseSchema` (`response-schema.ts`), a timeout and an output token cap. No SDK
+ * retries (the service retries once) and no thinking settings: 3.5 Flash-Lite defaults to
+ * « minimal », which its guide recommends for structured JSON, and `temperature`/`topP` are
+ * deprecated on it.
  */
 export class GeminiGenerator implements SiteGenerator {
   readonly name = 'gemini';
+  private readonly logger = new Logger(GeminiGenerator.name);
 
   constructor(
     private readonly client: GeminiModelsClient,
     private readonly model: string,
+    private readonly timeoutMs = GEMINI_TIMEOUT_MS,
   ) {}
 
   async generate(input: GenerationInput): Promise<unknown> {
+    const started = Date.now();
     let response: GenerateContentResponse;
     try {
       response = await this.client.models.generateContent({
         model: this.model,
         contents: buildGeminiPrompt(input),
         config: {
+          systemInstruction: GEMINI_SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',
-          responseJsonSchema: planJsonSchema,
+          responseJsonSchema: geminiResponseSchema,
+          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+          httpOptions: { timeout: this.timeoutMs },
         },
       });
     } catch (error) {
-      throw toSafeGeminiError(error);
+      throw toSafeGeminiError(error, this.timeoutMs);
+    }
+    this.logUsage(response, Date.now() - started);
+
+    const blockReason = response.promptFeedback?.blockReason;
+    if (blockReason) {
+      throw new GeneratorError(
+        `Gemini blocked the prompt (${apiCode(blockReason) ?? 'unknown reason'})`,
+        false,
+      );
+    }
+    const finishReason = response.candidates?.[0]?.finishReason;
+    if (finishReason && finishReason !== FinishReason.STOP) {
+      throw new GeneratorError(
+        `Gemini stopped early (${apiCode(finishReason) ?? 'unknown reason'})`,
+      );
     }
 
     const text = response.text;
-    if (!text) return undefined;
+    if (!text) throw new GeneratorError('Gemini returned no text');
     let output: unknown;
     try {
       output = JSON.parse(text);
@@ -99,19 +151,22 @@ export class GeminiGenerator implements SiteGenerator {
     }
     if (!output || typeof output !== 'object' || Array.isArray(output)) return output;
 
-    // Set by the server, not by the AI: the plan version, the site's palette (style or logo,
-    // step 08) and `meta`.
-    return {
-      ...output,
-      version: PLAN_VERSION,
-      palette: { ...input.palette },
-      meta: {
-        generatedAt: new Date().toISOString(),
-        pack: input.pack,
-        style: input.style,
-        usedLogo: input.hasLogo,
-        source: `${GEMINI_SOURCE_PREFIX}:${this.model}`.slice(0, 80),
-      },
-    };
+    return completeGeminiPlan(output as Record<string, unknown>, input, {
+      generatedAt: new Date().toISOString(),
+      source: `${GEMINI_SOURCE_PREFIX}:${this.model}`,
+    });
+  }
+
+  /** Token counts and latency only: never the prompt or the answer. */
+  private logUsage(response: GenerateContentResponse, ms: number): void {
+    const usage = response.usageMetadata;
+    const count = (value: number | undefined) => (typeof value === 'number' ? value : '?');
+    this.logger.log(
+      usage
+        ? `${this.model}: ${ms} ms, tokens in ${count(usage.promptTokenCount)}, out ${count(
+            usage.candidatesTokenCount,
+          )}, thinking ${usage.thoughtsTokenCount ?? 0}, total ${count(usage.totalTokenCount)}`
+        : `${this.model}: ${ms} ms, no usage metadata`,
+    );
   }
 }

@@ -1,0 +1,195 @@
+import {
+  HOME_PAGE,
+  PLAN_VERSION,
+  planJsonSchema,
+  SECTION_TYPES,
+  type SectionType,
+} from '@siteforge/shared';
+import type { GenerationInput } from '../generation.types';
+
+// What Gemini writes, and what the server adds (T027). The response schema is `planJsonSchema`
+// (the shared source of truth) minus the fields the server owns: the model never sees or writes
+// them, which saves tokens and removes whole kinds of errors (an altered name, invented contact
+// details, image URLs, duplicate ids). `completeGeminiPlan()` then puts them back, so the result
+// is a full plan for `sitePlanSchema`. The prompt (`prompt.ts`) describes the same fields.
+
+/** Plan fields set by the server: the version, the site's name and its palette (step 08). */
+export const SERVER_PLAN_FIELDS = ['version', 'businessName', 'palette'] as const;
+/** Page fields set by the server: the plan has one page (decision `page-structure`). */
+export const SERVER_PAGE_FIELDS = ['slug', 'title'] as const;
+/** Section ids are set by the server (`savePlan()` turns them into UUIDs anyway). */
+export const SERVER_SECTION_FIELDS = ['id'] as const;
+/**
+ * Content fields set by the server: no image yet (the client adds photos in the editor), and the
+ * contact details come from the site record, never from the model.
+ */
+export const SERVER_CONTENT_FIELDS: Readonly<Partial<Record<SectionType, readonly string[]>>> = {
+  hero: ['image'],
+  about: ['image'],
+  contact: ['address', 'phone', 'email'],
+};
+
+type JsonObject = Record<string, unknown>;
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The object at `path`, or a loud error: a change in the shared schema must fail the tests. */
+function objectAt(value: unknown, path: string): JsonObject {
+  if (!isObject(value)) throw new Error(`Gemini response schema: no object at ${path}`);
+  return value;
+}
+
+function removeProperties(schema: JsonObject, names: readonly string[], path: string): void {
+  const properties = objectAt(schema.properties, `${path}.properties`);
+  for (const name of names) {
+    if (!(name in properties)) throw new Error(`Gemini response schema: no ${path}.${name}`);
+    delete properties[name];
+  }
+  if (Array.isArray(schema.required)) {
+    schema.required = schema.required.filter((name) => !names.includes(name as string));
+  }
+}
+
+/**
+ * Array bounds Gemini can't serve: with the nested `minItems`/`maxItems` of the plan (pages,
+ * sections, highlights, items), `gemini-3.5-flash-lite` answers 400 INVALID_ARGUMENT « The
+ * specified schema produces a constraint that has too many states for serving » (checked live on
+ * 2026-12-02; string `maxLength` and `pattern` are accepted). The prompt states the counts, and
+ * `sitePlanSchema` still enforces them.
+ */
+const UNSERVABLE_KEYWORDS = ['minItems', 'maxItems'];
+
+function removeKeywords(node: unknown, keywords: readonly string[]): void {
+  if (Array.isArray(node)) {
+    node.forEach((child) => removeKeywords(child, keywords));
+  } else if (isObject(node)) {
+    for (const key of keywords) delete node[key];
+    for (const [key, child] of Object.entries(node)) {
+      // `properties` maps names to schemas: a property named like a keyword stays.
+      if (key === 'properties' && isObject(child)) {
+        Object.values(child).forEach((property) => removeKeywords(property, keywords));
+      } else {
+        removeKeywords(child, keywords);
+      }
+    }
+  }
+}
+
+/** `planJsonSchema` without the server-owned fields nor the array bounds Gemini can't serve. */
+export function buildGeminiResponseSchema(source: unknown = planJsonSchema): JsonObject {
+  const schema = objectAt(structuredClone(source), 'root');
+  delete schema.$schema; // meaningless to Gemini
+  removeProperties(schema, SERVER_PLAN_FIELDS, 'plan');
+
+  const pages = objectAt(objectAt(schema.properties, 'plan.properties').pages, 'plan.pages');
+  const page = objectAt(pages.items, 'pages.items');
+  removeProperties(page, SERVER_PAGE_FIELDS, 'page');
+
+  const sections = objectAt(objectAt(page.properties, 'page.properties').sections, 'sections');
+  const branches = objectAt(sections.items, 'sections.items').anyOf;
+  if (!Array.isArray(branches)) throw new Error('Gemini response schema: no sections anyOf');
+
+  const seen = new Set<string>();
+  for (const [index, branchValue] of branches.entries()) {
+    const branch = objectAt(branchValue, `sections.anyOf[${index}]`);
+    const properties = objectAt(branch.properties, `sections.anyOf[${index}].properties`);
+    const type = objectAt(properties.type, `sections.anyOf[${index}].type`).const;
+    if (typeof type !== 'string') throw new Error('Gemini response schema: section without type');
+    seen.add(type);
+    removeProperties(branch, SERVER_SECTION_FIELDS, `section ${type}`);
+    const content = objectAt(properties.content, `section ${type}.content`);
+    removeProperties(content, SERVER_CONTENT_FIELDS[type as SectionType] ?? [], `${type}.content`);
+  }
+  const missing = SECTION_TYPES.filter((type) => !seen.has(type));
+  if (missing.length > 0) {
+    throw new Error(`Gemini response schema: no branch for ${missing.join(', ')}`);
+  }
+  removeKeywords(schema, UNSERVABLE_KEYWORDS);
+  return schema;
+}
+
+/** The `responseJsonSchema` sent with every request. */
+export const geminiResponseSchema = buildGeminiResponseSchema();
+
+/** The meta of the plan, set by the generator. */
+export interface GeminiPlanMeta {
+  generatedAt: string;
+  source: string;
+}
+
+/** The address line of the contact section: street, then postal code and city. */
+export function contactAddress(contact: GenerationInput['contact']): string {
+  const town = [contact.postalCode.trim(), contact.city.trim()].filter(Boolean).join(' ');
+  return [contact.address.trim(), town].filter(Boolean).join(', ').slice(0, 300);
+}
+
+function completeContent(type: unknown, content: unknown, input: GenerationInput): unknown {
+  if (!isObject(content)) return content;
+  if (type === 'hero' || type === 'about') return { ...content, image: '' };
+  if (type === 'contact') {
+    return {
+      ...content,
+      address: contactAddress(input.contact),
+      phone: input.contact.phone.trim().slice(0, 40),
+      email: input.contact.email.trim().toLowerCase().slice(0, 254),
+    };
+  }
+  return content;
+}
+
+/**
+ * Turns the model's JSON into a full plan: adds the server-owned fields and overwrites any the
+ * model wrote anyway. Works on unknown input: what isn't the expected shape is left as is, for
+ * `sitePlanSchema` to reject (and the service to retry).
+ */
+export function completeGeminiPlan(
+  output: JsonObject,
+  input: GenerationInput,
+  meta: GeminiPlanMeta,
+): JsonObject {
+  const usedIds = new Set<string>();
+  const sectionId = (type: unknown): string => {
+    const base = typeof type === 'string' && /^[a-z]+$/.test(type) ? type : 'section';
+    let id = base;
+    for (let n = 2; usedIds.has(id); n++) id = `${base}-${n}`;
+    usedIds.add(id);
+    return id;
+  };
+
+  const pages = Array.isArray(output.pages)
+    ? output.pages.map((page: unknown, index) => {
+        if (!isObject(page)) return page;
+        const header =
+          index === 0 ? HOME_PAGE : { slug: `page-${index + 1}`, title: `Page ${index + 1}` };
+        const sections = Array.isArray(page.sections)
+          ? page.sections.map((section: unknown) =>
+              isObject(section)
+                ? {
+                    ...section,
+                    id: sectionId(section.type),
+                    content: completeContent(section.type, section.content, input),
+                  }
+                : section,
+            )
+          : page.sections;
+        return { ...page, ...header, sections };
+      })
+    : output.pages;
+
+  return {
+    ...output,
+    version: PLAN_VERSION,
+    businessName: input.businessName.trim().slice(0, 120),
+    palette: { ...input.palette },
+    pages,
+    meta: {
+      generatedAt: meta.generatedAt,
+      pack: input.pack,
+      style: input.style,
+      usedLogo: input.hasLogo,
+      source: meta.source.slice(0, 80),
+    },
+  };
+}

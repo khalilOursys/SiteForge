@@ -180,6 +180,17 @@ describe('Generation (e2e)', () => {
     expect(await stored(siteId)).toEqual({ pages: 1, sections: 5, count: 1 });
   });
 
+  it('does not retry an error that would fail the same way (quota)', async () => {
+    const siteId = await newSite(cookie);
+    generator.script = [
+      { error: new GeneratorError('Gemini quota or rate limit exceeded (HTTP 429)', false) },
+    ];
+    const res = await generate(cookie, { siteId }).expect(502);
+    expect(res.body.message).toBe(GENERATION_FAILED_MESSAGE);
+    expect(generator.calls).toBe(1);
+    expect(await stored(siteId)).toEqual({ pages: 0, sections: 0, count: 0 });
+  });
+
   it('simulates invalid output in dev (decision generation-sim)', async () => {
     const siteId = await newSite(cookie);
     const once = await generate(cookie, { siteId, simulate: 'invalid-once' }).expect(200);
