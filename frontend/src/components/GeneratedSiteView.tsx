@@ -11,7 +11,8 @@ import type {
   ShopOrder,
   ShopProduct,
 } from '../types/builder';
-import { formatEur, logoSrc, sanitizeHexColor } from '../lib/storage';
+import { formatEur, logoSrc } from '../lib/storage';
+import { renderablePalette } from '../lib/palette';
 import {
   applyStoreFiltersAndSort,
   createDefaultRoute,
@@ -45,6 +46,11 @@ interface GeneratedSiteViewProps {
    * preview that sends nothing.
    */
   onSendContact?: (message: ContactMessageInput) => Promise<void>;
+  /**
+   * The page is the published site itself (public bundle): the content is the page's `<main>`,
+   * with a skip link. Left out (Step 6 preview, already inside the builder's `<main>`), it's a div.
+   */
+  standalone?: boolean;
 }
 
 /**
@@ -83,6 +89,7 @@ export function GeneratedSiteView({
   onPlaceOrder,
   lastOrderConfirmation,
   onSendContact,
+  standalone = false,
 }: GeneratedSiteViewProps) {
   const [filters, setFilters] = useState<StoreFilters>({
     search: '',
@@ -118,6 +125,7 @@ export function GeneratedSiteView({
   }, [shopMenuOpen]);
 
   const anchorPrefix = `sf-section${useId().replace(/:/g, '')}`;
+  const shopMenuId = `${anchorPrefix}-shop-menu`;
   const [activeSection, setActiveSection] = useState<SectionType>('hero');
   /** Section to scroll to once the vitrine page is shown (clicked from a shop route). */
   const pendingSectionRef = useRef<SectionType | null>(null);
@@ -153,9 +161,8 @@ export function GeneratedSiteView({
     );
   }
 
-  const primary = sanitizeHexColor(plan.palette?.primary, '#1d4ed8');
-  const secondary = sanitizeHexColor(plan.palette?.secondary, '#0f172a');
-  const accent = sanitizeHexColor(plan.palette?.accent, '#0f766e');
+  // T025: the colors are darkened, if needed, to keep text readable (at least 4.5:1).
+  const { primary, secondary, accent } = renderablePalette(plan.palette);
   const isEcommerce = site.pack === 'ecommerce';
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   // The whole vitrine is one page: one key, so moving between its sections doesn't replay it.
@@ -379,8 +386,21 @@ export function GeneratedSiteView({
     if (created) form.reset();
   };
 
+  // Landmark of the route content: `main` on the published site, a plain div in the preview.
+  const Content = standalone ? 'main' : 'div';
+  const contentId = `${anchorPrefix}-contenu`;
+
   return (
     <div className="@container flex min-h-[600px] flex-col bg-white text-slate-900">
+      {standalone && (
+        <a
+          href={`#${contentId}`}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-lg"
+          style={{ color: secondary }}
+        >
+          Aller au contenu
+        </a>
+      )}
       {/* Generated Site Header */}
       <header className="relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-slate-900/10 bg-white/95 px-6 py-4 backdrop-blur">
         <button
@@ -433,7 +453,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       aria-expanded={shopMenuOpen}
-                      aria-haspopup="menu"
+                      aria-controls={shopMenuId}
                       aria-label="Afficher les catégories de la boutique"
                       onClick={() => {
                         setShopMenuOpen((prev) => !prev);
@@ -458,19 +478,18 @@ export function GeneratedSiteView({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 6, scale: 0.98 }}
                         transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                        role="menu"
+                        id={shopMenuId}
                         aria-label="Catégories de la boutique"
                         className="absolute left-0 top-full z-40 pt-2"
                       >
                         <div className="w-60 rounded-xl border border-slate-900/12 bg-white p-1.5 shadow-xl">
                           <button
                             type="button"
-                            role="menuitem"
                             onClick={() => navigate('boutique')}
                             className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
                           >
                             <span>Toute la boutique</span>
-                            <span className="font-mono text-xs text-slate-400 tabular-nums">
+                            <span className="font-mono text-xs text-slate-600 tabular-nums">
                               {getActiveProducts(site).length}
                             </span>
                           </button>
@@ -508,13 +527,12 @@ export function GeneratedSiteView({
                                     >
                                       <button
                                         type="button"
-                                        role="menuitem"
                                         onClick={() => openCategory(cat.id)}
                                         className="flex min-h-11 flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium cursor-pointer"
                                         style={{ color: isCatActive ? primary : '#0f172a' }}
                                       >
                                         <span className="truncate">{cat.name}</span>
-                                        <span className="font-mono text-xs text-slate-400 tabular-nums">
+                                        <span className="font-mono text-xs text-slate-600 tabular-nums">
                                           {catCount}
                                         </span>
                                       </button>
@@ -523,6 +541,7 @@ export function GeneratedSiteView({
                                         <button
                                           type="button"
                                           aria-expanded={isSubOpen}
+                                          aria-controls={`${shopMenuId}-${cat.id}`}
                                           aria-label={`Sous-catégories de ${cat.name}`}
                                           onClick={(e) => {
                                             e.stopPropagation();
@@ -550,12 +569,12 @@ export function GeneratedSiteView({
                                           animate={{ opacity: 1, x: 0 }}
                                           exit={{ opacity: 0, x: -4 }}
                                           transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                                          role="menu"
+                                          id={`${shopMenuId}-${cat.id}`}
                                           aria-label={`Sous-catégories de ${cat.name}`}
                                           className="mt-1 ml-3 border-l border-slate-200 pl-2 @xl:absolute @xl:left-full @xl:top-0 @xl:z-50 @xl:mt-0 @xl:ml-0 @xl:border-l-0 @xl:pl-1.5"
                                         >
                                           <div className="space-y-0.5 py-0.5 @xl:w-56 @xl:rounded-xl @xl:border @xl:border-slate-900/12 @xl:bg-white @xl:p-1.5 @xl:shadow-xl">
-                                            <div className="hidden px-3 py-1.5 text-xs font-semibold text-slate-400 @xl:block">
+                                            <div className="hidden px-3 py-1.5 text-xs font-semibold text-slate-500 @xl:block">
                                               {cat.name}
                                             </div>
                                             {childSubs.map((sub) => {
@@ -568,7 +587,6 @@ export function GeneratedSiteView({
                                                 <button
                                                   key={sub.id}
                                                   type="button"
-                                                  role="menuitem"
                                                   onClick={() => openSubcategory(cat.id, sub.id)}
                                                   className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
                                                     isSubActive
@@ -580,7 +598,7 @@ export function GeneratedSiteView({
                                                   }}
                                                 >
                                                   <span className="truncate">{sub.name}</span>
-                                                  <span className="font-mono text-xs text-slate-400 tabular-nums">
+                                                  <span className="font-mono text-xs text-slate-600 tabular-nums">
                                                     {subCount}
                                                   </span>
                                                 </button>
@@ -634,7 +652,7 @@ export function GeneratedSiteView({
       </header>
 
       {/* Main Content keyed by route so page navigation runs fresh block animations */}
-      <div key={routeKey} className="flex-1">
+      <Content key={routeKey} id={contentId} tabIndex={-1} className="flex-1 outline-none">
         {isVitrineRoute && vitrinePage && (
           <PageRenderer
             plan={plan}
@@ -1108,7 +1126,8 @@ export function GeneratedSiteView({
                             style={{
                               borderColor: idx === route.selectedImageIdx ? primary : '#e2e8f0',
                             }}
-                            aria-label={`Afficher l'image ${idx + 1}`}
+                            aria-label={`Afficher l’image ${idx + 1}`}
+                            aria-pressed={idx === route.selectedImageIdx}
                           >
                             <img
                               src={img.url}
@@ -1332,7 +1351,9 @@ export function GeneratedSiteView({
                               <th className="px-4 py-3 text-right font-semibold">Prix</th>
                               <th className="px-4 py-3 font-semibold">Quantité</th>
                               <th className="px-4 py-3 text-right font-semibold">Sous-total</th>
-                              <th className="px-4 py-3"></th>
+                              <th className="px-4 py-3">
+                                <span className="sr-only">Retirer</span>
+                              </th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200">
@@ -1518,7 +1539,7 @@ export function GeneratedSiteView({
               </section>
             );
           })()}
-      </div>
+      </Content>
 
       {/* The vitrine page renders its own footer section; the shop routes show it here. */}
       {!isVitrineRoute && footer && (

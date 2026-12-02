@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  findSection,
+  IMAGE_SECTION_TYPES,
   paletteSchema,
   sitePlanSchema,
   STYLE_PRESETS,
@@ -43,6 +45,26 @@ export const SIMULATED_INVALID_OUTPUT = { broken: true, palette: 'not-an-object'
 
 /** At most this many Zod issues per invalid attempt go to the log. */
 const LOGGED_ISSUES = 5;
+
+/** Longest `imageAlt` the plan schema accepts. */
+const IMAGE_ALT_MAX = 250;
+
+/**
+ * Gives the hero and about sections a text alternative when the generator left it blank (step 18,
+ * T025): the section title, plus the business name. The prompt asks for one, but the schema allows
+ * an empty string, so this is the guarantee. Mutates and returns `plan`.
+ */
+export function fillMissingImageAlts(plan: SitePlanV2, businessName: string): SitePlanV2 {
+  for (const type of IMAGE_SECTION_TYPES) {
+    const section = findSection(plan, type);
+    if (!section || section.content.imageAlt.trim()) continue;
+    const title = section.content.title.trim();
+    const name = businessName.trim();
+    const alt = name && !title.includes(name) ? `${title} — ${name}` : title;
+    section.content.imageAlt = alt.slice(0, IMAGE_ALT_MAX);
+  }
+  return plan;
+}
 
 /** The generator's input, from a site whose business info is complete. */
 export function toGenerationInput(site: Site): GenerationInput {
@@ -131,7 +153,10 @@ export class GenerationService {
 
       const parsed = sitePlanSchema.safeParse(output);
       if (parsed.success) {
-        const plan = await this.plans.savePlan(site.id, parsed.data);
+        const plan = await this.plans.savePlan(
+          site.id,
+          fillMissingImageAlts(parsed.data, site.name),
+        );
         const { generationCount } = await this.prisma.site.update({
           where: { id: site.id },
           data: { generationCount: { increment: 1 } },

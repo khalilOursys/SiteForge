@@ -242,6 +242,7 @@ export function PublicSiteApp() {
           onSendContact={async (message) => {
             await sendContactMessage(site.id, message);
           }}
+          standalone
         />
       </div>
 

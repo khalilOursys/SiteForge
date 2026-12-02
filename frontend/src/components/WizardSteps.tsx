@@ -4,6 +4,8 @@ import {
   DOMAIN_TLDS,
   domainPolicyError,
   isValidDomainLabel,
+  missingImageAlts,
+  PUBLISH_MESSAGES,
   sanitizeDomainLabel,
   type PlanSection,
 } from '@siteforge/shared';
@@ -340,6 +342,7 @@ export function Step1Account({
             ].map(([num, title, desc], idx) => (
               <MotionBlock
                 key={num}
+                as="li"
                 variant="item"
                 delay={0.14 + idx * 0.04}
                 className="flex gap-3 rounded-lg border border-white/6 bg-white/[0.03] px-3 py-2 transition-colors hover:border-white/15 hover:bg-white/[0.06]"
@@ -1073,11 +1076,14 @@ export function Step4Brand({
 
           <div className="space-y-1">
             <label htmlFor="rlogo-alt" className="text-xs font-semibold">
-              Texte alternatif du logo
+              Texte alternatif du logo{site.logo.url ? ' *' : ''}
             </label>
             <input
               id="rlogo-alt"
               value={site.logo.alt}
+              required={Boolean(site.logo.url)}
+              aria-invalid={Boolean(site.logo.url) && !site.logo.alt.trim()}
+              aria-describedby="rlogo-alt-help"
               onChange={(e) =>
                 onUpdateSite({ ...site, logo: { ...site.logo, alt: e.target.value } })
               }
@@ -1085,6 +1091,10 @@ export function Step4Brand({
               maxLength={LOGO_ALT_MAX_LENGTH}
               className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
+            <p id="rlogo-alt-help" className="text-xs text-slate-600">
+              Lu à voix haute aux personnes aveugles ou malvoyantes : décrivez le logo en une courte
+              phrase.
+            </p>
           </div>
 
           <hr className="border-slate-200" />
@@ -1641,6 +1651,14 @@ export function Step8Publish({
   const hasDomain = Boolean(dom.fullDomain);
   const hasPlan = Boolean(site.plan);
   const isPublished = site.status === 'published';
+  // T025: the API refuses to publish an image or a logo without a text alternative.
+  const altIssues = [
+    ...(site.logo.url && !site.logo.alt.trim() ? [PUBLISH_MESSAGES.logoAltRequired] : []),
+    ...(site.plan && missingImageAlts(site.plan).length > 0
+      ? [PUBLISH_MESSAGES.imageAltRequired]
+      : []),
+  ];
+  const canPublish = hasPlan && altIssues.length === 0;
 
   /** `fresh` skips the server's cache (« Re-vérifier maintenant », « Réessayer »). */
   const recheckDomain = async (fresh: boolean) => {
@@ -1723,6 +1741,14 @@ export function Step8Publish({
               <span className="text-slate-600">Plan de site généré</span>
               <span className={`font-semibold ${hasPlan ? 'text-emerald-700' : 'text-red-700'}`}>
                 {hasPlan ? 'Prêt' : 'Manquant (étape 5)'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600">Textes alternatifs des images</span>
+              <span
+                className={`font-semibold ${altIssues.length === 0 ? 'text-emerald-700' : 'text-red-700'}`}
+              >
+                {altIssues.length === 0 ? 'Complets' : 'À compléter'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -1859,7 +1885,7 @@ export function Step8Publish({
                 )}
                 <button
                   type="button"
-                  disabled={!hasPlan || publishing}
+                  disabled={!canPublish || publishing}
                   onClick={() => changeStatus('published')}
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:opacity-50 cursor-pointer"
                 >
@@ -1875,6 +1901,11 @@ export function Step8Publish({
                   Dépublier
                 </button>
               </div>
+              {altIssues.map((issue) => (
+                <p key={issue} className="text-xs text-red-300">
+                  {issue}
+                </p>
+              ))}
             </>
           ) : (
             <>
@@ -1894,7 +1925,7 @@ export function Step8Publish({
               )}
               <button
                 type="button"
-                disabled={!hasPlan || publishing}
+                disabled={!canPublish || publishing}
                 onClick={() => changeStatus('published')}
                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
               >
@@ -1906,6 +1937,11 @@ export function Step8Publish({
                   Générez d’abord votre site (étape 5) pour pouvoir le publier.
                 </p>
               )}
+              {altIssues.map((issue) => (
+                <p key={issue} className="text-xs text-red-700">
+                  {issue}
+                </p>
+              ))}
             </>
           )}
         </MotionBlock>

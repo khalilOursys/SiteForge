@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 /** Every account of a run ends with this domain; the global teardown deletes them. */
@@ -75,6 +76,37 @@ export interface ScreenAudit {
   smallTargets: { selector: string; text: string; width: number; height: number; tiny: boolean }[];
   /** Visible text under 12 px. */
   tinyText: { selector: string; text: string; fontSize: number }[];
+  /** axe-core violations (WCAG 2.0/2.1 A and AA, and best practices), one entry per rule. */
+  axe: AxeViolation[];
+}
+
+export interface AxeViolation {
+  id: string;
+  impact: string;
+  help: string;
+  nodes: { target: string; summary: string }[];
+}
+
+/** Screens of the sample generated sites, where T025 requires zero serious or critical violations. */
+export const isSampleSiteScreen = (screen: string): boolean => /^[ve]1\d-/.test(screen);
+
+/**
+ * Runs axe on the current page: WCAG 2.0/2.1 A and AA, plus axe's best practices (heading order,
+ * landmarks, which WCAG tags leave out).
+ */
+export async function runAxe(page: Page): Promise<AxeViolation[]> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    .analyze();
+  return results.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact ?? 'unknown',
+    help: v.help,
+    nodes: v.nodes.map((n) => ({
+      target: n.target.map(String).join(' '),
+      summary: (n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 300),
+    })),
+  }));
 }
 
 /**
@@ -208,12 +240,23 @@ export async function auditScreen(page: Page, testInfo: TestInfo, screen: string
     };
   });
 
-  const audit: ScreenAudit = { project: testInfo.project.name, screen, ...measured };
+  const axe = await runAxe(page);
+  const audit: ScreenAudit = { project: testInfo.project.name, screen, ...measured, axe };
   writeFileSync(path.join(dir, `${screen}.json`), JSON.stringify(audit, null, 2));
   expect
     .soft(audit.scrollWidth, `${screen}: la page dépasse la largeur de l’écran`)
     .toBeLessThanOrEqual(audit.viewportWidth);
   expect.soft(audit.overflowing, `${screen}: éléments hors de l’écran`).toEqual([]);
+  // T025: zero serious or critical axe violations on the sample sites (the builder is reported).
+  if (isSampleSiteScreen(screen)) {
+    const blocking = axe.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect
+      .soft(
+        blocking.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target).join(', ')}`),
+        `${screen}: violations axe graves ou critiques`,
+      )
+      .toEqual([]);
+  }
 }
 
 /** Home page and Step 1 while logged out, then sign-up: lands on Step 2. */
@@ -285,6 +328,9 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await page.getByRole('button', { name: 'Ouvrir l’aperçu en direct →' }).click();
 }
 
+/** A primary color too pale for white text (1.5:1), typed in the vitrine's Step 6. */
+export const PALE_PRIMARY = '#facc15';
+
 /** Steps 6 to 8: preview editor, catalogue (Pack 2), publication. Returns the public URL. */
 export async function finishAndPublish(
   page: Page,
@@ -297,6 +343,16 @@ export async function finishAndPublish(
   const next =
     pack === 'ecommerce' ? 'Gérer le catalogue (Étape 7) →' : 'Publier le site (Étape 8) →';
   await expect(page.getByRole('button', { name: next })).toBeVisible();
+  if (pack === 'vitrine') {
+    // T025: a pale primary color gets a warning, and the site draws it darker (axe checks the
+    // published site with it).
+    await page.getByRole('button', { name: 'Choisir une autre palette' }).click();
+    await page
+      .getByRole('textbox', { name: /^Code hexadécimal Couleur principale/ })
+      .fill(PALE_PRIMARY);
+    await expect(page.getByText(/Contraste trop faible sur fond clair/)).toBeVisible();
+    await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
+  }
   await auditScreen(page, testInfo, `${prefix}06-apercu`);
   await page.getByRole('button', { name: next }).click();
 
@@ -330,4 +386,32 @@ export async function openDashboard(page: Page, testInfo: TestInfo, screen: stri
   await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
   await expect(page.getByRole('link', { name: /Voir le site publié/ }).first()).toBeVisible();
   await auditScreen(page, testInfo, screen);
+}
+
+/**
+ * Presses Tab `count` times from the top of the page and checks that every focused control shows a
+ * visible focus indicator (an outline or a box-shadow ring), WCAG 2.4.7. Returns the controls
+ * reached, in order; right after a page load, the first one is the skip link.
+ */
+export async function checkFocusVisible(page: Page, screen: string, count = 12): Promise<string[]> {
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  // No click (it would move the Tab starting point): only drop the current focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const reached: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const style = getComputedStyle(el);
+      const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+      const ring = style.boxShadow !== 'none';
+      const name = (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40);
+      return { name: `${el.tagName.toLowerCase()} « ${name} »`, visible: outline || ring };
+    });
+    if (!focus) continue;
+    reached.push(focus.name);
+    expect.soft(focus.visible, `${screen}: focus invisible sur ${focus.name}`).toBe(true);
+  }
+  return reached;
 }

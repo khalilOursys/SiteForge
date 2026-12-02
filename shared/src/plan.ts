@@ -218,6 +218,24 @@ export function findSection<T extends SectionType>(
   return undefined;
 }
 
+/** Section types that can hold an uploaded image (and its `imageAlt`). */
+export const IMAGE_SECTION_TYPES = ['hero', 'about'] as const;
+export type ImageSectionType = (typeof IMAGE_SECTION_TYPES)[number];
+
+/**
+ * Sections whose uploaded image has no text alternative (step 18, T025). The plan schema accepts an
+ * empty `imageAlt` (the owner types it after the upload, and the draft autosaves meanwhile), but
+ * publishing is refused while this list isn't empty.
+ */
+export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionType[] {
+  const missing: ImageSectionType[] = [];
+  for (const type of IMAGE_SECTION_TYPES) {
+    const section = findSection(plan, type);
+    if (section?.content.image.trim() && !section.content.imageAlt.trim()) missing.push(type);
+  }
+  return missing;
+}
+
 /**
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds.
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the

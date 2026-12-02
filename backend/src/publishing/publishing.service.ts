@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   PUBLISH_MESSAGES,
   SUBDOMAIN_FALLBACK,
+  missingImageAlts,
   isValidSubdomain,
   subdomainCandidate,
   subdomainSlug,
@@ -67,12 +68,19 @@ export class PublishingService {
   /**
    * Publishes the draft, or republishes a published site: a new snapshot of the plan, logo and
    * domain becomes what `<sub>.<base>` shows. The first publication gives the site its subdomain,
-   * kept for good. 400 when the site has no plan yet; 404 for another client's site.
+   * kept for good. 400 when the site has no plan yet, or an image or the logo has no text
+   * alternative; 404 for another client's site.
    */
   async publish(clientId: string, siteId: string): Promise<SiteResponse> {
     const site = await this.sites.findOwned(clientId, siteId);
     const plan = await this.plans.loadPlan(site.id);
     if (!plan) throw new BadRequestException([PUBLISH_MESSAGES.planRequired]);
+    // T025: every image of the published site has a text alternative.
+    const altErrors = [
+      ...(site.logoPath && !site.logoAlt?.trim() ? [PUBLISH_MESSAGES.logoAltRequired] : []),
+      ...(missingImageAlts(plan).length > 0 ? [PUBLISH_MESSAGES.imageAltRequired] : []),
+    ];
+    if (altErrors.length > 0) throw new BadRequestException(altErrors);
 
     const previous = readSnapshot(site.publishedSnapshot);
     const snapshot = takeSnapshot(site, plan);

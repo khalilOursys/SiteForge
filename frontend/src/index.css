@@ -49,9 +49,14 @@
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24);
   }
 
+  /* Focus ring: 5.9:1 on white; the light ring on the dark home page (step 18, T025). */
   :focus-visible {
-    outline: 2px solid #38bdf8;
+    outline: 2px solid #0369a1;
     outline-offset: 3px;
+  }
+
+  .obsidian-stage :focus-visible {
+    outline-color: #38bdf8;
   }
 }
 

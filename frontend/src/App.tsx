@@ -675,7 +675,7 @@ export default function App() {
 
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0284c7] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0369a1] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
         >
           Aller au contenu principal
         </a>
@@ -741,7 +741,7 @@ export default function App() {
                         className={`absolute inset-x-0 -bottom-[15px] h-0.5 ${
                           isLandingDark
                             ? 'bg-gradient-to-r from-sky-400 to-amber-400'
-                            : 'bg-[#0284c7]'
+                            : 'bg-[#0369a1]'
                         }`}
                       />
                     )}
@@ -754,7 +754,7 @@ export default function App() {
                 className={`inline-flex items-center gap-1 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   isLandingDark
                     ? 'text-sky-400 hover:text-sky-300'
-                    : 'text-[#0284c7] hover:text-[#0369a1]'
+                    : 'text-[#0369a1] hover:text-[#075985]'
                 }`}
                 title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
               >
@@ -785,7 +785,7 @@ export default function App() {
                   className={`min-h-11 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
                     isLandingDark
                       ? 'bg-slate-50 text-slate-950 hover:bg-white'
-                      : 'bg-[#0284c7] text-white hover:bg-[#0369a1]'
+                      : 'bg-[#0369a1] text-white hover:bg-[#075985]'
                   }`}
                 >
                   Créer mon site
@@ -807,7 +807,7 @@ export default function App() {
                 view === 'home'
                   ? isLandingDark
                     ? 'text-sky-400 underline underline-offset-4'
-                    : 'text-[#0284c7] underline underline-offset-4'
+                    : 'text-[#0369a1] underline underline-offset-4'
                   : isLandingDark
                     ? 'text-slate-400'
                     : 'text-slate-600'
@@ -820,7 +820,7 @@ export default function App() {
               onClick={() => setView('wizard')}
               className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'wizard'
-                  ? 'text-[#0284c7] underline underline-offset-4'
+                  ? 'text-[#0369a1] underline underline-offset-4'
                   : isLandingDark
                     ? 'text-slate-400'
                     : 'text-slate-600'
@@ -833,7 +833,7 @@ export default function App() {
               onClick={() => setView('sites')}
               className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'sites'
-                  ? 'text-[#0284c7] underline underline-offset-4'
+                  ? 'text-[#0369a1] underline underline-offset-4'
                   : isLandingDark
                     ? 'text-slate-400'
                     : 'text-slate-600'
@@ -844,7 +844,7 @@ export default function App() {
             <a
               href="/vanilla/index.html"
               className={`ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold ${
-                isLandingDark ? 'text-sky-400' : 'text-[#0284c7]'
+                isLandingDark ? 'text-sky-400' : 'text-[#0369a1]'
               }`}
               title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
             >
@@ -936,7 +936,10 @@ export default function App() {
 
         {/* Active Project Context Strip */}
         {view === 'wizard' && currentUser && activeSite && wizardStep >= 2 && (
-          <div className="border-b border-slate-900/6 bg-slate-50/80">
+          <section
+            aria-label="Site en cours"
+            className="border-b border-slate-900/6 bg-slate-50/80"
+          >
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-600 sm:px-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Layers className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -977,7 +980,7 @@ export default function App() {
                 Changer de site ({userSites.length})
               </button>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Main Workspace */}
@@ -1214,7 +1217,7 @@ export default function App() {
               className={`inline-flex min-h-11 items-center gap-1 font-medium transition-colors hover:underline underline-offset-4 ${
                 isLandingDark
                   ? 'text-sky-400 hover:text-sky-300'
-                  : 'text-[#0284c7] hover:text-[#0369a1]'
+                  : 'text-[#0369a1] hover:text-[#075985]'
               }`}
             >
               <span>Démo hors ligne HTML / CSS / JS</span>

@@ -143,6 +143,25 @@ describe('Publishing on a subdomain (e2e)', () => {
     await http().post(`/api/sites/${siteId}/publish`).expect(401);
   }, 30_000);
 
+  it('refuses to publish an image without a text alternative (T025)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Sans alt ${run}`);
+    const plan = v2Sample();
+    const about = plan.pages[0].sections.find((s) => s.type === 'about') as Extract<
+      PlanSection,
+      { type: 'about' }
+    >;
+    about.content.image = 'https://example.com/equipe.jpg';
+    about.content.imageAlt = '  ';
+    await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
+    const refused = await publish(cookie, siteId).expect(400);
+    expect(refused.body.message).toEqual([PUBLISH_MESSAGES.imageAltRequired]);
+
+    about.content.imageAlt = 'L’équipe devant la boutique';
+    await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
+    await publish(cookie, siteId).expect(200);
+  }, 30_000);
+
   it('publishes on its own subdomain and serves the snapshot from the host (T021)', async () => {
     const cookie = await newClient();
     const name = `Fleurs de Lison ${run}`;

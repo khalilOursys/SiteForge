@@ -101,6 +101,44 @@ export function makePaletteAccessible(palette: SitePalette): SitePalette {
   };
 }
 
+/**
+ * Lightest tinted background the site renderer puts palette-colored text on (Tailwind `slate-50`).
+ * A color with 4.5:1 against it also has at least 4.5:1 against white, in both directions (colored
+ * text on white, white text on a colored button).
+ */
+export const SITE_LIGHT_BACKGROUND = '#f8fafc';
+
+/** Colors the renderer uses when the plan has none, or an invalid one. */
+export const DEFAULT_SITE_PALETTE: SitePalette = {
+  primary: '#1d4ed8',
+  secondary: '#0f172a',
+  accent: '#0f766e',
+};
+
+/**
+ * The palette as the generated site draws it (step 18, T025): whatever the owner picked in Step 6,
+ * text colors are darkened just enough to reach `PALETTE_MIN_CONTRAST` against
+ * `SITE_LIGHT_BACKGROUND`, and the decorative accent 3:1 against white. Invalid colors fall back.
+ */
+export function renderablePalette(
+  palette: Partial<SitePalette> | undefined,
+  fallback: SitePalette = DEFAULT_SITE_PALETTE,
+): SitePalette {
+  const pick = (key: keyof SitePalette) => {
+    const raw = palette?.[key]?.trim();
+    return raw && /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback[key];
+  };
+  return {
+    primary: ensureContrast(pick('primary'), PALETTE_MIN_CONTRAST.primary, SITE_LIGHT_BACKGROUND),
+    secondary: ensureContrast(
+      pick('secondary'),
+      PALETTE_MIN_CONTRAST.secondary,
+      SITE_LIGHT_BACKGROUND,
+    ),
+    accent: ensureContrast(pick('accent'), PALETTE_MIN_CONTRAST.accent),
+  };
+}
+
 function rgbDistance(a: Rgb, b: Rgb): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }

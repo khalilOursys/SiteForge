@@ -1,13 +1,16 @@
 # Vérifications navigateur (Playwright)
 
 Depuis l’étape 18 (décision `ui-check-tool`). Parcourt le créateur et deux sites d’exemple publiés à
-375 px et 1280 px, capture chaque écran et mesure la mise en page mobile (`layout.spec.ts`,
-résultats dans `docs/qa/mobile-375.md`).
+375 px et 1280 px, capture chaque écran, mesure la mise en page mobile (résultats dans
+`docs/qa/mobile-375.md`) et le passe à axe (WCAG 2.0/2.1 A et AA, plus les bonnes pratiques ;
+résultats dans `docs/qa/accessibilite.md`). Les tests échouent sur un débordement horizontal, sur
+une violation axe grave ou critique d’un site d’exemple publié, ou sur un focus clavier invisible.
+Le code est dans `layout.spec.ts` et `flows.ts`.
 
 ```bash
 npm run e2e:install   # une fois : télécharge Chromium pour Playwright
 npm run e2e           # lance sa propre API (:3201) et son Vite (:3200), puis les tests
-npx tsx e2e/summarize.ts [mobile-375|desktop-1280]   # tableau Markdown du dernier passage
+npx tsx e2e/summarize.ts [mobile-375|desktop-1280]   # tableaux Markdown (mise en page, axe)
 npm run e2e:report    # rapport HTML (traces des échecs)
 ```
 
