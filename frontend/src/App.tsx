@@ -483,7 +483,6 @@ export default function App() {
           ...s,
           logo: {
             url: saved.logoUrl ?? '',
-            dataUrl: '',
             alt: saved.logoAlt ?? alt,
             fileName: file.name,
             sizeBytes: file.size,
@@ -511,7 +510,7 @@ export default function App() {
       }
       patchSite(site.id, (s) => ({
         ...s,
-        logo: { url: '', dataUrl: '', alt: '', fileName: '', sizeBytes: 0 },
+        logo: { url: '', alt: '', fileName: '', sizeBytes: 0 },
       }));
       return null;
     },
@@ -765,9 +764,9 @@ export default function App() {
                     ? 'text-sky-400 hover:text-sky-300'
                     : 'text-[#0284c7] hover:text-[#0369a1]'
                 }`}
-                title="Basculer vers la version sans framework (HTML, CSS et JS natifs)"
+                title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
               >
-                <span>HTML/JS</span>
+                <span>Démo HTML/JS</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </nav>
@@ -855,8 +854,9 @@ export default function App() {
               className={`ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold ${
                 isLandingDark ? 'text-sky-400' : 'text-[#0284c7]'
               }`}
+              title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
             >
-              <span>HTML/JS</span>
+              <span>Démo HTML/JS</span>
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>
@@ -1233,7 +1233,7 @@ export default function App() {
                   : 'text-[#0284c7] hover:text-[#0369a1]'
               }`}
             >
-              <span>Version HTML / CSS / JS</span>
+              <span>Démo hors ligne HTML / CSS / JS</span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </a>
           </div>

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 04 - Logo & files",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment. Upload section image saves `sectionImageUrl`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -56,6 +56,46 @@
         "method": "DELETE",
         "url": "{{baseUrl}}/sites/{{siteId}}/logo",
         "description": "200 with the site, logoUrl back to null."
+      }
+    },
+    {
+      "name": "Upload section image",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  pm.environment.set('sectionImageUrl', pm.response.json().url);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": [],
+              "description": "Choose a PNG, JPG or SVG (2 MB max)"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/images",
+        "description": "Step 6 images (hero, about). Pick a file in the `file` field of the Body tab before sending. 201 `{ url }`, saved in {{sectionImageUrl}}; the file is stored under images/<siteId>/. Put the url in a hero or about section with 07 Plans › Update section; replacing it there deletes the previous file. 413 over 2 MB, 415 wrong type, 400 broken SVG or no file."
+      }
+    },
+    {
+      "name": "Get section image file",
+      "request": {
+        "method": "GET",
+        "url": "{{host}}{{sectionImageUrl}}",
+        "description": "Public. Serves the uploaded section image (the url already starts with /api/files/)."
       }
     }
   ]

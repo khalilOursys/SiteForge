@@ -7,7 +7,7 @@ import type { DomainSimMode, DomainStatus } from '../types/builder';
 import { apiErrorMessage, checkDomain } from './api';
 
 /**
- * Domain availability in the wizard (step 09). The server queries RDAP (rdap.org), caches the
+ * Domain availability in the wizard (step 09). The server queries the extension's RDAP registry, caches the
  * result and limits the checks (`GET /api/domains/check`); this module only calls it and turns
  * its answer into the prototype's French status and message. Errors from RDAP are `inconnu`,
  * never `libre`: that rule lives on the server.

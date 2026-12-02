@@ -94,9 +94,9 @@ export function downloadJson(data: unknown, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-/** The image source of a logo: its API URL, or the data URL of an older local logo ('' if none). */
+/** The image source of a logo: its API URL ('' if none). */
 export function logoSrc(logo: LogoInfo | undefined): string {
-  return logo?.url || logo?.dataUrl || '';
+  return logo?.url ?? '';
 }
 
 /**

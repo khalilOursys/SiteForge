@@ -20,7 +20,7 @@ export interface PlanChanges {
   palette?: SitePalette;
   /** Plan header fields, saved on the site (`businessName` is the site's `name`). */
   header?: { name?: string; tagline?: string };
-  /** Sections whose content changed, in the form the API stores (see `toServerSection`). */
+  /** Sections whose content changed. */
   sections: PlanSection[];
 }
 
@@ -44,20 +44,6 @@ export function sameStructure(a: SitePlanV2, b: SitePlanV2): boolean {
   );
 }
 
-/**
- * The section as the API should store it. Since step 12 Step 6 uploads images to the API and
- * puts their URL in the section; a data-URL image (a plan edited before that) is never sent: the
- * image the server already has is kept instead.
- */
-export function toServerSection(section: PlanSection, saved?: PlanSection): PlanSection {
-  if (section.type !== 'hero' && section.type !== 'about') return section;
-  if (!section.content.image.startsWith('data:')) return section;
-  const savedImage =
-    saved && (saved.type === 'hero' || saved.type === 'about') ? saved.content.image : '';
-  const image = savedImage.startsWith('data:') ? '' : savedImage;
-  return { ...section, content: { ...section.content, image } } as PlanSection;
-}
-
 /** The changes from `saved` (the server's copy) to `local`. Both must have the same structure. */
 export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
   const changes: PlanChanges = { sections: [] };
@@ -71,8 +57,7 @@ export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
   const savedById = new Map(allSections(saved).map((s) => [s.id, s]));
   for (const section of allSections(local)) {
     const before = savedById.get(section.id);
-    const next = toServerSection(section, before);
-    if (!before || !sameJson(before.content, next.content)) changes.sections.push(next);
+    if (!before || !sameJson(before.content, section.content)) changes.sections.push(section);
   }
   return changes;
 }

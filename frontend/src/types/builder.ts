@@ -8,18 +8,6 @@ export type StylePreset = 'moderne' | 'editorial' | 'chaleureux' | 'minimaliste'
 export type DomainSimMode = 'live' | 'sim-404' | 'sim-200' | 'sim-error';
 export type AiSimMode = 'normal' | 'invalid-once' | 'invalid-always';
 
-export interface UserAccount {
-  id: string;
-  name: string;
-  email: string;
-  passwordHash: string;
-  createdAt: string;
-}
-
-export interface UserSession {
-  userId: string;
-}
-
 export interface DomainInfo {
   name: string;
   tld: string;
@@ -32,13 +20,8 @@ export interface DomainInfo {
 }
 
 export interface LogoInfo {
-  /**
-   * Where the API serves the uploaded logo (`/api/files/logos/…`, step 05). Empty or absent for a
-   * logo saved before that, which only has `dataUrl`. Read either through `logoSrc()`.
-   */
-  url?: string;
-  /** Data URL of a logo stored in the browser before step 05; empty for an uploaded one. */
-  dataUrl: string;
+  /** Where the API serves the uploaded logo (`/api/files/logos/…`, step 05); empty without one. */
+  url: string;
   alt: string;
   fileName: string;
   sizeBytes: number;

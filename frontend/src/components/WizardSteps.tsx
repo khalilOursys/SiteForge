@@ -632,9 +632,9 @@ export function Step3Domain({
           Vérifiez la disponibilité de votre nom de domaine
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Notre serveur interroge le registre du domaine via RDAP (
-          <span className="font-mono text-xs">rdap.org</span>). Vérifiez un nom pour continuer : le
-          résultat s’affiche avant l’étape suivante.
+          Notre serveur interroge directement le registre de l’extension via RDAP (par exemple{' '}
+          <span className="font-mono text-xs">rdap.nic.fr</span> pour le .fr). Vérifiez un nom pour
+          continuer : le résultat s’affiche avant l’étape suivante.
         </p>
       </MotionBlock>
 
@@ -835,7 +835,7 @@ export function Step3Domain({
                 onChange={(e) => onDomainSimModeChange(e.target.value as DomainSimMode)}
                 className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
               >
-                <option value="live">Réel — RDAP via le serveur (rdap.org)</option>
+                <option value="live">Réel — RDAP du registre, via le serveur</option>
                 <option value="sim-404">Simuler HTTP 404 → libre (à confirmer)</option>
                 <option value="sim-200">Simuler HTTP 200 → pris</option>
                 <option value="sim-error">Simuler erreur réseau / 503 → inconnu</option>

@@ -68,7 +68,6 @@ export function siteFromApi(api: ApiSite, details: SiteDetails = EMPTY_SITE_DETA
     domain: domainFromApi(api),
     logo: {
       url: api.logoUrl ?? '',
-      dataUrl: '',
       alt: api.logoAlt ?? '',
       fileName: fileNameOf(api.logoUrl),
       sizeBytes: 0,
