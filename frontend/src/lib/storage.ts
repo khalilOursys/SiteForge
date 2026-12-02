@@ -16,16 +16,14 @@ export const STORAGE_KEYS = {
   users: 'atelier_web_v1_users',
   session: 'atelier_web_v1_session',
   sites: 'atelier_web_v1_sites',
-  domainCache: 'atelier_web_v1_domain_cache',
-  domainRateLimit: 'atelier_web_v1_domain_rate_limit',
+  // The frozen vanilla demo also keeps `atelier_web_v1_domain_cache` and
+  // `atelier_web_v1_domain_rate_limit`; the React app's domain check is on the server (step 09).
   carts: 'atelier_web_v1_carts',
 } as const;
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const STORAGE_LIMIT_ESTIMATE = 5 * 1024 * 1024;
 export const STORAGE_WARN_RATIO = 0.75;
-
-export const DOMAIN_TLDS = ['.fr', '.com', '.eu', '.net', '.org', '.shop'] as const;
 
 export const STYLE_PALETTES: Record<StylePreset, SitePalette> = {
   moderne: { primary: '#1d4ed8', secondary: '#0f172a', accent: '#0f766e' },
@@ -65,20 +63,6 @@ export function formatDateTimeFr(isoOrMs: string | number | null | undefined): s
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(d);
-}
-
-export function sanitizeDomainLabel(raw: string): string {
-  return String(raw || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 63);
-}
-
-export function isValidDomainLabel(label: string): boolean {
-  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label);
 }
 
 export function readStorage<T>(key: string, fallback: T): T {

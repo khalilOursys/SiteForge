@@ -44,8 +44,9 @@ export class SitesController {
   }
 
   /**
-   * Partial update: business info, name, pack, style, logo alt text, plan tagline. 400 with French
-   * messages.
+   * Partial update: business info, name, pack, style, logo alt text, plan tagline, chosen domain
+   * and AFNIC acknowledgement (step 09; the domain's status comes from the API's own checks).
+   * 400 with French messages.
    */
   @Patch(':id')
   update(

@@ -11,6 +11,7 @@ import type {
 } from './types/builder';
 import {
   ApiError,
+  apiErrorMessage,
   type ApiSitePatch,
   type AuthClient,
   createSite as apiCreateSite,
@@ -56,10 +57,6 @@ import { LandingHomePage } from './components/LandingHomePage';
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
 
 /** The French message of an API error, or `fallback` for anything else. */
-function apiErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
-}
-
 interface ToastItem {
   id: string;
   message: string;
@@ -537,6 +534,19 @@ export default function App() {
   /** Step 4 → 5: the whole business info form, validated by the API. */
   const handleSaveBusinessInfo = useCallback(
     (site: SiteProject) => saveSiteToApi(site, businessInfoPatch(site)),
+    [saveSiteToApi],
+  );
+
+  /**
+   * Step 3 → 4, and after Step 8's re-check: the chosen domain and the AFNIC acknowledgement. The
+   * API copies the domain's status from its own newest check (step 09), never from the browser.
+   */
+  const handleSaveDomain = useCallback(
+    (site: SiteProject) =>
+      saveSiteToApi(site, {
+        domain: site.domain.fullDomain || null,
+        afnicAcknowledged: site.domain.afnicAcknowledged,
+      }),
     [saveSiteToApi],
   );
 
@@ -1110,6 +1120,7 @@ export default function App() {
                   domainSimMode={domainSimMode}
                   onDomainSimModeChange={setDomainSimMode}
                   onUpdateSite={handleUpdateSite}
+                  onSaveDomain={handleSaveDomain}
                   onGoToStep={handleGoToStep}
                   onToast={showToast}
                 />
@@ -1173,6 +1184,7 @@ export default function App() {
                   site={activeSite}
                   domainSimMode={domainSimMode}
                   onUpdateSite={handleUpdateSite}
+                  onSaveDomain={handleSaveDomain}
                   onGoToStep={handleGoToStep}
                   onGoToSites={() => setView('sites')}
                   onOpenPublishedViewer={() => {

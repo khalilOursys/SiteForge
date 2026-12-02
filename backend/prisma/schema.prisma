@@ -99,10 +99,14 @@ model Site {
   postalCode  String? @map("postal_code")
 
   // Chosen domain (DomainInfo): label + tld = fullDomain, e.g. "boulangerie-martin" + ".fr".
-  domainLabel       String? @map("domain_label")
-  domainTld         String? @map("domain_tld")
-  fullDomain        String? @map("full_domain")
-  afnicAcknowledged Boolean @default(false) @map("afnic_acknowledged")
+  domainLabel       String?       @map("domain_label")
+  domainTld         String?       @map("domain_tld")
+  fullDomain        String?       @map("full_domain")
+  afnicAcknowledged Boolean       @default(false) @map("afnic_acknowledged")
+  /// Result of the newest check of `fullDomain` when it was chosen (step 09), copied by the API
+  /// from `verification_domaine`; null when it was never checked live.
+  domainStatus      DomainStatus? @map("domain_status")
+  domainCheckedAt   DateTime?     @map("domain_checked_at") @db.Timestamptz(3)
 
   // Site plan header (step 06). The plan itself is the Page and Section rows; its businessName
   // is `name` and its palette is `palette`.

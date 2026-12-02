@@ -1,4 +1,4 @@
-import type { PackType, SiteStatus } from '../generated/prisma/client';
+import type { DomainStatus, PackType, SiteStatus } from '../generated/prisma/client';
 
 /** Style presets of the wizard (`StylePreset` in `frontend/src/types/builder.ts`). */
 export const STYLE_PRESETS = ['moderne', 'editorial', 'chaleureux', 'minimaliste'] as const;
@@ -43,6 +43,12 @@ export interface SiteResponse {
   logoAlt: string | null;
   /** Where the logo is served (`/api/files/logos/…`), or null. */
   logoUrl: string | null;
+  /** The chosen domain (`label.tld`), or null (step 09). */
+  domain: string | null;
+  /** Newest check of `domain` when it was saved; null when never checked live. */
+  domainStatus: DomainStatus | null;
+  domainCheckedAt: Date | null;
+  afnicAcknowledged: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
