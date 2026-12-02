@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `npm install` once at the repo root: there is a single `package-lock.json` and a hoisted `node_modules/`. Run a workspace script with `npm run <script> -w <frontend|backend|shared>`.
 
 - `frontend/` (`@siteforge/frontend`): **Atelier Web**, a front-end prototype of an AI website builder for small French businesses. Its own `frontend/CLAUDE.md` holds the full guidance (commands, the frozen vanilla version, the `localStorage` contract, the `src/lib/` business rules). Read it before changing anything under `frontend/`.
-- `shared/` (`@siteforge/shared`): TypeScript package for the types and schemas shared by frontend and backend. Empty until step 06. Built with `tsc` into `shared/dist/`.
+- `shared/` (`@siteforge/shared`): TypeScript package (ESM) for the types and schemas shared by frontend and backend. Since step 06 it holds the site plan v2 (`src/plan.ts`): Zod schemas (`sitePlanSchema`, one schema per section type), the inferred types (`SitePlanV2`, `PlanSection`…), `planJsonSchema` for the AI, and `legacyPlanToV2()` / `normalizePlan()` for the old fixed four-page plan. Also `contactMessageSchema` (`src/contact.ts`) for the generated sites’ contact form. Built with `tsc` into `shared/dist/`, which the other workspaces import: the root `dev`, `build`, `test` and `lint` scripts build it first (`dev` also watches it).
 - `backend/` (`@siteforge/backend`): NestJS 12 API with Prisma 7 on PostgreSQL 16, every route under `/api` (only `GET /api/health` so far, which also checks the database). Config in `backend/.env` (copy `backend/.env.example`). Its own `backend/CLAUDE.md` explains the non-obvious setup (TypeScript 6.0, ESM-only Nest compiled to CommonJS, Jest in ESM mode).
 - `docs/`: step workflow state (`docs/steps/`) and the original product spec (`docs/spec/01_product_spec_FR.pdf`).
 
@@ -16,7 +16,7 @@ SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `
 ```bash
 npm install                  # at the repo root; then cp backend/.env.example backend/.env
 npm run db:migrate -w backend # apply the Prisma migrations to the local database
-npm run dev                  # backend (:3001, watch) + Vite (:3000) together; Vite proxies /api to the backend
+npm run dev                  # shared (tsc watch) + backend (:3001, watch) + Vite (:3000); Vite proxies /api to the backend
 npm run build                # shared → backend → frontend
 npm test                     # backend Jest tests (unit + e2e; needs the local PostgreSQL running)
 npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check

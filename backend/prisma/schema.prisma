@@ -104,6 +104,12 @@ model Site {
   fullDomain        String? @map("full_domain")
   afnicAcknowledged Boolean @default(false) @map("afnic_acknowledged")
 
+  // Site plan header (step 06). The plan itself is the Page and Section rows; its businessName
+  // is `name` and its palette is `palette`.
+  tagline  String?
+  /// Plan `meta` (generatedAt, pack, style, usedLogo, source), set by the generator.
+  planMeta Json?   @map("plan_meta")
+
   /// Path of the uploaded logo in file storage (not a data URL).
   logoPath        String?   @map("logo_path")
   logoAlt         String?   @map("logo_alt")
@@ -114,8 +120,9 @@ model Site {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  pages  Page[]
+  client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  pages           Page[]
+  contactMessages ContactMessage[]
 
   @@index([clientId])
   @@map("site")
@@ -143,7 +150,7 @@ model Page {
 model Section {
   id        String   @id @default(uuid()) @db.Uuid
   pageId    String   @map("page_id") @db.Uuid
-  /// Section type (hero, text, services...), validated by the shared schema (step 06).
+  /// Section type (hero | about | services | contact | footer), validated by `sectionSchema` in `shared`.
   type      String
   position  Int
   content   Json
@@ -154,6 +161,27 @@ model Section {
 
   @@index([pageId])
   @@map("section")
+}
+
+/// A message a visitor sent through a generated site's contact form (step 06, decision
+/// `contact-form-action`). The owner reads them later (dashboard); email notifications: step 28.
+model ContactMessage {
+  id        String    @id @default(uuid()) @db.Uuid
+  siteId    String    @map("site_id") @db.Uuid
+  name      String
+  /// Lowercased.
+  email     String
+  message   String
+  /// Set when the owner has read it.
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  // The owner's inbox: a site's messages, newest first. Also the index on the site_id foreign key.
+  @@index([siteId, createdAt])
+  @@map("contact_message")
 }
 
 /// Cached result of an RDAP availability check (step 09).

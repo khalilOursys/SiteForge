@@ -1,0 +1,54 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { contactMessageSchema } from '@siteforge/shared';
+import { PrismaService } from '../prisma/prisma.service';
+import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface ContactReceipt {
+  status: 'received';
+}
+
+/**
+ * Visitors' messages from a generated site's contact form (decision `contact-form-action`):
+ * saved for the site owner. Email notifications come in step 28.
+ */
+@Injectable()
+export class ContactService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Validates the message with the shared `contactMessageSchema` (400 with its French messages)
+   * and saves it. 404 when the site doesn't exist. A filled honeypot (`website`) gets the same
+   * answer but nothing is saved, so a bot can't tell.
+   * Any existing site accepts messages for now; step 13 restricts this to published sites.
+   */
+  async receive(siteId: string, body: unknown): Promise<ContactReceipt> {
+    if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+
+    const parsed = contactMessageSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: [...new Set(parsed.error.issues.map((issue) => issue.message))],
+      });
+    }
+
+    const site = await this.prisma.site.findUnique({ where: { id: siteId }, select: { id: true } });
+    if (!site) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+
+    const { name, email, message, website } = parsed.data;
+    if (website?.trim()) return { status: 'received' };
+
+    await this.prisma.contactMessage.create({
+      data: {
+        siteId,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        message: message.trim(),
+      },
+    });
+    return { status: 'received' };
+  }
+}

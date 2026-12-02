@@ -4,10 +4,10 @@ import type { AuthRequest } from '../auth/auth.types';
 
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
- * `@RateLimit('auth')` or `@RateLimit('generation')`, and then by every rule of that group.
+ * `@RateLimit('auth' | 'generation' | 'contact')`, and then by every rule of that group.
  * Counters are shared by all the routes of a group (register and login draw on one budget).
  */
-export type RateLimitGroup = 'auth' | 'generation';
+export type RateLimitGroup = 'auth' | 'generation' | 'contact';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -29,6 +29,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   auth: 'Trop de tentatives. Veuillez patienter une minute avant de réessayer.',
   generation: 'Vous avez atteint la limite de générations. Veuillez réessayer plus tard.',
+  contact: 'Trop de messages envoyés. Veuillez réessayer dans quelques minutes.',
 };
 
 /**
@@ -78,5 +79,21 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
   generation: [
     // AI cost: 10 per hour per client (applied to /api/generate-site in step 07).
     { name: 'generation', limit: 10, windowMs: HOUR_MS, tracker: clientOrIp },
+  ],
+  // Public contact form of a generated site (step 06; not part of decision `rate-limits`, which
+  // predates it): spam from one address, and a flood on one site from many addresses.
+  contact: [
+    {
+      name: 'contact-ip',
+      limit: 5,
+      windowMs: 10 * MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
+    },
+    {
+      name: 'contact-site',
+      limit: 30,
+      windowMs: HOUR_MS,
+      tracker: (req) => String((req.params as Record<string, unknown> | undefined)?.id ?? ''),
+    },
   ],
 };

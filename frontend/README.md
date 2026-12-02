@@ -107,7 +107,10 @@ Les deux versions :
 ### 4. Édition en direct dans l'aperçu
 
 - [ ] À l'étape 6, modifier la couleur principale, secondaire et d'accent : vérifier la mise à jour instantanée de l'aperçu.
-- [ ] Modifier le titre d'accueil, le slogan et les textes des pages À propos / Services / Contact : vérifier que la saisie reste fluide (sans perte de focus) et que l'aperçu se met à jour en direct.
+- [ ] Onglet **Textes** : choisir chaque section dans « Section à modifier » (Accueil, À propos, Services, Contact, Pied de page) et modifier ses champs (engagements, valeurs, prix indicatifs compris) : vérifier que la saisie reste fluide (sans perte de focus) et que l'aperçu se met à jour en direct.
+- [ ] Le site vitrine est **une seule page** : cliquer sur À propos, Services ou Contact dans le menu du site (ou sur « Nous contacter », « Demander un renseignement ») fait défiler jusqu'à la section, sans changer de page. Sur un site Pack 2, « Boutique » ouvre toujours les pages de la boutique, et un clic sur Contact depuis la boutique revient à la page et descend à la section.
+- [ ] Un site créé avant l'étape 06 (plan en quatre pages dans `localStorage`) s'affiche toujours, converti en une page de sections.
+- [ ] Formulaire de contact : dans l'aperçu de l'étape 6, l'envoi indique « Aperçu : … aucun message n'est envoyé ». Dans le site publié (simulation), un message valide affiche « Merci, votre message a bien été envoyé. » et s'enregistre (table `contact_message`) ; un champ invalide affiche le message d'erreur en français.
 - [ ] Basculer l'aperçu entre **Ordinateur** et **Mobile** et vérifier la mise en page responsive.
 
 ### 5. Catalogue Pack 2 et visibilité des catégories

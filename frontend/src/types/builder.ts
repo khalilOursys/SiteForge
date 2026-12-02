@@ -1,3 +1,5 @@
+import type { SitePlanV2 } from '@siteforge/shared';
+
 export type PackType = 'vitrine' | 'ecommerce';
 export type SiteStatus = 'brouillon' | 'publie';
 export type DomainStatus = 'pris' | 'libre' | 'inconnu' | null;
@@ -42,65 +44,15 @@ export interface LogoInfo {
   sizeBytes: number;
 }
 
-export interface SitePalette {
-  primary: string;
-  secondary: string;
-  accent: string;
-}
-
-export interface SiteHighlight {
-  title: string;
-  text: string;
-}
-
-export interface SiteServiceItem {
-  title: string;
-  description: string;
-  priceHint: string;
-}
-
-export interface SitePlan {
-  businessName: string;
-  tagline: string;
-  palette: SitePalette;
-  meta?: {
-    generatedAt: string;
-    pack: PackType;
-    style: StylePreset;
-    usedLogo: boolean;
-    source: string;
-  };
-  pages: {
-    accueil: {
-      title: string;
-      subtitle: string;
-      ctaLabel: string;
-      image: string;
-      imageAlt: string;
-      highlights: SiteHighlight[];
-    };
-    apropos: {
-      title: string;
-      story: string;
-      image: string;
-      imageAlt: string;
-      values: SiteHighlight[];
-    };
-    services: {
-      title: string;
-      intro: string;
-      items: SiteServiceItem[];
-    };
-    contact: {
-      title: string;
-      intro: string;
-      address: string;
-      phone: string;
-      email: string;
-      hours: string;
-    };
-  };
-}
+// The site plan (step 06) is the section-based v2 plan of `@siteforge/shared`: pages of ordered
+// sections (hero, about, services, contact, footer). Plans stored in the old fixed four-page shape
+// are converted when read (`loadAllSites()` → `upgradeStoredPlan()` in `lib/storage.ts`).
+export type {
+  SitePalette,
+  SiteHighlight,
+  SiteServiceItem,
+  SitePlanV2 as SitePlan,
+} from '@siteforge/shared';
 
 export interface CatalogueCategory {
   id: string;
@@ -192,7 +144,7 @@ export interface SiteProject {
   business: BusinessInfo;
   style: StylePreset;
   generationCount: number;
-  plan: SitePlan | null;
+  plan: SitePlanV2 | null;
   categories: CatalogueCategory[];
   products: CatalogueProduct[];
   orders: StoreOrder[];

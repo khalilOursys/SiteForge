@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
+import { findSection, type PlanSection } from '@siteforge/shared';
 import type {
   AiSimMode,
   BusinessInfo,
@@ -32,6 +33,7 @@ import { checkDomainAvailability, DOMAIN_RATE_MAX, getRemainingDomainChecks } fr
 import { generateSitePlan, validateSitePlan } from '../lib/aiGenerator';
 import { getActiveProducts } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
+import { SECTION_LABELS } from './SectionContentEditor';
 
 /* ==========================================================================
    Step 1: Account (Sign up, Log in, GDPR JSON Download)
@@ -1307,8 +1309,9 @@ export function Step5Generate({
       }
 
       // A sample address on the chosen domain, unless the client gave their own e-mail.
-      if (site.domain.fullDomain && !site.business.email.trim()) {
-        result.pages.contact.email = `contact@${site.domain.fullDomain}`;
+      const contact = findSection(result, 'contact');
+      if (contact && site.domain.fullDomain && !site.business.email.trim()) {
+        contact.content.email = `contact@${site.domain.fullDomain}`;
       }
 
       onUpdateSite({
@@ -1491,30 +1494,23 @@ export function Step5Generate({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {[
-                { label: '01 · Accueil', detail: plan.pages.accueil.title },
-                { label: '02 · À propos', detail: plan.pages.apropos.title },
-                {
-                  label: '03 · Services',
-                  detail: `${plan.pages.services.title} (${plan.pages.services.items.length} prestations)`,
-                },
-                {
-                  label: '04 · Contact',
-                  detail: [plan.pages.contact.email, plan.pages.contact.phone]
-                    .filter(Boolean)
-                    .join(' · '),
-                },
-              ].map((pg, idx) => (
-                <MotionBlock
-                  key={pg.label}
-                  variant="item"
-                  delay={0.08 + idx * 0.05}
-                  className="rounded-xl border border-white/10 bg-white/[0.04] p-4 text-sm"
-                >
-                  <p className="font-mono text-xs text-blue-300">{pg.label}</p>
-                  <p className="mt-1 font-medium text-white">{pg.detail}</p>
-                </MotionBlock>
-              ))}
+              {plan.pages[0].sections
+                .filter((section) => section.type !== 'footer')
+                .map((section, idx) => ({
+                  label: `${String(idx + 1).padStart(2, '0')} · ${SECTION_LABELS[section.type] ?? section.type}`,
+                  detail: sectionSummary(section),
+                }))
+                .map((pg, idx) => (
+                  <MotionBlock
+                    key={pg.label}
+                    variant="item"
+                    delay={0.08 + idx * 0.05}
+                    className="rounded-xl border border-white/10 bg-white/[0.04] p-4 text-sm"
+                  >
+                    <p className="font-mono text-xs text-blue-300">{pg.label}</p>
+                    <p className="mt-1 font-medium text-white">{pg.detail}</p>
+                  </MotionBlock>
+                ))}
             </div>
           </MotionBlock>
         )}
@@ -1814,4 +1810,18 @@ export function Step8Publish({
       </MotionBlock>
     </div>
   );
+}
+
+/** One line describing a section in the step 5 summary. */
+function sectionSummary(section: PlanSection): string {
+  switch (section.type) {
+    case 'services':
+      return `${section.content.title} (${section.content.items.length} prestations)`;
+    case 'contact':
+      return [section.content.email, section.content.phone].filter(Boolean).join(' · ');
+    case 'footer':
+      return section.content.text;
+    default:
+      return section.content.title;
+  }
 }

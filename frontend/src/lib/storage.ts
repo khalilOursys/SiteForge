@@ -1,8 +1,10 @@
+import { isLegacyPlan, legacyPlanToV2, PLAN_VERSION } from '@siteforge/shared';
 import type {
   BusinessInfo,
   CartItem,
   LogoInfo,
   SitePalette,
+  SitePlan,
   SiteProject,
   StylePreset,
   UserAccount,
@@ -134,10 +136,39 @@ export const EMPTY_BUSINESS_INFO: BusinessInfo = {
 };
 
 /** Sites saved before step 05 (or by the vanilla demo) have no `business` block: filled in empty. */
+/**
+ * Plan read from storage → v2 plan. A plan in the old fixed four-page shape is converted
+ * (`legacyPlanToV2`); a v2 plan is kept as it is, even when an edit left it failing the strict
+ * schema (e.g. a blank title), so a stored plan is never dropped for that; anything unreadable
+ * becomes null (the site then shows « Aucun plan de site généré »).
+ * The converted plan is written back with the site's next save. The frozen vanilla demo can't
+ * read v2 plans (decision `vanilla-version`).
+ */
+export function upgradeStoredPlan(value: unknown): SitePlan | null {
+  if (isLegacyPlan(value)) {
+    try {
+      return legacyPlanToV2(value);
+    } catch {
+      return null;
+    }
+  }
+  if (
+    value &&
+    typeof value === 'object' &&
+    (value as { version?: unknown }).version === PLAN_VERSION &&
+    Array.isArray((value as { pages?: unknown }).pages) &&
+    (value as { pages: unknown[] }).pages.length > 0
+  ) {
+    return value as SitePlan;
+  }
+  return null;
+}
+
 export function loadAllSites(): SiteProject[] {
   return readStorage<SiteProject[]>(STORAGE_KEYS.sites, []).map((site) => ({
     ...site,
     business: { ...EMPTY_BUSINESS_INFO, ...site.business },
+    plan: upgradeStoredPlan(site.plan),
   }));
 }
 
