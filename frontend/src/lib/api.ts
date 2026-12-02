@@ -1,4 +1,4 @@
-import type { ContactMessageInput } from '@siteforge/shared';
+import type { ContactMessageInput, SitePlanV2 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
 /**
@@ -188,4 +188,29 @@ export function sendContactMessage(siteId: string, message: ContactMessageInput)
     `/public/sites/${encodeURIComponent(siteId)}/contact`,
     message,
   );
+}
+
+/** Dev-only simulation of invalid AI output (decision `generation-sim`); production ignores it. */
+export type GenerationSimulation = 'invalid-once' | 'invalid-always';
+
+/** Answer of `POST /api/generate-site` (backend `GenerationResult`). */
+export interface GenerationResult {
+  /** The validated plan, as the API saved it. */
+  plan: SitePlanV2;
+  /** 1, or 2 when the first output was invalid and the automatic retry succeeded. */
+  attempts: number;
+  /** The site's successful generations, this one included. */
+  generationCount: number;
+}
+
+/**
+ * Generates the site plan on the server (the AI key never reaches the browser). The API
+ * validates the output, retries once, and saves the plan. Rejects with an `ApiError`: 400
+ * incomplete business info, 404 unknown site, 429 generation limit, 502 both attempts failed.
+ */
+export function generateSite(siteId: string, simulate?: GenerationSimulation) {
+  return apiRequest<GenerationResult>('POST', '/generate-site', {
+    siteId,
+    ...(simulate ? { simulate } : {}),
+  });
 }

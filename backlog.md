@@ -74,19 +74,19 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T004
 
 ### T008 : Interface du module de génération
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Une fonction qui appelle Gemini ; la clé est lue uniquement depuis une variable d'environnement.
 - **Critères d'acceptation :** La clé n'apparaît jamais dans le code frontend ni dans les journaux.
 - **Dépendances :** T007
 
 ### T009 : Générateur provisoire
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Description :** Renvoie un plan d'exemple fixe tant que la clé Gemini n'est pas disponible.
 - **Critères d'acceptation :** Le plan d'exemple passe la même validation que la sortie réelle.
 - **Dépendances :** T008
 
 ### T010 : Valider la sortie du générateur
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Vérification par schéma JSON ; une nouvelle tentative si la sortie est invalide ; puis un message d'erreur clair.
 - **Critères d'acceptation :** Une sortie invalide n'atteint jamais l'aperçu.
 - **Dépendances :** T009

@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
-import { findSection, type PlanSection } from '@siteforge/shared';
+import type { PlanSection } from '@siteforge/shared';
 import type {
   AiSimMode,
   BusinessInfo,
@@ -9,7 +9,13 @@ import type {
   SiteProject,
   StylePreset,
 } from '../types/builder';
-import { type AuthClient, PASSWORD_MIN_LENGTH } from '../lib/api';
+import {
+  ApiError,
+  type AuthClient,
+  type GenerationResult,
+  type GenerationSimulation,
+  PASSWORD_MIN_LENGTH,
+} from '../lib/api';
 import {
   ACTIVITY_MAX_LENGTH,
   ADDRESS_MAX_LENGTH,
@@ -30,7 +36,6 @@ import {
   sanitizeHexColor,
 } from '../lib/storage';
 import { checkDomainAvailability, DOMAIN_RATE_MAX, getRemainingDomainChecks } from '../lib/rdap';
-import { generateSitePlan, validateSitePlan } from '../lib/aiGenerator';
 import { getActiveProducts } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS } from './SectionContentEditor';
@@ -1256,11 +1261,14 @@ export function Step4Brand({
 
 export function Step5Generate({
   site,
+  onGenerate,
   onUpdateSite,
   onGoToStep,
   onToast,
 }: {
   site: SiteProject;
+  /** `POST /api/generate-site` on the site's API copy; rejects with an `ApiError`. */
+  onGenerate: (site: SiteProject, simulate?: GenerationSimulation) => Promise<GenerationResult>;
   onUpdateSite: (next: SiteProject) => void;
   onGoToStep: (step: number) => void;
   onToast: (msg: string, tone?: 'success' | 'error') => void;
@@ -1269,69 +1277,45 @@ export function Step5Generate({
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  /** The API refused the site's business info (400): offer to go back to step 4. */
+  const [needsBusinessInfo, setNeedsBusinessInfo] = useState(false);
 
+  // The server validates the output, retries once and saves the plan (step 07). Invalid output
+  // never comes back, so whatever the API returns can go straight to the preview.
   const handleGenerate = async () => {
     if (loading) return;
     setLoading(true);
     setErrorMessage('');
+    setNeedsBusinessInfo(false);
     setStatusMessage('Analyse de votre activité et création du plan de site…');
 
-    const payload = {
-      logo: site.logo,
-      description: site.description,
-      pack: site.pack,
-      style: site.style,
-      siteName: site.name,
-      domainName: site.domain.name,
-      business: site.business,
-      _simMode: aiSimMode,
-    };
+    // Dev only (decision `generation-sim`): the API ignores it in production anyway.
+    const simulate = import.meta.env.DEV && aiSimMode !== 'normal' ? aiSimMode : undefined;
 
     try {
-      let attempt = 1;
-      let result = await generateSitePlan({ ...payload, _attemptNumber: 1 });
-
-      if (!validateSitePlan(result)) {
-        attempt = 2;
-        setStatusMessage(
-          'La réponse IA était invalide (schéma non conforme). Nouvelle tentative automatique en cours (1/1)…',
-        );
-        result = await generateSitePlan({ ...payload, _attemptNumber: 2 });
-
-        if (!validateSitePlan(result)) {
-          setLoading(false);
-          setStatusMessage('');
-          setErrorMessage(
-            'Impossible de générer un plan de site valide après une nouvelle tentative automatique. Vérifiez votre description et réessayez.',
-          );
-          return;
-        }
-      }
-
-      // A sample address on the chosen domain, unless the client gave their own e-mail.
-      const contact = findSection(result, 'contact');
-      if (contact && site.domain.fullDomain && !site.business.email.trim()) {
-        contact.content.email = `contact@${site.domain.fullDomain}`;
-      }
-
+      const result = await onGenerate(site, simulate);
       onUpdateSite({
         ...site,
-        name: !site.name || site.name === 'Nouveau site' ? result.businessName : site.name,
-        plan: result,
-        generationCount: (site.generationCount || 0) + 1,
+        name: !site.name || site.name === 'Nouveau site' ? result.plan.businessName : site.name,
+        plan: result.plan,
+        generationCount: result.generationCount,
       });
-
-      setLoading(false);
       setStatusMessage(
-        attempt === 2
-          ? 'Plan généré avec succès après la nouvelle tentative automatique.'
+        result.attempts > 1
+          ? 'La première réponse de l’IA était invalide : plan généré et validé après une nouvelle tentative automatique (1/1).'
           : 'Plan de site généré et validé avec succès.',
       );
       onToast('Plan de site généré avec succès.', 'success');
-    } catch {
-      setLoading(false);
+    } catch (error) {
       setStatusMessage('');
-      setErrorMessage('Une erreur inattendue est survenue pendant la génération du site.');
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.message
+          : 'Une erreur inattendue est survenue pendant la génération du site.',
+      );
+      setNeedsBusinessInfo(error instanceof ApiError && error.status === 400);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -1345,10 +1329,9 @@ export function Step5Generate({
           Générez le plan complet de votre site
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          La fonction <span className="font-mono text-xs">generateSitePlan()</span> renvoie un plan
-          structuré JSON validé par schéma. En cas de réponse invalide, une nouvelle tentative
-          automatique est exécutée avant d’afficher une erreur. Aucune clé d’API n’est présente dans
-          le navigateur.
+          Le serveur génère un plan de site structuré à partir de vos informations, puis le valide.
+          En cas de réponse invalide, une nouvelle tentative automatique est faite avant d’afficher
+          une erreur. Aucune clé d’API n’est présente dans le navigateur.
         </p>
       </MotionBlock>
 
@@ -1426,34 +1409,48 @@ export function Step5Generate({
             <div role="alert">
               <p className="font-bold">Échec de la génération IA</p>
               <p className="mt-1">{errorMessage}</p>
+              {needsBusinessInfo && (
+                <button
+                  type="button"
+                  onClick={() => onGoToStep(4)}
+                  className="mt-3 min-h-[40px] rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+                >
+                  Compléter les informations de l’entreprise
+                </button>
+              )}
             </div>
           </MotionBlock>
         )}
 
-        <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-700">
-            Simulation de validation et reprise sur erreur IA (prototype)
-          </summary>
-          <div className="mt-3 space-y-2">
-            <label htmlFor="rai-sim" className="block text-xs font-semibold text-slate-700">
-              Comportement du générateur
-            </label>
-            <select
-              id="rai-sim"
-              value={aiSimMode}
-              onChange={(e) => setAiSimMode(e.target.value as AiSimMode)}
-              className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
-            >
-              <option value="normal">Normal — JSON valide dès la 1re tentative</option>
-              <option value="invalid-once">
-                Sortie invalide (1er essai) → nouvelle tentative auto réussie
-              </option>
-              <option value="invalid-always">
-                Sortie invalide persistante → 1 tentative puis message d’erreur
-              </option>
-            </select>
-          </div>
-        </details>
+        {import.meta.env.DEV && (
+          <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <summary className="cursor-pointer font-semibold text-slate-700">
+              Simulation de sortie IA invalide (développement uniquement)
+            </summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-xs text-slate-600">
+                Envoyée au serveur avec la demande de génération ; ignorée en production.
+              </p>
+              <label htmlFor="rai-sim" className="block text-xs font-semibold text-slate-700">
+                Comportement du générateur
+              </label>
+              <select
+                id="rai-sim"
+                value={aiSimMode}
+                onChange={(e) => setAiSimMode(e.target.value as AiSimMode)}
+                className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              >
+                <option value="normal">Normal — JSON valide dès la 1re tentative</option>
+                <option value="invalid-once">
+                  Sortie invalide (1er essai) → nouvelle tentative auto réussie
+                </option>
+                <option value="invalid-always">
+                  Sortie invalide persistante → 1 tentative puis message d’erreur
+                </option>
+              </select>
+            </div>
+          </details>
+        )}
 
         {plan && (
           <MotionBlock

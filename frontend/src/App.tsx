@@ -16,6 +16,8 @@ import {
   createSite as apiCreateSite,
   deleteLogo as apiDeleteLogo,
   fetchCurrentClient,
+  generateSite as apiGenerateSite,
+  type GenerationSimulation,
   login as apiLogin,
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
@@ -456,6 +458,16 @@ export default function App() {
         return apiErrorMessage(error, 'L’enregistrement a échoué. Veuillez réessayer.');
       }
     },
+    [withRemoteSite],
+  );
+
+  /**
+   * Step 5: generation runs on the API (step 07), which validates, retries once and saves the
+   * plan. Rejects with an `ApiError` carrying the French message to show.
+   */
+  const handleGenerateSite = useCallback(
+    (site: SiteProject, simulate?: GenerationSimulation) =>
+      withRemoteSite(site, (remoteId) => apiGenerateSite(remoteId, simulate)),
     [withRemoteSite],
   );
 
@@ -1118,6 +1130,7 @@ export default function App() {
               {view === 'wizard' && wizardStep === 5 && activeSite && (
                 <Step5Generate
                   site={activeSite}
+                  onGenerate={handleGenerateSite}
                   onUpdateSite={handleUpdateSite}
                   onGoToStep={handleGoToStep}
                   onToast={showToast}
