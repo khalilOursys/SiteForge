@@ -15,6 +15,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { MESSAGES } from '../src/sites/dto';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
+import { TERMS } from './auth-fixtures';
 
 // Step 08 (T013, T015, T016): the Step 6 editor saves the palette, a section's content and the
 // tagline, then reads the plan back. Runs against the local PostgreSQL 16; the clients created
@@ -31,7 +32,7 @@ describe('Plan editing (e2e)', () => {
     emails.push(email);
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ name: 'Client test', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client test', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

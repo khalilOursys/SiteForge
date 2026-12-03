@@ -36,6 +36,7 @@ import {
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
+import { TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
 import { businessInfoPatch } from './lib/businessInfo';
 import { loadClientSites, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
@@ -57,7 +58,7 @@ import {
 } from './components/WizardSteps';
 import { Step6PreviewEditor } from './components/Step6PreviewEditor';
 import { Step7Catalogue } from './components/Step7Catalogue';
-import { LegalPage, SitesDashboard } from './components/SitesAndLegal';
+import { LegalPage, legalPageFromHash, SitesDashboard } from './components/SitesAndLegal';
 import { LandingHomePage } from './components/LandingHomePage';
 
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
@@ -106,7 +107,11 @@ export default function App() {
   const creatingFirstSite = useRef(false);
   const [carts, setCarts] = useState<Record<string, CartItem[]>>(() => loadCarts());
 
-  const [view, setView] = useState<AppView>('home');
+  // `/#cgu`, `/#confidentialite` and `/#mentions` open a legal page directly: the sign-up
+  // checkbox links there in a new tab, so the form keeps what was typed (step 18, T026).
+  const [view, setView] = useState<AppView>(
+    () => legalPageFromHash(window.location.hash) ?? 'home',
+  );
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
 
@@ -267,7 +272,7 @@ export default function App() {
   const handleAuthSubmit = useCallback(
     async (
       mode: 'signup' | 'login',
-      data: { name: string; email: string; password: string },
+      data: { name: string; email: string; password: string; acceptTerms: boolean },
     ): Promise<string | null> => {
       const email = data.email.trim().toLowerCase();
       const name = data.name.trim();
@@ -283,6 +288,9 @@ export default function App() {
         if (password.length < PASSWORD_MIN_LENGTH) {
           return `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`;
         }
+        if (!data.acceptTerms) {
+          return TERMS_MESSAGES.required;
+        }
       } else if (!password) {
         return 'Veuillez saisir votre mot de passe.';
       }
@@ -291,7 +299,13 @@ export default function App() {
       try {
         client =
           mode === 'signup'
-            ? await apiRegister({ name, email, password })
+            ? await apiRegister({
+                name,
+                email,
+                password,
+                acceptTerms: true,
+                termsVersion: TERMS_VERSION,
+              })
             : await apiLogin({ email, password });
       } catch (error) {
         return error instanceof ApiError
@@ -675,7 +689,7 @@ export default function App() {
 
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0284c7] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0369a1] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
         >
           Aller au contenu principal
         </a>
@@ -694,7 +708,7 @@ export default function App() {
                 setView('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`shrink-0 whitespace-nowrap text-left text-lg font-bold tracking-tight transition-opacity hover:opacity-75 cursor-pointer ${
+              className={`min-h-11 shrink-0 whitespace-nowrap text-left text-lg font-bold tracking-tight transition-opacity hover:opacity-75 cursor-pointer ${
                 isLandingDark ? 'text-slate-50' : 'text-[#0f172a]'
               }`}
               style={{ fontFamily: 'var(--font-display)' }}
@@ -741,7 +755,7 @@ export default function App() {
                         className={`absolute inset-x-0 -bottom-[15px] h-0.5 ${
                           isLandingDark
                             ? 'bg-gradient-to-r from-sky-400 to-amber-400'
-                            : 'bg-[#0284c7]'
+                            : 'bg-[#0369a1]'
                         }`}
                       />
                     )}
@@ -754,7 +768,7 @@ export default function App() {
                 className={`inline-flex items-center gap-1 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   isLandingDark
                     ? 'text-sky-400 hover:text-sky-300'
-                    : 'text-[#0284c7] hover:text-[#0369a1]'
+                    : 'text-[#0369a1] hover:text-[#075985]'
                 }`}
                 title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
               >
@@ -769,7 +783,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
                     isLandingDark
                       ? 'border-white/15 bg-white/[0.06] text-slate-100 hover:border-white/30 hover:bg-white/[0.12]'
                       : 'border-slate-300 bg-white text-[#0f172a] hover:border-[#0f172a] hover:bg-slate-50'
@@ -782,10 +796,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleGoToStep(1)}
-                  className={`min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
+                  className={`min-h-11 rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer ${
                     isLandingDark
                       ? 'bg-slate-50 text-slate-950 hover:bg-white'
-                      : 'bg-[#0284c7] text-white hover:bg-[#0369a1]'
+                      : 'bg-[#0369a1] text-white hover:bg-[#075985]'
                   }`}
                 >
                   Créer mon site
@@ -796,18 +810,18 @@ export default function App() {
 
           {/* Mobile Secondary Navigation Strip */}
           <div
-            className={`flex items-center gap-4 overflow-x-auto border-t px-4 py-2 md:hidden ${
+            className={`flex items-center gap-4 overflow-x-auto border-t px-4 md:hidden ${
               isLandingDark ? 'border-white/10 bg-[#080a0f]/95' : 'border-slate-200/70 bg-white/95'
             }`}
           >
             <button
               type="button"
               onClick={() => setView('home')}
-              className={`shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'home'
                   ? isLandingDark
                     ? 'text-sky-400 underline underline-offset-4'
-                    : 'text-[#0284c7] underline underline-offset-4'
+                    : 'text-[#0369a1] underline underline-offset-4'
                   : isLandingDark
                     ? 'text-slate-400'
                     : 'text-slate-600'
@@ -818,9 +832,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setView('wizard')}
-              className={`shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'wizard'
-                  ? 'text-[#0284c7] underline underline-offset-4'
+                  ? 'text-[#0369a1] underline underline-offset-4'
                   : isLandingDark
                     ? 'text-slate-400'
                     : 'text-slate-600'
@@ -831,9 +845,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setView('sites')}
-              className={`shrink-0 whitespace-nowrap text-xs font-semibold cursor-pointer ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-semibold cursor-pointer ${
                 view === 'sites'
-                  ? 'text-[#0284c7] underline underline-offset-4'
+                  ? 'text-[#0369a1] underline underline-offset-4'
                   : isLandingDark
                     ? 'text-slate-400'
                     : 'text-slate-600'
@@ -843,8 +857,8 @@ export default function App() {
             </button>
             <a
               href="/vanilla/index.html"
-              className={`ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold ${
-                isLandingDark ? 'text-sky-400' : 'text-[#0284c7]'
+              className={`ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold ${
+                isLandingDark ? 'text-sky-400' : 'text-[#0369a1]'
               }`}
               title="Démo hors ligne en HTML, CSS et JS natifs : vos comptes et sites n’y sont pas"
             >
@@ -886,7 +900,7 @@ export default function App() {
                     disabled={isLocked}
                     aria-current={isCurrent ? 'step' : undefined}
                     onClick={() => handleGoToStep(step)}
-                    className={`relative flex min-h-[38px] shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
                       isCurrent
                         ? 'text-blue-800'
                         : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950'
@@ -900,7 +914,7 @@ export default function App() {
                       />
                     )}
                     <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-md font-mono text-[11px] ${
+                      className={`flex h-5 w-5 items-center justify-center rounded-md font-mono text-xs ${
                         isCurrent
                           ? 'bg-blue-700 text-white'
                           : isDone
@@ -936,7 +950,10 @@ export default function App() {
 
         {/* Active Project Context Strip */}
         {view === 'wizard' && currentUser && activeSite && wizardStep >= 2 && (
-          <div className="border-b border-slate-900/6 bg-slate-50/80">
+          <section
+            aria-label="Site en cours"
+            className="border-b border-slate-900/6 bg-slate-50/80"
+          >
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-600 sm:px-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Layers className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -972,12 +989,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('sites')}
-                className="font-semibold text-blue-700 hover:underline cursor-pointer"
+                className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline cursor-pointer"
               >
                 Changer de site ({userSites.length})
               </button>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Main Workspace */}
@@ -1048,7 +1065,15 @@ export default function App() {
               )}
 
               {(view === 'mentions' || view === 'cgu' || view === 'confidentialite') && (
-                <LegalPage type={view} onBack={() => setView('home')} />
+                <LegalPage
+                  type={view}
+                  onBack={() => {
+                    if (window.location.hash) {
+                      window.history.replaceState(null, '', window.location.pathname);
+                    }
+                    setView('home');
+                  }}
+                />
               )}
 
               {view === 'wizard' && wizardStep === 1 && currentUser && (
@@ -1173,7 +1198,7 @@ export default function App() {
                   setView('mentions');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`transition-colors underline-offset-4 hover:underline cursor-pointer ${
+                className={`inline-flex min-h-11 items-center transition-colors underline-offset-4 hover:underline cursor-pointer ${
                   isLandingDark ? 'hover:text-slate-100' : 'hover:text-[#0f172a]'
                 }`}
               >
@@ -1186,7 +1211,7 @@ export default function App() {
                   setView('cgu');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`transition-colors underline-offset-4 hover:underline cursor-pointer ${
+                className={`inline-flex min-h-11 items-center transition-colors underline-offset-4 hover:underline cursor-pointer ${
                   isLandingDark ? 'hover:text-slate-100' : 'hover:text-[#0f172a]'
                 }`}
               >
@@ -1199,7 +1224,7 @@ export default function App() {
                   setView('confidentialite');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`transition-colors underline-offset-4 hover:underline cursor-pointer ${
+                className={`inline-flex min-h-11 items-center transition-colors underline-offset-4 hover:underline cursor-pointer ${
                   isLandingDark ? 'hover:text-slate-100' : 'hover:text-[#0f172a]'
                 }`}
               >
@@ -1211,10 +1236,10 @@ export default function App() {
 
             <a
               href="/vanilla/index.html"
-              className={`inline-flex items-center gap-1 font-medium transition-colors hover:underline underline-offset-4 ${
+              className={`inline-flex min-h-11 items-center gap-1 font-medium transition-colors hover:underline underline-offset-4 ${
                 isLandingDark
                   ? 'text-sky-400 hover:text-sky-300'
-                  : 'text-[#0284c7] hover:text-[#0369a1]'
+                  : 'text-[#0369a1] hover:text-[#075985]'
               }`}
             >
               <span>Démo hors ligne HTML / CSS / JS</span>
@@ -1253,7 +1278,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setConfirmModal(null)}
-                    className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
                   >
                     Annuler
                   </button>
@@ -1264,7 +1289,7 @@ export default function App() {
                       setConfirmModal(null);
                       fn();
                     }}
-                    className="min-h-[40px] rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 cursor-pointer"
+                    className="min-h-11 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 cursor-pointer"
                   >
                     {confirmModal.confirmLabel}
                   </button>
@@ -1299,7 +1324,7 @@ export default function App() {
                   type="button"
                   onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
                   aria-label="Fermer la notification"
-                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                  className="-my-2 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center opacity-70 hover:opacity-100 cursor-pointer"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

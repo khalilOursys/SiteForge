@@ -4,6 +4,8 @@ import {
   DOMAIN_TLDS,
   domainPolicyError,
   isValidDomainLabel,
+  missingImageAlts,
+  PUBLISH_MESSAGES,
   sanitizeDomainLabel,
   type PlanSection,
 } from '@siteforge/shared';
@@ -53,7 +55,7 @@ interface Step1AccountProps {
   totalGenerations: number;
   onAuthSubmit: (
     mode: 'signup' | 'login',
-    data: { name: string; email: string; password: string },
+    data: { name: string; email: string; password: string; acceptTerms: boolean },
   ) => Promise<string | null>;
   onLogout: () => void;
   onExportGdpr: () => void;
@@ -75,6 +77,7 @@ export function Step1Account({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -123,14 +126,14 @@ export function Step1Account({
               <button
                 type="button"
                 onClick={onExportGdpr}
-                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-50 active:scale-[0.985] cursor-pointer"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-50 active:scale-[0.985] cursor-pointer"
               >
                 Télécharger mes données
               </button>
               <button
                 type="button"
                 onClick={onLogout}
-                className="min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
+                className="min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 cursor-pointer"
               >
                 Se déconnecter
               </button>
@@ -158,14 +161,14 @@ export function Step1Account({
               <button
                 type="button"
                 onClick={() => onGoToStep(2)}
-                className="min-h-[42px] rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985] cursor-pointer"
+                className="min-h-11 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985] cursor-pointer"
               >
                 Continuer vers le choix du pack →
               </button>
               <button
                 type="button"
                 onClick={onGoToSites}
-                className="min-h-[42px] rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/10 cursor-pointer"
+                className="min-h-11 rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-white/10 cursor-pointer"
               >
                 Gérer mes sites ({userSitesCount})
               </button>
@@ -180,7 +183,7 @@ export function Step1Account({
     e.preventDefault();
     setError('');
     setSubmitting(true);
-    const err = await onAuthSubmit(mode, { name, email, password });
+    const err = await onAuthSubmit(mode, { name, email, password, acceptTerms });
     setSubmitting(false);
     if (err) setError(err);
   };
@@ -216,7 +219,7 @@ export function Step1Account({
                 setMode('signup');
                 setError('');
               }}
-              className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
+              className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
                 mode === 'signup' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
               }`}
             >
@@ -230,7 +233,7 @@ export function Step1Account({
                 setMode('login');
                 setError('');
               }}
-              className={`min-h-[36px] rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
+              className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
                 mode === 'login' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
               }`}
             >
@@ -298,6 +301,47 @@ export function Step1Account({
               </p>
             </div>
 
+            {mode === 'signup' && (
+              <div className="space-y-1">
+                <label
+                  htmlFor="rauth-terms"
+                  className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-sm font-semibold text-slate-900"
+                >
+                  <input
+                    id="rauth-terms"
+                    type="checkbox"
+                    required
+                    aria-describedby="rauth-terms-links"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0369a1]"
+                  />
+                  <span>J’accepte les CGU et la Politique de confidentialité *</span>
+                </label>
+                <p id="rauth-terms-links" className="text-xs text-slate-600">
+                  À lire avant de créer votre compte (nouvel onglet) :{' '}
+                  <a
+                    href="/#cgu"
+                    target="_blank"
+                    rel="noopener"
+                    className="font-semibold text-[#0369a1] underline underline-offset-2 hover:text-[#075985]"
+                  >
+                    Conditions générales d’utilisation
+                  </a>{' '}
+                  et{' '}
+                  <a
+                    href="/#confidentialite"
+                    target="_blank"
+                    rel="noopener"
+                    className="font-semibold text-[#0369a1] underline underline-offset-2 hover:text-[#075985]"
+                  >
+                    Politique de confidentialité
+                  </a>
+                  .
+                </p>
+              </div>
+            )}
+
             {error && (
               <p role="alert" className="text-sm font-medium text-red-700">
                 {error}
@@ -340,6 +384,7 @@ export function Step1Account({
             ].map(([num, title, desc], idx) => (
               <MotionBlock
                 key={num}
+                as="li"
                 variant="item"
                 delay={0.14 + idx * 0.04}
                 className="flex gap-3 rounded-lg border border-white/6 bg-white/[0.03] px-3 py-2 transition-colors hover:border-white/15 hover:bg-white/[0.06]"
@@ -461,7 +506,7 @@ export function Step2Pack({
               <button
                 type="button"
                 onClick={() => onSelectPack(card.key)}
-                className={`mt-auto min-h-[42px] w-full rounded-lg px-4 py-2 text-sm font-semibold transition-all active:scale-[0.985] cursor-pointer ${
+                className={`mt-auto min-h-11 w-full rounded-lg px-4 py-2 text-sm font-semibold transition-all active:scale-[0.985] cursor-pointer ${
                   selected
                     ? 'bg-blue-700 text-white hover:bg-blue-800'
                     : 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
@@ -518,7 +563,7 @@ export function Step2Pack({
         <button
           type="button"
           onClick={() => onGoToStep(1)}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           ← Retour au compte
         </button>
@@ -527,7 +572,7 @@ export function Step2Pack({
           onClick={handleContinue}
           disabled={saving}
           aria-busy={saving}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {saving ? 'Enregistrement…' : 'Continuer vers le nom de domaine →'}
@@ -748,7 +793,7 @@ export function Step3Domain({
                 <span className="sr-only"> (s’ouvre dans un nouvel onglet)</span>
               </a>
             </p>
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-3 text-sm">
               <input
                 type="checkbox"
                 checked={dom.afnicAcknowledged}
@@ -808,7 +853,7 @@ export function Step3Domain({
               <button
                 type="button"
                 onClick={() => runCheck(dom.name, dom.tld, true)}
-                className="min-h-[36px] rounded-lg border border-amber-400 bg-white px-3.5 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                className="min-h-11 rounded-lg border border-amber-400 bg-white px-3.5 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
               >
                 Réessayer
               </button>
@@ -818,7 +863,7 @@ export function Step3Domain({
 
         {import.meta.env.DEV && (
           <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-            <summary className="cursor-pointer font-semibold text-slate-700">
+            <summary className="-my-1 cursor-pointer py-3 font-semibold text-slate-700">
               Options de test RDAP (développement uniquement)
             </summary>
             <div className="mt-3 space-y-2">
@@ -833,7 +878,7 @@ export function Step3Domain({
                 id="rdom-sim"
                 value={domainSimMode}
                 onChange={(e) => onDomainSimModeChange(e.target.value as DomainSimMode)}
-                className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                className="min-h-11 w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
               >
                 <option value="live">Réel — RDAP du registre, via le serveur</option>
                 <option value="sim-404">Simuler HTTP 404 → libre (à confirmer)</option>
@@ -852,7 +897,7 @@ export function Step3Domain({
         <button
           type="button"
           onClick={() => onGoToStep(2)}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           ← Retour au pack
         </button>
@@ -862,7 +907,7 @@ export function Step3Domain({
             disabled={!hasResult || afnicMissing || saving || checking}
             aria-describedby={!hasResult || afnicMissing ? 'rdom-continue-hint' : undefined}
             onClick={handleContinue}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>{saving ? 'Enregistrement…' : 'Continuer vers le logo et l’activité →'}</span>
@@ -1046,7 +1091,7 @@ export function Step4Brand({
                 onChange={handleLogoFile}
                 disabled={logoBusy}
                 aria-describedby={logoError ? 'rlogo-error' : undefined}
-                className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+                className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
               />
               {site.logo.fileName && (
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
@@ -1057,7 +1102,7 @@ export function Step4Brand({
                     type="button"
                     onClick={handleRemoveLogo}
                     disabled={logoBusy}
-                    className="font-semibold text-red-700 underline cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                    className="inline-flex min-h-11 items-center font-semibold text-red-700 underline cursor-pointer disabled:cursor-wait disabled:opacity-60"
                   >
                     Supprimer
                   </button>
@@ -1073,18 +1118,25 @@ export function Step4Brand({
 
           <div className="space-y-1">
             <label htmlFor="rlogo-alt" className="text-xs font-semibold">
-              Texte alternatif du logo
+              Texte alternatif du logo{site.logo.url ? ' *' : ''}
             </label>
             <input
               id="rlogo-alt"
               value={site.logo.alt}
+              required={Boolean(site.logo.url)}
+              aria-invalid={Boolean(site.logo.url) && !site.logo.alt.trim()}
+              aria-describedby="rlogo-alt-help"
               onChange={(e) =>
                 onUpdateSite({ ...site, logo: { ...site.logo, alt: e.target.value } })
               }
               placeholder="Logo de la Boulangerie Martin"
               maxLength={LOGO_ALT_MAX_LENGTH}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
+            <p id="rlogo-alt-help" className="text-xs text-slate-600">
+              Lu à voix haute aux personnes aveugles ou malvoyantes : décrivez le logo en une courte
+              phrase.
+            </p>
           </div>
 
           <hr className="border-slate-200" />
@@ -1101,7 +1153,7 @@ export function Step4Brand({
               required
               maxLength={NAME_MAX_LENGTH}
               autoComplete="organization"
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
 
@@ -1116,7 +1168,7 @@ export function Step4Brand({
               placeholder="Ex. : Boulangerie-pâtisserie artisanale"
               required
               maxLength={ACTIVITY_MAX_LENGTH}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
 
@@ -1128,7 +1180,7 @@ export function Step4Brand({
               id="rsite-style"
               value={site.style}
               onChange={(e) => onUpdateSite({ ...site, style: e.target.value as StylePreset })}
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
             >
               <option value="moderne">Moderne et structuré</option>
               <option value="editorial">Éditorial et contrasté</option>
@@ -1171,21 +1223,21 @@ export function Step4Brand({
               <button
                 type="button"
                 onClick={() => applyExample('food')}
-                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
               >
                 Boulangerie artisanale
               </button>
               <button
                 type="button"
                 onClick={() => applyExample('fashion')}
-                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
               >
                 Boutique mode & accessoires
               </button>
               <button
                 type="button"
                 onClick={() => applyExample('craft')}
-                className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
               >
                 Artisan menuisier
               </button>
@@ -1219,7 +1271,7 @@ export function Step4Brand({
               placeholder="contact@boulangerie-martin.fr"
               maxLength={254}
               autoComplete="email"
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
           <div className="space-y-1">
@@ -1234,7 +1286,7 @@ export function Step4Brand({
               placeholder="05 56 00 12 34"
               maxLength={PHONE_MAX_LENGTH}
               autoComplete="tel"
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
             />
           </div>
           <div className="space-y-1 sm:col-span-2">
@@ -1248,7 +1300,7 @@ export function Step4Brand({
               placeholder="12 rue Sainte-Catherine"
               maxLength={ADDRESS_MAX_LENGTH}
               autoComplete="street-address"
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
           <div className="space-y-1">
@@ -1263,7 +1315,7 @@ export function Step4Brand({
               inputMode="numeric"
               maxLength={5}
               autoComplete="postal-code"
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
             />
           </div>
           <div className="space-y-1">
@@ -1277,7 +1329,7 @@ export function Step4Brand({
               placeholder="Bordeaux"
               maxLength={CITY_MAX_LENGTH}
               autoComplete="address-level2"
-              className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
             />
           </div>
         </div>
@@ -1305,7 +1357,7 @@ export function Step4Brand({
         <button
           type="button"
           onClick={() => onGoToStep(3)}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           ← Retour au domaine
         </button>
@@ -1314,7 +1366,7 @@ export function Step4Brand({
           onClick={handleContinue}
           disabled={saving}
           aria-busy={saving}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 cursor-pointer"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {saving ? 'Enregistrement…' : 'Continuer vers la génération IA →'}
@@ -1482,7 +1534,7 @@ export function Step5Generate({
                 <button
                   type="button"
                   onClick={() => onGoToStep(4)}
-                  className="mt-3 min-h-[40px] rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
+                  className="mt-3 min-h-11 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-900 hover:bg-red-100 cursor-pointer"
                 >
                   Compléter les informations de l’entreprise
                 </button>
@@ -1493,7 +1545,7 @@ export function Step5Generate({
 
         {import.meta.env.DEV && (
           <details className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-            <summary className="cursor-pointer font-semibold text-slate-700">
+            <summary className="-my-1 cursor-pointer py-3 font-semibold text-slate-700">
               Simulation de sortie IA invalide (développement uniquement)
             </summary>
             <div className="mt-3 space-y-2">
@@ -1507,7 +1559,7 @@ export function Step5Generate({
                 id="rai-sim"
                 value={aiSimMode}
                 onChange={(e) => setAiSimMode(e.target.value as AiSimMode)}
-                className="min-h-[40px] w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                className="min-h-11 w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
               >
                 <option value="normal">Normal — JSON valide dès la 1re tentative</option>
                 <option value="invalid-once">
@@ -1589,7 +1641,7 @@ export function Step5Generate({
         <button
           type="button"
           onClick={() => onGoToStep(4)}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           ← Retour au logo et à l’activité
         </button>
@@ -1597,7 +1649,7 @@ export function Step5Generate({
           type="button"
           disabled={!plan}
           onClick={() => onGoToStep(6)}
-          className="min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+          className="min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
         >
           Ouvrir l’aperçu en direct →
         </button>
@@ -1641,6 +1693,14 @@ export function Step8Publish({
   const hasDomain = Boolean(dom.fullDomain);
   const hasPlan = Boolean(site.plan);
   const isPublished = site.status === 'published';
+  // T025: the API refuses to publish an image or a logo without a text alternative.
+  const altIssues = [
+    ...(site.logo.url && !site.logo.alt.trim() ? [PUBLISH_MESSAGES.logoAltRequired] : []),
+    ...(site.plan && missingImageAlts(site.plan).length > 0
+      ? [PUBLISH_MESSAGES.imageAltRequired]
+      : []),
+  ];
+  const canPublish = hasPlan && altIssues.length === 0;
 
   /** `fresh` skips the server's cache (« Re-vérifier maintenant », « Réessayer »). */
   const recheckDomain = async (fresh: boolean) => {
@@ -1726,6 +1786,14 @@ export function Step8Publish({
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600">Textes alternatifs des images</span>
+              <span
+                className={`font-semibold ${altIssues.length === 0 ? 'text-emerald-700' : 'text-red-700'}`}
+              >
+                {altIssues.length === 0 ? 'Complets' : 'À compléter'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
               <span className="text-slate-600">Nom de domaine</span>
               <span className="font-mono text-xs">
                 {hasDomain ? dom.fullDomain : 'Non configuré'}
@@ -1782,7 +1850,7 @@ export function Step8Publish({
                 type="button"
                 disabled={checking}
                 onClick={() => recheckDomain(true)}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
               >
                 {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                 <span>{checking ? 'Vérification…' : 'Re-vérifier le domaine maintenant'}</span>
@@ -1791,7 +1859,7 @@ export function Step8Publish({
                 <button
                   type="button"
                   onClick={() => recheckDomain(true)}
-                  className="min-h-[38px] rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-950 cursor-pointer"
+                  className="min-h-11 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-950 cursor-pointer"
                 >
                   Réessayer
                 </button>
@@ -1801,7 +1869,7 @@ export function Step8Publish({
             <button
               type="button"
               onClick={() => onGoToStep(3)}
-              className="min-h-[38px] rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
             >
               Configurer un domaine
             </button>
@@ -1850,7 +1918,7 @@ export function Step8Publish({
                     href={site.publicUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985]"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-all hover:bg-slate-100 active:scale-[0.985]"
                   >
                     <span>Ouvrir le site publié</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1859,9 +1927,9 @@ export function Step8Publish({
                 )}
                 <button
                   type="button"
-                  disabled={!hasPlan || publishing}
+                  disabled={!canPublish || publishing}
                   onClick={() => changeStatus('published')}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:opacity-50 cursor-pointer"
                 >
                   {publishing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   <span>Republier</span>
@@ -1870,11 +1938,16 @@ export function Step8Publish({
                   type="button"
                   disabled={publishing}
                   onClick={() => changeStatus('draft')}
-                  className="min-h-[42px] rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+                  className="min-h-11 rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
                 >
                   Dépublier
                 </button>
               </div>
+              {altIssues.map((issue) => (
+                <p key={issue} className="text-xs text-red-300">
+                  {issue}
+                </p>
+              ))}
             </>
           ) : (
             <>
@@ -1894,7 +1967,7 @@ export function Step8Publish({
               )}
               <button
                 type="button"
-                disabled={!hasPlan || publishing}
+                disabled={!canPublish || publishing}
                 onClick={() => changeStatus('published')}
                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-blue-600 to-blue-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:from-blue-700 hover:to-blue-800 active:scale-[0.985] disabled:opacity-50 cursor-pointer"
               >
@@ -1906,6 +1979,11 @@ export function Step8Publish({
                   Générez d’abord votre site (étape 5) pour pouvoir le publier.
                 </p>
               )}
+              {altIssues.map((issue) => (
+                <p key={issue} className="text-xs text-red-700">
+                  {issue}
+                </p>
+              ))}
             </>
           )}
         </MotionBlock>
@@ -1918,14 +1996,14 @@ export function Step8Publish({
         <button
           type="button"
           onClick={() => onGoToStep(site.pack === 'ecommerce' ? 7 : 6)}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           ← Retour
         </button>
         <button
           type="button"
           onClick={onGoToSites}
-          className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
         >
           Voir tous mes sites
         </button>

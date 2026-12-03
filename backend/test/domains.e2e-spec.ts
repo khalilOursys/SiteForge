@@ -12,6 +12,7 @@ import { RDAP_FETCH, type RdapFetch } from '../src/domains/rdap.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES } from '../src/rate-limit/rate-limit';
 import { MESSAGES } from '../src/sites/dto';
+import { TERMS } from './auth-fixtures';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). RDAP is never called: the
 // fetch is a Jest mock. Every domain is unique to the run, and its `verification_domaine` rows and
@@ -49,7 +50,7 @@ describe('Domain check (e2e)', () => {
     emails.push(email);
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ name: 'Client domaines', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client domaines', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

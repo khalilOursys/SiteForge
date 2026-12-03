@@ -21,6 +21,8 @@ interface MotionBlockProps {
   variant?: MotionBlockVariant;
   interactive?: boolean;
   disableMotion?: boolean;
+  /** Element to render: `li` inside a list (a `div` child of `ul`/`ol` is invalid). */
+  as?: 'div' | 'li';
 }
 
 /**
@@ -35,10 +37,13 @@ export function MotionBlock({
   variant = 'card',
   interactive = false,
   disableMotion = false,
+  as = 'div',
 }: MotionBlockProps) {
   if (disableMotion) {
-    return <div className={className}>{children}</div>;
+    const Plain = as;
+    return <Plain className={className}>{children}</Plain>;
   }
+  const Animated = as === 'li' ? motion.li : motion.div;
 
   const getInitial = () => {
     switch (variant) {
@@ -106,7 +111,7 @@ export function MotionBlock({
         };
 
   return (
-    <motion.div
+    <Animated
       className={className}
       initial={getInitial()}
       whileInView={getVisible()}
@@ -124,6 +129,6 @@ export function MotionBlock({
       style={variant === 'tilt-up' ? { transformOrigin: 'center bottom' } : undefined}
     >
       {children}
-    </motion.div>
+    </Animated>
   );
 }

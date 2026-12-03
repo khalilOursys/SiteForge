@@ -16,7 +16,7 @@ interface SectionContentEditorProps {
   onEdit: (mutate: (draft: PlanSection) => void) => void;
 }
 
-const inputClass = 'min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm';
+const inputClass = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm';
 const textareaClass = 'w-full rounded-lg border border-slate-300 bg-white p-3 text-sm';
 
 function Field({

@@ -11,6 +11,7 @@ import { MESSAGES } from '../src/sites/dto';
 import { INVALID_PHONE_MESSAGE } from '../src/sites/phone';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { STYLE_PALETTES } from '../src/sites/sites.types';
+import { TERMS } from './auth-fixtures';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). The clients created here
 // are deleted afterwards, and their sites go with the cascade.
@@ -37,7 +38,7 @@ describe('Sites (e2e)', () => {
     emails.push(email);
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ name: 'Client test', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client test', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

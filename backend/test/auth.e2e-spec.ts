@@ -12,6 +12,8 @@ import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import { hashToken } from '../src/auth/sessions.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES, RateLimit } from '../src/rate-limit/rate-limit';
+import { TERMS } from './auth-fixtures';
+import { TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). Every email is unique to the
 // run and every client created here is deleted afterwards (sessions go with the cascade).
@@ -73,6 +75,7 @@ describe('Auth (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({
+        ...TERMS,
         name: ' Boulangerie Martin ',
         email: `  ${email.toUpperCase()} `,
         password: PASSWORD,
@@ -100,6 +103,31 @@ describe('Auth (e2e)', () => {
     expect(stored.sessions).toHaveLength(1);
     expect(stored.sessions[0].tokenHash).toBe(hashToken(token));
     expect(stored.sessions[0].tokenHash).not.toBe(token);
+    expect(stored.termsVersion).toBe(TERMS_VERSION);
+    expect(stored.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(Date.now() - stored.termsAcceptedAt!.getTime()).toBeLessThan(60_000);
+  });
+
+  it('refuses a sign-up without the CGU and privacy policy accepted (step 18, T026)', async () => {
+    const server = app.getHttpServer();
+    const base = { name: 'Sans CGU', email: uniqueEmail(), password: PASSWORD };
+    for (const terms of [
+      { termsVersion: TERMS_VERSION },
+      { acceptTerms: false, termsVersion: TERMS_VERSION },
+      { acceptTerms: 'true', termsVersion: TERMS_VERSION },
+    ]) {
+      const res = await request(server)
+        .post('/api/auth/register')
+        .send({ ...base, ...terms })
+        .expect(400);
+      expect(res.body.message).toContain(TERMS_MESSAGES.required);
+    }
+    const outdated = await request(server)
+      .post('/api/auth/register')
+      .send({ ...base, acceptTerms: true, termsVersion: '2020-01-01' })
+      .expect(400);
+    expect(outdated.body.message).toContain(TERMS_MESSAGES.outdated);
+    expect(await prisma.client.count({ where: { email: base.email } })).toBe(0);
   });
 
   it('refuses a duplicate email with 409, whatever its case', async () => {
@@ -108,11 +136,11 @@ describe('Auth (e2e)', () => {
     const server = app.getHttpServer();
     await request(server)
       .post('/api/auth/register')
-      .send({ name: 'Premier', email, password: PASSWORD })
+      .send({ ...TERMS, name: 'Premier', email, password: PASSWORD })
       .expect(201);
     const res = await request(server)
       .post('/api/auth/register')
-      .send({ name: 'Second', email: email.toUpperCase(), password: PASSWORD })
+      .send({ ...TERMS, name: 'Second', email: email.toUpperCase(), password: PASSWORD })
       .expect(409);
     expect(res.body.message).toBe(DUPLICATE_EMAIL_MESSAGE);
   });
@@ -120,7 +148,7 @@ describe('Auth (e2e)', () => {
   it('rejects a password shorter than 8 characters with a French message', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ name: 'Court', email: uniqueEmail(), password: 'court' })
+      .send({ ...TERMS, name: 'Court', email: uniqueEmail(), password: 'court' })
       .expect(400);
     expect(res.body.message).toContain('Le mot de passe doit contenir au moins 8 caractères.');
   });
@@ -136,7 +164,7 @@ describe('Auth (e2e)', () => {
     const server = app.getHttpServer();
     await request(server)
       .post('/api/auth/register')
-      .send({ name: 'Cycle', email, password: PASSWORD })
+      .send({ ...TERMS, name: 'Cycle', email, password: PASSWORD })
       .expect(201);
 
     const wrong = await request(server)
@@ -235,7 +263,7 @@ describe('Generation rate limit per client (e2e)', () => {
         sessionCookie(
           await request(server)
             .post('/api/auth/register')
-            .send({ name: 'Générateur', email, password: PASSWORD })
+            .send({ ...TERMS, name: 'Générateur', email, password: PASSWORD })
             .expect(201),
         ),
       ),

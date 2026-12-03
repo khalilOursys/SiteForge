@@ -55,6 +55,12 @@ export function validateBusinessInfo(site: SiteProject): string[] {
   if (postalCode.trim() && !/^\d{5}$/.test(postalCode.trim())) {
     errors.push('Le code postal doit contenir 5 chiffres.');
   }
+  // T025: a logo needs a text alternative (read by screen readers on the published site).
+  if (site.logo.url && !site.logo.alt.trim()) {
+    errors.push(
+      'Le texte alternatif du logo est obligatoire (ex. : « Logo de la Boulangerie Martin »).',
+    );
+  }
   return errors;
 }
 

@@ -16,7 +16,9 @@ import {
   contrastRatio,
   extractPalette,
   PALETTE_MIN_CONTRAST,
+  renderablePalette,
   samePalette,
+  SITE_LIGHT_BACKGROUND,
   type PaletteProposal,
 } from '../lib/palette';
 import { GeneratedSiteView } from './GeneratedSiteView';
@@ -59,6 +61,71 @@ const frNumber = (n: number, digits?: number) =>
   (digits === undefined ? String(n) : n.toFixed(digits)).replace('.', ',');
 
 /** « Enregistré / Enregistrement… / Erreur » next to the title (decision `save-mode`). */
+/**
+ * Image of the hero or about section, with its text alternative: required once an image is
+ * uploaded (T025), since screen readers read it on the published site; Step 8 won't publish
+ * without it (`missingImageAlts`).
+ */
+function SectionImageField({
+  idPrefix,
+  label,
+  sectionName,
+  image,
+  imageAlt,
+  onUpload,
+  onChange,
+}: {
+  idPrefix: string;
+  label: string;
+  sectionName: string;
+  image: string;
+  imageAlt: string;
+  onUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+  onChange: (patch: { image?: string; imageAlt?: string }) => void;
+}) {
+  const altMissing = Boolean(image) && !imageAlt.trim();
+  return (
+    <div className="space-y-2">
+      <label htmlFor={idPrefix} className="block text-xs font-semibold">
+        {label}
+      </label>
+      <input
+        id={idPrefix}
+        type="file"
+        accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+        onChange={onUpload}
+        className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
+      />
+      {image && (
+        <button
+          type="button"
+          onClick={() => onChange({ image: '' })}
+          className="inline-flex min-h-11 items-center text-xs font-medium text-red-700 underline cursor-pointer"
+        >
+          Revenir à l’illustration par défaut
+        </button>
+      )}
+      <label htmlFor={`${idPrefix}-alt`} className="block text-xs font-semibold">
+        {`Texte alternatif (${sectionName})${image ? ' *' : ''}`}
+      </label>
+      <input
+        id={`${idPrefix}-alt`}
+        value={imageAlt}
+        required={Boolean(image)}
+        aria-invalid={altMissing}
+        aria-describedby={altMissing ? `${idPrefix}-alt-error` : undefined}
+        onChange={(e) => onChange({ imageAlt: e.target.value })}
+        className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
+      />
+      {altMissing && (
+        <p id={`${idPrefix}-alt-error`} className="text-xs font-medium text-red-700">
+          Décrivez l’image en une courte phrase : ce texte est obligatoire pour publier le site.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SaveStatus({ state }: { state: AutosaveState }) {
   const view = {
     off: { label: 'Non enregistré en ligne', dot: 'bg-slate-400', text: 'text-slate-600' },
@@ -143,7 +210,7 @@ export function Step6PreviewEditor({
         <button
           type="button"
           onClick={() => onGoToStep(5)}
-          className="mt-5 min-h-[42px] rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          className="mt-5 min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
         >
           Aller à l’étape 5 (Génération IA)
         </button>
@@ -228,14 +295,14 @@ export function Step6PreviewEditor({
           <button
             type="button"
             onClick={() => onGoToStep(5)}
-            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
           >
             ← Retour
           </button>
           <button
             type="button"
             onClick={() => onGoToStep(site.pack === 'ecommerce' ? 7 : 8)}
-            className="min-h-[40px] rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+            className="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
           >
             {site.pack === 'ecommerce'
               ? 'Gérer le catalogue (Étape 7) →'
@@ -262,7 +329,7 @@ export function Step6PreviewEditor({
                 role="tab"
                 aria-selected={editorTab === tab}
                 onClick={() => setEditorTab(tab)}
-                className={`min-h-[36px] flex-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-11 flex-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                   editorTab === tab
                     ? 'bg-white text-slate-950 shadow-xs'
                     : 'text-slate-600 hover:text-slate-950'
@@ -279,11 +346,11 @@ export function Step6PreviewEditor({
                 aria-labelledby="palette-proposal-title"
                 className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5"
               >
-                <h3 id="palette-proposal-title" className="text-sm font-bold text-slate-900">
+                <h2 id="palette-proposal-title" className="text-sm font-bold text-slate-900">
                   {logoUrl
                     ? 'Palette proposée à partir du logo'
                     : `Palette proposée pour le style « ${STYLE_NAMES[site.style]} »`}
-                </h3>
+                </h2>
                 {!currentProposal ? (
                   <p className="text-xs text-slate-500" role="status">
                     Analyse des couleurs du logo…
@@ -305,10 +372,10 @@ export function Step6PreviewEditor({
                             style={{ backgroundColor: currentProposal.palette[key] }}
                             aria-hidden="true"
                           />
-                          <span className="block text-[11px] font-semibold text-slate-700">
+                          <span className="block text-xs font-semibold text-slate-700">
                             {short}
                           </span>
-                          <span className="block font-mono text-[11px] text-slate-500">
+                          <span className="block font-mono text-xs text-slate-500">
                             {currentProposal.palette[key]}
                           </span>
                         </li>
@@ -317,7 +384,7 @@ export function Step6PreviewEditor({
                     <div className="flex flex-wrap gap-2">
                       {samePalette(plan.palette, currentProposal.palette) ? (
                         <p
-                          className="inline-flex min-h-[36px] items-center text-xs font-semibold text-emerald-700"
+                          className="inline-flex min-h-11 items-center text-xs font-semibold text-emerald-700"
                           role="status"
                         >
                           ✓ Palette appliquée
@@ -330,7 +397,7 @@ export function Step6PreviewEditor({
                               d.palette = { ...currentProposal.palette };
                             })
                           }
-                          className="min-h-[36px] rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                          className="min-h-11 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
                         >
                           Accepter
                         </button>
@@ -340,7 +407,7 @@ export function Step6PreviewEditor({
                         aria-expanded={showPaletteChoices}
                         aria-controls="palette-choices"
                         onClick={() => setShowPaletteChoices((v) => !v)}
-                        className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
                       >
                         Choisir une autre palette
                       </button>
@@ -367,7 +434,7 @@ export function Step6PreviewEditor({
                               d.palette = { ...STYLE_PALETTES[preset] };
                             })
                           }
-                          className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
                         >
                           {STYLE_NAMES[preset]}
                         </button>
@@ -378,7 +445,10 @@ export function Step6PreviewEditor({
                   <p className="text-xs font-medium text-slate-500">Couleurs personnalisées :</p>
                   {PALETTE_ROLES.map(({ key, label }) => {
                     const value = sanitizeHexColor(plan.palette[key], '');
-                    const ratio = value ? contrastRatio(value, '#ffffff') : null;
+                    const background = key === 'accent' ? '#ffffff' : SITE_LIGHT_BACKGROUND;
+                    const ratio = value ? contrastRatio(value, background) : null;
+                    // What the site will actually draw (T025: darkened to stay readable).
+                    const rendered = renderablePalette(plan.palette)[key];
                     return (
                       <div key={key} className="space-y-1.5">
                         <label
@@ -400,12 +470,19 @@ export function Step6PreviewEditor({
                             aria-label={`Code hexadécimal ${label}`}
                             value={plan.palette[key]}
                             onChange={(e) => handleColorChange(key, e.target.value)}
-                            className="min-h-[42px] w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"
+                            className="min-h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm"
                           />
                         </div>
                         {ratio !== null && ratio < PALETTE_MIN_CONTRAST[key] && (
-                          <p className="text-[11px] text-amber-700">
-                            {`Contraste faible sur fond blanc (${frNumber(ratio, 1)}:1, minimum conseillé ${frNumber(PALETTE_MIN_CONTRAST[key])}:1) : le texte risque d’être difficile à lire.`}
+                          <p className="flex items-start gap-2 text-xs text-amber-800">
+                            <span
+                              aria-hidden="true"
+                              className="mt-0.5 inline-block h-3.5 w-3.5 shrink-0 rounded border border-slate-300"
+                              style={{ backgroundColor: rendered }}
+                            />
+                            <span>
+                              {`Contraste trop faible sur fond clair (${frNumber(ratio, 1)}:1, minimum ${frNumber(PALETTE_MIN_CONTRAST[key])}:1). Pour rester lisible, le site l’affichera un peu plus foncée (${rendered}).`}
+                            </span>
                           </p>
                         )}
                       </div>
@@ -430,7 +507,7 @@ export function Step6PreviewEditor({
                       d.businessName = e.target.value;
                     })
                   }
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
               <div className="space-y-1">
@@ -445,7 +522,7 @@ export function Step6PreviewEditor({
                       d.tagline = e.target.value;
                     })
                   }
-                  className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
                 />
               </div>
 
@@ -461,7 +538,7 @@ export function Step6PreviewEditor({
                       id="ed-section"
                       value={editedSection.id}
                       onChange={(e) => setEditedSectionId(e.target.value)}
-                      className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                      className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
                       {sections.map((section, idx) => (
                         <option key={section.id} value={section.id}>
@@ -470,9 +547,9 @@ export function Step6PreviewEditor({
                       ))}
                     </select>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-bold text-slate-900">
                     Section : {SECTION_LABELS[editedSection.type] ?? editedSection.type}
-                  </h3>
+                  </h2>
                   <SectionContentEditor
                     key={editedSection.id}
                     section={editedSection}
@@ -489,71 +566,29 @@ export function Step6PreviewEditor({
                 Formats acceptés : PNG, JPG ou SVG (2 Mo max). Ajoutez toujours un texte alternatif.
               </p>
               {hero && (
-                <div className="space-y-2">
-                  <label htmlFor="img-hero" className="block text-xs font-semibold">
-                    Image principale (Accueil)
-                  </label>
-                  <input
-                    id="img-hero"
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
-                    onChange={(e) => handleSectionImageUpload(hero.id, e)}
-                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-                  />
-                  {hero.content.image && (
-                    <button
-                      type="button"
-                      onClick={() => setSectionImage(hero.id, { image: '' })}
-                      className="text-xs font-medium text-red-700 underline cursor-pointer"
-                    >
-                      Revenir à l’illustration par défaut
-                    </button>
-                  )}
-                  <label htmlFor="img-hero-alt" className="block text-xs font-semibold">
-                    Texte alternatif (Accueil)
-                  </label>
-                  <input
-                    id="img-hero-alt"
-                    value={hero.content.imageAlt}
-                    onChange={(e) => setSectionImage(hero.id, { imageAlt: e.target.value })}
-                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                  />
-                </div>
+                <SectionImageField
+                  idPrefix="img-hero"
+                  label="Image principale (Accueil)"
+                  sectionName="Accueil"
+                  image={hero.content.image}
+                  imageAlt={hero.content.imageAlt}
+                  onUpload={(e) => handleSectionImageUpload(hero.id, e)}
+                  onChange={(patch) => setSectionImage(hero.id, patch)}
+                />
               )}
 
               {hero && about && <hr className="border-slate-200" />}
 
               {about && (
-                <div className="space-y-2">
-                  <label htmlFor="img-about" className="block text-xs font-semibold">
-                    Image de présentation (À propos)
-                  </label>
-                  <input
-                    id="img-about"
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
-                    onChange={(e) => handleSectionImageUpload(about.id, e)}
-                    className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-                  />
-                  {about.content.image && (
-                    <button
-                      type="button"
-                      onClick={() => setSectionImage(about.id, { image: '' })}
-                      className="text-xs font-medium text-red-700 underline cursor-pointer"
-                    >
-                      Revenir à l’illustration par défaut
-                    </button>
-                  )}
-                  <label htmlFor="img-about-alt" className="block text-xs font-semibold">
-                    Texte alternatif (À propos)
-                  </label>
-                  <input
-                    id="img-about-alt"
-                    value={about.content.imageAlt}
-                    onChange={(e) => setSectionImage(about.id, { imageAlt: e.target.value })}
-                    className="min-h-[38px] w-full rounded-lg border border-slate-300 px-3 text-sm"
-                  />
-                </div>
+                <SectionImageField
+                  idPrefix="img-about"
+                  label="Image de présentation (À propos)"
+                  sectionName="À propos"
+                  image={about.content.image}
+                  imageAlt={about.content.imageAlt}
+                  onUpload={(e) => handleSectionImageUpload(about.id, e)}
+                  onChange={(patch) => setSectionImage(about.id, patch)}
+                />
               )}
             </div>
           )}
@@ -585,7 +620,7 @@ export function Step6PreviewEditor({
               <button
                 type="button"
                 onClick={() => setDevice('desktop')}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
                   device === 'desktop' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
                 }`}
               >
@@ -595,7 +630,7 @@ export function Step6PreviewEditor({
               <button
                 type="button"
                 onClick={() => setDevice('mobile')}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
                   device === 'mobile' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
                 }`}
               >

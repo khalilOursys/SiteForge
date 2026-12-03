@@ -313,7 +313,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                     <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                   </div>
 
-                  <div className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#080a0f]/80 px-3 py-0.5 font-mono text-[11px] text-slate-300">
+                  <div className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#080a0f]/80 px-3 py-0.5 font-mono text-xs text-slate-300">
                     <Globe className="h-3 w-3 text-sky-400" aria-hidden="true" />
                     <span>mon-entreprise.fr</span>
                   </div>
@@ -328,7 +328,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                       onClick={() => setPreviewDevice('desktop')}
                       aria-pressed={previewDevice === 'desktop'}
                       aria-label="Aperçu bureau"
-                      className={`rounded-md p-1.5 transition-colors cursor-pointer ${
+                      className={`rounded-md p-2 transition-colors cursor-pointer ${
                         previewDevice === 'desktop'
                           ? 'bg-white/15 text-sky-300'
                           : 'text-slate-400 hover:text-slate-200'
@@ -341,7 +341,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                       onClick={() => setPreviewDevice('mobile')}
                       aria-pressed={previewDevice === 'mobile'}
                       aria-label="Aperçu mobile"
-                      className={`rounded-md p-1.5 transition-colors cursor-pointer ${
+                      className={`rounded-md p-2 transition-colors cursor-pointer ${
                         previewDevice === 'mobile'
                           ? 'bg-white/15 text-sky-300'
                           : 'text-slate-400 hover:text-slate-200'
@@ -382,7 +382,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                               key={tab.id}
                               type="button"
                               onClick={() => setPreviewTab(tab.id)}
-                              className={`relative rounded-md px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                              className={`relative rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                                 active ? 'text-slate-950' : 'text-slate-500 hover:text-slate-900'
                               }`}
                             >
@@ -445,7 +445,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-5">
                       <div className="flex flex-wrap items-center gap-2">
                         <Palette className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
-                        <span className="text-[11px] font-medium text-slate-600">Palette :</span>
+                        <span className="text-xs font-medium text-slate-600">Palette :</span>
                         <div className="flex items-center gap-1.5">
                           {PREVIEW_PALETTES.map((pal, idx) => {
                             const selected = idx === paletteIdx;
@@ -456,7 +456,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                                 aria-label={`Palette ${pal.label}`}
                                 aria-pressed={selected}
                                 onClick={() => setPaletteIdx(idx)}
-                                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold transition-all cursor-pointer ${
                                   selected
                                     ? 'border-slate-950 bg-white text-slate-950 shadow-2xs'
                                     : 'border-slate-200 bg-white/75 text-slate-600 hover:border-slate-300 hover:bg-white'
@@ -652,7 +652,7 @@ export function LandingHomePage({ onStartBuilder, onToast }: LandingHomePageProp
                           transition={{ duration: 0.24, delay: rowIdx * 0.06, ease: STUDIO_EASE }}
                           className="rounded-xl border border-white/10 bg-[#080a0f]/75 px-4 py-3"
                         >
-                          <p className="font-mono text-[11px] text-slate-400">{row.label}</p>
+                          <p className="font-mono text-xs text-slate-400">{row.label}</p>
                           <p className="mt-0.5 text-sm font-medium text-slate-100">{row.value}</p>
                         </motion.div>
                       ))}

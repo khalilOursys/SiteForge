@@ -5,8 +5,11 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { publicSitePagesDev } from './vite.public-site.ts';
 
-/** The NestJS backend in dev (backend/.env PORT). */
-const API_TARGET = 'http://localhost:3001';
+/**
+ * The NestJS backend in dev (backend/.env PORT). The Playwright checks (`e2e/`) run their own
+ * backend on another port and point `API_PROXY_TARGET` at it.
+ */
+const API_TARGET = process.env.API_PROXY_TARGET || 'http://localhost:3001';
 
 export default defineConfig(() => {
   return {

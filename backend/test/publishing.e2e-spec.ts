@@ -13,6 +13,7 @@ import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
+import { TERMS } from './auth-fixtures';
 
 // Step 13: publish on a subdomain, unpublish, draft protection (T021–T023), against the local
 // PostgreSQL 16, with DATA_DIR pointed at a temporary folder, SITES_BASE_URL at the dev value and
@@ -58,7 +59,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     emails.push(email);
     const res = await http()
       .post('/api/auth/register')
-      .send({ name: 'Client publication', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client publication', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];
@@ -141,6 +142,25 @@ describe('Publishing on a subdomain (e2e)', () => {
       .expect((r) => expect(r.body.message).toBe(SITE_NOT_FOUND_MESSAGE));
     await unpublish(stranger, siteId).expect(404);
     await http().post(`/api/sites/${siteId}/publish`).expect(401);
+  }, 30_000);
+
+  it('refuses to publish an image without a text alternative (T025)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Sans alt ${run}`);
+    const plan = v2Sample();
+    const about = plan.pages[0].sections.find((s) => s.type === 'about') as Extract<
+      PlanSection,
+      { type: 'about' }
+    >;
+    about.content.image = 'https://example.com/equipe.jpg';
+    about.content.imageAlt = '  ';
+    await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
+    const refused = await publish(cookie, siteId).expect(400);
+    expect(refused.body.message).toEqual([PUBLISH_MESSAGES.imageAltRequired]);
+
+    about.content.imageAlt = 'L’équipe devant la boutique';
+    await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
+    await publish(cookie, siteId).expect(200);
   }, 30_000);
 
   it('publishes on its own subdomain and serves the snapshot from the host (T021)', async () => {

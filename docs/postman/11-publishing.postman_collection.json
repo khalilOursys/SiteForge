@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 11 - Publishing",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 13 (T021–T023): publish on a subdomain, unpublish, draft protection. Run Register or Login (02 Auth), 03 Sites › Create site (saves `siteId`), then 05 Generation (the site needs a plan). Publish saves the site’s `subdomain` in the environment.\n\nPublic requests find the site from the **Host** header `<subdomain>.<host of SITES_BASE_URL>` (`<subdomain>.localhost:3000` in dev), not from an id. Visitors don’t send the builder’s session cookie, so cookies are disabled on the public requests. A draft, an unpublished site and an unknown subdomain all answer the same 404.\n\nIn a browser the site is at `publicUrl` (`http://<subdomain>.localhost:3000`, served by Vite in dev; the backend serves the built bundle on `http://<subdomain>.localhost:3001/`).",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 13 (T021–T023): publish on a subdomain, unpublish, draft protection. Run Register or Login (02 Auth), 03 Sites › Create site (saves `siteId`), then 05 Generation (the site needs a plan). Every image of the plan, and the logo, needs a text alternative (step 18). Publish saves the site’s `subdomain` in the environment.\n\nPublic requests find the site from the **Host** header `<subdomain>.<host of SITES_BASE_URL>` (`<subdomain>.localhost:3000` in dev), not from an id. Visitors don’t send the builder’s session cookie, so cookies are disabled on the public requests. A draft, an unpublished site and an unknown subdomain all answer the same 404.\n\nIn a browser the site is at `publicUrl` (`http://<subdomain>.localhost:3000`, served by Vite in dev; the backend serves the built bundle on `http://<subdomain>.localhost:3001/`).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -164,6 +164,15 @@
             "header": [],
             "url": "{{baseUrl}}/sites/{{siteId}}/publish",
             "description": "Run on a site just created by 03 Sites › Create site, before 05 Generation: 400 « Générez le site (étape 5) avant de le publier. »."
+          }
+        },
+        {
+          "name": "Publish - image without alt text (400)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/publish",
+            "description": "Step 18 (T025). Run after 07 Plans › Update section on the hero section (`sectionId` from Get plan) with `\"image\": \"/api/files/…\"` and `\"imageAlt\": \"\"` in `content`: 400 « Ajoutez un texte alternatif à chaque image du site (étape 6, onglet « Images ») avant de le publier. ». A logo without alt text gives « Ajoutez un texte alternatif au logo (étape 4) avant de publier le site. » (both messages when both are missing). Fill `imageAlt` and publish again: 200."
           }
         },
         {

@@ -194,22 +194,28 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E05 Bêta et exploitation
 
 ### T024 : Vérification de la mise en page mobile
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Créateur et sites d'exemple vérifiés sur téléphone.
 - **Critères d'acceptation :** Le créateur et les sites d'exemple sont utilisables à 375 px de large.
 - **Dépendances :** T012, T014
 
 ### T025 : Vérification d'accessibilité de base
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Contrôles de contraste et de texte alternatif sur les sites générés.
 - **Critères d'acceptation :** Les contrôles passent sur les sites d'exemple.
 - **Dépendances :** T012
 
 ### T026 : Conditions d'utilisation et politique de confidentialité en français
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
-- **Description :** Rédaction des documents ; relecture par un juriste en droit français.
-- **Critères d'acceptation :** Documents relus et liés depuis la page d'inscription.
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
+- **Description :** Rédaction des documents (CGU, politique de confidentialité, mentions légales). La finalisation (informations de la société, relecture facultative par un juriste) est reportée au ticket T066 (décision du 2026-12-03).
+- **Critères d'acceptation :** Projets de documents rédigés et liés depuis la page d'inscription.
 - **Dépendances :** Aucune
+
+### T066 : Finaliser les CGU, la politique de confidentialité et les mentions légales
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Compléter les informations de la société (raison sociale, forme juridique, SIRET, adresse, directeur de publication, e-mail de contact, contact RGPD) et de l'hébergeur dans les trois documents rédigés en T026, retirer la mention « Projet » et augmenter la version des CGU. Relecture par un juriste en droit français facultative (recommandée) : si elle a lieu, appliquer ses modifications.
+- **Critères d'acceptation :** Plus aucun champ « à compléter » ; mention « Projet » retirée ; fait avant l'arrivée des clients bêta réels (T041).
+- **Dépendances :** T026
 
 ### T029 : Test manuel du frontend sur le backend terminé
 - **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire

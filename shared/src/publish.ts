@@ -113,6 +113,9 @@ export function subdomainFromHost(host: string | undefined, baseDomain: string):
 export const PUBLISH_MESSAGES = {
   planRequired: 'Générez le site (étape 5) avant de le publier.',
   siteNotFound: 'Site introuvable.',
+  imageAltRequired:
+    'Ajoutez un texte alternatif à chaque image du site (étape 6, onglet « Images ») avant de le publier.',
+  logoAltRequired: 'Ajoutez un texte alternatif au logo (étape 4) avant de publier le site.',
 } as const;
 
 /**
