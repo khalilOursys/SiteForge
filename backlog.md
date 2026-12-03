@@ -5,7 +5,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 | Phase | Tickets | Jours |
 |---|---|---|
-| MVP | 46 | 48.85 |
+| MVP | 47 | 53.85 |
 | V1 | 13 | 26.0 |
 | Plus tard | 10 | 27.5 |
 
@@ -453,3 +453,11 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Résultat obtenu :** L’indicateur reste sur « Enregistré » pendant l’envoi, puis pendant les 800 ms d’attente de l’enregistrement automatique. Un rechargement dans cette fenêtre perd l’image : le fichier est bien dans `backend/data/images/<id du site>/` (fichier orphelin) mais la section ne la référence pas ; lors d’un passage, le navigateur B ne voyait que le logo. Cause : `handleSectionImageUpload` (`frontend/src/components/Step6PreviewEditor.tsx`) ne signale pas l’envoi à `usePlanAutosave`, et rien n’envoie les modifications en attente à la fermeture de la page (seul le départ de l’étape 6 les envoie).
 - **Critères d'acceptation :** « Enregistrement… » pendant l’envoi et jusqu’à l’enregistrement de la section ; l’adresse de l’image est enregistrée sans attendre le délai de saisie ; le point 5.7 passe ; un fichier envoyé mais jamais référencé est supprimé ou signalé.
 - **Dépendances :** T029
+
+## E11 Design des sites générés
+
+### T070 : Design moderne des sites générés
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 5.0 jours | **Statut :** À faire
+- **Description :** Refaire le rendu des sites générés (composants de sections, pages publiques et boutique) : un design moderne pour chaque type de section, 2 ou 3 mises en page (variantes) par type, que l'IA choisit dans le plan, et quelques thèmes (polices, espacements, arrondis) liés au style choisi à l'étape 4. L'IA continue de produire uniquement le plan JSON (textes, sections, variantes, thème), jamais de HTML ni de CSS.
+- **Critères d'acceptation :** Chaque type de section a au moins 2 variantes ; le schéma du plan (`shared/src/plan.ts`) et `planJsonSchema` incluent la variante et le thème, avec des valeurs par défaut pour les plans déjà enregistrés et les sites déjà publiés (`normalizePlan`) ; Gemini et le générateur provisoire choisissent une variante par section et un thème ; les sites déjà publiés s'affichent sans erreur ; les sites d'exemple passent à 375 px et 1280 px sans violation axe grave ou critique.
+- **Dépendances :** T012, T027, T029
