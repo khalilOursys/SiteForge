@@ -116,6 +116,9 @@ Depuis l'étape 09, la vérification passe par le serveur (`GET /api/domains/che
 
 ### 4. Édition en direct dans l'aperçu
 
+- [ ] Onglet **Design** (premier onglet de l'étape 6) : la tuile du thème du secteur détecté à partir de l'activité porte « Recommandé » (boulangerie → « Alimentation et restauration », kiné → « Santé », garage → « Automobile »…). Choisir un autre thème : polices, coins, fonds et illustrations de l'aperçu changent aussitôt, l'indicateur passe à « Enregistré », et le thème revient après rechargement. Revenir au thème « Recommandé ».
+- [ ] Dans le même onglet, changer la mise en page de chaque section (Accueil : « Image à côté » / « Centré »… ; deux choix par section) : l'aperçu change en direct, en ordinateur comme en mobile, et le choix est conservé après rechargement. Les textes ne changent pas.
+- [ ] Section sans image téléversée : une illustration abstraite aux couleurs de la palette remplace la photo (aucun cadre vide).
 - [ ] Avec un logo coloré (étape 4), l'onglet **Couleurs** de l'étape 6 affiche « Palette proposée à partir du logo » avec trois couleurs lisibles sur fond blanc ; « Accepter » recolore l'aperçu et affiche « ✓ Palette appliquée ». Sans logo (ou avec un logo noir et blanc), la palette proposée est celle du style choisi.
 - [ ] « Choisir une autre palette » affiche les palettes prédéfinies et les sélecteurs : modifier la couleur principale, secondaire et d'accent et vérifier la mise à jour instantanée de l'aperçu (un contraste trop faible est signalé).
 - [ ] Enregistrement automatique : sous le titre de l'étape 6, l'indicateur passe à « Enregistrement… » pendant la saisie puis à « Enregistré » environ 1 s après la dernière frappe. Modifier un texte et une couleur, recharger la page, se déconnecter puis se reconnecter : les valeurs reviennent (elles sont en base : `GET /api/sites/<id>/plan`).
@@ -146,12 +149,14 @@ Depuis l'étape 09, la vérification passe par le serveur (`GET /api/domains/che
 - [ ] Recharger la page du navigateur (`F5`) et vérifier que le panier est toujours conservé (`localStorage`, seule donnée gardée dans le navigateur).
 - [ ] Remplir le formulaire de commande (vérifier la mention **« Paiement en ligne : Bientôt disponible »**) et valider : le bouton est désactivé pendant l'envoi, le panier se vide, la confirmation affiche le statut **« nouvelle »** et la référence de la commande, le stock du produit baisse, et la commande apparaît dans l'onglet **« Commandes »** de l'étape 7 (aussi depuis un autre navigateur).
 - [ ] Commander une quantité supérieure au stock : refus avec un message en français (HTTP 409), rien n'est enregistré.
+- [ ] Les pages de la boutique (accueil de la boutique, catégorie, produit, panier, commande) et le bloc « Sélection boutique » sous l'accueil prennent le thème du site (polices, coins, boutons, fonds) ; à 375 px, deux produits par ligne, aucun défilement horizontal, boutons d'au moins 44 px de haut.
 
 ### 7. Publication, multi-sites et confirmation de suppression
 
 - [ ] À l'étape 8, avant toute publication : **« Publier mon site »** est désactivé tant que le site n'a pas été généré (étape 5). Le domaine choisi n'est pas nécessaire (il sera rattaché dans une prochaine version).
 - [ ] Publier : le site reçoit une adresse `http://<sous-domaine>.localhost:3000`, tirée du nom de domaine choisi ou à défaut du nom de l'entreprise (`-2`, `-3`… si elle est déjà prise ; `www`, `api`, `admin`… jamais attribués). **« Ouvrir le site publié »** l'ouvre dans un nouvel onglet : le site s'affiche (et la boutique pour un Pack 2), le titre de l'onglet est le nom de l'entreprise.
 - [ ] Modifier un texte à l'étape 6 puis recharger le site publié : il montre encore l'ancienne version. Cliquer sur **« Republier »** à l'étape 8 : la modification apparaît en ligne, à la même adresse.
+- [ ] Même chose pour le thème et les mises en page (onglet **Design**) : le site publié garde l'ancien design jusqu'à « Republier ». Un site publié avant l'étape 35 (sans secteur, thème ni mise en page enregistrés) s'affiche toujours, avec le thème du secteur tiré de son activité.
 - [ ] **« Dépublier »** : le statut repasse à « brouillon », l'adresse reste réservée au site, et `curl -i http://<sous-domaine>.localhost:3000/` répond **HTTP 404** avec la page « Site introuvable ». Même réponse pour un site jamais publié et pour une adresse inconnue. Après rechargement, le statut est conservé (il est sur le serveur).
 - [ ] Sur le site publié, un panier et une commande (Pack 2) et le formulaire de contact fonctionnent sans être connecté (navigation privée) ; une fois le site dépublié, ces envois sont refusés.
 - [ ] Dans **« Mes sites »**, créer un second site pour vérifier la gestion multi-sites ; il apparaît aussi dans un autre navigateur connecté au même compte.

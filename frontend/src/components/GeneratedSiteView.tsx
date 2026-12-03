@@ -267,37 +267,42 @@ export function GeneratedSiteView({
         delay={idx * 0.055}
         className="group flex min-w-0 flex-col"
       >
-        <button
-          type="button"
-          onClick={() => openProduct(product.id)}
-          className="site-image site-product-media relative block w-full cursor-pointer"
-          aria-label={`Voir le produit ${product.name}`}
-        >
-          {firstImg?.url ? (
-            <img
-              src={firstImg.url}
-              alt={firstImg.alt || product.name}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <div className="h-full w-full transition-transform duration-500 group-hover:scale-105">
-              <SiteIllustration
-                motif={tokens.motif}
-                primary={primary}
-                accent={accent}
-                seed={product.id}
+        {/* The « Promo » badge sits beside the picture button, not in it: axe's
+            label-content-name-mismatch wants a control's visible text inside its name, and
+            `e2e/checklist` reads the product name back from « Voir le produit … ». */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => openProduct(product.id)}
+            className="site-image site-product-media block w-full cursor-pointer"
+            aria-label={`Voir le produit ${product.name}`}
+          >
+            {firstImg?.url ? (
+              <img
+                src={firstImg.url}
+                alt={firstImg.alt || product.name}
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-            </div>
-          )}
+            ) : (
+              <div className="h-full w-full transition-transform duration-500 group-hover:scale-105">
+                <SiteIllustration
+                  motif={tokens.motif}
+                  primary={primary}
+                  accent={accent}
+                  seed={product.id}
+                />
+              </div>
+            )}
+          </button>
           {hasOldPrice && (
             <span
-              className="absolute left-3 top-3 rounded-[var(--site-radius-button)] px-2.5 py-1 text-xs font-semibold text-white"
+              className="pointer-events-none absolute left-3 top-3 rounded-[var(--site-radius-button)] px-2.5 py-1 text-xs font-semibold text-white"
               style={{ backgroundColor: secondary }}
             >
               Promo
             </span>
           )}
-        </button>
+        </div>
 
         <div className="flex flex-1 flex-col gap-1 pt-3">
           <p className="site-muted truncate text-xs">{cat ? cat.name : 'Catalogue'}</p>
@@ -470,7 +475,7 @@ export function GeneratedSiteView({
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="inline-flex min-h-11 items-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                       style={{
                         borderColor: active ? primary : 'transparent',
                         color: active ? primary : 'var(--site-ink-muted)',
@@ -656,7 +661,7 @@ export function GeneratedSiteView({
                 key={item.key}
                 type="button"
                 onClick={() => navigateTo(item.key)}
-                className="inline-flex min-h-11 items-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 style={{
                   borderColor: active ? primary : 'transparent',
                   color: active ? primary : 'var(--site-ink-muted)',
@@ -868,7 +873,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="inline-flex min-h-11 items-center underline cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     Boutique
@@ -994,7 +999,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="inline-flex min-h-11 items-center underline cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     Boutique
@@ -1003,7 +1008,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => openCategory(parent.id)}
-                    className="inline-flex min-h-11 items-center underline cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     {parent.name}
@@ -1094,7 +1099,7 @@ export function GeneratedSiteView({
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="inline-flex min-h-11 items-center underline cursor-pointer"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center underline cursor-pointer"
                     style={{ color: primary }}
                   >
                     Boutique
@@ -1105,7 +1110,7 @@ export function GeneratedSiteView({
                       <button
                         type="button"
                         onClick={() => openCategory(parentCat.id)}
-                        className="inline-flex min-h-11 items-center underline cursor-pointer"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center underline cursor-pointer"
                         style={{ color: primary }}
                       >
                         {parentCat.name}
@@ -1120,7 +1125,7 @@ export function GeneratedSiteView({
                         onClick={() =>
                           parentCat ? openSubcategory(parentCat.id, cat.id) : openCategory(cat.id)
                         }
-                        className="inline-flex min-h-11 items-center underline cursor-pointer"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center underline cursor-pointer"
                         style={{ color: primary }}
                       >
                         {cat.name}

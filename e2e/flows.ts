@@ -318,7 +318,9 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await page.getByText('Options de test RDAP (développement uniquement)').click();
   await page.locator('#rdom-sim').selectOption('sim-404');
   await page.getByRole('button', { name: 'Vérifier la disponibilité' }).click();
-  await expect(page.getByText(/libre/i).first()).toBeVisible();
+  // The status line, not any « libre »: the AFNIC rules shown for .fr contain the word too, and
+  // ticking their box before the check returns would be undone by the result.
+  await expect(page.getByText(/Statut : Libre/)).toBeVisible();
   if (sample.tld === '.fr') await page.getByLabel(/J’ai lu ces règles/).check();
   await auditScreen(page, testInfo, `${prefix}03-domaine`);
   await page.getByRole('button', { name: 'Continuer vers le logo et l’activité →' }).click();
