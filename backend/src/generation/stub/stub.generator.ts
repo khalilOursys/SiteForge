@@ -1,6 +1,6 @@
-import { HOME_PAGE, PLAN_VERSION, type SitePlanV2 } from '@siteforge/shared';
+import { detectSector, HOME_PAGE, PLAN_VERSION, type SitePlanV2 } from '@siteforge/shared';
 import type { GenerationInput, SiteGenerator } from '../generation.types';
-import { detectSector, sectorTemplate } from './sector-templates';
+import { sectorTemplate } from './sector-templates';
 
 export const STUB_SOURCE = 'stub-generator';
 
@@ -37,6 +37,7 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
     businessName: name,
     tagline: tpl.tagline,
     palette: { ...input.palette },
+    sector,
     meta: {
       generatedAt: now.toISOString(),
       pack: input.pack,

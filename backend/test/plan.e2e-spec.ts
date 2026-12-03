@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { legacyPlanToV2, type SitePlanV2 } from '@siteforge/shared';
+import { legacyPlanToV2, resolvePlanDesign, type SitePlanV2 } from '@siteforge/shared';
 import { PlanService } from '../src/plans/plan.service';
 import { PlansModule } from '../src/plans/plans.module';
 import { PrismaModule } from '../src/prisma/prisma.module';
@@ -80,7 +80,8 @@ describe('PlanService (e2e)', () => {
     for (const section of saved.pages[0].sections) {
       expect(section.id).toMatch(/^[0-9a-f-]{36}$/);
     }
-    expect(saved).toEqual(withIds(plan, saved));
+    // Design choices absent from the plan are filled in on load (step 35).
+    expect(saved).toEqual(resolvePlanDesign(withIds(plan, saved)));
     await expect(plans.loadPlan(siteId)).resolves.toEqual(saved);
 
     const site = await prisma.site.findUniqueOrThrow({
@@ -132,6 +133,54 @@ describe('PlanService (e2e)', () => {
       'footer',
     ]);
     expect(await prisma.section.count({ where: { page: { siteId } } })).toBe(4);
+  });
+
+  it('saves the sector, theme and variants, and works them out when absent (step 35)', async () => {
+    const before = (await plans.loadPlan(siteId))!;
+    const designed: SitePlanV2 = {
+      ...before,
+      sector: 'auto',
+      theme: 'sport',
+      pages: before.pages.map((page) => ({
+        ...page,
+        sections: page.sections.map((section) =>
+          section.type === 'services' ? { ...section, variant: 'list' } : section,
+        ),
+      })),
+    };
+    const saved = await plans.savePlan(siteId, designed);
+    expect(saved.sector).toBe('auto');
+    expect(saved.theme).toBe('sport');
+    expect(saved.pages[0].sections.find((s) => s.type === 'services')?.variant).toBe('list');
+    const row = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
+    expect([row.sector, row.theme]).toEqual(['auto', 'sport']);
+
+    // A plan without them (saved before step 35): nulls in the database, defaults on load,
+    // the sector from the site's activity first.
+    const bare = structuredClone(designed);
+    delete bare.sector;
+    delete bare.theme;
+    for (const section of bare.pages[0].sections) delete section.variant;
+    await plans.savePlan(siteId, bare);
+    const nulls = await prisma.site.findUniqueOrThrow({
+      where: { id: siteId },
+      include: { pages: { include: { sections: true } } },
+    });
+    expect([nulls.sector, nulls.theme]).toEqual([null, null]);
+    expect(nulls.pages[0].sections.every((s) => s.variant === null)).toBe(true);
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { activity: 'Cabinet d’ostéopathie' },
+    });
+    const loaded = (await plans.loadPlan(siteId))!;
+    expect([loaded.sector, loaded.theme]).toEqual(['health', 'health']);
+    expect(loaded.pages[0].sections.map((s) => s.variant)).toEqual([
+      'cards',
+      'split',
+      'split',
+      'simple',
+    ]);
+    await prisma.site.update({ where: { id: siteId }, data: { activity: null } });
   });
 
   it('refuses an invalid plan with 400 and leaves the stored plan untouched', async () => {

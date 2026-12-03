@@ -1,6 +1,11 @@
-import { findSection, PACK_TYPES, sitePlanSchema } from '@siteforge/shared';
+import {
+  detectSector,
+  findSection,
+  PACK_TYPES,
+  sitePlanSchema,
+  type Sector,
+} from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
-import { detectSector, type Sector } from './sector-templates';
 import { buildStubPlan, STUB_SOURCE, StubGenerator } from './stub.generator';
 
 function input(overrides: Partial<GenerationInput> = {}): GenerationInput {
@@ -29,6 +34,10 @@ const SECTOR_SAMPLES: Record<Sector, string> = {
   craft: 'Plombier chauffagiste',
   beauty: 'Institut de beauté',
   advisory: 'Cabinet comptable',
+  health: 'Cabinet de kinésithérapie',
+  sport: 'Salle de sport',
+  tourism: 'Chambres d’hôtes',
+  auto: 'Garage automobile',
   general: 'Location de vélos',
 };
 

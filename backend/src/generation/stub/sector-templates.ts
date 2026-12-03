@@ -1,11 +1,10 @@
-import type { PackType, SiteHighlight, SiteServiceItem } from '@siteforge/shared';
+import type { PackType, Sector, SiteHighlight, SiteServiceItem } from '@siteforge/shared';
 
 /**
  * Sector templates of the stub generator (T009), ported from the prototype's
  * `frontend/src/lib/aiGenerator.ts`. Texts are French: they end up on the client's site.
+ * The sectors and `detectSector` are in `shared` since step 35 (`shared/src/sector.ts`).
  */
-export const SECTORS = ['food', 'fashion', 'craft', 'beauty', 'advisory', 'general'] as const;
-export type Sector = (typeof SECTORS)[number];
 
 export interface SectorTemplate {
   tagline: string;
@@ -19,30 +18,6 @@ export interface SectorTemplate {
   values: SiteHighlight[];
   servicesIntro: string;
   services: SiteServiceItem[];
-}
-
-/** Keyword rules, checked in this order; the first match wins, else `general`. */
-const SECTOR_RULES: [Exclude<Sector, 'general'>, RegExp][] = [
-  [
-    'food',
-    /(boulanger|patiss|pâtiss|pain|viennois|gateau|gâteau|café|cafe|restaurant|traiteur|bistrot)/,
-  ],
-  [
-    'fashion',
-    /(vetement|vêtement|mode|robe|t-shirt|boutique|accessoire|sac|bijou|montre|chaussure)/,
-  ],
-  [
-    'craft',
-    /(artisan|plomb|menuis|electric|électric|renovation|rénovation|chauffag|peintr|batiment|bâtiment)/,
-  ],
-  ['beauty', /(beaute|beauté|coiff|esthét|esthet|salon|bien-etre|bien-être|massage|soin|cosmet)/],
-  ['advisory', /(conseil|cabinet|agence|architect|comptab|avocat|formation|studio|digital)/],
-];
-
-/** The sector of a business, from its activity and description. */
-export function detectSector(text: string): Sector {
-  const lower = text.toLowerCase();
-  return SECTOR_RULES.find(([, pattern]) => pattern.test(lower))?.[0] ?? 'general';
 }
 
 export function sectorTemplate(sector: Sector, name: string, pack: PackType): SectorTemplate {
@@ -293,6 +268,11 @@ export function sectorTemplate(sector: Sector, name: string, pack: PackType): Se
           },
         ],
       };
+    // health, sport, tourism and auto get their own texts in step 35 part C.
+    case 'health':
+    case 'sport':
+    case 'tourism':
+    case 'auto':
     case 'general':
       return {
         tagline: 'Qualité, proximité et engagement au service de nos clients',

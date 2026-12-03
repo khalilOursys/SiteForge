@@ -3,6 +3,7 @@ import {
   legacyPlanToV2,
   normalizePlan,
   planJsonSchema,
+  resolvePlanDesign,
   sitePlanSchema,
   type SitePlanV2,
 } from '@siteforge/shared';
@@ -100,7 +101,8 @@ describe('legacyPlanToV2', () => {
 
   it('survives a JSON round-trip (localStorage) unchanged', () => {
     const plan = v2Sample();
-    expect(normalizePlan(JSON.parse(JSON.stringify(plan)))).toEqual(plan);
+    // normalizePlan also fills in the design defaults (step 35).
+    expect(normalizePlan(JSON.parse(JSON.stringify(plan)))).toEqual(resolvePlanDesign(plan));
   });
 
   it('maps the e-commerce pack and an unknown style', () => {
@@ -117,9 +119,9 @@ describe('normalizePlan', () => {
     expect(isLegacyPlan(null)).toBe(false);
   });
 
-  it('converts a v1 plan and passes a v2 plan through', () => {
-    expect(normalizePlan(legacySample())).toEqual(v2Sample());
-    expect(normalizePlan(v2Sample())).toEqual(v2Sample());
+  it('converts a v1 plan and passes a v2 plan through, with the design defaults', () => {
+    expect(normalizePlan(legacySample())).toEqual(resolvePlanDesign(v2Sample()));
+    expect(normalizePlan(v2Sample())).toEqual(resolvePlanDesign(v2Sample()));
   });
 
   it('returns null for anything invalid, including a broken v1 plan', () => {
@@ -132,7 +134,7 @@ describe('normalizePlan', () => {
 });
 
 describe('planJsonSchema', () => {
-  it('describes the plan without meta, with the section union as anyOf', () => {
+  it('describes the plan without meta nor theme, with the section union as anyOf', () => {
     const schema = planJsonSchema as Record<string, unknown> & {
       properties: Record<string, unknown>;
       required: string[];
@@ -143,6 +145,7 @@ describe('planJsonSchema', () => {
       'businessName',
       'tagline',
       'palette',
+      'sector',
       'pages',
     ]);
     const text = JSON.stringify(schema);

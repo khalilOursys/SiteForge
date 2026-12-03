@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PUBLISH_MESSAGES, type PlanSection, type PublicSite } from '@siteforge/shared';
+import {
+  PUBLISH_MESSAGES,
+  SECTION_VARIANTS,
+  type PlanSection,
+  type PublicSite,
+} from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -208,6 +213,41 @@ describe('Publishing on a subdomain (e2e)', () => {
     const list = await http().get('/api/sites').set('Cookie', cookie).expect(200);
     expect(list.body[0]).toMatchObject({ id: siteId, subdomain, status: 'published' });
   }, 30_000);
+
+  it('snapshots the sector, theme and variants, and still serves an older snapshot (step 35)', async () => {
+    const cookie = await newClient();
+    const name = `Garage Lison ${run}`;
+    const { siteId } = await siteWithPlan(cookie, name);
+    await http()
+      .patch(`/api/sites/${siteId}/theme`)
+      .set('Cookie', cookie)
+      .send({ theme: 'sport' })
+      .expect(200);
+    const res = await publish(cookie, siteId).expect(200);
+    const subdomain = res.body.subdomain as string;
+
+    const row = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
+    const snapshot = row.publishedSnapshot as { plan: PublicSite['plan'] };
+    // The site has no activity: the sector comes from the plan's texts (« Garage »).
+    expect([snapshot.plan.sector, snapshot.plan.theme]).toEqual(['auto', 'sport']);
+    expect(snapshot.plan.pages[0].sections.every((s) => typeof s.variant === 'string')).toBe(true);
+
+    // A snapshot taken before step 35: no sector, theme nor variant. It still renders, with the
+    // defaults (sector from the activity, first variant of each section).
+    const old = structuredClone(snapshot);
+    delete old.plan.sector;
+    delete old.plan.theme;
+    for (const section of old.plan.pages[0].sections) delete section.variant;
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { publishedSnapshot: old as object, activity: 'Salon de coiffure' },
+    });
+    const body = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect([body.plan.sector, body.plan.theme]).toEqual(['beauty', 'beauty']);
+    expect(body.plan.pages[0].sections.map((s) => s.variant)).toEqual(
+      body.plan.pages[0].sections.map((s) => SECTION_VARIANTS[s.type][0]),
+    );
+  });
 
   it('keeps edits in the draft until « Republier », with the same subdomain', async () => {
     const cookie = await newClient();

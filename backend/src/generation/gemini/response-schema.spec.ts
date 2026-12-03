@@ -31,7 +31,7 @@ const branch = (type: string) => branches.find((b) => b.properties.type.const ==
 
 describe('geminiResponseSchema (T027)', () => {
   it('leaves out the fields the server sets', () => {
-    expect(Object.keys(schema.properties).sort()).toEqual(['pages', 'tagline']);
+    expect(Object.keys(schema.properties).sort()).toEqual(['pages', 'sector', 'tagline']);
     expect(schema.required).not.toContain('businessName');
     expect(schema).not.toHaveProperty('$schema');
     expect(Object.keys(page.properties)).toEqual(['sections']);

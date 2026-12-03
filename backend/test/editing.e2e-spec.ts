@@ -8,6 +8,8 @@ import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import {
   INVALID_SECTION_MESSAGE,
+  INVALID_THEME_MESSAGE,
+  INVALID_VARIANT_MESSAGE,
   PlanService,
   SECTION_NOT_FOUND_MESSAGE,
 } from '../src/plans/plan.service';
@@ -162,6 +164,7 @@ describe('Plan editing (e2e)', () => {
     expect(res.body).toEqual({
       id: hero.id,
       type: 'hero',
+      variant: 'split',
       content: { ...hero.content, title: content.title, subtitle: content.subtitle },
     });
     expect((await updatedAt(siteId)).getTime()).toBeGreaterThan(before.getTime());
@@ -208,6 +211,90 @@ describe('Plan editing (e2e)', () => {
 
     const read = await plans.loadPlan(siteId);
     expect(findSection(read!, 'hero')).toEqual(hero);
+  });
+
+  it("saves a section's layout variant (step 35), alone or with its content", async () => {
+    const cookie = await newClient();
+    const { siteId, plan } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    const services = findSection(plan, 'services')!;
+    const before = await updatedAt(siteId);
+
+    const res = await request(server)
+      .patch(`/api/sites/${siteId}/sections/${services.id}`)
+      .set('Cookie', cookie)
+      .send({ variant: 'list' })
+      .expect(200);
+    expect(res.body).toEqual({ ...services, variant: 'list' });
+    expect((await updatedAt(siteId)).getTime()).toBeGreaterThan(before.getTime());
+
+    const both = await request(server)
+      .patch(`/api/sites/${siteId}/sections/${services.id}`)
+      .set('Cookie', cookie)
+      .send({ variant: 'cards', content: { ...services.content, title: 'Nos pains' } })
+      .expect(200);
+    expect(both.body.variant).toBe('cards');
+    expect(both.body.content.title).toBe('Nos pains');
+
+    // A variant of another section type, an unknown one, or an empty body: 400.
+    for (const body of [{ variant: 'split' }, { variant: 'grille' }, { variant: 3 }, {}]) {
+      const bad = await request(server)
+        .patch(`/api/sites/${siteId}/sections/${services.id}`)
+        .set('Cookie', cookie)
+        .send(body)
+        .expect(400);
+      expect(bad.body.message.length).toBeGreaterThan(0);
+    }
+    const unknown = await request(server)
+      .patch(`/api/sites/${siteId}/sections/${services.id}`)
+      .set('Cookie', cookie)
+      .send({ variant: 'grille' })
+      .expect(400);
+    expect(unknown.body.message[0]).toBe(INVALID_VARIANT_MESSAGE);
+
+    const read = await plans.loadPlan(siteId);
+    expect(findSection(read!, 'services')?.variant).toBe('cards');
+  });
+
+  it('saves the theme (step 35): one of the 10, or null for the sector’s own', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    await prisma.site.update({ where: { id: siteId }, data: { activity: 'Boulangerie' } });
+
+    const set = await request(server)
+      .patch(`/api/sites/${siteId}/theme`)
+      .set('Cookie', cookie)
+      .send({ theme: 'tourism' })
+      .expect(200);
+    expect(set.body).toEqual({ theme: 'tourism' });
+    expect((await plans.loadPlan(siteId))!.theme).toBe('tourism');
+
+    const reset = await request(server)
+      .patch(`/api/sites/${siteId}/theme`)
+      .set('Cookie', cookie)
+      .send({ theme: null })
+      .expect(200);
+    expect(reset.body).toEqual({ theme: 'food' });
+    const read = (await plans.loadPlan(siteId))!;
+    expect([read.sector, read.theme]).toEqual(['food', 'food']);
+
+    for (const body of [{ theme: 'sombre' }, {}, { theme: 4 }]) {
+      const bad = await request(server)
+        .patch(`/api/sites/${siteId}/theme`)
+        .set('Cookie', cookie)
+        .send(body)
+        .expect(400);
+      expect(bad.body.message).toContain(INVALID_THEME_MESSAGE);
+    }
+
+    const other = await newClient();
+    await request(server)
+      .patch(`/api/sites/${siteId}/theme`)
+      .set('Cookie', other)
+      .send({ theme: 'food' })
+      .expect(404);
+    await request(server).patch(`/api/sites/${siteId}/theme`).send({ theme: 'food' }).expect(401);
   });
 
   it('saves the tagline through PATCH /api/sites/:id', async () => {

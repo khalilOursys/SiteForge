@@ -1,14 +1,14 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import type { PlanSection, SitePlanV2 } from '@siteforge/shared';
+import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import type { PlanSection, SitePlanV2, SiteTheme } from '@siteforge/shared';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { SitesService } from '../sites/sites.service';
-import { UpdateSectionDto } from './dto';
-import { PlanService } from './plan.service';
+import { UpdateSectionDto, UpdateThemeDto } from './dto';
+import { INVALID_SECTION_MESSAGE, PlanService } from './plan.service';
 
 /**
  * The plan of one of the logged-in client's sites (step 08): read it, and edit a section's content
- * from the Step 6 editor. Another client's site answers 404, as in `SitesController`.
+ * and layout variant, or the site's theme (step 35), from the Step 6 editor. Another client's site answers 404, as in `SitesController`.
  */
 @Controller('sites/:id')
 export class PlansController {
@@ -28,8 +28,10 @@ export class PlansController {
   }
 
   /**
-   * `{ content }`, checked against the schema of the section's type (T015). 200 with the section
-   * `{ id, type, content }`; 400 invalid content (French message first); 404 site or section.
+   * `{ content?, variant? }`, at least one: the content is checked against the schema of the
+   * section's type (T015), the variant against `SECTION_VARIANTS` of that type (step 35). 200 with
+   * the section `{ id, type, variant, content }`; 400 invalid content or variant (French message
+   * first); 404 site or section.
    */
   @Patch('sections/:sectionId')
   async updateSection(
@@ -39,6 +41,27 @@ export class PlansController {
     @Body() dto: UpdateSectionDto,
   ): Promise<PlanSection> {
     const site = await this.sites.findOwned(client.id, id);
-    return this.plans.updateSectionContent(site.id, sectionId, dto.content);
+    if (dto.content === undefined && dto.variant === undefined) {
+      throw new BadRequestException([INVALID_SECTION_MESSAGE]);
+    }
+    return this.plans.updateSection(site.id, sectionId, {
+      content: dto.content,
+      variant: dto.variant,
+    });
+  }
+
+  /**
+   * `{ theme }` (step 35): one of `SITE_THEMES`, or null for the sector's own theme. Saved in the
+   * draft (published sites change at the next « Republier »). 200 `{ theme }`, the theme now in
+   * effect; 400 unknown theme; 404 site.
+   */
+  @Patch('theme')
+  async updateTheme(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateThemeDto,
+  ): Promise<{ theme: SiteTheme }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { theme: await this.plans.updateTheme(site.id, dto.theme) };
   }
 }
