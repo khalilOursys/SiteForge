@@ -18,6 +18,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES } from '../src/rate-limit/rate-limit';
 import { MESSAGES } from '../src/sites/dto';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
+import { TERMS } from './auth-fixtures';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env). The clients created here
 // are deleted afterwards, with their sites and plans (cascade).
@@ -63,7 +64,7 @@ describe('Generation (e2e)', () => {
     emails.push(email);
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ name: 'Client génération', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client génération', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

@@ -14,6 +14,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import { INVALID_UPLOAD_MESSAGE } from '../src/files/image-upload.filter';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
+import { TERMS } from './auth-fixtures';
 
 // Runs against the local PostgreSQL 16 (DATABASE_URL in backend/.env), with DATA_DIR pointed at a
 // temporary folder (process.env wins over .env) that is removed afterwards.
@@ -41,7 +42,7 @@ describe('Logo upload (e2e)', () => {
     emails.push(email);
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
-      .send({ name: 'Client logo', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client logo', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

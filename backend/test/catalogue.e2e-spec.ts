@@ -20,6 +20,7 @@ import { LOGO_MESSAGES } from '../src/files/logo-file';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES } from '../src/rate-limit/rate-limit';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
+import { TERMS } from './auth-fixtures';
 
 // Step 12: catalogue (owner), storefront and orders (public), against the local PostgreSQL 16
 // (DATABASE_URL in backend/.env), with DATA_DIR pointed at a temporary folder. One app for the
@@ -57,7 +58,7 @@ describe('Catalogue and orders (e2e)', () => {
     emails.push(email);
     const res = await http()
       .post('/api/auth/register')
-      .send({ name: 'Client boutique', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client boutique', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

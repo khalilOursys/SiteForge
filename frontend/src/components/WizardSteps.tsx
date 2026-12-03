@@ -55,7 +55,7 @@ interface Step1AccountProps {
   totalGenerations: number;
   onAuthSubmit: (
     mode: 'signup' | 'login',
-    data: { name: string; email: string; password: string },
+    data: { name: string; email: string; password: string; acceptTerms: boolean },
   ) => Promise<string | null>;
   onLogout: () => void;
   onExportGdpr: () => void;
@@ -77,6 +77,7 @@ export function Step1Account({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -182,7 +183,7 @@ export function Step1Account({
     e.preventDefault();
     setError('');
     setSubmitting(true);
-    const err = await onAuthSubmit(mode, { name, email, password });
+    const err = await onAuthSubmit(mode, { name, email, password, acceptTerms });
     setSubmitting(false);
     if (err) setError(err);
   };
@@ -299,6 +300,47 @@ export function Step1Account({
                 clair.
               </p>
             </div>
+
+            {mode === 'signup' && (
+              <div className="space-y-1">
+                <label
+                  htmlFor="rauth-terms"
+                  className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-sm font-semibold text-slate-900"
+                >
+                  <input
+                    id="rauth-terms"
+                    type="checkbox"
+                    required
+                    aria-describedby="rauth-terms-links"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0369a1]"
+                  />
+                  <span>J’accepte les CGU et la Politique de confidentialité *</span>
+                </label>
+                <p id="rauth-terms-links" className="text-xs text-slate-600">
+                  À lire avant de créer votre compte (nouvel onglet) :{' '}
+                  <a
+                    href="/#cgu"
+                    target="_blank"
+                    rel="noopener"
+                    className="font-semibold text-[#0369a1] underline underline-offset-2 hover:text-[#075985]"
+                  >
+                    Conditions générales d’utilisation
+                  </a>{' '}
+                  et{' '}
+                  <a
+                    href="/#confidentialite"
+                    target="_blank"
+                    rel="noopener"
+                    className="font-semibold text-[#0369a1] underline underline-offset-2 hover:text-[#075985]"
+                  >
+                    Politique de confidentialité
+                  </a>
+                  .
+                </p>
+              </div>
+            )}
 
             {error && (
               <p role="alert" className="text-sm font-medium text-red-700">

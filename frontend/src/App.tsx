@@ -36,6 +36,7 @@ import {
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
+import { TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
 import { businessInfoPatch } from './lib/businessInfo';
 import { loadClientSites, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
@@ -57,7 +58,7 @@ import {
 } from './components/WizardSteps';
 import { Step6PreviewEditor } from './components/Step6PreviewEditor';
 import { Step7Catalogue } from './components/Step7Catalogue';
-import { LegalPage, SitesDashboard } from './components/SitesAndLegal';
+import { LegalPage, legalPageFromHash, SitesDashboard } from './components/SitesAndLegal';
 import { LandingHomePage } from './components/LandingHomePage';
 
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
@@ -106,7 +107,11 @@ export default function App() {
   const creatingFirstSite = useRef(false);
   const [carts, setCarts] = useState<Record<string, CartItem[]>>(() => loadCarts());
 
-  const [view, setView] = useState<AppView>('home');
+  // `/#cgu`, `/#confidentialite` and `/#mentions` open a legal page directly: the sign-up
+  // checkbox links there in a new tab, so the form keeps what was typed (step 18, T026).
+  const [view, setView] = useState<AppView>(
+    () => legalPageFromHash(window.location.hash) ?? 'home',
+  );
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
 
@@ -267,7 +272,7 @@ export default function App() {
   const handleAuthSubmit = useCallback(
     async (
       mode: 'signup' | 'login',
-      data: { name: string; email: string; password: string },
+      data: { name: string; email: string; password: string; acceptTerms: boolean },
     ): Promise<string | null> => {
       const email = data.email.trim().toLowerCase();
       const name = data.name.trim();
@@ -283,6 +288,9 @@ export default function App() {
         if (password.length < PASSWORD_MIN_LENGTH) {
           return `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`;
         }
+        if (!data.acceptTerms) {
+          return TERMS_MESSAGES.required;
+        }
       } else if (!password) {
         return 'Veuillez saisir votre mot de passe.';
       }
@@ -291,7 +299,13 @@ export default function App() {
       try {
         client =
           mode === 'signup'
-            ? await apiRegister({ name, email, password })
+            ? await apiRegister({
+                name,
+                email,
+                password,
+                acceptTerms: true,
+                termsVersion: TERMS_VERSION,
+              })
             : await apiLogin({ email, password });
       } catch (error) {
         return error instanceof ApiError
@@ -1051,7 +1065,15 @@ export default function App() {
               )}
 
               {(view === 'mentions' || view === 'cgu' || view === 'confidentialite') && (
-                <LegalPage type={view} onBack={() => setView('home')} />
+                <LegalPage
+                  type={view}
+                  onBack={() => {
+                    if (window.location.hash) {
+                      window.history.replaceState(null, '', window.location.pathname);
+                    }
+                    setView('home');
+                  }}
+                />
               )}
 
               {view === 'wizard' && wizardStep === 1 && currentUser && (

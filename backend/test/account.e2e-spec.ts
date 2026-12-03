@@ -14,6 +14,7 @@ import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
+import { TERMS } from './auth-fixtures';
 
 // Step 12: GDPR export, site deletion, section images and the site status fields, against
 // the local PostgreSQL 16, with DATA_DIR pointed at a temporary folder.
@@ -39,7 +40,7 @@ describe('Account export, site deletion and section images (e2e)', () => {
     emails.push(email);
     const res = await http()
       .post('/api/auth/register')
-      .send({ name: 'Client export', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client export', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];
@@ -130,7 +131,12 @@ describe('Account export, site deletion and section images (e2e)', () => {
       /^attachment; filename="siteforge-mes-donnees-\d{4}-\d{2}-\d{2}\.json"$/,
     );
     expect(res.body.format).toBe(EXPORT_FORMAT);
-    expect(res.body.account).toMatchObject({ name: 'Client export', email: emails.at(-1) });
+    expect(res.body.account).toMatchObject({
+      name: 'Client export',
+      email: emails.at(-1),
+      termsVersion: TERMS.termsVersion,
+      termsAcceptedAt: expect.any(String),
+    });
     expect(res.body.sites).toHaveLength(1);
     const [site] = res.body.sites;
     expect(site.id).toBe(siteId);

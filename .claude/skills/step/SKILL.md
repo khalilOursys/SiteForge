@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Arguments: `$ARGUMENTS`
 
-The backlog (`backlog.md`, 65 tickets T001–T065) is split into 34 steps (step 34, a final browser test added on 2026-12-02, has no ticket of its own and runs after every step that doesn't need Docker, before the Docker steps). Each step is one file under `.claude/skills/step/steps/NN.md`, and each step file is divided into **parts**. **One invocation completes at most one part.** This keeps each chat small, and the next part runs in a new chat with `/step NN continue`.
+The backlog (`backlog.md`, 66 tickets T001–T066; T066, the lawyer review split from T026 on 2026-12-03, is in step 20) is split into 34 steps (step 34, a final browser test added on 2026-12-02, has no ticket of its own and runs after every step that doesn't need Docker, before the Docker steps). Each step is one file under `.claude/skills/step/steps/NN.md`, and each step file is divided into **parts**. **One invocation completes at most one part.** This keeps each chat small, and the next part runs in a new chat with `/step NN continue`.
 
 All paths below are relative to the repo root (`git rev-parse --show-toplevel`).
 

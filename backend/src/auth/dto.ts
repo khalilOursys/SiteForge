@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
+import { Equals, IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 /** Decision `password-min-length`. */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -31,6 +32,14 @@ export class RegisterDto {
     message: `Le mot de passe ne doit pas dépasser ${PASSWORD_MAX_LENGTH} caractères.`,
   })
   password: string;
+
+  /** The « J'accepte les CGU et la Politique de confidentialité » checkbox (step 18, T026). */
+  @Equals(true, { message: TERMS_MESSAGES.required })
+  acceptTerms: boolean;
+
+  /** The version the form showed; an older one means the texts changed since the page loaded. */
+  @Equals(TERMS_VERSION, { message: TERMS_MESSAGES.outdated })
+  termsVersion: string;
 }
 
 export class LoginDto {

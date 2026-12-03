@@ -25,7 +25,13 @@ export class AuthService {
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
     try {
       return await this.prisma.client.create({
-        data: { name: dto.name, email: dto.email, passwordHash },
+        data: {
+          name: dto.name,
+          email: dto.email,
+          passwordHash,
+          termsAcceptedAt: new Date(),
+          termsVersion: dto.termsVersion,
+        },
         select: clientSelect,
       });
     } catch (error) {

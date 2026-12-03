@@ -13,6 +13,7 @@ import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
+import { TERMS } from './auth-fixtures';
 
 // Step 13: publish on a subdomain, unpublish, draft protection (T021–T023), against the local
 // PostgreSQL 16, with DATA_DIR pointed at a temporary folder, SITES_BASE_URL at the dev value and
@@ -58,7 +59,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     emails.push(email);
     const res = await http()
       .post('/api/auth/register')
-      .send({ name: 'Client publication', email, password: 'motdepasse-solide' })
+      .send({ ...TERMS, name: 'Client publication', email, password: 'motdepasse-solide' })
       .expect(201);
     const header = res.headers['set-cookie'] as unknown as string[];
     return header.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0];

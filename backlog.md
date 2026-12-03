@@ -194,22 +194,28 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E05 Bêta et exploitation
 
 ### T024 : Vérification de la mise en page mobile
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Créateur et sites d'exemple vérifiés sur téléphone.
 - **Critères d'acceptation :** Le créateur et les sites d'exemple sont utilisables à 375 px de large.
 - **Dépendances :** T012, T014
 
 ### T025 : Vérification d'accessibilité de base
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Contrôles de contraste et de texte alternatif sur les sites générés.
 - **Critères d'acceptation :** Les contrôles passent sur les sites d'exemple.
 - **Dépendances :** T012
 
 ### T026 : Conditions d'utilisation et politique de confidentialité en français
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
-- **Description :** Rédaction des documents ; relecture par un juriste en droit français.
-- **Critères d'acceptation :** Documents relus et liés depuis la page d'inscription.
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
+- **Description :** Rédaction des documents (CGU, politique de confidentialité, mentions légales). La relecture par un juriste en droit français est reportée au ticket T066 (décision du 2026-12-03).
+- **Critères d'acceptation :** Projets de documents rédigés et liés depuis la page d'inscription.
 - **Dépendances :** Aucune
+
+### T066 : Relecture juridique des CGU, de la politique de confidentialité et des mentions légales
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Description :** Faire relire les trois documents rédigés en T026 par un juriste en droit français. Compléter les informations de la société (raison sociale, forme juridique, SIRET, adresse, directeur de publication, e-mail de contact, contact RGPD) et de l'hébergeur. Appliquer les modifications demandées, retirer la mention « Projet — à faire relire par un juriste » et augmenter la version des CGU.
+- **Critères d'acceptation :** Relecture confirmée ; plus aucun champ « à compléter » ; mention « Projet » retirée ; fait avant l'arrivée des clients bêta réels (T041).
+- **Dépendances :** T026
 
 ### T029 : Test manuel du frontend sur le backend terminé
 - **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire

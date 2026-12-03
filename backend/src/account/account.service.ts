@@ -34,7 +34,15 @@ export interface AccountExport {
   format: string;
   exportedAt: string;
   note: string;
-  account: { id: string; name: string; email: string; createdAt: Date; updatedAt: Date };
+  account: {
+    id: string;
+    name: string;
+    email: string;
+    termsAcceptedAt: Date | null;
+    termsVersion: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  };
   sites: ExportedSite[];
 }
 
@@ -59,7 +67,15 @@ export class AccountService {
     const client = await this.prisma.client.findUniqueOrThrow({
       where: { id: clientId },
       // Never passwordHash, never sessions.
-      select: { id: true, name: true, email: true, createdAt: true, updatedAt: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        termsAcceptedAt: true,
+        termsVersion: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
     const sites = await this.prisma.site.findMany({
       where: { clientId },

@@ -17,7 +17,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Jean Martin\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "raw": "{\n  \"name\": \"Jean Martin\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"acceptTerms\": true,\n  \"termsVersion\": \"2026-12-03-projet\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -25,7 +25,7 @@
           }
         },
         "url": "{{baseUrl}}/auth/register",
-        "description": "201 with the client, logged in at once (sets the sf_session cookie). 409 if the email is taken: use Login instead. Password: 8 to 128 characters."
+        "description": "201 with the client, logged in at once (sets the sf_session cookie). 409 if the email is taken: use Login instead. Password: 8 to 128 characters. Since step 18 (T026): `acceptTerms` must be `true` and `termsVersion` must equal `TERMS_VERSION` from `shared/src/legal.ts` (else 400); the API stores the acceptance date and version on the client."
       }
     },
     {
@@ -82,7 +82,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"email\": \"pas-un-email\",\n  \"password\": \"court\"\n}",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"pas-un-email\",\n  \"password\": \"court\",\n  \"acceptTerms\": false,\n  \"termsVersion\": \"2026-12-03-projet\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -90,7 +90,30 @@
               }
             },
             "url": "{{baseUrl}}/auth/register",
-            "description": "400 with the French messages for name, email and password."
+            "description": "400 with the French messages for name, email, password and the CGU checkbox."
+          }
+        },
+        {
+          "name": "Register - outdated terms version (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jean Martin\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"acceptTerms\": true,\n  \"termsVersion\": \"2020-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/register",
+            "description": "400 « Les CGU ou la Politique de confidentialité ont changé… » when `termsVersion` isn't the current `TERMS_VERSION` (the page was loaded before the texts changed)."
           }
         },
         {

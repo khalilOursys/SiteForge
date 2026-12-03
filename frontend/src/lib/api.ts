@@ -108,6 +108,10 @@ export function register(data: {
   name: string;
   email: string;
   password: string;
+  /** The sign-up checkbox (step 18, T026): the API refuses the account without it. */
+  acceptTerms: true;
+  /** `TERMS_VERSION` from `@siteforge/shared`: the version of the texts this page showed. */
+  termsVersion: string;
 }): Promise<AuthClient> {
   return apiRequest<AuthClient>('POST', '/auth/register', data);
 }

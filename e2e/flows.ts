@@ -271,7 +271,24 @@ export async function signUp(page: Page, testInfo: TestInfo, pack: SamplePack): 
   await page.locator('#rauth-email').fill(e2eEmail(testInfo, pack));
   await page.locator('#rauth-pw').fill(E2E_PASSWORD);
   if (pack === 'vitrine') await auditScreen(page, testInfo, '01-compte');
-  await page.getByRole('button', { name: 'Créer mon compte et continuer' }).click();
+  const submit = page.getByRole('button', { name: 'Créer mon compte et continuer' });
+  if (pack === 'vitrine') {
+    // Step 18 (T026): no account without the CGU box; its links open the texts in a new tab.
+    await submit.click();
+    await expect(page.getByRole('alert')).toContainText('Vous devez accepter les CGU');
+    const [cgu] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('link', { name: 'Conditions générales d’utilisation' }).click(),
+    ]);
+    await expect(
+      cgu.getByRole('heading', { level: 1, name: 'Conditions générales d’utilisation' }),
+    ).toBeVisible();
+    await auditScreen(cgu, testInfo, '01b-cgu');
+    await cgu.close();
+    await expect(page.locator('#rauth-name')).toHaveValue(sample.owner);
+  }
+  await page.getByLabel('J’accepte les CGU et la Politique de confidentialité').check();
+  await submit.click();
   await expect(
     page.getByRole('button', { name: 'Continuer vers le nom de domaine →' }),
   ).toBeVisible();

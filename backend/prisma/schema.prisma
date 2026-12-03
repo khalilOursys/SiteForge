@@ -57,14 +57,19 @@ enum OrderStatus {
 
 /// A customer account (UserAccount in the prototype).
 model Client {
-  id           String   @id @default(uuid()) @db.Uuid
+  id              String    @id @default(uuid()) @db.Uuid
   /// Stored lowercased: the application lowercases it before every write and lookup.
-  email        String   @unique
-  name         String
+  email           String    @unique
+  name            String
   /// Argon2id hash (PHC string, salt included). Never the raw password (decision `password-hash`).
-  passwordHash String   @map("password_hash")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash    String    @map("password_hash")
+  /// When the client accepted the CGU and the privacy policy at sign-up (step 18, T026). Null for
+  /// accounts created before step 18.
+  termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  /// The accepted version (`TERMS_VERSION` in `shared`).
+  termsVersion    String?   @map("terms_version")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sites    Site[]
   sessions Session[]
