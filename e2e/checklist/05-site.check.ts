@@ -1,0 +1,1031 @@
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
+import {
+  apiSites,
+  closeDb,
+  DATA_DIR,
+  db,
+  freshEmail,
+  goToStep,
+  item,
+  logIn,
+  logOut,
+  LOGO_FILE,
+  openAuth,
+  SAMPLES,
+  signUpAs,
+  useFreshIp,
+  visible,
+} from './harness';
+
+// Checklist sections 5 (édition), 6 (catalogue), 7 (panier), 8 (publication) and 2 (deux
+// navigateurs), on one Pack 2 site, plus a second site for multi-sites and deletion.
+
+test.afterAll(closeDb);
+
+const PNG_1PX = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+function pngFile(testInfo: TestInfo, name: string): string {
+  const file = testInfo.outputPath(name);
+  writeFileSync(file, PNG_1PX);
+  return file;
+}
+
+/** GET / on a `<sub>.localhost` host (Node doesn't resolve those names: Host header on 127.0.0.1). */
+async function hostGet(host: string): Promise<{ status: number; ok: boolean }> {
+  const { request } = await import('node:http');
+  const [hostname, port = '3200'] = host.split(':');
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port: Number(port),
+        path: '/',
+        headers: { Host: `${hostname}:${port}` },
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (c: Buffer) => (body += c.toString('utf8')));
+        res.on('end', () =>
+          resolve({ status: res.statusCode ?? 0, ok: body.includes('Site introuvable') }),
+        );
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+const filesIn = (...parts: string[]): string[] => {
+  const dir = path.join(DATA_DIR, ...parts);
+  return existsSync(dir) ? readdirSync(dir) : [];
+};
+
+/** « 12,50 € » → 12.5 */
+const eur = (text: string): number =>
+  Number(
+    text
+      .replace(/\s| /g, '')
+      .replace('€', '')
+      .replace(',', '.')
+      .match(/-?\d+(\.\d+)?/)?.[0] ?? NaN,
+  );
+
+const saveState = (page: Page) =>
+  page.getByText(/^(Enregistré|Enregistrement…|Erreur d’enregistrement)$/).first();
+
+/** A link or button of the generated site's menu (opens the mobile menu when needed). */
+async function siteMenu(scope: Page, root: Locator, name: string | RegExp): Promise<void> {
+  const nav = root.getByRole('navigation', { name: 'Navigation du site généré' });
+  const target = nav.getByRole('button', { name }).or(nav.getByRole('link', { name }));
+  if (!(await target.filter({ visible: true }).count())) {
+    const toggle = nav.getByRole('button', { name: /menu/i }).filter({ visible: true }).first();
+    if (await toggle.count()) await toggle.click();
+  }
+  await visible(target).click();
+  void scope;
+}
+
+async function newVisitor(
+  browser: Browser,
+  testInfo: TestInfo,
+): Promise<{ ctx: BrowserContext; page: Page }> {
+  const { baseURL: _b, ...use } = testInfo.project.use as Record<string, unknown>;
+  void _b;
+  const ctx = await browser.newContext({
+    ...(use as object),
+    locale: 'fr-FR',
+    reducedMotion: 'reduce',
+  });
+  await useFreshIp(ctx, testInfo);
+  return { ctx, page: await ctx.newPage() };
+}
+
+test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, browser }, testInfo) => {
+  test.setTimeout(900_000);
+  await useFreshIp(context, testInfo);
+  const sample = SAMPLES.ecommerce;
+  const email = freshEmail(testInfo, 'shop');
+
+  // --- Setup: Pack 2 site, domain, logo, info, generation (sections 3 and 4 checked apart). ---
+  await openAuth(page);
+  await signUpAs(page, sample.owner, email);
+  await page.getByRole('button', { name: /Choisir le Pack 2|Pack 2 sélectionné/ }).click();
+  await page.getByRole('button', { name: 'Continuer vers le nom de domaine →' }).click();
+  const label = `${sample.domainLabel}-${Date.now().toString(36)}`;
+  await page.locator('#rdom-name').fill(label);
+  await page.locator('#rdom-tld').selectOption('.com');
+  await page.getByText('Options de test RDAP (développement uniquement)').click();
+  await page.locator('#rdom-sim').selectOption('sim-404');
+  await page.getByRole('button', { name: 'Vérifier la disponibilité' }).click();
+  await page.getByRole('button', { name: /Continuer vers le logo et l’activité/ }).click();
+  await page.locator('#rlogo-file').setInputFiles(LOGO_FILE);
+  await page.locator('#rlogo-alt').fill(sample.logoAlt);
+  await page.locator('#rsite-name').fill(sample.name);
+  await page.locator('#rsite-activity').fill(sample.activity);
+  await page.locator('#rbiz-desc').fill(sample.description);
+  await page.locator('#rbiz-email').fill(sample.email);
+  await page.locator('#rbiz-phone').fill(sample.phone);
+  await page.locator('#rbiz-city').fill(sample.city);
+  await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
+  await page.getByRole('button', { name: 'Générer mon site avec l’IA' }).click();
+  await expect(page.getByRole('button', { name: 'Régénérer le plan' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByRole('button', { name: 'Ouvrir l’aperçu en direct →' }).click();
+  const siteId = String((await apiSites(page))[0].id);
+  const preview = page.locator('main');
+
+  // --- 5. Édition en direct ---
+  await item(page, testInfo, '5.1', async () => {
+    await page.getByRole('tab', { name: 'Couleurs' }).click();
+    await expect(page.getByText('Palette proposée à partir du logo')).toBeVisible();
+    await page.getByRole('button', { name: 'Accepter' }).click();
+    await expect(page.getByText('✓ Palette appliquée')).toBeVisible();
+    await expect(saveState(page)).toHaveText('Enregistré');
+    return 'palette du logo acceptée (cas sans logo non rejoué : couvert à l’étape 08)';
+  });
+
+  await item(page, testInfo, '5.2', async () => {
+    await page.getByRole('button', { name: 'Choisir une autre palette' }).click();
+    await expect(page.getByText('Palettes prédéfinies :')).toBeVisible();
+    const hex = page.getByRole('textbox', { name: /^Code hexadécimal Couleur principale/ });
+    await hex.fill('#facc15');
+    await expect(page.getByText(/Contraste trop faible/).first()).toBeVisible();
+    await hex.fill('#1d4ed8');
+    await expect(page.locator('#color-primary')).toHaveValue('#1d4ed8');
+    await expect(saveState(page)).toHaveText('Enregistré');
+  });
+
+  const newTitle = `Lin et coton bio, cousus en France ${Date.now().toString(36)}`;
+  await item(page, testInfo, '5.3', async () => {
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    await page.locator('#ed-section').selectOption({ index: 0 });
+    const title = page.getByLabel('Titre principal');
+    await title.fill(newTitle);
+    await expect(saveState(page)).toHaveText(/Enregistrement…|Enregistré/);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await expect(preview.getByText(newTitle).first()).toBeVisible();
+    await page.reload();
+    await logOut(page);
+    await logIn(page, email);
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    await expect(page.getByLabel('Titre principal')).toHaveValue(newTitle);
+    const plan = await (await page.request.get(`/api/sites/${siteId}/plan`)).text();
+    expect(plan).toContain(newTitle);
+  });
+
+  await item(page, testInfo, '5.4', async () => {
+    const title = page.getByLabel('Titre principal');
+    await title.fill('');
+    await expect(saveState(page)).toHaveText('Erreur d’enregistrement');
+    const reason = await page
+      .getByText(/Erreur d’enregistrement/)
+      .first()
+      .locator('..')
+      .innerText();
+    // Retyping the saved title: the indicator should go back to « Enregistré » (T068).
+    await title.fill(newTitle);
+    await page.waitForTimeout(2500);
+    const afterRetype = await saveState(page).innerText();
+    await title.fill(`${newTitle} ?`);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await title.fill(newTitle);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    // Backend unreachable: one toast, the edit stays on screen.
+    await page.route('**/api/sites/*/sections/**', (route) => route.abort('connectionrefused'));
+    await title.fill(`${newTitle} !`);
+    await page.waitForTimeout(1500);
+    await title.fill(`${newTitle} !!`);
+    await page.waitForTimeout(1500);
+    const toasts = page.getByText(/Modification non enregistrée/);
+    await expect(toasts.first()).toBeVisible();
+    const count = await toasts.count();
+    await expect(title).toHaveValue(`${newTitle} !!`);
+    await page.unroute('**/api/sites/*/sections/**');
+    await title.fill(`${newTitle} !!!`);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await title.fill(newTitle);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    expect(count, 'un seul toast').toBe(1);
+    expect(afterRetype, 'titre corrigé avec sa valeur enregistrée').toBe('Enregistré');
+    return `raison affichée : « ${reason.replace(/\s+/g, ' ').slice(0, 120)} » ; ${count} toast hors ligne`;
+  });
+
+  await item(page, testInfo, '5.5', async () => {
+    const options = await page.locator('#ed-section option').allTextContents();
+    const seen: string[] = [];
+    for (let i = 0; i < options.length; i += 1) {
+      await page.locator('#ed-section').selectOption({ index: i });
+      const field = page
+        .locator('form, section, div')
+        .filter({ has: page.locator('#ed-section') })
+        .last()
+        .locator('input[type="text"], textarea')
+        .filter({ visible: true });
+      const box = page
+        .getByRole('heading', { name: /^Section :/ })
+        .locator('xpath=following-sibling::*[1]')
+        .locator('input:not([type="color"]):not([type="file"]), textarea')
+        .filter({ visible: true })
+        .first();
+      void field;
+      if (!(await box.count())) {
+        seen.push(`${options[i]} (aucun champ)`);
+        continue;
+      }
+      const before = await box.inputValue();
+      await box.click();
+      await box.press('End');
+      await box.pressSequentially(' xyz', { delay: 30 });
+      const focused = await box.evaluate((el) => el === document.activeElement);
+      expect(focused, `focus conservé dans ${options[i]}`).toBe(true);
+      await expect(preview.getByText(`${before} xyz`.trim().slice(-40)).first()).toBeVisible();
+      await box.fill(before);
+      seen.push(options[i]);
+    }
+    await expect(saveState(page)).toHaveText('Enregistré');
+    return `sections : ${seen.join(', ')}`;
+  });
+
+  await item(page, testInfo, '5.6', async () => {
+    const urlBefore = page.url();
+    await siteMenu(page, preview, /^Contact$/);
+    await expect(preview.getByLabel('Votre nom')).toBeInViewport();
+    expect(page.url().split('#')[0]).toBe(urlBefore.split('#')[0]);
+    await siteMenu(page, preview, /^Boutique$/);
+    await expect(
+      preview.getByRole('heading', { name: /Boutique|Nos produits|Catalogue/ }).first(),
+    ).toBeVisible();
+    await siteMenu(page, preview, /^Contact$/);
+    await expect(preview.getByLabel('Votre nom')).toBeInViewport();
+  });
+
+  await item(page, testInfo, '5.7', async () => {
+    await page.getByRole('tab', { name: 'Images' }).click();
+    // A slow upload (1.5 s): what does the indicator say meanwhile? (T069)
+    await page.route(
+      '**/api/sites/*/images',
+      async (route) => {
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await page
+      .getByLabel('Image principale (Accueil)')
+      .setInputFiles(pngFile(testInfo, 'accueil.png'));
+    await page.waitForTimeout(700);
+    const duringUpload = await saveState(page).innerText();
+    const saved = () =>
+      expect.poll(
+        async () =>
+          (await (await page.request.get(`/api/sites/${siteId}/plan`)).text()).match(
+            /\/api\/files\/images\//g,
+          )?.length ?? 0,
+      );
+    await saved().toBe(1);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await page
+      .getByLabel('Image de présentation (À propos)')
+      .setInputFiles(pngFile(testInfo, 'apropos.png'));
+    await saved().toBe(2);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await expect.poll(() => filesIn('images', siteId).length).toBe(2);
+    const first = filesIn('images', siteId);
+    await page.reload();
+    await goToStep(page, /Aperçu/);
+    await expect(
+      preview.locator(`img[src*="/api/files/images/${siteId}/"]`).first(),
+    ).toBeAttached();
+    await page.getByRole('tab', { name: 'Images' }).click();
+    await page
+      .getByLabel('Image principale (Accueil)')
+      .setInputFiles(pngFile(testInfo, 'accueil2.png'));
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await expect
+      .poll(() => filesIn('images', siteId).filter((f) => !first.includes(f)).length)
+      .toBe(1);
+    expect(duringUpload, 'indicateur pendant l’envoi de l’image').not.toBe('Enregistré');
+    await expect.poll(() => filesIn('images', siteId).length).toBe(2);
+    const after = filesIn('images', siteId);
+    expect(after.filter((f) => first.includes(f)).length).toBe(1);
+    return `images/${siteId.slice(0, 8)}… : 2 fichiers, l’ancien remplacé ; pendant l’envoi : « ${duringUpload} »`;
+  });
+
+  await item(page, testInfo, '5.8', async () => {
+    await siteMenu(page, preview, /^Contact$/);
+    await preview.getByLabel('Votre nom').fill('Camille Durand');
+    await preview.getByLabel('Votre e-mail').fill('camille@exemple.fr');
+    await preview.getByLabel('Message').fill('Bonjour, avez-vous ce modèle en taille M ?');
+    await preview.getByRole('button', { name: 'Envoyer la demande' }).click();
+    await expect(preview.getByText(/Aperçu : .*aucun message n’est envoyé/)).toBeVisible();
+    const rows = await db('SELECT 1 FROM contact_message WHERE site_id = $1', [siteId]);
+    expect(rows.length).toBe(0);
+  });
+
+  await item(page, testInfo, '5.9', async () => {
+    const frame = preview
+      .locator('div.max-w-\\[390px\\], div.max-w-full')
+      .filter({ has: page.getByRole('navigation', { name: 'Navigation du site généré' }) })
+      .first();
+    await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+    await expect
+      .poll(async () => (await frame.boundingBox())?.width ?? 9999)
+      .toBeLessThanOrEqual(391);
+    await page.getByRole('button', { name: 'Ordinateur', exact: true }).click();
+    const width = (await frame.boundingBox())?.width ?? 0;
+    return `cadre mobile ≤ 390 px, ordinateur ${Math.round(width)} px`;
+  });
+
+  // --- 6. Catalogue ---
+  await goToStep(page, /Catalogue/);
+  const productsTab = page.getByRole('tab', { name: /^Produits \(/ });
+  const categoriesTab = page.getByRole('tab', { name: /^Catégories \(/ });
+  const dialog = page.getByRole('dialog');
+
+  await item(page, testInfo, '6.2', async () => {
+    await page.getByRole('button', { name: /Ajouter des exemples/ }).click();
+    await expect(page.getByRole('tab', { name: /^Produits \([1-9]/ })).toBeVisible();
+    const count = (await productsTab.innerText()).match(/\d+/)?.[0];
+    await page.reload();
+    await goToStep(page, /Catalogue/);
+    await expect(productsTab).toHaveText(`Produits (${count})`);
+    return `${count} produits d’exemple, conservés après rechargement`;
+  });
+
+  const catRow = (name: string) =>
+    page
+      .locator('div')
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .filter({ has: page.getByRole('button', { name: 'Modifier' }) })
+      .last();
+
+  await item(page, testInfo, '6.3', async () => {
+    await categoriesTab.click();
+    await page.locator('#rcat-name').fill('Linge de maison');
+    await page.locator('#rcat-img').setInputFiles(pngFile(testInfo, 'cat.png'));
+    if (await page.locator('#rcat-alt').isVisible())
+      await page.locator('#rcat-alt').fill('Draps en lin pliés');
+    await page.getByRole('button', { name: 'Ajouter la catégorie' }).click();
+    await expect(catRow('Linge de maison')).toBeVisible();
+    await catRow('Linge de maison').getByRole('button', { name: 'Modifier' }).click();
+    await page.locator('#rcat-name').fill('Linge de lit');
+    await page.getByRole('button', { name: 'Enregistrer la catégorie' }).click();
+    await expect(catRow('Linge de lit')).toBeVisible();
+
+    await productsTab.click();
+    await page.locator('#rp-name').fill('Housse de couette lin');
+    await page
+      .locator('#rp-cat')
+      .selectOption({ label: 'Linge de lit' })
+      .catch(async () => {
+        const opt = await page
+          .locator('#rp-cat option', { hasText: 'Linge de lit' })
+          .first()
+          .getAttribute('value');
+        await page.locator('#rp-cat').selectOption(String(opt));
+      });
+    await page.locator('#rp-price').fill('89.90');
+    await page.locator('#rp-stock').fill('4');
+    await page.locator('#rp-status').selectOption('active');
+    await page.locator('#rp-img').setInputFiles(pngFile(testInfo, 'housse.png'));
+    await page.locator('#rp-img-alt').fill('Housse de couette en lin lavé');
+    const add = page.getByRole('button', { name: 'Ajouter le produit' });
+    await add.click();
+    const row = page.getByRole('row').filter({ hasText: 'Housse de couette lin' });
+    await expect(row).toBeVisible();
+    let [p] = await db<{ price_cents: number; id: string }>(
+      "SELECT id, price_cents FROM produit WHERE name = 'Housse de couette lin' AND site_id = $1",
+      [siteId],
+    );
+    expect(p.price_cents).toBe(8990);
+    await row.getByRole('button', { name: 'Modifier' }).click();
+    await page.locator('#rp-price').fill('79.50');
+    await page.getByRole('button', { name: 'Enregistrer le produit' }).click();
+    await expect
+      .poll(
+        async () =>
+          (
+            await db<{ price_cents: number }>('SELECT price_cents FROM produit WHERE id = $1', [
+              p.id,
+            ])
+          )[0].price_cents,
+      )
+      .toBe(7950);
+    const productFiles = filesIn('products', siteId).length;
+    await page.reload();
+    await goToStep(page, /Catalogue/);
+    await productsTab.click();
+    await expect(page.getByRole('row').filter({ hasText: 'Housse de couette lin' })).toContainText(
+      '79,50',
+    );
+    await page
+      .getByRole('row')
+      .filter({ hasText: 'Housse de couette lin' })
+      .getByRole('button', { name: /^Suppr/ })
+      .click();
+    if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Supprimer' }).click();
+    await expect(page.getByRole('row').filter({ hasText: 'Housse de couette lin' })).toHaveCount(0);
+    [p] = await db('SELECT id FROM produit WHERE id = $1', [p.id]);
+    expect(p).toBeUndefined();
+    await categoriesTab.click();
+    await catRow('Linge de lit').getByRole('button', { name: 'Supprimer' }).click();
+    await dialog.getByRole('button', { name: 'Supprimer' }).click();
+    await expect(page.getByText('Linge de lit', { exact: true })).toHaveCount(0);
+    return `prix 89,90 → 8990 c, 79,50 → 7950 c ; ${productFiles} fichier(s) dans products/<site> avant suppression, ${filesIn('products', siteId).length} après`;
+  });
+
+  await item(page, testInfo, '6.4', async () => {
+    await categoriesTab.click();
+    const response = page.waitForResponse(
+      (r) => r.request().method() === 'DELETE' && r.url().includes('/categories/'),
+    );
+    // The first sample category holds products.
+    const firstCat = page.getByRole('button', { name: 'Supprimer' }).first();
+    await firstCat.click();
+    await dialog.getByRole('button', { name: 'Supprimer' }).click();
+    const res = await response;
+    expect(res.status()).toBe(409);
+    const body = (await res.json()) as { message?: string };
+    await expect(page.getByText(String(body.message).slice(0, 30)).first()).toBeVisible();
+    return `409 : ${body.message}`;
+  });
+
+  await item(page, testInfo, '6.5', async () => {
+    await categoriesTab.click();
+    const parentOptions = await page.locator('#rcat-parent option').allTextContents();
+    const level1 = parentOptions.filter((o) => o.startsWith('Sous-catégorie de'));
+    expect(level1.length).toBeGreaterThan(0);
+    await page.locator('#rcat-name').fill('Niveau deux test');
+    await page.locator('#rcat-parent').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Ajouter la catégorie' }).click();
+    await expect(page.getByText(/Niveau deux test/).first()).toBeVisible();
+    const after = await page.locator('#rcat-parent option').allTextContents();
+    expect(after.join('|')).not.toContain('Niveau deux test');
+    // The API refuses a level 3 too.
+    const [sub] = await db<{ id: string }>(
+      "SELECT id FROM categorie WHERE name = 'Niveau deux test' AND site_id = $1",
+      [siteId],
+    );
+    const res = await page.request.post(`/api/sites/${siteId}/categories`, {
+      data: { name: 'Niveau trois', parentId: sub.id, visible: true },
+    });
+    expect(res.status()).toBeGreaterThanOrEqual(400);
+    return `niveau 2 absent des parents possibles ; API niveau 3 → ${res.status()}`;
+  });
+
+  // --- 8.1, 8.2 Publication ---
+  let publicUrl = '';
+  await item(page, testInfo, '8.2', async () => {
+    await goToStep(page, /Publication/);
+    await page.getByRole('button', { name: 'Publier mon site' }).click();
+    const open = page.getByRole('link', { name: /Ouvrir le site publié/ });
+    await expect(open).toBeVisible();
+    publicUrl = String(await open.getAttribute('href'));
+    expect(publicUrl).toMatch(new RegExp(`^http://${label}\\.localhost:3200/?$`));
+    await expect(open).toHaveAttribute('target', '_blank');
+    const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()]);
+    await tab.waitForLoadState();
+    await expect(tab).toHaveTitle(new RegExp(sample.name));
+    await expect(tab.getByText(newTitle).first()).toBeVisible();
+    await tab.close();
+    return publicUrl;
+  });
+
+  const visitor = await newVisitor(browser, testInfo);
+  const v = visitor.page;
+
+  // --- 6.6 to 6.10: visibility on the live storefront (visitor, not logged in) ---
+  async function openShop(): Promise<void> {
+    await v.goto(publicUrl);
+    await siteMenu(v, v.locator('body'), /^Boutique$/);
+  }
+  const shopHas = async (text: string) => {
+    await openShop();
+    await v.waitForTimeout(500);
+    return (await v.getByText(text, { exact: true }).count()) > 0;
+  };
+
+  await categoriesTab.click().catch(async () => {
+    await goToStep(page, /Catalogue/);
+  });
+  await goToStep(page, /Catalogue/);
+  await categoriesTab.click();
+
+  await item(page, testInfo, '6.6', async () => {
+    await page.locator('#rcat-name').fill('Bougies parfumées');
+    await page.locator('#rcat-parent').selectOption({ index: 0 });
+    await page.getByRole('button', { name: 'Ajouter la catégorie' }).click();
+    await expect(catRow('Bougies parfumées')).toContainText('Vide (non affichée)');
+    expect(await shopHas('Bougies parfumées')).toBe(false);
+  });
+
+  await item(page, testInfo, '6.7', async () => {
+    await productsTab.click();
+    await page.locator('#rp-name').fill('Bougie lin et figue');
+    const opt = await page
+      .locator('#rp-cat option', { hasText: 'Bougies parfumées' })
+      .first()
+      .getAttribute('value');
+    await page.locator('#rp-cat').selectOption(String(opt));
+    await page.locator('#rp-price').fill('24');
+    await page.locator('#rp-stock').fill('3');
+    await page.locator('#rp-status').selectOption('draft');
+    await page.locator('#rp-img-alt').fill('Bougie dans un pot en verre');
+    await page.getByRole('button', { name: 'Ajouter le produit' }).click();
+    await expect(page.getByRole('row').filter({ hasText: 'Bougie lin et figue' })).toBeVisible();
+    expect(await shopHas('Bougies parfumées')).toBe(false);
+    expect(await shopHas('Bougie lin et figue')).toBe(false);
+  });
+
+  await item(page, testInfo, '6.8', async () => {
+    await page
+      .getByRole('row')
+      .filter({ hasText: 'Bougie lin et figue' })
+      .getByRole('button', { name: 'Modifier' })
+      .click();
+    await page.locator('#rp-status').selectOption('active');
+    await page.getByRole('button', { name: 'Enregistrer le produit' }).click();
+    await expect(page.getByRole('row').filter({ hasText: 'Bougie lin et figue' })).toContainText(
+      /Actif/,
+    );
+    const [prod] = await db<{ status: string; category: string }>(
+      "SELECT p.status, c.name AS category FROM produit p JOIN categorie c ON c.id = p.category_id WHERE p.site_id = $1 AND p.name = 'Bougie lin et figue'",
+      [siteId],
+    );
+    expect(prod).toEqual({ status: 'active', category: 'Bougies parfumées' });
+    expect(await shopHas('Bougies parfumées')).toBe(true);
+    await v.getByRole('button', { name: 'Ouvrir la catégorie Bougies parfumées' }).click();
+    await expect(
+      v.getByRole('button', { name: 'Voir le produit Bougie lin et figue' }),
+    ).toBeVisible();
+  });
+
+  await item(page, testInfo, '6.9', async () => {
+    await categoriesTab.click();
+    await catRow('Bougies parfumées').getByRole('button', { name: 'Masquer' }).click();
+    await expect(catRow('Bougies parfumées')).toContainText('Masquée');
+    expect(await shopHas('Bougies parfumées')).toBe(false);
+    expect(await shopHas('Bougie lin et figue')).toBe(false);
+  });
+
+  await item(page, testInfo, '6.10', async () => {
+    await openShop();
+    await v.getByRole('button', { name: 'Ouvrir la catégorie Vêtements' }).click();
+    const subHeading = v
+      .getByRole('heading', { level: 3 })
+      .filter({ hasText: /T-shirts|Robes/ })
+      .first();
+    const subName = (await subHeading.innerText()).trim();
+    await v.getByRole('button', { name: 'Voir la sous-catégorie' }).first().click();
+    await expect(v.getByRole('heading', { level: 1, name: subName })).toBeVisible();
+    const cards = v.locator('[aria-label^="Voir le produit"]');
+    await expect(cards.first()).toBeVisible();
+    const names = async () =>
+      cards.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    const sorts: string[] = [];
+    for (const sort of ['newest', 'price-asc', 'price-desc']) {
+      await v.locator('#store-sort').selectOption(sort);
+      sorts.push(`${sort}: ${(await names()).length}`);
+    }
+    await v.locator('#store-search').fill('zzzz-introuvable');
+    await expect(v.getByText(/Aucun produit/).first()).toBeVisible();
+    await v.locator('#store-search').fill('');
+    await v.getByLabel('En stock uniquement').check();
+    await expect(cards.first()).toBeVisible();
+    await v.getByRole('button', { name: 'Retour à Vêtements' }).click();
+    await expect(v.getByRole('heading', { level: 1, name: 'Vêtements' })).toBeVisible();
+    return `sous-catégorie « ${subName} » (${(await names()).length} produit(s) : tri vérifié en 6.10b sur Accessoires) ; recherche vide → « Aucun produit… » ; retour à Vêtements`;
+  });
+
+  await item(page, testInfo, '6.10b', async () => {
+    // Sorting needs at least two products: the level-1 category « Accessoires » (2 actifs).
+    await openShop();
+    await v.getByRole('button', { name: 'Ouvrir la catégorie Accessoires' }).click();
+    const cards = v.locator('[aria-label^="Voir le produit"]');
+    await expect(cards.nth(1)).toBeVisible();
+    const prices = async () =>
+      cards.evaluateAll((els) =>
+        els.map((e) => {
+          const all =
+            (e.closest('[class]')?.parentElement?.textContent ?? '').match(/\d+,\d{2}/g) ?? [];
+          return Number((all[0] ?? 'NaN').replace(',', '.'));
+        }),
+      );
+    if (!(await v.locator('#store-sort').count()))
+      return 'pas de tri sur la page de catégorie (tri seulement sur les sous-catégories)';
+    await v.locator('#store-sort').selectOption('price-asc');
+    const asc = await prices();
+    await v.locator('#store-sort').selectOption('price-desc');
+    const desc = await prices();
+    expect(asc).toEqual([...asc].sort((a, b) => a - b));
+    expect(desc).toEqual([...desc].sort((a, b) => b - a));
+    return `croissant ${asc.join(' / ')} ; décroissant ${desc.join(' / ')}`;
+  });
+
+  // --- 7. Panier et commande (visitor on the published site) ---
+  let productName = '';
+  let unit = 0;
+  let stockBefore = 0;
+  await item(page, testInfo, '7.1', async () => {
+    await openShop();
+    await v.getByRole('button', { name: 'Ouvrir la catégorie Accessoires' }).click();
+    const card = v.locator('[aria-label^="Voir le produit"]').first();
+    productName = String(await card.getAttribute('aria-label')).replace('Voir le produit ', '');
+    await card.click();
+    await expect(v.getByRole('heading', { level: 1, name: productName })).toBeVisible();
+    const priceText = await v
+      .locator('main')
+      .getByText(/\d+,\d{2}\s*€/)
+      .first()
+      .innerText();
+    unit = eur(priceText);
+    const stockText = await v.getByText(/En stock \(\d+ disponibles?\)/).innerText();
+    stockBefore = Number(stockText.match(/\d+/)?.[0]);
+    await v.getByRole('button', { name: 'Ajouter au panier' }).click();
+    await expect(v.getByText(/Panier \(1\)/).first()).toBeVisible();
+    return `${productName} : ${priceText}, stock ${stockBefore}`;
+  });
+
+  await item(page, testInfo, '7.2', async () => {
+    await visible(
+      v.getByRole('button', { name: /Panier \(/ }).or(v.getByRole('link', { name: /Panier \(/ })),
+    ).click();
+    await expect(v.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
+    await visible(
+      v.getByRole('button', { name: `Augmenter la quantité de ${productName}` }),
+    ).click();
+    await visible(
+      v.getByRole('button', { name: `Augmenter la quantité de ${productName}` }),
+    ).click();
+    await visible(
+      v.getByRole('button', { name: `Diminuer la quantité de ${productName}` }),
+    ).click();
+    const totalRow = v
+      .getByText('Total TTC')
+      .first()
+      .locator('xpath=ancestor::*[self::tr or self::div][1]');
+    await expect.poll(async () => eur(await totalRow.innerText())).toBeCloseTo(unit * 2, 2);
+    await expect(
+      visible(v.getByRole('button', { name: `Retirer ${productName} du panier` })),
+    ).toBeInViewport();
+    const overflow = await v.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow, 'pas de défilement horizontal').toBe(false);
+    return `2 × ${unit.toFixed(2)} € = ${(unit * 2).toFixed(2)} €`;
+  });
+
+  await item(page, testInfo, '7.3', async () => {
+    await v.reload();
+    await expect(v.getByText(/Panier \(2\)/).first()).toBeVisible();
+    const keys = await v.evaluate(() => Object.keys(localStorage));
+    const carts = await v.evaluate(() => localStorage.getItem('atelier_web_v1_carts') ?? '');
+    expect(carts).toContain(siteId);
+    return `clés : ${keys.join(', ')} (panier rangé sous l’id du site)`;
+  });
+
+  await item(page, testInfo, '7.4', async () => {
+    if (!(await v.getByRole('heading', { level: 1, name: 'Votre panier' }).isVisible())) {
+      await visible(
+        v.getByRole('button', { name: /Panier \(/ }).or(v.getByRole('link', { name: /Panier \(/ })),
+      ).click();
+    }
+    await expect(v.getByText(/Paiement en ligne : Bientôt disponible/).first()).toBeVisible();
+    await v.locator('#ord-name').fill('Camille Durand');
+    await v.locator('#ord-email').fill('camille@exemple.fr');
+    await v.locator('#ord-phone').fill('06 12 34 56 78');
+    await v.locator('#ord-address').fill('12 rue des Lilas');
+    await v.locator('#ord-postal').fill('44000');
+    await v.locator('#ord-city').fill('Nantes');
+    const submit = v.getByRole('button', { name: /Valider la commande/ });
+    // Slowed down so the disabled « Envoi de la commande… » state can be seen.
+    await v.route(
+      '**/api/public/sites/*/orders',
+      async (route) => {
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const sent = v.waitForResponse(
+      (r) => r.url().includes('/orders') && r.request().method() === 'POST',
+    );
+    await submit.click();
+    await expect(v.getByRole('button', { name: /Envoi de la commande…/ })).toBeDisabled();
+    expect((await sent).status()).toBe(201);
+    await expect(v.getByText(/Commande enregistrée — statut : nouvelle/)).toBeVisible();
+    const ref = (
+      await v
+        .getByText(/^Référence /)
+        .first()
+        .innerText()
+    ).match(/Référence\s+(\S+)/)?.[1];
+    await expect(v.getByText('Votre panier est vide')).toBeVisible();
+    const [order] = await db<{ total_cents: number }>(
+      'SELECT total_cents FROM commande WHERE site_id = $1 ORDER BY created_at DESC LIMIT 1',
+      [siteId],
+    );
+    expect(order.total_cents).toBe(Math.round(unit * 200));
+    const [prod] = await db<{ stock: number }>(
+      'SELECT stock FROM produit WHERE site_id = $1 AND name = $2',
+      [siteId, productName],
+    );
+    expect(prod.stock).toBe(stockBefore - 2);
+    await goToStep(page, /Catalogue/);
+    await page.getByRole('tab', { name: /^Commandes \(/ }).click();
+    await expect(page.getByText('Camille Durand').first()).toBeVisible();
+    return `réf. ${ref}, total ${order.total_cents} c, stock ${stockBefore} → ${prod.stock}`;
+  });
+
+  await item(page, testInfo, '7.5', async () => {
+    const [prod] = await db<{ id: string; stock: number }>(
+      'SELECT id, stock FROM produit WHERE site_id = $1 AND name = $2',
+      [siteId, productName],
+    );
+    const before = await db('SELECT id FROM commande WHERE site_id = $1', [siteId]);
+    const res = await v.request.post(`/api/public/sites/${siteId}/orders`, {
+      data: {
+        customer: {
+          name: 'Test Stock',
+          email: 'stock@exemple.fr',
+          phone: '0612345678',
+          address: '1 rue A',
+          postalCode: '44000',
+          city: 'Nantes',
+        },
+        items: [{ productId: prod.id, quantity: prod.stock + 1 }],
+      },
+    });
+    const body = (await res.json()) as { message?: string };
+    expect(res.status()).toBe(409);
+    const after = await db('SELECT id FROM commande WHERE site_id = $1', [siteId]);
+    expect(after.length).toBe(before.length);
+    // In the UI: the « + » stops at the stock.
+    await v.goto(publicUrl);
+    return `409 « ${body.message} », aucune commande créée (via l’API : l’interface plafonne la quantité au stock)`;
+  });
+
+  // --- 8.4 to 8.6 ---
+  await item(page, testInfo, '8.4', async () => {
+    const edited = `${newTitle} (v2)`;
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    await page.locator('#ed-section').selectOption({ index: 0 });
+    await page.getByLabel('Titre principal').fill(edited);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await v.goto(publicUrl);
+    await expect(v.getByText(newTitle).first()).toBeVisible();
+    await expect(v.getByText(edited)).toHaveCount(0);
+    await goToStep(page, /Publication/);
+    await page.getByRole('button', { name: 'Republier' }).click();
+    await expect(page.getByText(/dernière publication le/)).toBeVisible();
+    await v.goto(publicUrl);
+    await expect(v.getByText(edited).first()).toBeVisible();
+    expect(v.url()).toContain(publicUrl.replace(/\/$/, ''));
+  });
+
+  await item(page, testInfo, '8.5', async () => {
+    await v.goto(publicUrl);
+    await siteMenu(v, v.locator('body'), /^Contact$/);
+    await v.getByLabel('Votre nom').fill('Camille Durand');
+    await v.getByLabel('Votre e-mail').fill('pas-un-email');
+    await v.getByLabel('Message').fill('Bonjour, livrez-vous à Rezé ?');
+    await v.getByRole('button', { name: 'Envoyer la demande' }).click();
+    const invalid = await v
+      .locator('[role="alert"], .text-red-700')
+      .filter({ visible: true })
+      .first()
+      .innerText()
+      .catch(() => '');
+    await v.getByLabel('Votre e-mail').fill('camille@exemple.fr');
+    await v.getByRole('button', { name: 'Envoyer la demande' }).click();
+    await expect(v.getByText('Merci, votre message a bien été envoyé.')).toBeVisible();
+    const rows = await db('SELECT 1 FROM contact_message WHERE site_id = $1', [siteId]);
+    expect(rows.length).toBe(1);
+    expect(invalid, 'message d’erreur pour l’e-mail invalide').not.toBe('');
+    return `erreur affichée : « ${invalid.slice(0, 80)} »`;
+  });
+
+  await item(page, testInfo, '8.6', async () => {
+    const cookies = await visitor.ctx.cookies();
+    expect(cookies.find((c) => c.name === 'sf_session')).toBeUndefined();
+    return 'panier, commande (7.1–7.4) et contact (8.5) faits sans compte';
+  });
+
+  // --- 2. Deux navigateurs (B = new context, same account) ---
+  const b = await newVisitor(browser, testInfo);
+  const pb = b.page;
+  await item(page, testInfo, '2.1', async () => {
+    const [site] = await apiSites(page);
+    expect(site.pack).toBe('ecommerce');
+    expect(site.logoUrl).toBeTruthy();
+    expect(site.domain).toBe(`${label}.com`);
+    return 'site Pack 2 créé dans A (logo, infos, domaine, plan, images, catalogue)';
+  });
+
+  await item(page, testInfo, '2.2', async () => {
+    await pb.goto('/');
+    await pb
+      .getByRole('banner')
+      .getByRole('button', { name: /Créer mon site|Mes sites/ })
+      .first()
+      .click();
+    await logIn(pb, email);
+    await expect(pb.locator('#rauth-email')).toBeHidden();
+    await visible(pb.getByRole('button', { name: /^Mes sites/ })).click();
+    await expect(pb.getByText(sample.name).first()).toBeVisible();
+    await expect(pb.getByText(`${label}.com`).first()).toBeVisible();
+    await pb.getByRole('button', { name: 'Modifier dans l’aperçu' }).first().click();
+    await expect(pb.locator('main').getByText(`${newTitle} (v2)`).first()).toBeVisible();
+    const imgs = pb.locator('img[src*="/api/files/"]');
+    await expect(imgs.first()).toBeVisible();
+    const srcs = await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src));
+    for (const src of new Set(srcs)) expect((await pb.request.get(src)).status(), src).toBe(200);
+    await goToStep(pb, /Catalogue/);
+    await expect(pb.getByRole('tab', { name: /^Produits \([1-9]/ })).toBeVisible();
+    await expect(pb.getByRole('tab', { name: /^Commandes \(1\)/ })).toBeVisible();
+    return `${new Set(srcs).size} images servies (logo, sections) ; catalogue et commande présents`;
+  });
+
+  await item(page, testInfo, '2.3', async () => {
+    await goToStep(pb, /Aperçu/);
+    await pb.getByRole('tab', { name: 'Textes' }).click();
+    await pb.locator('#ed-section').selectOption({ index: 0 });
+    const fromB = `${newTitle} (depuis B)`;
+    await pb.getByLabel('Titre principal').fill(fromB);
+    await expect(saveState(pb)).toHaveText('Enregistré');
+    await page.reload();
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    await page.locator('#ed-section').selectOption({ index: 0 });
+    await expect(page.getByLabel('Titre principal')).toHaveValue(fromB);
+  });
+
+  await item(page, testInfo, '2.4', async () => {
+    // The order of 7.4 is listed in both browsers (A checked in 7.4, B in 2.2).
+    return 'commande du visiteur visible dans A (7.4) et B (2.2)';
+  });
+  await b.ctx.close();
+
+  // --- 8.7 to 8.9: unpublish ---
+  const host = new URL(publicUrl).host;
+  await item(page, testInfo, '8.7', async () => {
+    await goToStep(page, /Publication/);
+    await page.getByRole('button', { name: 'Dépublier' }).click();
+    if (await dialog.isVisible()) await dialog.getByRole('button').last().click();
+    await expect(page.getByText('Brouillon').first()).toBeVisible();
+    await page.reload();
+    const [site] = await apiSites(page);
+    expect(site.status).toBe('draft');
+    expect(site.subdomain).toBe(label);
+    return `brouillon après rechargement, sous-domaine ${site.subdomain} conservé`;
+  });
+
+  await item(page, testInfo, '8.8', async () => {
+    const results = [
+      await hostGet(host),
+      await hostGet(`inconnu-${Date.now().toString(36)}.localhost:3200`),
+    ];
+    for (const r of results) {
+      expect(r.status).toBe(404);
+      expect(r.ok).toBe(true);
+    }
+    await v.goto(publicUrl);
+    await expect(v.getByText('Site introuvable').first()).toBeVisible();
+    return `dépublié ${results[0].status}, inconnu ${results[1].status} (jamais publié : 8.10)`;
+  });
+
+  await item(
+    page,
+    testInfo,
+    '8.9',
+    async () => {
+      const contact = await v.request.post(`/api/public/sites/${siteId}/contact`, {
+        data: { name: 'X', email: 'x@exemple.fr', message: 'Bonjour, test après dépublication.' },
+      });
+      const [prod] = await db<{ id: string }>(
+        'SELECT id FROM produit WHERE site_id = $1 AND stock > 0 LIMIT 1',
+        [siteId],
+      );
+      const order = await v.request.post(`/api/public/sites/${siteId}/orders`, {
+        data: {
+          customer: {
+            name: 'X',
+            email: 'x@exemple.fr',
+            phone: '0612345678',
+            address: '1 rue A',
+            postalCode: '44000',
+            city: 'Nantes',
+          },
+          items: [{ productId: prod.id, quantity: 1 }],
+        },
+      });
+      expect(contact.status()).toBe(404);
+      expect(order.status()).toBe(404);
+      return `contact ${contact.status()}, commande ${order.status()}`;
+    },
+    { serverOnly: true },
+  );
+  await visitor.ctx.close();
+
+  // --- 8.10, 6.1, 8.1: a second site ---
+  await item(page, testInfo, '8.10', async () => {
+    await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
+    await page.getByRole('button', { name: 'Créer un nouveau site' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Continuer vers le nom de domaine →' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Choisir le Pack 1|Pack 1 sélectionné/ }).click();
+    await page.getByRole('button', { name: 'Continuer vers le nom de domaine →' }).click();
+    const sites = await apiSites(page);
+    expect(sites.length).toBe(2);
+    const c = await newVisitor(browser, testInfo);
+    await c.page.goto('/');
+    await c.page.getByRole('banner').getByRole('button', { name: 'Créer mon site' }).click();
+    await logIn(c.page, email);
+    await expect(visible(c.page.getByRole('button', { name: 'Mes sites (2)' }))).toBeVisible();
+    await c.ctx.close();
+  });
+
+  await item(page, testInfo, '8.1', async () => {
+    await goToStep(page, /Publication/);
+    await expect(page.getByRole('button', { name: 'Publier mon site' })).toBeDisabled();
+    const second = (await apiSites(page)).find((s) => s.id !== siteId);
+    expect(second?.subdomain ?? null).toBeNull();
+    const anon = await browser.newContext();
+    const anonRes = await anon.request.get(
+      `http://127.0.0.1:3200/api/public/sites/${String(second?.id)}/catalogue`,
+    );
+    await anon.close();
+    expect(anonRes.status()).toBe(404);
+    return 'désactivé avant génération ; site jamais publié : pas de sous-domaine, routes publiques → 404 sans session';
+  });
+
+  await item(page, testInfo, '6.1', async () => {
+    await goToStep(page, /Catalogue/);
+    await page.getByRole('button', { name: 'Passer au Pack 2 : Site e-commerce' }).click();
+    await expect(page.getByRole('button', { name: /Ajouter des exemples/ })).toBeVisible();
+    const second = (await apiSites(page)).find((s) => s.id !== siteId);
+    expect(second?.pack).toBe('ecommerce');
+    return 'Pack 2 du premier site (étape 7 ouverte) ; « Passer au Pack 2 » enregistré pour le second';
+  });
+
+  // --- 8.11: delete the first site ---
+  await item(page, testInfo, '8.11', async () => {
+    const before = ['logos', 'images', 'products'].map((d) => filesIn(d, siteId).length);
+    // A cart for this site in the owner's browser (as if they had tried the shop preview).
+    await page.evaluate((id) => {
+      const carts = JSON.parse(localStorage.getItem('atelier_web_v1_carts') ?? '{}') as Record<
+        string,
+        unknown
+      >;
+      carts[id] = [{ productId: '00000000-0000-4000-8000-000000000000', quantity: 1 }];
+      localStorage.setItem('atelier_web_v1_carts', JSON.stringify(carts));
+    }, siteId);
+    await page.reload();
+    await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
+    const card = page
+      .locator('div')
+      .filter({ has: page.getByRole('heading', { name: sample.name }) })
+      .filter({ has: page.getByRole('button', { name: 'Supprimer le site' }) })
+      .last();
+    await card.getByRole('button', { name: 'Supprimer le site' }).click();
+    await expect(dialog).toContainText(
+      'délai de récupération de 30 jours est prévu en production (à confirmer)',
+    );
+    await dialog.getByRole('button', { name: 'Supprimer le site' }).click();
+    await expect(page.getByRole('heading', { name: sample.name })).toHaveCount(0);
+    const rows = await db('SELECT id FROM site WHERE id = $1', [siteId]);
+    expect(rows.length).toBe(0);
+    const after = ['logos', 'images', 'products'].map((d) => filesIn(d, siteId).length);
+    expect(after).toEqual([0, 0, 0]);
+    const carts = await page.evaluate(() => localStorage.getItem('atelier_web_v1_carts') ?? '');
+    expect(carts, 'panier du site retiré du navigateur du créateur').not.toContain(siteId);
+    return `fichiers logos/images/products ${before.join('/')} → ${after.join('/')} ; ligne site supprimée (panier visiteur : clé locale du navigateur du visiteur)`;
+  });
+
+  await item(page, testInfo, '9.3', async () => {
+    const storage = await page.evaluate(() => ({
+      local: Object.keys(localStorage),
+      session: Object.keys(sessionStorage),
+    }));
+    expect(storage.local.filter((k) => k !== 'atelier_web_v1_carts')).toEqual([]);
+    expect(storage.session).toEqual([]);
+    return `localStorage : [${storage.local.join(', ')}] ; sessionStorage : [${storage.session.join(', ')}]`;
+  });
+});

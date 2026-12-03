@@ -20,6 +20,7 @@ npm run dev                  # shared (tsc watch) + backend (:3001, watch) + Vit
 npm run build                # shared → backend → frontend
 npm test                     # backend Jest tests (unit + e2e; needs the local PostgreSQL running)
 npm run e2e                  # Playwright browser checks at 375 and 1280 px (step 18; first `npm run e2e:install`)
+npm run e2e:checklist        # the full test checklist docs/qa/checklist-backend.md at both widths (step 19, ~15 min)
 npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
 npm run format               # Prettier (format:check to verify only)
 npm run dev -w frontend      # one workspace only (same for build, lint)

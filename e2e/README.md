@@ -21,3 +21,21 @@ npm run e2e:report    # rapport HTML (traces des échecs)
 - Les fichiers envoyés vont dans `e2e/.data/`, les captures et rapports dans `e2e/.output/`
   (non versionnés, vidés à chaque passage).
 - Peut tourner pendant `npm run dev` (ports différents ; Vite est lancé avec `--bypass-lock`).
+
+## Liste de vérification complète (étape 19, T029)
+
+`e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (73 points) aux deux
+tailles et enregistre un résultat par point dans `e2e/.output/checklist/<projet>.json`, sans
+s’arrêter au premier échec (capture d’écran de chaque échec à côté).
+
+```bash
+npm run e2e:checklist                 # ou : npx playwright test -c playwright.checklist.config.ts --project desktop-1280
+npx tsx e2e/checklist/report.ts       # un point par ligne : ordinateur | mobile | note
+```
+
+- Même pile que `npm run e2e` (API :3201 stub, Vite :3200), réutilisée si elle tourne déjà. Compter
+  une quinzaine de minutes pour les deux tailles.
+- Interroge les vrais registres RDAP (points 3.3 à 3.7) et reconstruit `frontend/dist` (point 9.2).
+- Chaque test prend sa propre adresse IP (`X-Forwarded-For`, de confiance derrière le proxy de Vite)
+  pour ne pas épuiser les limites de débit des autres.
+- Comptes `e2e-ck-…@siteforge.test`, supprimés à la fin comme les autres.

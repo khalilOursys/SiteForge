@@ -69,6 +69,8 @@ Puis ouvrez `http://localhost:8000/index.html` dans votre navigateur (un repli S
 
 Les tests ci-dessous portent sur la version React, avec l'API (`npm run dev` à la racine, PostgreSQL démarré). La démo HTML/CSS/JS hors ligne n'est plus testée (elle est figée).
 
+La version détaillée, avec une colonne ordinateur et une colonne mobile (375 px) et les résultats du dernier passage, est `docs/qa/checklist-backend.md` ; `npm run e2e:checklist` la déroule avec Playwright (étape 19).
+
 ### 1. Inscription, connexion et RGPD
 
 - [ ] À l'étape 1, créer un compte avec nom, e-mail et mot de passe (≥ 8 caractères). Un e-mail déjà utilisé est refusé.

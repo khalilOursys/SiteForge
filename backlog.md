@@ -5,7 +5,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 | Phase | Tickets | Jours |
 |---|---|---|
-| MVP | 42 | 47.5 |
+| MVP | 46 | 48.85 |
 | V1 | 13 | 26.0 |
 | Plus tard | 10 | 27.5 |
 
@@ -218,7 +218,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T026
 
 ### T029 : Test manuel du frontend sur le backend terminé
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Exécuter la liste de tests en français du README du template (comptes, RDAP, reprise IA, aperçu, catalogue, panier, publication) sur le backend NestJS. Consigner chaque bogue dans un ticket.
 - **Critères d'acceptation :** Tous les points de la liste passent sur ordinateur et sur une fenêtre de taille mobile ; les bogues sont consignés.
 - **Dépendances :** T028
@@ -422,3 +422,34 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Description :** Supprimer l'ancien frontend (et la version vanilla s'il en reste une), mettre à jour la documentation, refaire le test manuel complet.
 - **Critères d'acceptation :** Un seul frontend dans le dépôt ; le test manuel complet passe ; l'affichage à 375 px et l'accessibilité sont vérifiés.
 - **Dépendances :** T064
+
+## E10 Bogues du test complet (étape 19)
+
+Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checklist-backend.md`, décision `bug-tracking`). Gravité : Bloquante (empêche un parcours), Majeure (perte de données ou résultat faux), Mineure (gêne ou défaut d’affichage).
+
+### T067 : Apostrophe droite dans le message d’échec de génération IA
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 4.9 de la liste, ordinateur et mobile)
+- **Étapes :** Étape 5, « Simulation de sortie IA invalide (développement uniquement) » → « Sortie invalide persistante → 1 tentative puis message d’erreur », puis « Régénérer le plan ».
+- **Résultat attendu :** « La génération n’a pas abouti. Veuillez réessayer dans quelques instants. », avec l’apostrophe typographique (’) comme le reste de l’interface.
+- **Résultat obtenu :** HTTP 502 et plan conservé comme prévu, mais le message affiche « n'a pas abouti » avec une apostrophe droite (') : `backend/src/generation/generation.types.ts`, seul message français de l’API dans ce cas.
+- **Critères d'acceptation :** Le message utilise « ’ » ; aucun autre message français de l’API n’a d’apostrophe droite.
+- **Dépendances :** T029
+
+### T068 : L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.25 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 5.4, ordinateur et mobile ; les données restent justes)
+- **Étapes :** Étape 6, onglet Textes, section Accueil : vider « Titre principal » (« Erreur d’enregistrement » s’affiche, c’est attendu), puis retaper exactement le titre d’avant.
+- **Résultat attendu :** L’indicateur revient à « Enregistré » dès que le titre est corrigé.
+- **Résultat obtenu :** L’indicateur reste sur « Erreur d’enregistrement » avec « Un champ obligatoire de la section est vide… », alors que le plan local et le serveur sont identiques. Il ne se corrige qu’à la modification suivante. Cause : dans `frontend/src/components/usePlanAutosave.ts`, l’effet « Every edit restarts the timer » s’arrête quand il n’y a aucune différence avec la copie enregistrée, sans remettre l’état à « Enregistré » ni annuler le minuteur en attente.
+- **Critères d'acceptation :** Revenir à la valeur enregistrée après une erreur de validation affiche « Enregistré » ; le cas de la liste (5.4) passe.
+- **Dépendances :** T029
+
+### T069 : « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Gravité :** Majeure (point 5.7, ordinateur et mobile : perte de l’image si l’on recharge ou ferme l’onglet trop tôt)
+- **Étapes :** Étape 6, onglet Images : téléverser une image pour l’accueil sur une connexion lente (le test retarde `POST /api/sites/:id/images` de 1,5 s), regarder l’indicateur, puis recharger la page juste après l’apparition de l’image.
+- **Résultat attendu :** L’indicateur passe à « Enregistrement… » dès le choix du fichier et ne revient à « Enregistré » qu’une fois l’adresse de l’image enregistrée dans la section ; l’image est toujours là après rechargement.
+- **Résultat obtenu :** L’indicateur reste sur « Enregistré » pendant l’envoi, puis pendant les 800 ms d’attente de l’enregistrement automatique. Un rechargement dans cette fenêtre perd l’image : le fichier est bien dans `backend/data/images/<id du site>/` (fichier orphelin) mais la section ne la référence pas ; lors d’un passage, le navigateur B ne voyait que le logo. Cause : `handleSectionImageUpload` (`frontend/src/components/Step6PreviewEditor.tsx`) ne signale pas l’envoi à `usePlanAutosave`, et rien n’envoie les modifications en attente à la fermeture de la page (seul le départ de l’étape 6 les envoie).
+- **Critères d'acceptation :** « Enregistrement… » pendant l’envoi et jusqu’à l’enregistrement de la section ; l’adresse de l’image est enregistrée sans attendre le délai de saisie ; le point 5.7 passe ; un fichier envoyé mais jamais référencé est supprimé ou signalé.
+- **Dépendances :** T029
