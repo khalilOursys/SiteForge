@@ -29,6 +29,42 @@ export type SectionVariant<T extends SectionType = SectionType> =
 export const STYLE_PRESETS = ['moderne', 'editorial', 'chaleureux', 'minimaliste'] as const;
 export type StylePreset = (typeof STYLE_PRESETS)[number];
 
+/**
+ * The variants each step 4 style suggests (step 35, decision `site-style-role`; table in
+ * `docs/steps/site-design-plan.md`). The stub follows it exactly; the Gemini prompt gives it as a
+ * suggestion the model may leave when the content fits another layout better.
+ */
+export const STYLE_VARIANTS: { [S in StylePreset]: { [T in SectionType]: SectionVariant<T> } } = {
+  moderne: {
+    hero: 'split',
+    about: 'split',
+    services: 'cards',
+    contact: 'split',
+    footer: 'columns',
+  },
+  editorial: {
+    hero: 'centered',
+    about: 'stacked',
+    services: 'list',
+    contact: 'stacked',
+    footer: 'simple',
+  },
+  chaleureux: {
+    hero: 'split',
+    about: 'split',
+    services: 'cards',
+    contact: 'stacked',
+    footer: 'columns',
+  },
+  minimaliste: {
+    hero: 'centered',
+    about: 'stacked',
+    services: 'list',
+    contact: 'split',
+    footer: 'simple',
+  },
+};
+
 /** Pack values (decision `enum-values`: English values, French labels in the UI). */
 export const PACK_TYPES = ['showcase', 'ecommerce'] as const;
 export type PackType = (typeof PACK_TYPES)[number];

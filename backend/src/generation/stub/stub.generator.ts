@@ -1,4 +1,10 @@
-import { detectSector, HOME_PAGE, PLAN_VERSION, type SitePlanV2 } from '@siteforge/shared';
+import {
+  detectSector,
+  HOME_PAGE,
+  PLAN_VERSION,
+  STYLE_VARIANTS,
+  type SitePlanV2,
+} from '@siteforge/shared';
 import type { GenerationInput, SiteGenerator } from '../generation.types';
 import { sectorTemplate } from './sector-templates';
 
@@ -11,8 +17,10 @@ function clip(text: string, max: number): string {
 
 /**
  * Provisional generator (T009): a fixed plan per business sector, filled with the client's own
- * name, description and contact details. Used while `GEMINI_API_KEY` is unset. Its output goes
- * through the same validation as Gemini's (`GenerationService`).
+ * name, description and contact details. Since step 35 it also sets the sector (`detectSector` on
+ * the activity and description) and each section's variant (the style's row of `STYLE_VARIANTS`).
+ * Used while `GEMINI_API_KEY` is unset. Its output goes through the same validation as Gemini's
+ * (`GenerationService`).
  */
 export class StubGenerator implements SiteGenerator {
   readonly name = 'stub';
@@ -31,6 +39,7 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
   const snippet = clip(description, 180);
   const { contact } = input;
   const town = [contact.postalCode.trim(), contact.city.trim()].filter(Boolean).join(' ');
+  const variants = STYLE_VARIANTS[input.style];
 
   return {
     version: PLAN_VERSION,
@@ -52,6 +61,7 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
           {
             id: 'hero',
             type: 'hero',
+            variant: variants.hero,
             content: {
               title: clip(tpl.heroTitle, 160),
               subtitle: snippet || tpl.heroSubtitle,
@@ -64,6 +74,7 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
           {
             id: 'about',
             type: 'about',
+            variant: variants.about,
             content: {
               title: clip(`À propos de ${name}`, 160),
               story: clip([tpl.aboutLead, description].filter(Boolean).join(' '), 3000),
@@ -75,11 +86,13 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
           {
             id: 'services',
             type: 'services',
+            variant: variants.services,
             content: { title: 'Nos services', intro: tpl.servicesIntro, items: tpl.services },
           },
           {
             id: 'contact',
             type: 'contact',
+            variant: variants.contact,
             content: {
               title: 'Nous contacter',
               intro:
@@ -90,7 +103,12 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
               hours: 'Du lundi au vendredi, 9h00 – 18h30 · Samedi 9h30 – 13h00',
             },
           },
-          { id: 'footer', type: 'footer', content: { text: tpl.tagline } },
+          {
+            id: 'footer',
+            type: 'footer',
+            variant: variants.footer,
+            content: { text: tpl.tagline },
+          },
         ],
       },
     ],

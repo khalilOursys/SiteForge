@@ -209,6 +209,50 @@ describe('GeminiGenerator (T027)', () => {
     expect(JSON.stringify(plan)).not.toMatch(/tracker\.example|01 23 45|invente@/);
   });
 
+  it('keeps the sector and variants the model chose (step 35)', async () => {
+    const chosen = structuredClone(MODEL_OUTPUT) as Record<string, unknown> & typeof MODEL_OUTPUT;
+    chosen.sector = 'fashion';
+    chosen.pages[0].sections = chosen.pages[0].sections.map((section) => ({
+      ...section,
+      variant: { hero: 'centered', about: 'stacked', services: 'list' }[section.type],
+    }));
+    const output = await generatorFor(() =>
+      Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(chosen) }),
+    ).generate(INPUT);
+    const plan = sitePlanSchema.parse(output);
+    expect(plan.sector).toBe('fashion');
+    expect(plan.theme).toBeUndefined();
+    expect(plan.pages[0].sections.map((s) => s.variant)).toEqual([
+      'centered',
+      'stacked',
+      'list',
+      'split', // contact: none given → default
+      'simple', // footer: none given → default
+    ]);
+  });
+
+  it('falls back to general and the default variants, and never takes a theme (step 35)', async () => {
+    const odd = structuredClone(MODEL_OUTPUT) as Record<string, unknown> & typeof MODEL_OUTPUT;
+    Object.assign(odd, { sector: 'bakery', theme: 'beauty' });
+    odd.pages[0].sections = odd.pages[0].sections.map((section) => ({
+      ...section,
+      variant: 'grid',
+    }));
+    const output = await generatorFor(() =>
+      Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(odd) }),
+    ).generate(INPUT);
+    const plan = sitePlanSchema.parse(output);
+    expect(plan.sector).toBe('general');
+    expect(plan.theme).toBeUndefined();
+    expect(plan.pages[0].sections.map((s) => s.variant)).toEqual([
+      'split',
+      'split',
+      'cards',
+      'split',
+      'simple',
+    ]);
+  });
+
   it('gives duplicate sections distinct ids', async () => {
     const twice = structuredClone(MODEL_OUTPUT);
     twice.pages[0].sections.push(structuredClone(twice.pages[0].sections[4]));

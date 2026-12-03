@@ -1,13 +1,18 @@
 [
   {
     "id": "boulangerie",
+    "expectedSector": "food",
     "input": {
       "businessName": "Boulangerie des Tilleuls",
       "activity": "Boulangerie-pâtisserie artisanale",
       "description": "Pains au levain cuits au feu de bois, viennoiseries pur beurre et pâtisseries de saison. Nous travaillons des farines de meuniers de la région. Ouvert du mardi au dimanche de 7h à 19h30, fermé le lundi.",
       "pack": "showcase",
       "style": "chaleureux",
-      "palette": { "primary": "#7c2d12", "secondary": "#1c1917", "accent": "#d97706" },
+      "palette": {
+        "primary": "#7c2d12",
+        "secondary": "#1c1917",
+        "accent": "#d97706"
+      },
       "hasLogo": false,
       "contact": {
         "email": "contact@tilleuls.example",
@@ -20,13 +25,18 @@
   },
   {
     "id": "plombier",
+    "expectedSector": "craft",
     "input": {
       "businessName": "Durand Plomberie Chauffage",
       "activity": "Plombier chauffagiste",
       "description": "Plombier chauffagiste à Nantes : dépannage de fuites, remplacement de chauffe-eau, installation de salles de bains et entretien de chaudières gaz. Devis gratuit. Intervention à Nantes et dans les communes voisines.",
       "pack": "showcase",
       "style": "moderne",
-      "palette": { "primary": "#1d4ed8", "secondary": "#0f172a", "accent": "#f97316" },
+      "palette": {
+        "primary": "#1d4ed8",
+        "secondary": "#0f172a",
+        "accent": "#f97316"
+      },
       "hasLogo": true,
       "contact": {
         "email": "",
@@ -39,13 +49,18 @@
   },
   {
     "id": "coiffure",
+    "expectedSector": "beauty",
     "input": {
       "businessName": "Atelier Mèches",
       "activity": "Salon de coiffure mixte",
       "description": "Salon de coiffure mixte au cœur de Lille. Coupe femme 38 €, coupe homme 24 €, couleur à partir de 55 €, balayage et soins profonds. Nous prenons le temps de vous conseiller pour une coupe qui vous ressemble. Uniquement sur rendez-vous.",
       "pack": "showcase",
       "style": "editorial",
-      "palette": { "primary": "#4c1d95", "secondary": "#18181b", "accent": "#db2777" },
+      "palette": {
+        "primary": "#4c1d95",
+        "secondary": "#18181b",
+        "accent": "#db2777"
+      },
       "hasLogo": false,
       "contact": {
         "email": "bonjour@meches.example",
@@ -58,13 +73,18 @@
   },
   {
     "id": "kine",
+    "expectedSector": "health",
     "input": {
       "businessName": "Camille Roux Kinésithérapie",
       "activity": "Masseur-kinésithérapeute",
       "description": "Je suis masseur-kinésithérapeute et je vous reçois dans mon cabinet pour la rééducation après une blessure ou une opération, les douleurs de dos et la kinésithérapie du sport. Les séances se font sur rendez-vous, au cabinet ou à domicile pour les personnes qui ne peuvent pas se déplacer.",
       "pack": "showcase",
       "style": "minimaliste",
-      "palette": { "primary": "#0f766e", "secondary": "#111827", "accent": "#0ea5e9" },
+      "palette": {
+        "primary": "#0f766e",
+        "secondary": "#111827",
+        "accent": "#0ea5e9"
+      },
       "hasLogo": false,
       "contact": {
         "email": "cabinet@roux-kine.example",
@@ -77,13 +97,18 @@
   },
   {
     "id": "restaurant",
+    "expectedSector": "food",
     "input": {
       "businessName": "Le Comptoir du Marché",
       "activity": "Bistrot, cuisine de saison",
       "description": "Bistrot de quartier près des halles. Une cuisine de saison faite maison avec les produits du marché, une ardoise qui change chaque semaine et une sélection de vins au verre. Menu du midi à 19 € (entrée, plat, dessert). Ouvert du lundi au vendredi, midi et soir.",
       "pack": "showcase",
       "style": "chaleureux",
-      "palette": { "primary": "#991b1b", "secondary": "#1c1917", "accent": "#ca8a04" },
+      "palette": {
+        "primary": "#991b1b",
+        "secondary": "#1c1917",
+        "accent": "#ca8a04"
+      },
       "hasLogo": true,
       "contact": {
         "email": "reservation@comptoir-marche.example",
@@ -96,13 +121,18 @@
   },
   {
     "id": "fleuriste",
+    "expectedSector": "general",
     "input": {
       "businessName": "Pétales & Cie",
       "activity": "Fleuriste",
       "description": "Fleuriste à Bordeaux. Bouquets de saison, compositions pour mariages et deuils, plantes d'intérieur. Commandez vos bouquets en ligne et faites-vous livrer à Bordeaux.",
       "pack": "ecommerce",
       "style": "moderne",
-      "palette": { "primary": "#be185d", "secondary": "#1f2937", "accent": "#16a34a" },
+      "palette": {
+        "primary": "#be185d",
+        "secondary": "#1f2937",
+        "accent": "#16a34a"
+      },
       "hasLogo": false,
       "contact": {
         "email": "commandes@petales.example",
@@ -115,13 +145,18 @@
   },
   {
     "id": "garage",
+    "expectedSector": "auto",
     "input": {
       "businessName": "Garage Martin Automobiles",
       "activity": "Garage automobile toutes marques",
       "description": "Garage indépendant toutes marques : entretien et vidange, freins, pneus, diagnostic électronique et climatisation. Véhicule de prêt sur réservation pendant les réparations.",
       "pack": "showcase",
       "style": "moderne",
-      "palette": { "primary": "#b91c1c", "secondary": "#111827", "accent": "#facc15" },
+      "palette": {
+        "primary": "#b91c1c",
+        "secondary": "#111827",
+        "accent": "#facc15"
+      },
       "hasLogo": true,
       "contact": {
         "email": "atelier@garage-martin.example",
@@ -134,13 +169,18 @@
   },
   {
     "id": "comptable",
+    "expectedSector": "advisory",
     "input": {
       "businessName": "Cabinet Lemoine Expertise",
       "activity": "Expert-comptable",
       "description": "Cabinet d'expertise comptable au service des TPE, artisans, commerçants et professions libérales : tenue de la comptabilité, bilans, déclarations fiscales et sociales, paie, et accompagnement à la création d'entreprise. Un interlocuteur unique suit votre dossier toute l'année.",
       "pack": "showcase",
       "style": "editorial",
-      "palette": { "primary": "#1e3a8a", "secondary": "#0f172a", "accent": "#0891b2" },
+      "palette": {
+        "primary": "#1e3a8a",
+        "secondary": "#0f172a",
+        "accent": "#0891b2"
+      },
       "hasLogo": false,
       "contact": {
         "email": "contact@lemoine-expertise.example",
@@ -153,13 +193,18 @@
   },
   {
     "id": "yoga",
+    "expectedSector": "sport",
     "input": {
       "businessName": "Studio Prana",
       "activity": "Studio de yoga",
       "description": "Cours de yoga vinyasa et hatha en petits groupes, du débutant au confirmé. Cours collectifs et séances particulières.",
       "pack": "showcase",
       "style": "minimaliste",
-      "palette": { "primary": "#4d7c0f", "secondary": "#1c1917", "accent": "#a16207" },
+      "palette": {
+        "primary": "#4d7c0f",
+        "secondary": "#1c1917",
+        "accent": "#a16207"
+      },
       "hasLogo": false,
       "contact": {
         "email": "hello@studio-prana.example",
@@ -172,13 +217,18 @@
   },
   {
     "id": "bijoux",
+    "expectedSector": "fashion",
     "input": {
       "businessName": "Maison Céleste",
       "activity": "Créatrice de bijoux",
       "description": "Je crée des bijoux en argent recyclé et pierres fines, fabriqués à la main dans mon atelier : boucles d'oreilles, colliers et bagues, en petites séries. Bagues à partir de 45 €. Chaque bijou est expédié dans un écrin.",
       "pack": "ecommerce",
       "style": "editorial",
-      "palette": { "primary": "#334155", "secondary": "#0f172a", "accent": "#b45309" },
+      "palette": {
+        "primary": "#334155",
+        "secondary": "#0f172a",
+        "accent": "#b45309"
+      },
       "hasLogo": true,
       "contact": {
         "email": "atelier@maison-celeste.example",
@@ -186,6 +236,30 @@
         "address": "",
         "city": "",
         "postalCode": ""
+      }
+    }
+  },
+  {
+    "id": "gite",
+    "expectedSector": "tourism",
+    "input": {
+      "businessName": "Gîte du Moulin Bleu",
+      "activity": "Gîte et chambres d’hôtes",
+      "description": "Trois chambres et un gîte de six personnes dans un ancien moulin au bord de la rivière. Petit-déjeuner maison servi sur la terrasse, jardin et parking. Idéal pour découvrir les vignobles et les châteaux des environs à vélo.",
+      "pack": "showcase",
+      "style": "editorial",
+      "palette": {
+        "primary": "#1d4ed8",
+        "secondary": "#0f172a",
+        "accent": "#0891b2"
+      },
+      "hasLogo": false,
+      "contact": {
+        "email": "bonjour@moulinbleu.example",
+        "phone": "02 00 00 00 11",
+        "address": "Chemin du Moulin",
+        "city": "Saumur",
+        "postalCode": "49400"
       }
     }
   }

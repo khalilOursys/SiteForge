@@ -64,3 +64,4 @@ A step asks only for the keys not listed here. Edit a line to change a decision;
 - **site-variants**: 2 layout variants per section type for this first version. (step 35, 2026-12-03)
 - **site-style-role**: The step 4 style (moderne, éditorial, chaleureux, minimaliste) stays as a hint for the AI: tone of the texts and choice of variants. It doesn't change the theme. (step 35, 2026-12-03)
 - **site-placeholder**: Sections with no uploaded image show a cleaner abstract illustration drawn from the palette and styled by the theme. (step 35, 2026-12-03)
+- **site-design-gemini-check**: Accepted as is: the real Gemini run of step 35 (`docs/steps/reports/gemini-eval-step35.md`, 6 fictional businesses) gave 6/6 valid plans, each in its expected sector; the layouts always follow the step 4 style's suggestion (`STYLE_VARIANTS`), which is fine since the owner can change them in Step 6; text quality is the same as the approved step 11 copy. (step 35, 2026-12-03)

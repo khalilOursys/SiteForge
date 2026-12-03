@@ -268,11 +268,190 @@ export function sectorTemplate(sector: Sector, name: string, pack: PackType): Se
           },
         ],
       };
-    // health, sport, tourism and auto get their own texts in step 35 part C.
     case 'health':
+      return {
+        tagline: 'Des soins attentifs, expliqués et adaptés à chacun',
+        heroTitle: `${name} : prendre soin de vous, en confiance`,
+        heroSubtitle:
+          'Un accompagnement à l’écoute, des explications claires et un suivi adapté à votre situation.',
+        ctaLabel: shop ? 'Découvrir la boutique' : 'Voir les soins proposés',
+        highlights: [
+          {
+            title: 'Écoute',
+            text: 'Un premier échange pour comprendre votre besoin et vos attentes.',
+          },
+          {
+            title: 'Explications claires',
+            text: 'Chaque étape de la prise en charge vous est présentée simplement.',
+          },
+          {
+            title: 'Suivi adapté',
+            text: 'Des séances ajustées à votre évolution, à votre rythme.',
+          },
+        ],
+        aboutLead: `${name} vous reçoit dans un cadre calme et accueillant.`,
+        values: [
+          { title: 'Bienveillance', text: 'Un accueil attentif, sans jugement.' },
+          { title: 'Rigueur', text: 'Une pratique soignée et des gestes expliqués.' },
+          { title: 'Confidentialité', text: 'Vos informations restent entre nous.' },
+        ],
+        servicesIntro: 'Les consultations et soins proposés au cabinet.',
+        services: [
+          {
+            title: 'Première consultation',
+            description: 'Un bilan pour faire le point et définir ensemble la suite.',
+            priceHint: 'Sur rendez-vous',
+          },
+          {
+            title: 'Séance de suivi',
+            description: 'Des séances régulières, adaptées à votre évolution.',
+            priceHint: 'À partir de 45,00 €',
+          },
+          {
+            title: 'Conseils au quotidien',
+            description: 'Des repères simples pour prolonger les bienfaits entre deux séances.',
+            priceHint: 'Inclus',
+          },
+        ],
+      };
     case 'sport':
+      return {
+        tagline: 'Bougez à votre rythme, progressez avec un vrai suivi',
+        heroTitle: `${name} : passez à l’action, à votre niveau`,
+        heroSubtitle:
+          'Des séances encadrées pour débuter, reprendre ou progresser, en groupe ou en individuel.',
+        ctaLabel: shop ? 'Découvrir la boutique' : 'Voir les cours',
+        highlights: [
+          {
+            title: 'Tous niveaux',
+            text: 'Des exercices adaptés, que vous débutiez ou repreniez une activité.',
+          },
+          {
+            title: 'Encadrement',
+            text: 'Des consignes claires et des corrections pendant chaque séance.',
+          },
+          {
+            title: 'Objectifs suivis',
+            text: 'Un point régulier sur vos progrès et vos envies.',
+          },
+        ],
+        aboutLead: `${name} vous accueille pour bouger dans une ambiance motivante.`,
+        values: [
+          { title: 'Énergie', text: 'Des séances rythmées et variées.' },
+          { title: 'Progression', text: 'Des objectifs réalistes, atteints pas à pas.' },
+          { title: 'Respect', text: 'Chacun avance à son rythme, sans pression.' },
+        ],
+        servicesIntro: 'Les formules et cours proposés.',
+        services: [
+          {
+            title: 'Cours collectifs',
+            description: 'Des séances en petit groupe, encadrées du début à la fin.',
+            priceHint: 'À partir de 12,00 €',
+          },
+          {
+            title: 'Coaching individuel',
+            description: 'Un programme construit autour de vos objectifs.',
+            priceHint: 'Sur devis',
+          },
+          {
+            title: 'Séance découverte',
+            description: 'Une première séance pour découvrir le lieu et la méthode.',
+            priceHint: 'Offerte',
+          },
+        ],
+      };
     case 'tourism':
+      return {
+        tagline: 'Un séjour au calme, pensé pour profiter de la région',
+        heroTitle: `${name} : posez vos valises, on s’occupe du reste`,
+        heroSubtitle:
+          'Un accueil simple et chaleureux, des chambres confortables et de bonnes adresses à partager.',
+        ctaLabel: shop ? 'Découvrir la boutique' : 'Voir les hébergements',
+        highlights: [
+          {
+            title: 'Accueil personnalisé',
+            text: 'Des conseils pour organiser vos journées et découvrir les environs.',
+          },
+          {
+            title: 'Confort',
+            text: 'Des espaces soignés pour se reposer après une journée bien remplie.',
+          },
+          {
+            title: 'Cadre agréable',
+            text: 'Un lieu au calme, propice à la détente.',
+          },
+        ],
+        aboutLead: `${name} vous ouvre ses portes pour une étape ou un séjour.`,
+        values: [
+          { title: 'Hospitalité', text: 'Un accueil attentif dès votre arrivée.' },
+          { title: 'Simplicité', text: 'Une réservation et un séjour sans complication.' },
+          { title: 'Découverte', text: 'Les bonnes adresses de la région, partagées.' },
+        ],
+        servicesIntro: 'Les hébergements et services proposés pendant votre séjour.',
+        services: [
+          {
+            title: 'Chambres',
+            description: 'Des chambres lumineuses, pour une nuit ou plusieurs.',
+            priceHint: 'À partir de 75,00 € la nuit',
+          },
+          {
+            title: 'Petit-déjeuner',
+            description: 'Un petit-déjeuner servi le matin pour bien commencer la journée.',
+            priceHint: 'Sur demande',
+          },
+          {
+            title: 'Conseils de visite',
+            description: 'Balades, marchés et sites à découvrir autour de chez nous.',
+            priceHint: 'Inclus',
+          },
+        ],
+      };
     case 'auto':
+      return {
+        tagline: 'Entretien, réparation et conseils clairs pour votre véhicule',
+        heroTitle: `${name} : votre véhicule entre de bonnes mains`,
+        heroSubtitle:
+          'Diagnostic, entretien et réparation, avec un devis expliqué avant chaque intervention.',
+        ctaLabel: shop ? 'Découvrir la boutique' : 'Voir les prestations',
+        highlights: [
+          {
+            title: 'Devis clair',
+            text: 'Le détail des travaux et leur coût, avant toute intervention.',
+          },
+          {
+            title: 'Diagnostic précis',
+            text: 'Un contrôle méthodique pour trouver l’origine de la panne.',
+          },
+          {
+            title: 'Conseils pratiques',
+            text: 'Des explications simples pour bien entretenir votre véhicule.',
+          },
+        ],
+        aboutLead: `${name} s’occupe de l’entretien et de la réparation de votre véhicule.`,
+        values: [
+          { title: 'Transparence', text: 'Chaque intervention est expliquée et chiffrée.' },
+          { title: 'Fiabilité', text: 'Un travail soigné, contrôlé avant restitution.' },
+          { title: 'Proximité', text: 'Un interlocuteur unique pour votre véhicule.' },
+        ],
+        servicesIntro: 'Les principales interventions réalisées à l’atelier.',
+        services: [
+          {
+            title: 'Entretien et révision',
+            description: 'Vidange, filtres et points de contrôle selon le carnet du constructeur.',
+            priceHint: 'À partir de 89,00 €',
+          },
+          {
+            title: 'Diagnostic',
+            description: 'Recherche de panne et lecture électronique des défauts.',
+            priceHint: 'Sur devis',
+          },
+          {
+            title: 'Freinage et pneumatiques',
+            description: 'Contrôle, remplacement et équilibrage pour rouler en sécurité.',
+            priceHint: 'Sur devis',
+          },
+        ],
+      };
     case 'general':
       return {
         tagline: 'Qualité, proximité et engagement au service de nos clients',

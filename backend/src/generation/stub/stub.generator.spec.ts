@@ -2,10 +2,14 @@ import {
   detectSector,
   findSection,
   PACK_TYPES,
+  SECTORS,
   sitePlanSchema,
+  STYLE_PRESETS,
+  STYLE_VARIANTS,
   type Sector,
 } from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
+import { sectorTemplate } from './sector-templates';
 import { buildStubPlan, STUB_SOURCE, StubGenerator } from './stub.generator';
 
 function input(overrides: Partial<GenerationInput> = {}): GenerationInput {
@@ -104,5 +108,24 @@ describe('StubGenerator (T009)', () => {
     );
     expect(sitePlanSchema.safeParse(plan).success).toBe(true);
     expect(findSection(plan, 'contact')?.content.address).toHaveLength(300);
+  });
+
+  it('sets the sector and the variants of the style (step 35)', () => {
+    for (const [sector, activity] of Object.entries(SECTOR_SAMPLES)) {
+      const description = 'Une entreprise locale au service de tous.';
+      expect(buildStubPlan(input({ activity, description }), new Date()).sector).toBe(sector);
+    }
+    for (const style of STYLE_PRESETS) {
+      const plan = buildStubPlan(input({ style }), new Date());
+      expect(plan.theme).toBeUndefined();
+      for (const section of plan.pages[0].sections) {
+        expect(section.variant).toBe(STYLE_VARIANTS[style][section.type]);
+      }
+    }
+  });
+
+  it('has its own texts for every sector (step 35)', () => {
+    const taglines = SECTORS.map((sector) => sectorTemplate(sector, 'X', 'showcase').tagline);
+    expect(new Set(taglines).size).toBe(SECTORS.length);
   });
 });

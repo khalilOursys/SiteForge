@@ -265,68 +265,68 @@ export function GeneratedSiteView({
         variant="card"
         interactive
         delay={idx * 0.055}
-        className="group flex flex-col overflow-hidden rounded-xl border border-slate-900/10 bg-white shadow-xs transition-shadow duration-200 hover:shadow-md"
+        className="group flex min-w-0 flex-col"
       >
         <button
           type="button"
           onClick={() => openProduct(product.id)}
-          className="aspect-[4/3] w-full overflow-hidden border-b border-slate-900/10 bg-slate-50 cursor-pointer"
+          className="site-image site-product-media relative block w-full cursor-pointer"
           aria-label={`Voir le produit ${product.name}`}
         >
           {firstImg?.url ? (
             <img
               src={firstImg.url}
               alt={firstImg.alt || product.name}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="h-full w-full transition-transform duration-300 group-hover:scale-105">
-              <SiteIllustration motif={tokens.motif} primary={primary} accent={accent} />
+            <div className="h-full w-full transition-transform duration-500 group-hover:scale-105">
+              <SiteIllustration
+                motif={tokens.motif}
+                primary={primary}
+                accent={accent}
+                seed={product.id}
+              />
             </div>
+          )}
+          {hasOldPrice && (
+            <span
+              className="absolute left-3 top-3 rounded-[var(--site-radius-button)] px-2.5 py-1 text-xs font-semibold text-white"
+              style={{ backgroundColor: secondary }}
+            >
+              Promo
+            </span>
           )}
         </button>
 
-        <div className="flex flex-1 flex-col gap-2 p-4">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span>{cat ? cat.name : 'Catalogue'}</span>
-            <span aria-hidden="true">·</span>
-            <span
-              className={
-                product.stock > 0 ? 'font-semibold text-emerald-700' : 'font-semibold text-red-700'
-              }
-            >
-              {product.stock > 0 ? `En stock (${product.stock})` : 'Rupture'}
-            </span>
-          </div>
+        <div className="flex flex-1 flex-col gap-1 pt-3">
+          <p className="site-muted truncate text-xs">{cat ? cat.name : 'Catalogue'}</p>
 
-          <h3 className="text-base font-semibold" style={{ color: secondary }}>
+          <h3 className="text-base @3xl:text-lg" style={{ color: secondary }}>
             <button
               type="button"
               onClick={() => openProduct(product.id)}
-              className="text-left hover:underline cursor-pointer"
+              className="inline-flex min-h-11 items-center text-left underline-offset-4 hover:underline cursor-pointer"
             >
               {product.name}
             </button>
           </h3>
 
-          <div className="mt-auto flex items-baseline gap-2 pt-1 tabular-nums">
+          <div className="mt-auto flex flex-wrap items-baseline gap-x-2 tabular-nums">
             <span className="text-base font-bold" style={{ color: secondary }}>
               {formatEur(product.price)}
             </span>
             {hasOldPrice && (
-              <span className="text-xs text-slate-500 line-through">
+              <span className="site-muted text-xs line-through">
                 {formatEur(product.compareAtPrice!)}
               </span>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => openProduct(product.id)}
-            className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 cursor-pointer"
+          <p
+            className={`text-xs font-semibold ${product.stock > 0 ? 'text-emerald-800' : 'text-red-700'}`}
           >
-            Voir le produit
-          </button>
+            {product.stock > 0 ? `En stock (${product.stock})` : 'Rupture'}
+          </p>
         </div>
       </MotionBlock>
     );
@@ -335,10 +335,10 @@ export function GeneratedSiteView({
   const renderFilterBar = () => (
     <MotionBlock
       delay={0.05}
-      className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-900/10 bg-slate-50 p-4"
+      className="site-alt site-rule mb-8 flex flex-wrap items-end gap-3 rounded-[var(--site-radius)] border p-4"
     >
       <div className="flex min-w-[180px] flex-1 flex-col gap-1">
-        <label htmlFor="store-search" className="text-xs font-semibold text-slate-800">
+        <label htmlFor="store-search" className="text-xs font-semibold">
           Rechercher
         </label>
         <input
@@ -347,12 +347,12 @@ export function GeneratedSiteView({
           value={filters.search}
           onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
           placeholder="Nom ou description…"
-          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          className="site-input"
         />
       </div>
 
       <div className="flex min-w-[175px] flex-col gap-1">
-        <label htmlFor="store-sort" className="text-xs font-semibold text-slate-800">
+        <label htmlFor="store-sort" className="text-xs font-semibold">
           Trier par
         </label>
         <select
@@ -361,7 +361,7 @@ export function GeneratedSiteView({
           onChange={(e) =>
             setFilters((f) => ({ ...f, sort: e.target.value as StoreFilters['sort'] }))
           }
-          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+          className="site-input"
         >
           <option value="newest">Nouveautés</option>
           <option value="price-asc">Prix croissant</option>
@@ -369,12 +369,13 @@ export function GeneratedSiteView({
         </select>
       </div>
 
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-800">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={filters.inStockOnly}
           onChange={(e) => setFilters((f) => ({ ...f, inStockOnly: e.target.checked }))}
-          className="h-4 w-4 accent-blue-700"
+          className="h-4 w-4"
+          style={{ accentColor: secondary }}
         />
         <span>En stock uniquement</span>
       </label>
@@ -413,7 +414,7 @@ export function GeneratedSiteView({
       {standalone && (
         <a
           href={`#${contentId}`}
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[min(var(--site-radius),12px)] focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-lg"
           style={{ color: secondary }}
         >
           Aller au contenu
@@ -486,7 +487,7 @@ export function GeneratedSiteView({
                         setShopMenuOpen((prev) => !prev);
                         setActiveParentMenuId(null);
                       }}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-500 @xl:h-6 @xl:w-6 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-[min(var(--site-radius),8px)] site-muted @xl:h-7 @xl:w-7 transition-colors hover:bg-[var(--site-surface-alt)] cursor-pointer"
                     >
                       <ChevronDown
                         className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -509,22 +510,22 @@ export function GeneratedSiteView({
                         aria-label="Catégories de la boutique"
                         className="absolute left-0 top-full z-40 pt-2"
                       >
-                        <div className="w-60 rounded-xl border border-slate-900/12 bg-white p-1.5 shadow-xl">
+                        <div className="site-rule w-60 rounded-[min(var(--site-radius),16px)] border bg-[var(--site-card)] p-1.5 shadow-xl">
                           <button
                             type="button"
                             onClick={() => navigate('boutique')}
-                            className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 cursor-pointer"
+                            className="flex min-h-11 w-full items-center justify-between rounded-[min(var(--site-radius),12px)] px-3 py-2 text-left text-xs font-semibold transition-colors hover:bg-[var(--site-surface-alt)] cursor-pointer"
                           >
                             <span>Toute la boutique</span>
-                            <span className="font-mono text-xs text-slate-600 tabular-nums">
+                            <span className="font-mono text-xs site-muted tabular-nums">
                               {getActiveProducts(site).length}
                             </span>
                           </button>
 
-                          <div className="my-1 border-t border-slate-100" />
+                          <div className="my-1 border-t border-[var(--site-border)]" />
 
                           {menuParentCategories.length === 0 ? (
-                            <p className="px-3 py-2.5 text-xs leading-relaxed text-slate-500">
+                            <p className="px-3 py-2.5 text-xs leading-relaxed site-muted">
                               Aucune catégorie publiée. Ajoutez des catégories visibles avec des
                               produits actifs à l’étape 7.
                             </p>
@@ -546,20 +547,20 @@ export function GeneratedSiteView({
                                     }
                                   >
                                     <div
-                                      className={`flex items-center justify-between gap-1 rounded-lg transition-colors ${
+                                      className={`flex items-center justify-between gap-1 rounded-[min(var(--site-radius),12px)] transition-colors ${
                                         isSubOpen || isCatActive
-                                          ? 'bg-slate-100/90'
-                                          : 'hover:bg-slate-50'
+                                          ? 'bg-[var(--site-surface-alt)]'
+                                          : 'hover:bg-[var(--site-surface-alt)]'
                                       }`}
                                     >
                                       <button
                                         type="button"
                                         onClick={() => openCategory(cat.id)}
                                         className="flex min-h-11 flex-1 items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium cursor-pointer"
-                                        style={{ color: isCatActive ? primary : '#0f172a' }}
+                                        style={{ color: isCatActive ? primary : 'var(--site-ink)' }}
                                       >
                                         <span className="truncate">{cat.name}</span>
-                                        <span className="font-mono text-xs text-slate-600 tabular-nums">
+                                        <span className="font-mono text-xs site-muted tabular-nums">
                                           {catCount}
                                         </span>
                                       </button>
@@ -576,7 +577,7 @@ export function GeneratedSiteView({
                                               curr === cat.id ? null : cat.id,
                                             );
                                           }}
-                                          className="mr-1 inline-flex h-11 w-11 shrink-0 @xl:h-7 @xl:w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-white hover:text-slate-900 cursor-pointer"
+                                          className="mr-1 inline-flex h-11 w-11 shrink-0 @xl:h-7 @xl:w-7 items-center justify-center rounded-[min(var(--site-radius),8px)] site-muted transition-colors hover:bg-[var(--site-card)] cursor-pointer"
                                         >
                                           <ChevronRight
                                             className={`h-3.5 w-3.5 transition-transform duration-150 ${
@@ -598,10 +599,10 @@ export function GeneratedSiteView({
                                           transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                                           id={`${shopMenuId}-${cat.id}`}
                                           aria-label={`Sous-catégories de ${cat.name}`}
-                                          className="mt-1 ml-3 border-l border-slate-200 pl-2 @xl:absolute @xl:left-full @xl:top-0 @xl:z-50 @xl:mt-0 @xl:ml-0 @xl:border-l-0 @xl:pl-1.5"
+                                          className="mt-1 ml-3 border-l border-[var(--site-border)] pl-2 @xl:absolute @xl:left-full @xl:top-0 @xl:z-50 @xl:mt-0 @xl:ml-0 @xl:border-l-0 @xl:pl-1.5"
                                         >
-                                          <div className="space-y-0.5 py-0.5 @xl:w-56 @xl:rounded-xl @xl:border @xl:border-slate-900/12 @xl:bg-white @xl:p-1.5 @xl:shadow-xl">
-                                            <div className="hidden px-3 py-1.5 text-xs font-semibold text-slate-500 @xl:block">
+                                          <div className="space-y-0.5 py-0.5 @xl:w-56 @xl:rounded-[min(var(--site-radius),16px)] @xl:border @xl:border-[var(--site-border)] @xl:bg-[var(--site-card)] @xl:p-1.5 @xl:shadow-xl">
+                                            <div className="hidden px-3 py-1.5 text-xs font-semibold site-muted @xl:block">
                                               {cat.name}
                                             </div>
                                             {childSubs.map((sub) => {
@@ -615,17 +616,19 @@ export function GeneratedSiteView({
                                                   key={sub.id}
                                                   type="button"
                                                   onClick={() => openSubcategory(cat.id, sub.id)}
-                                                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                                                  className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-[min(var(--site-radius),12px)] px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
                                                     isSubActive
-                                                      ? 'bg-slate-100 font-semibold'
-                                                      : 'hover:bg-slate-50'
+                                                      ? 'bg-[var(--site-surface-alt)] font-semibold'
+                                                      : 'hover:bg-[var(--site-surface-alt)]'
                                                   }`}
                                                   style={{
-                                                    color: isSubActive ? primary : '#334155',
+                                                    color: isSubActive
+                                                      ? primary
+                                                      : 'var(--site-ink)',
                                                   }}
                                                 >
                                                   <span className="truncate">{sub.name}</span>
-                                                  <span className="font-mono text-xs text-slate-600 tabular-nums">
+                                                  <span className="font-mono text-xs site-muted tabular-nums">
                                                     {subCount}
                                                   </span>
                                                 </button>
@@ -669,8 +672,7 @@ export function GeneratedSiteView({
           <button
             type="button"
             onClick={() => navigate('panier')}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition-transform hover:-translate-y-0.5 tabular-nums whitespace-nowrap cursor-pointer"
-            style={{ backgroundColor: primary }}
+            className="site-btn site-btn-primary tabular-nums whitespace-nowrap"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             <span>Panier ({cartCount})</span>
@@ -696,24 +698,35 @@ export function GeneratedSiteView({
               section.type === 'hero' &&
               isEcommerce &&
               getVisibleLevel1Categories(site).length > 0 ? (
-                <section className="mx-auto max-w-5xl px-6 pb-12">
-                  <div className="mb-5 flex items-center justify-between gap-4">
-                    <h2 className="text-2xl font-bold" style={{ color: secondary }}>
-                      Sélection boutique
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => navigate('boutique')}
-                      className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 cursor-pointer"
-                      style={{ color: primary }}
-                    >
-                      Voir toute la boutique
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 gap-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
-                    {getActiveProducts(site)
-                      .slice(0, 3)
-                      .map((p, idx) => renderProductCard(p, idx))}
+                <section
+                  className="site-section px-6"
+                  aria-labelledby={`${anchorPrefix}-selection`}
+                >
+                  <div className="mx-auto max-w-6xl">
+                    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                      <div className="space-y-3">
+                        <p className="site-eyebrow">Boutique</p>
+                        <h2
+                          id={`${anchorPrefix}-selection`}
+                          className="text-3xl @3xl:text-4xl"
+                          style={{ color: secondary }}
+                        >
+                          Sélection boutique
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('boutique')}
+                        className="site-btn site-btn-ghost"
+                      >
+                        Voir toute la boutique
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-4 @3xl:gap-x-6">
+                      {getActiveProducts(site)
+                        .slice(0, 4)
+                        .map((p, idx) => renderProductCard(p, idx))}
+                    </div>
                   </div>
                 </section>
               ) : null
@@ -726,27 +739,25 @@ export function GeneratedSiteView({
           (() => {
             const visibleCats = getVisibleLevel1Categories(site);
             return (
-              <section className="mx-auto max-w-5xl px-6 py-10">
+              <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
                 <MotionBlock variant="hero" className="mb-6 space-y-1">
-                  <h1 className="text-3xl font-bold" style={{ color: secondary }}>
+                  <h1 className="text-3xl @3xl:text-5xl" style={{ color: secondary }}>
                     Boutique
                   </h1>
-                  <p className="text-sm text-slate-600">Parcourez nos catégories disponibles.</p>
+                  <p className="text-sm site-muted">Parcourez nos catégories disponibles.</p>
                 </MotionBlock>
 
                 {visibleCats.length === 0 ? (
-                  <MotionBlock className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                    <h2 className="text-lg font-bold text-slate-900">
-                      Aucune catégorie publiée pour le moment
-                    </h2>
-                    <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
+                  <MotionBlock className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
+                    <h2 className="text-lg font-bold">Aucune catégorie publiée pour le moment</h2>
+                    <p className="mx-auto mt-2 max-w-lg text-sm site-muted">
                       Ajoutez des catégories visibles contenant au moins un produit actif dans
                       l’étape 7 « Catalogue ». Les catégories vides ou masquées n’apparaissent pas
                       sur la boutique.
                     </p>
                   </MotionBlock>
                 ) : (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-2 @4xl:grid-cols-3">
                     {visibleCats.map((cat, idx) => {
                       const count = getProductsForCategoryView(site, cat.id).length;
                       const subCount = getVisibleSubcategories(site, cat.id).length;
@@ -756,12 +767,12 @@ export function GeneratedSiteView({
                           variant="card"
                           interactive
                           delay={idx * 0.06}
-                          className="group flex flex-col overflow-hidden rounded-xl border border-slate-900/10 bg-white shadow-xs transition-shadow hover:shadow-md"
+                          className="site-card group flex flex-col overflow-hidden"
                         >
                           <button
                             type="button"
                             onClick={() => openCategory(cat.id)}
-                            className="aspect-[4/3] w-full overflow-hidden border-b border-slate-900/10 bg-slate-50 cursor-pointer"
+                            className="site-product-media w-full overflow-hidden bg-[var(--site-surface-alt)] cursor-pointer"
                             aria-label={`Ouvrir la catégorie ${cat.name}`}
                           >
                             {cat.imageUrl ? (
@@ -776,12 +787,13 @@ export function GeneratedSiteView({
                                   motif={tokens.motif}
                                   primary={primary}
                                   accent={accent}
+                                  seed={cat.id}
                                 />
                               </div>
                             )}
                           </button>
-                          <div className="flex flex-1 flex-col gap-2 p-4">
-                            <div className="flex items-center gap-1.5 text-xs text-slate-500 tabular-nums">
+                          <div className="flex flex-1 flex-col gap-2 p-5">
+                            <div className="flex items-center gap-1.5 text-xs site-muted tabular-nums">
                               <span>
                                 {count} produit{count > 1 ? 's' : ''}
                               </span>
@@ -794,16 +806,16 @@ export function GeneratedSiteView({
                                 </>
                               )}
                             </div>
-                            <h2 className="text-lg font-bold" style={{ color: secondary }}>
+                            <h2 className="text-xl @3xl:text-2xl" style={{ color: secondary }}>
                               {cat.name}
                             </h2>
                             {cat.description && (
-                              <p className="text-sm text-slate-600">{cat.description}</p>
+                              <p className="text-sm site-muted">{cat.description}</p>
                             )}
                             <button
                               type="button"
                               onClick={() => openCategory(cat.id)}
-                              className="mt-auto min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
+                              className="site-btn site-btn-ghost mt-auto w-full"
                             >
                               Explorer la catégorie
                             </button>
@@ -823,17 +835,16 @@ export function GeneratedSiteView({
             const cat = getVisibleLevel1Categories(site).find((c) => c.id === route.categoryId);
             if (!cat) {
               return (
-                <section className="mx-auto max-w-5xl px-6 py-10">
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
+                  <div className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
                     <h2 className="text-lg font-bold">Catégorie indisponible</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm site-muted">
                       Cette catégorie est masquée, vide ou n’existe plus.
                     </p>
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
-                      style={{ backgroundColor: primary }}
+                      className="site-btn site-btn-primary mt-4"
                     >
                       Retour à la boutique
                     </button>
@@ -849,9 +860,9 @@ export function GeneratedSiteView({
             );
 
             return (
-              <section className="mx-auto max-w-5xl px-6 py-10">
+              <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
                 <nav
-                  className="mb-4 flex items-center gap-2 text-xs text-slate-500"
+                  className="mb-4 flex items-center gap-2 text-xs site-muted"
                   aria-label="Fil d'Ariane"
                 >
                   <button
@@ -867,39 +878,39 @@ export function GeneratedSiteView({
                 </nav>
 
                 <MotionBlock variant="hero" className="mb-6 space-y-1">
-                  <h1 className="text-3xl font-bold" style={{ color: secondary }}>
+                  <h1 className="text-3xl @3xl:text-5xl" style={{ color: secondary }}>
                     {cat.name}
                   </h1>
-                  {cat.description && <p className="text-base text-slate-600">{cat.description}</p>}
+                  {cat.description && <p className="text-base site-muted">{cat.description}</p>}
                 </MotionBlock>
 
                 {visibleSubs.length > 0 && (
                   <div className="mb-8 space-y-3">
-                    <h2 className="text-lg font-bold" style={{ color: secondary }}>
+                    <h2 className="text-xl @3xl:text-2xl" style={{ color: secondary }}>
                       Sous-catégories
                     </h2>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
                       {visibleSubs.map((sub, idx) => {
                         const subCount = getProductsForSubcategoryView(site, sub.id).length;
                         return (
                           <MotionBlock
                             key={sub.id}
                             delay={idx * 0.05}
-                            className="flex flex-col gap-2 rounded-xl border border-slate-900/10 bg-white p-4 shadow-xs"
+                            className="site-card flex flex-col gap-2 p-5"
                           >
-                            <div className="text-xs text-slate-500 tabular-nums">
+                            <div className="text-xs site-muted tabular-nums">
                               {subCount} produit{subCount > 1 ? 's' : ''}
                             </div>
-                            <h3 className="text-base font-bold" style={{ color: secondary }}>
+                            <h3 className="text-lg" style={{ color: secondary }}>
                               {sub.name}
                             </h3>
                             {sub.description && (
-                              <p className="text-sm text-slate-600">{sub.description}</p>
+                              <p className="text-sm site-muted">{sub.description}</p>
                             )}
                             <button
                               type="button"
                               onClick={() => openSubcategory(cat.id, sub.id)}
-                              className="mt-auto min-h-11 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                              className="site-btn site-btn-ghost mt-auto"
                             >
                               Voir la sous-catégorie
                             </button>
@@ -916,23 +927,23 @@ export function GeneratedSiteView({
                 {renderFilterBar()}
 
                 {filtered.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                  <div className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
                     <h3 className="text-base font-bold">
                       Aucun produit ne correspond à vos filtres
                     </h3>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm site-muted">
                       Essayez un autre mot-clé ou réinitialisez les filtres.
                     </p>
                     <button
                       type="button"
                       onClick={() => setFilters({ search: '', sort: 'newest', inStockOnly: false })}
-                      className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold cursor-pointer"
+                      className="site-btn site-btn-ghost mt-4"
                     >
                       Réinitialiser les filtres
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-3 @3xl:gap-x-6 @5xl:grid-cols-4">
                     {filtered.map((p, idx) => renderProductCard(p, idx))}
                   </div>
                 )}
@@ -954,14 +965,13 @@ export function GeneratedSiteView({
 
             if (!visible || !sub || !parent) {
               return (
-                <section className="mx-auto max-w-5xl px-6 py-10">
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
+                  <div className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
                     <h2 className="text-lg font-bold">Sous-catégorie indisponible</h2>
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
-                      style={{ backgroundColor: primary }}
+                      className="site-btn site-btn-primary mt-4"
                     >
                       Retour à la boutique
                     </button>
@@ -976,9 +986,9 @@ export function GeneratedSiteView({
             );
 
             return (
-              <section className="mx-auto max-w-5xl px-6 py-10">
+              <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
                 <nav
-                  className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500"
+                  className="mb-4 flex flex-wrap items-center gap-2 text-xs site-muted"
                   aria-label="Fil d'Ariane"
                 >
                   <button
@@ -1007,17 +1017,15 @@ export function GeneratedSiteView({
                   className="mb-6 flex flex-wrap items-start justify-between gap-4"
                 >
                   <div className="space-y-1">
-                    <h1 className="text-3xl font-bold" style={{ color: secondary }}>
+                    <h1 className="text-3xl @3xl:text-5xl" style={{ color: secondary }}>
                       {sub.name}
                     </h1>
-                    {sub.description && (
-                      <p className="text-base text-slate-600">{sub.description}</p>
-                    )}
+                    {sub.description && <p className="text-base site-muted">{sub.description}</p>}
                   </div>
                   <button
                     type="button"
                     onClick={() => openCategory(parent.id)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                    className="site-btn site-btn-ghost"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Retour à {parent.name}</span>
@@ -1027,18 +1035,18 @@ export function GeneratedSiteView({
                 {renderFilterBar()}
 
                 {filtered.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                  <div className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
                     <h3 className="text-base font-bold">Aucun produit trouvé</h3>
                     <button
                       type="button"
                       onClick={() => setFilters({ search: '', sort: 'newest', inStockOnly: false })}
-                      className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold cursor-pointer"
+                      className="site-btn site-btn-ghost mt-4"
                     >
                       Réinitialiser les filtres
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-3 @3xl:gap-x-6 @5xl:grid-cols-4">
                     {filtered.map((p, idx) => renderProductCard(p, idx))}
                   </div>
                 )}
@@ -1052,14 +1060,13 @@ export function GeneratedSiteView({
             const product = getActiveProducts(site).find((p) => p.id === route.productId);
             if (!product) {
               return (
-                <section className="mx-auto max-w-5xl px-6 py-10">
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
+                  <div className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
                     <h2 className="text-lg font-bold">Produit introuvable</h2>
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer"
-                      style={{ backgroundColor: primary }}
+                      className="site-btn site-btn-primary mt-4"
                     >
                       Retour à la boutique
                     </button>
@@ -1079,9 +1086,9 @@ export function GeneratedSiteView({
               Number(product.compareAtPrice) > Number(product.price);
 
             return (
-              <section className="mx-auto max-w-5xl px-6 py-10">
+              <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
                 <nav
-                  className="mb-5 flex flex-wrap items-center gap-2 text-xs text-slate-500"
+                  className="mb-5 flex flex-wrap items-center gap-2 text-xs site-muted"
                   aria-label="Fil d'Ariane"
                 >
                   <button
@@ -1124,9 +1131,9 @@ export function GeneratedSiteView({
                   <span>{product.name}</span>
                 </nav>
 
-                <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-8 @3xl:grid-cols-2 @3xl:gap-12">
                   <MotionBlock variant="slide-left">
-                    <div className="aspect-[4/3] overflow-hidden rounded-xl border border-slate-900/10 bg-slate-50 shadow-xs">
+                    <div className="site-image site-product-media">
                       {activeImg?.url ? (
                         <img
                           src={activeImg.url}
@@ -1134,7 +1141,12 @@ export function GeneratedSiteView({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <SiteIllustration motif={tokens.motif} primary={primary} accent={accent} />
+                        <SiteIllustration
+                          motif={tokens.motif}
+                          primary={primary}
+                          accent={accent}
+                          seed={product.id}
+                        />
                       )}
                     </div>
 
@@ -1145,9 +1157,10 @@ export function GeneratedSiteView({
                             key={idx}
                             type="button"
                             onClick={() => onRouteChange({ ...route, selectedImageIdx: idx })}
-                            className="h-16 w-16 overflow-hidden rounded-lg border-2 cursor-pointer"
+                            className="h-16 w-16 overflow-hidden rounded-[min(var(--site-radius),12px)] border-2 cursor-pointer"
                             style={{
-                              borderColor: idx === route.selectedImageIdx ? primary : '#e2e8f0',
+                              borderColor:
+                                idx === route.selectedImageIdx ? primary : 'var(--site-border)',
                             }}
                             aria-label={`Afficher l’image ${idx + 1}`}
                             aria-pressed={idx === route.selectedImageIdx}
@@ -1164,7 +1177,7 @@ export function GeneratedSiteView({
                   </MotionBlock>
 
                   <MotionBlock variant="slide-right" delay={0.08} className="space-y-4">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <div className="flex items-center gap-2 text-xs site-muted">
                       <span>{cat ? cat.name : 'Boutique'}</span>
                       <span aria-hidden="true">·</span>
                       <span
@@ -1180,22 +1193,22 @@ export function GeneratedSiteView({
                       </span>
                     </div>
 
-                    <h1 className="text-3xl font-bold" style={{ color: secondary }}>
+                    <h1 className="text-3xl @3xl:text-5xl" style={{ color: secondary }}>
                       {product.name}
                     </h1>
 
                     <div className="flex items-baseline gap-3 tabular-nums">
-                      <span className="text-2xl font-bold" style={{ color: secondary }}>
+                      <span className="text-3xl font-bold" style={{ color: secondary }}>
                         {formatEur(product.price)}
                       </span>
                       {hasOldPrice && (
-                        <span className="text-base text-slate-500 line-through">
+                        <span className="text-base site-muted line-through">
                           {formatEur(product.compareAtPrice!)}
                         </span>
                       )}
                     </div>
 
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                    <p className="site-muted whitespace-pre-line text-base leading-relaxed">
                       {product.description || 'Aucune description complémentaire.'}
                     </p>
 
@@ -1214,21 +1227,20 @@ export function GeneratedSiteView({
                           onChange={(e) =>
                             setPdpQty(Math.max(1, parseInt(e.target.value, 10) || 1))
                           }
-                          className="min-h-[44px] rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                          className="site-input tabular-nums"
                         />
                       </div>
                       <button
                         type="button"
                         disabled={product.stock <= 0}
                         onClick={() => onAddToCart(product.id, pdpQty)}
-                        className="min-h-[44px] flex-1 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
-                        style={{ backgroundColor: primary }}
+                        className="site-btn site-btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {product.stock > 0 ? 'Ajouter au panier' : 'Indisponible'}
                       </button>
                     </div>
 
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs site-muted">
                       Paiement en ligne : Bientôt disponible. Commande enregistrée sans règlement en
                       version 1.
                     </p>
@@ -1259,22 +1271,22 @@ export function GeneratedSiteView({
             const grandTotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
 
             return (
-              <section className="mx-auto max-w-5xl px-6 py-10">
+              <section className="mx-auto max-w-6xl px-6 py-12 @3xl:py-16">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                  <h1 className="text-3xl font-bold" style={{ color: secondary }}>
+                  <h1 className="text-3xl @3xl:text-5xl" style={{ color: secondary }}>
                     Votre panier
                   </h1>
                   <button
                     type="button"
                     onClick={() => navigate('boutique')}
-                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                    className="site-btn site-btn-ghost"
                   >
                     Continuer les achats
                   </button>
                 </div>
 
                 {lastOrderConfirmation && lastOrderConfirmation.siteId === site.id && (
-                  <MotionBlock className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+                  <MotionBlock className="mb-6 rounded-[var(--site-radius)] border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
                     <p className="font-bold">
                       Commande enregistrée — statut :{' '}
                       {ORDER_STATUS_LABELS[lastOrderConfirmation.status] ??
@@ -1293,26 +1305,25 @@ export function GeneratedSiteView({
                 )}
 
                 {lines.length === 0 ? (
-                  <MotionBlock className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                  <MotionBlock className="site-alt site-rule rounded-[var(--site-radius)] border border-dashed p-10 text-center">
                     <h2 className="text-lg font-bold">Votre panier est vide</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm site-muted">
                       Ajoutez des articles depuis la boutique pour préparer votre commande.
                     </p>
                     <button
                       type="button"
                       onClick={() => navigate('boutique')}
-                      className="mt-4 min-h-11 rounded-lg px-5 py-2 text-sm font-semibold text-white cursor-pointer"
-                      style={{ backgroundColor: primary }}
+                      className="site-btn site-btn-primary mt-4"
                     >
                       Parcourir la boutique
                     </button>
                   </MotionBlock>
                 ) : (
-                  <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-                    <MotionBlock className="lg:col-span-7 space-y-3">
+                  <div className="grid grid-cols-1 items-start gap-8 @4xl:grid-cols-12">
+                    <MotionBlock className="@4xl:col-span-7 space-y-3">
                       {/* Narrow screens (375 px): one card per line instead of the 5-column table. */}
-                      <div className="rounded-xl border border-slate-900/10 bg-white @2xl:hidden">
-                        <ul className="divide-y divide-slate-200">
+                      <div className="site-card overflow-hidden @2xl:hidden">
+                        <ul className="divide-y divide-[var(--site-border)]">
                           {lines.map((line) => (
                             <li key={line.product.id} className="space-y-2 px-4 py-3 text-sm">
                               <div className="flex items-start justify-between gap-3">
@@ -1321,16 +1332,16 @@ export function GeneratedSiteView({
                                   {formatEur(line.lineTotal)}
                                 </span>
                               </div>
-                              <p className="text-xs text-slate-600 tabular-nums">
+                              <p className="text-xs site-muted tabular-nums">
                                 Prix unitaire : {formatEur(line.unitPrice)}
                               </p>
                               <div className="flex items-center justify-between gap-3">
-                                <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+                                <div className="site-rule inline-flex items-center rounded-[var(--site-radius-button)] border bg-[var(--site-card)]">
                                   <button
                                     type="button"
                                     aria-label={`Diminuer la quantité de ${line.product.name}`}
                                     onClick={() => onUpdateCartQty(line.product.id, -1)}
-                                    className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
+                                    className="h-11 w-11 font-bold hover:bg-[var(--site-surface-alt)] cursor-pointer"
                                   >
                                     −
                                   </button>
@@ -1344,7 +1355,7 @@ export function GeneratedSiteView({
                                     type="button"
                                     aria-label={`Augmenter la quantité de ${line.product.name}`}
                                     onClick={() => onUpdateCartQty(line.product.id, 1)}
-                                    className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
+                                    className="h-11 w-11 font-bold hover:bg-[var(--site-surface-alt)] cursor-pointer"
                                   >
                                     +
                                   </button>
@@ -1361,14 +1372,14 @@ export function GeneratedSiteView({
                             </li>
                           ))}
                         </ul>
-                        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 font-bold">
+                        <div className="flex items-center justify-between border-t border-[var(--site-border)] bg-[var(--site-surface-alt)] px-4 py-3 font-bold">
                           <span>Total TTC</span>
                           <span className="text-base tabular-nums">{formatEur(grandTotal)}</span>
                         </div>
                       </div>
-                      <div className="hidden overflow-x-auto rounded-xl border border-slate-900/10 bg-white @2xl:block">
+                      <div className="site-card hidden overflow-x-auto @2xl:block">
                         <table className="w-full text-left text-sm">
-                          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+                          <thead className="border-b border-[var(--site-border)] bg-[var(--site-surface-alt)] text-xs site-muted">
                             <tr>
                               <th className="px-4 py-3 font-semibold">Produit</th>
                               <th className="px-4 py-3 text-right font-semibold">Prix</th>
@@ -1379,7 +1390,7 @@ export function GeneratedSiteView({
                               </th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200">
+                          <tbody className="divide-y divide-[var(--site-border)]">
                             {lines.map((line) => (
                               <tr key={line.product.id}>
                                 <td className="px-4 py-3 font-semibold">{line.product.name}</td>
@@ -1387,12 +1398,12 @@ export function GeneratedSiteView({
                                   {formatEur(line.unitPrice)}
                                 </td>
                                 <td className="px-4 py-3">
-                                  <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+                                  <div className="site-rule inline-flex items-center rounded-[var(--site-radius-button)] border bg-[var(--site-card)]">
                                     <button
                                       type="button"
                                       aria-label={`Diminuer la quantité de ${line.product.name}`}
                                       onClick={() => onUpdateCartQty(line.product.id, -1)}
-                                      className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
+                                      className="h-11 w-11 font-bold hover:bg-[var(--site-surface-alt)] cursor-pointer"
                                     >
                                       −
                                     </button>
@@ -1403,7 +1414,7 @@ export function GeneratedSiteView({
                                       type="button"
                                       aria-label={`Augmenter la quantité de ${line.product.name}`}
                                       onClick={() => onUpdateCartQty(line.product.id, 1)}
-                                      className="h-11 w-11 font-bold hover:bg-slate-50 cursor-pointer"
+                                      className="h-11 w-11 font-bold hover:bg-[var(--site-surface-alt)] cursor-pointer"
                                     >
                                       +
                                     </button>
@@ -1425,7 +1436,7 @@ export function GeneratedSiteView({
                               </tr>
                             ))}
                           </tbody>
-                          <tfoot className="border-t border-slate-200 bg-slate-50 font-bold">
+                          <tfoot className="border-t border-[var(--site-border)] bg-[var(--site-surface-alt)] font-bold">
                             <tr>
                               <td colSpan={3} className="px-4 py-3">
                                 Total TTC
@@ -1438,20 +1449,20 @@ export function GeneratedSiteView({
                           </tfoot>
                         </table>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs site-muted">
                         Le panier est conservé automatiquement dans votre navigateur (localStorage).
                       </p>
                     </MotionBlock>
 
-                    <MotionBlock delay={0.08} className="lg:col-span-5">
+                    <MotionBlock delay={0.08} className="@4xl:col-span-5">
                       <form
                         onSubmit={handleCheckout}
-                        className="space-y-3.5 rounded-xl border border-slate-900/10 bg-white p-5 shadow-xs"
+                        className="site-alt site-rule space-y-4 rounded-[var(--site-radius)] border p-5 @3xl:p-6"
                       >
-                        <h2 className="text-lg font-bold" style={{ color: secondary }}>
+                        <h2 className="text-xl @3xl:text-2xl" style={{ color: secondary }}>
                           Finaliser la commande
                         </h2>
-                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950">
+                        <div className="site-rule rounded-[min(var(--site-radius),12px)] border bg-[var(--site-card)] p-3 text-sm">
                           <strong>Paiement en ligne : Bientôt disponible.</strong> Commande
                           enregistrée sans paiement (statut « nouvelle »).
                         </div>
@@ -1463,11 +1474,11 @@ export function GeneratedSiteView({
                             id="ord-name"
                             name="name"
                             required
-                            className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                            className="site-input"
                             placeholder="Claire Bernard"
                           />
                         </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
                           <div className="flex flex-col gap-1">
                             <label htmlFor="ord-email" className="text-xs font-semibold">
                               E-mail *
@@ -1477,7 +1488,7 @@ export function GeneratedSiteView({
                               name="email"
                               type="email"
                               required
-                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                              className="site-input"
                               placeholder="claire@exemple.fr"
                             />
                           </div>
@@ -1490,7 +1501,7 @@ export function GeneratedSiteView({
                               name="phone"
                               type="tel"
                               required
-                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                              className="site-input"
                               placeholder="06 12 34 56 78"
                             />
                           </div>
@@ -1503,7 +1514,7 @@ export function GeneratedSiteView({
                             id="ord-address"
                             name="address"
                             required
-                            className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                            className="site-input"
                             placeholder="22 avenue Victor Hugo"
                           />
                         </div>
@@ -1516,7 +1527,7 @@ export function GeneratedSiteView({
                               id="ord-postal"
                               name="postalCode"
                               required
-                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                              className="site-input tabular-nums"
                               placeholder="75016"
                             />
                           </div>
@@ -1528,7 +1539,7 @@ export function GeneratedSiteView({
                               id="ord-city"
                               name="city"
                               required
-                              className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                              className="site-input"
                               placeholder="Paris"
                             />
                           </div>
@@ -1541,7 +1552,7 @@ export function GeneratedSiteView({
                             id="ord-notes"
                             name="notes"
                             rows={2}
-                            className="rounded-lg border border-slate-300 p-2.5 text-sm"
+                            className="site-input"
                             placeholder="Créneau de retrait, digicode…"
                           />
                         </div>
@@ -1549,8 +1560,7 @@ export function GeneratedSiteView({
                           type="submit"
                           disabled={placingOrder}
                           aria-busy={placingOrder}
-                          className="min-h-[44px] w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:cursor-wait disabled:opacity-70"
-                          style={{ backgroundColor: primary }}
+                          className="site-btn site-btn-primary w-full disabled:cursor-wait disabled:opacity-70"
                         >
                           {placingOrder ? 'Envoi de la commande…' : 'Valider la commande'} (
                           {formatEur(grandTotal)})
