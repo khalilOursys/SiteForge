@@ -14,6 +14,7 @@ import type {
 import {
   ApiError,
   apiErrorMessage,
+  type ApiDashboardSite,
   type ApiSitePatch,
   type AuthClient,
   createSite as apiCreateSite,
@@ -58,7 +59,8 @@ import {
 } from './components/WizardSteps';
 import { Step6PreviewEditor } from './components/Step6PreviewEditor';
 import { Step7Catalogue } from './components/Step7Catalogue';
-import { LegalPage, legalPageFromHash, SitesDashboard } from './components/SitesAndLegal';
+import { LegalPage, legalPageFromHash } from './components/SitesAndLegal';
+import { SitesDashboard } from './components/SitesDashboard';
 import { LandingHomePage } from './components/LandingHomePage';
 
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
@@ -104,6 +106,8 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<'loading' | 'ready'>('loading');
   const [sites, setSites] = useState<SiteProject[]>([]);
   const [sitesStatus, setSitesStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  /** Bumped by « Réessayer » on the dashboard to load the sites again. */
+  const [sitesLoadKey, setSitesLoadKey] = useState(0);
   const creatingFirstSite = useRef(false);
   const [carts, setCarts] = useState<Record<string, CartItem[]>>(() => loadCarts());
 
@@ -195,7 +199,12 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [currentUserId, showToast]);
+  }, [currentUserId, sitesLoadKey, showToast]);
+
+  const handleReloadSites = useCallback(() => {
+    setSitesStatus('loading');
+    setSitesLoadKey((key) => key + 1);
+  }, []);
 
   // A logged-in client always has a site to work on: the first one is created on the API.
   useEffect(() => {
@@ -548,6 +557,27 @@ export default function App() {
     },
     [patchSite],
   );
+
+  /** The dashboard's fresh publication state of each site (step 22). */
+  const handleDashboardLoaded = useCallback((fresh: ApiDashboardSite[]) => {
+    const byId = new Map(fresh.map((site) => [site.id, site]));
+    setSites((prev) =>
+      prev.map((s) => {
+        const api = byId.get(s.id);
+        return api
+          ? {
+              ...s,
+              status: api.status,
+              publishedAt: api.publishedAt,
+              lastPublishedAt: api.lastPublishedAt,
+              subdomain: api.subdomain,
+              publicUrl: api.publicUrl,
+              updatedAt: api.updatedAt,
+            }
+          : s;
+      }),
+    );
+  }, []);
 
   /** Step 2 → 3: the site exists on the API with its pack from here on. */
   const handlePackContinue = useCallback(async () => {
@@ -1049,6 +1079,12 @@ export default function App() {
                 <SitesDashboard
                   user={currentUser}
                   sites={userSites}
+                  sitesStatus={sitesStatus}
+                  onReloadSites={handleReloadSites}
+                  onDashboardLoaded={handleDashboardLoaded}
+                  onSetStatus={handleSetStatus}
+                  onConfirm={setConfirmModal}
+                  onToast={showToast}
                   activeSiteId={activeSite?.id || null}
                   onCreateSite={handleCreateSite}
                   onOpenSite={(siteId, step) => {

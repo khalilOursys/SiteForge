@@ -207,6 +207,17 @@ export function listSites() {
   return apiRequest<ApiSite[]>('GET', '/sites');
 }
 
+/** A site on the client dashboard (step 22). */
+export interface ApiDashboardSite extends ApiSite {
+  /** Published, and the draft differs from what the public site shows (« Republier » needed). */
+  unpublishedChanges: boolean;
+}
+
+/** The client dashboard (step 22): every site with its publication state, latest update first. */
+export function fetchDashboard() {
+  return apiRequest<{ sites: ApiDashboardSite[] }>('GET', '/dashboard');
+}
+
 export function createSite(data: { name?: string; pack: ApiPack; style?: StylePreset }) {
   return apiRequest<ApiSite>('POST', '/sites', data);
 }

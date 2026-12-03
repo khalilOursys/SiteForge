@@ -14,9 +14,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SitesUrlService } from '../sites/sites-url.service';
 import { SitesService, toSiteResponse } from '../sites/sites.service';
 import type { SiteResponse } from '../sites/sites.types';
+import type { DashboardResponse } from './dashboard.types';
 import {
   readSnapshot,
   snapshotFiles,
+  snapshotsDiffer,
   takeSnapshot,
   type PublishedSnapshot,
 } from './published-snapshot';
@@ -131,6 +133,44 @@ export class PublishingService {
       }
     }
     return toSiteResponse(updated, this.urls);
+  }
+
+  /**
+   * The client dashboard (step 22, T046): every site, most recently updated first, with whether a
+   * published site's draft differs from what its public site shows.
+   */
+  async dashboard(clientId: string): Promise<DashboardResponse> {
+    const sites = await this.prisma.site.findMany({
+      where: { clientId },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return {
+      sites: await Promise.all(
+        sites.map(async (site) => ({
+          ...toSiteResponse(site, this.urls),
+          unpublishedChanges: await this.hasUnpublishedChanges(site),
+        })),
+      ),
+    };
+  }
+
+  /**
+   * « Modifications non publiées »: the site is published and its draft (plan, header, logo,
+   * domain) differs from the snapshot. Products, prices and stock are live, so they never count.
+   * A draft plan that can't be read counts as changed.
+   */
+  private async hasUnpublishedChanges(site: Site): Promise<boolean> {
+    if (site.status !== 'published') return false;
+    try {
+      const plan = await this.plans.loadPlan(site.id);
+      return snapshotsDiffer(
+        readSnapshot(site.publishedSnapshot),
+        plan ? takeSnapshot(site, plan) : null,
+      );
+    } catch (error) {
+      this.logger.error(`Dashboard: draft of site ${site.id} unreadable (${String(error)})`);
+      return true;
+    }
   }
 
   /**
