@@ -264,14 +264,20 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   await item(page, testInfo, '5.6', async () => {
     const urlBefore = page.url();
     await siteMenu(page, preview, /^Contact$/);
-    await expect(preview.getByLabel('Votre nom')).toBeInViewport();
+    // The section, not the form: at 375 px the contact details come first (step 35 layouts).
+    await expect(
+      preview.locator('section', { has: page.getByLabel('Votre nom') }),
+    ).toBeInViewport();
     expect(page.url().split('#')[0]).toBe(urlBefore.split('#')[0]);
     await siteMenu(page, preview, /^Boutique$/);
     await expect(
       preview.getByRole('heading', { name: /Boutique|Nos produits|Catalogue/ }).first(),
     ).toBeVisible();
     await siteMenu(page, preview, /^Contact$/);
-    await expect(preview.getByLabel('Votre nom')).toBeInViewport();
+    // The section, not the form: at 375 px the contact details come first (step 35 layouts).
+    await expect(
+      preview.locator('section', { has: page.getByLabel('Votre nom') }),
+    ).toBeInViewport();
   });
 
   await item(page, testInfo, '5.7', async () => {

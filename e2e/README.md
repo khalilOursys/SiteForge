@@ -23,14 +23,21 @@ npm run e2e:report    # rapport HTML (traces des échecs)
 - Pour comparer l’ancien et le nouvel affichage, les jeux de captures à garder sont copiés dans
   `e2e/.baseline/<nom>/` (non versionné, jamais vidé par les tests). `before-step-35/` contient
   les captures d’avant le nouveau design des sites (étape 35), générées avec le stub (`stub/`) et
-  avec Gemini (`gemini/`) ; l’étape 36 y ajoute `after-step-35/` et une page de comparaison.
+  avec Gemini (`gemini/`) ; l’étape 36 y ajoute `after-step-35/` et les étapes 38 et 39
+  `after-step-38/` (mêmes sous-dossiers).
+- `npm run e2e:compare -- <avant> <après>` (par exemple `before-step-35/stub after-step-35/stub`)
+  écrit `e2e/.output/compare/index.html` : chaque écran des deux jeux côte à côte, par largeur,
+  avec les pastilles de leur audit (débordement, cibles, texte, axe) et la liste des écrans
+  présents d’un seul côté. Les images ne sont pas copiées : la page pointe vers `e2e/.baseline/`.
+  `--out <dossier>` change l’emplacement de la page.
 - Peut tourner pendant `npm run dev` (ports différents ; Vite est lancé avec `--bypass-lock`).
 
 ## Liste de vérification complète (étape 19, T029)
 
-`e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (73 points) aux deux
-tailles et enregistre un résultat par point dans `e2e/.output/checklist/<projet>.json`, sans
-s’arrêter au premier échec (capture d’écran de chaque échec à côté).
+`e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (81 points ; le point
+10.4, qui demande le vrai Gemini, se vérifie à part) aux deux tailles et enregistre un résultat par
+point dans `e2e/.output/checklist/<projet>.json`, sans s’arrêter au premier échec (capture d’écran
+de chaque échec à côté).
 
 ```bash
 npm run e2e:checklist                 # ou : npx playwright test -c playwright.checklist.config.ts --project desktop-1280
@@ -43,3 +50,7 @@ npx tsx e2e/checklist/report.ts       # un point par ligne : ordinateur | mobile
 - Chaque test prend sa propre adresse IP (`X-Forwarded-For`, de confiance derrière le proxy de Vite)
   pour ne pas épuiser les limites de débit des autres.
 - Comptes `e2e-ck-…@siteforge.test`, supprimés à la fin comme les autres.
+- La sortie de l’API lancée par le passage va dans `e2e/.api.log` (non versionné) : le point 4.7 y
+  lit le nom du générateur.
+- `10-design.check.ts` (étape 36) couvre le design des sites (étape 35) : onglet Design, secteurs, les
+  10 thèmes, chaque mise en page sur le site publié, boutique au thème, ancien instantané.

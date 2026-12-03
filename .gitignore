@@ -165,5 +165,7 @@ backend/src/generated/
 # Playwright checks (step 18): screenshots, reports and their own DATA_DIR
 /e2e/.output/
 /e2e/.data/
+# API output of the checklist run (item 4.7 reads it)
+/e2e/.api.log
 # Saved screenshot sets kept across runs, to compare old and new screens (e2e/.baseline/<name>/)
 /e2e/.baseline/

@@ -5,8 +5,8 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 | Phase | Tickets | Jours |
 |---|---|---|
-| MVP | 47 | 54.85 |
-| V1 | 13 | 26.0 |
+| MVP | 49 | 59.35 |
+| V1 | 14 | 26.1 |
 | Plus tard | 11 | 31.5 |
 
 ## E01 Fondations
@@ -466,4 +466,32 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 4.0 jours | **Statut :** À faire
 - **Description :** En plus du thème du secteur (T070), l'IA renvoie dans le plan JSON des réglages de design bornés : paire de polices dans une liste fixe, arrondis, densité des espacements, fond clair ou sombre, traitement des images et combinaison des variantes de sections. Chaque réglage a des limites fixes pour que le site reste lisible, fonctionne sur mobile et passe les vérifications d'accessibilité ; l'IA ne produit jamais de HTML ni de CSS.
 - **Critères d'acceptation :** Les réglages sont dans le schéma partagé du plan, avec limites et valeurs par défaut (un site sans réglages garde le thème de son secteur) ; Gemini les renvoie, le générateur provisoire les choisit de façon déterministe ; le client peut les modifier à l'étape 6 ou revenir au thème du secteur ; l'instantané publié les garde ; des sites d'un même secteur ont un rendu nettement différent ; chaque combinaison testée passe à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA.
+- **Dépendances :** T070
+
+### T072 : Nouveau rendu des sites générés, d'après des sites de référence
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Description :** Le rendu des sites générés livré par T070 ne convient pas au client. Refaire l'apparence générale des sites générés, vitrine et e-commerce (sections, pages publiques et boutique), en s'inspirant de 2 ou 3 sites de référence fournis par le client : mise en page, typographie, espacements, images et composants. Le texte, les images, les logos et la marque de ces sites ne sont jamais copiés. La structure de T070 reste en place, sauf décision contraire du client : secteur, thème et mise en page de chaque section dans le plan, onglet « Design » de l'étape 6, instantané publié, l'IA ne produisant que le plan JSON.
+- **Critères d'acceptation :** Le client valide le nouveau rendu sur les sites d'exemple, en regard des sites de référence ; chaque thème et les sites d'exemple passent à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA ; les points 5.10, 5.11, 7.6, 8.4b et 10.1 à 10.4 de `docs/qa/checklist-backend.md` passent ; les sites déjà publiés s'affichent toujours.
+- **Dépendances :** T070
+
+## E12 Bogues du test complet (étape 36)
+
+Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau design des sites (étape 36). T067 à T069 (étape 19) échouent toujours de la même façon : l'étape 35 ne les a pas changés.
+
+### T073 : L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique l’étape 6
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 5.11, ordinateur ; vu une fois, non reproduit en 25 essais ciblés ni dans les passages suivants)
+- **Étapes :** Connecté avec un site généré, ouvrir `http://localhost:3000/`, cliquer sur « Créateur » puis aussitôt sur « Aperçu direct » dans la barre des étapes.
+- **Résultat attendu :** L’étape 6 « Aperçu en direct » s’affiche.
+- **Résultat obtenu :** La barre des étapes met « 6 Aperçu direct » en avant, mais le contenu reste sur « Étape 2 sur 8 · Choix du pack » (plus de 15 s, capture du passage). Changer d’étape puis revenir affiche la bonne. Cause probable : `<AnimatePresence mode="wait">` autour du contenu de l’assistant (`frontend/src/App.tsx`, clé `wizard-${wizardStep}`) garde l’écran sortant quand l’étape change de nouveau pendant son animation de sortie.
+- **Critères d'acceptation :** Des changements d’étape rapides (y compris pendant le chargement de la session) affichent toujours l’étape indiquée par la barre ; un test qui enchaîne « Créateur » et une étape sans attendre passe de façon répétée.
+- **Dépendances :** T029
+
+### T074 : Bouton du nom de produit de moins de 44 px de large quand le nom est court
+- **Phase :** V1 | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 7.6, mobile 375 px)
+- **Étapes :** Site Pack 2 publié avec un produit nommé « Gilet » ; à 375 px, ouvrir l’accueil (bloc « Sélection boutique ») ou la catégorie, mesurer le bouton du nom du produit.
+- **Résultat attendu :** Toutes les cibles tactiles du site font au moins 44 × 44 px (T025).
+- **Résultat obtenu :** Le bouton « Gilet » mesure 40 × 44 px : il a une hauteur minimale (`min-h-11`) mais pas de largeur minimale (`renderProductCard`, `frontend/src/components/GeneratedSiteView.tsx`, vers la ligne 314).
+- **Critères d'acceptation :** Le bouton du nom a aussi une largeur minimale de 44 px (`min-w-11`) ; le point 7.6 passe à 375 px.
 - **Dépendances :** T070
