@@ -20,6 +20,10 @@ npm run e2e:report    # rapport HTML (traces des échecs)
   est vérifié avec la simulation de développement « libre » (pas d’appel RDAP).
 - Les fichiers envoyés vont dans `e2e/.data/`, les captures et rapports dans `e2e/.output/`
   (non versionnés, vidés à chaque passage).
+- Pour comparer l’ancien et le nouvel affichage, les jeux de captures à garder sont copiés dans
+  `e2e/.baseline/<nom>/` (non versionné, jamais vidé par les tests). `before-step-35/` contient
+  les captures d’avant le nouveau design des sites (étape 35), générées avec le stub (`stub/`) et
+  avec Gemini (`gemini/`) ; l’étape 36 y ajoute `after-step-35/` et une page de comparaison.
 - Peut tourner pendant `npm run dev` (ports différents ; Vite est lancé avec `--bypass-lock`).
 
 ## Liste de vérification complète (étape 19, T029)
