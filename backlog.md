@@ -5,9 +5,9 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 | Phase | Tickets | Jours |
 |---|---|---|
-| MVP | 47 | 53.85 |
+| MVP | 47 | 54.85 |
 | V1 | 13 | 26.0 |
-| Plus tard | 10 | 27.5 |
+| Plus tard | 11 | 31.5 |
 
 ## E01 Fondations
 
@@ -457,7 +457,13 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 ## E11 Design des sites générés
 
 ### T070 : Design moderne des sites générés
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 5.0 jours | **Statut :** À faire
-- **Description :** Refaire le rendu des sites générés (composants de sections, pages publiques et boutique) : un design moderne pour chaque type de section, 2 ou 3 mises en page (variantes) par type, que l'IA choisit dans le plan, et quelques thèmes (polices, espacements, arrondis) liés au style choisi à l'étape 4. L'IA continue de produire uniquement le plan JSON (textes, sections, variantes, thème), jamais de HTML ni de CSS.
-- **Critères d'acceptation :** Chaque type de section a au moins 2 variantes ; le schéma du plan (`shared/src/plan.ts`) et `planJsonSchema` incluent la variante et le thème, avec des valeurs par défaut pour les plans déjà enregistrés et les sites déjà publiés (`normalizePlan`) ; Gemini et le générateur provisoire choisissent une variante par section et un thème ; les sites déjà publiés s'affichent sans erreur ; les sites d'exemple passent à 375 px et 1280 px sans violation axe grave ou critique.
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 6.0 jours | **Statut :** À faire
+- **Description :** Refaire le rendu des sites générés, vitrine et e-commerce (composants de sections, pages publiques et boutique), avec un thème par secteur d'activité (10 secteurs : alimentation, mode, artisanat du bâtiment, beauté, conseil, santé, sport, tourisme, automobile, général) et 2 ou 3 mises en page (variantes) par type de section. L'IA déduit le secteur de l'activité et choisit une variante par section dans le plan ; le secteur et le thème sont enregistrés avec le site, et le client peut changer de thème à l'étape 6. L'IA continue de produire uniquement le plan JSON, jamais de HTML ni de CSS.
+- **Critères d'acceptation :** 10 thèmes de secteur ; chaque type de section a au moins 2 variantes ; le secteur et le thème sont enregistrés avec le site et dans l'instantané publié, avec des valeurs par défaut pour les plans déjà enregistrés et les sites déjà publiés (`normalizePlan`) ; Gemini et le générateur provisoire choisissent le secteur et les variantes ; le client peut changer de thème à l'étape 6 ; les sites déjà publiés s'affichent sans erreur ; les sites d'exemple et chaque thème passent à 375 px et 1280 px sans violation axe grave ou critique.
 - **Dépendances :** T012, T027, T029
+
+### T071 : Design personnalisé par client, choisi par l'IA
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Description :** En plus du thème du secteur (T070), l'IA renvoie dans le plan JSON des réglages de design bornés : paire de polices dans une liste fixe, arrondis, densité des espacements, fond clair ou sombre, traitement des images et combinaison des variantes de sections. Chaque réglage a des limites fixes pour que le site reste lisible, fonctionne sur mobile et passe les vérifications d'accessibilité ; l'IA ne produit jamais de HTML ni de CSS.
+- **Critères d'acceptation :** Les réglages sont dans le schéma partagé du plan, avec limites et valeurs par défaut (un site sans réglages garde le thème de son secteur) ; Gemini les renvoie, le générateur provisoire les choisit de façon déterministe ; le client peut les modifier à l'étape 6 ou revenir au thème du secteur ; l'instantané publié les garde ; des sites d'un même secteur ont un rendu nettement différent ; chaque combinaison testée passe à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA.
+- **Dépendances :** T070
