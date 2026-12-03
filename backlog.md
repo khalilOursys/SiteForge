@@ -5,7 +5,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 | Phase | Tickets | Jours |
 |---|---|---|
-| MVP | 47 | 54.85 |
+| MVP | 48 | 58.85 |
 | V1 | 13 | 26.0 |
 | Plus tard | 11 | 31.5 |
 
@@ -466,4 +466,10 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 4.0 jours | **Statut :** À faire
 - **Description :** En plus du thème du secteur (T070), l'IA renvoie dans le plan JSON des réglages de design bornés : paire de polices dans une liste fixe, arrondis, densité des espacements, fond clair ou sombre, traitement des images et combinaison des variantes de sections. Chaque réglage a des limites fixes pour que le site reste lisible, fonctionne sur mobile et passe les vérifications d'accessibilité ; l'IA ne produit jamais de HTML ni de CSS.
 - **Critères d'acceptation :** Les réglages sont dans le schéma partagé du plan, avec limites et valeurs par défaut (un site sans réglages garde le thème de son secteur) ; Gemini les renvoie, le générateur provisoire les choisit de façon déterministe ; le client peut les modifier à l'étape 6 ou revenir au thème du secteur ; l'instantané publié les garde ; des sites d'un même secteur ont un rendu nettement différent ; chaque combinaison testée passe à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA.
+- **Dépendances :** T070
+
+### T072 : Nouveau rendu des sites générés, d'après des sites de référence
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Description :** Le rendu des sites générés livré par T070 ne convient pas au client. Refaire l'apparence générale des sites générés, vitrine et e-commerce (sections, pages publiques et boutique), en s'inspirant de 2 ou 3 sites de référence fournis par le client : mise en page, typographie, espacements, images et composants. Le texte, les images, les logos et la marque de ces sites ne sont jamais copiés. La structure de T070 reste en place, sauf décision contraire du client : secteur, thème et mise en page de chaque section dans le plan, onglet « Design » de l'étape 6, instantané publié, l'IA ne produisant que le plan JSON.
+- **Critères d'acceptation :** Le client valide le nouveau rendu sur les sites d'exemple, en regard des sites de référence ; chaque thème et les sites d'exemple passent à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA ; les points 5.10, 5.11, 7.6, 8.4b et 10.1 à 10.4 de `docs/qa/checklist-backend.md` passent ; les sites déjà publiés s'affichent toujours.
 - **Dépendances :** T070
