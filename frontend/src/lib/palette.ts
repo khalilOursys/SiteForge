@@ -119,23 +119,22 @@ export const DEFAULT_SITE_PALETTE: SitePalette = {
  * The palette as the generated site draws it (step 18, T025): whatever the owner picked in Step 6,
  * text colors are darkened just enough to reach `PALETTE_MIN_CONTRAST` against
  * `SITE_LIGHT_BACKGROUND`, and the decorative accent 3:1 against white. Invalid colors fall back.
+ * Since step 35 the site passes its theme's darker surface as `background` (tinted themes): a
+ * color with 4.5:1 against it also reads on the lighter surface and on white.
  */
 export function renderablePalette(
   palette: Partial<SitePalette> | undefined,
   fallback: SitePalette = DEFAULT_SITE_PALETTE,
+  background: string = SITE_LIGHT_BACKGROUND,
 ): SitePalette {
   const pick = (key: keyof SitePalette) => {
     const raw = palette?.[key]?.trim();
     return raw && /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback[key];
   };
   return {
-    primary: ensureContrast(pick('primary'), PALETTE_MIN_CONTRAST.primary, SITE_LIGHT_BACKGROUND),
-    secondary: ensureContrast(
-      pick('secondary'),
-      PALETTE_MIN_CONTRAST.secondary,
-      SITE_LIGHT_BACKGROUND,
-    ),
-    accent: ensureContrast(pick('accent'), PALETTE_MIN_CONTRAST.accent),
+    primary: ensureContrast(pick('primary'), PALETTE_MIN_CONTRAST.primary, background),
+    secondary: ensureContrast(pick('secondary'), PALETTE_MIN_CONTRAST.secondary, background),
+    accent: ensureContrast(pick('accent'), PALETTE_MIN_CONTRAST.accent, background),
   };
 }
 

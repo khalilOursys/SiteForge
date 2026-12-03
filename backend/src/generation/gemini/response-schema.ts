@@ -1,8 +1,10 @@
 import {
   HOME_PAGE,
+  isSector,
   PLAN_VERSION,
   planJsonSchema,
   SECTION_TYPES,
+  sectionVariant,
   type SectionType,
 } from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
@@ -140,6 +142,20 @@ function completeContent(type: unknown, content: unknown, input: GenerationInput
 }
 
 /**
+ * The section's variant: the model's when it is one of its type's, else the type's default (step
+ * 35). A layout isn't worth a retry. An unknown type is left alone, for the schema to reject.
+ */
+function completeVariant(type: unknown, variant: unknown): { variant?: string } {
+  if (typeof type !== 'string' || !(SECTION_TYPES as readonly string[]).includes(type)) return {};
+  return {
+    variant: sectionVariant({
+      type: type as SectionType,
+      variant: typeof variant === 'string' ? variant : undefined,
+    }),
+  };
+}
+
+/**
  * French typography and the one grammar slip the model makes (step 11 evaluation): the straight
  * apostrophe becomes ’, a hyphen between spaces an en dash, and « je » before a vowel is elided
  * (« Je exerce » → « J’exerce »; not after a hyphen: « puis-je avoir »). Never longer than the
@@ -196,6 +212,7 @@ export function completeGeminiPlan(
                 ? {
                     ...section,
                     id: sectionId(section.type),
+                    ...completeVariant(section.type, section.variant),
                     content: completeContent(section.type, section.content, input),
                   }
                 : section,
@@ -205,8 +222,12 @@ export function completeGeminiPlan(
       })
     : output.pages;
 
+  // The theme is the client's choice (Step 6): the plan follows the sector until they pick one.
+  const { theme: _theme, ...rest } = output;
   return {
-    ...output,
+    ...rest,
+    // An unknown or missing sector falls back to `general` instead of costing a retry (step 35).
+    sector: isSector(output.sector) ? output.sector : 'general',
     version: PLAN_VERSION,
     businessName: input.businessName.trim().slice(0, 120),
     palette: { ...input.palette },

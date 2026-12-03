@@ -257,3 +257,158 @@
     transition: none;
   }
 }
+
+/*
+ * Generated sites (step 35, T070): the theme tokens are CSS variables set inline on the site root
+ * (`siteThemeStyle()` in `components/sections/themes.ts`), so nothing here touches the builder.
+ * Breakpoints are container queries: the root is an `@container` (see `sections/types.ts`).
+ */
+.site-root {
+  font-family: var(--site-font-body);
+  color: var(--site-ink);
+  background-color: var(--site-surface);
+  line-height: 1.65;
+}
+
+.site-root :is(h1, h2, h3, h4, .site-heading) {
+  font-family: var(--site-font-heading);
+  font-weight: var(--site-heading-weight);
+  letter-spacing: var(--site-heading-tracking);
+  text-transform: var(--site-heading-case);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.site-root :focus-visible {
+  outline: 2px solid var(--site-secondary);
+  outline-offset: 3px;
+}
+
+.site-root .site-band :focus-visible {
+  outline-color: var(--site-on-band);
+}
+
+.site-muted {
+  color: var(--site-ink-muted);
+}
+
+.site-section {
+  padding-block: calc(var(--site-space) * 0.6);
+}
+
+.site-alt {
+  background-color: var(--site-surface-alt);
+}
+
+.site-band {
+  background-color: var(--site-band);
+  color: var(--site-on-band);
+}
+
+.site-card {
+  background-color: var(--site-card);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  box-shadow: var(--site-shadow);
+}
+
+.site-rule {
+  border-color: var(--site-border);
+}
+
+.site-btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--site-radius-button);
+  padding: 0.625rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms,
+    box-shadow 180ms;
+}
+
+.site-btn-primary {
+  background-color: var(--site-primary);
+  color: #ffffff;
+}
+
+.site-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -10px var(--site-primary);
+}
+
+.site-btn-ghost {
+  border: 1px solid var(--site-border);
+  background-color: var(--site-card);
+  color: var(--site-secondary);
+}
+
+.site-btn-ghost:hover {
+  background-color: var(--site-surface-alt);
+}
+
+.site-input {
+  min-height: 44px;
+  border: 1px solid var(--site-border);
+  border-radius: min(var(--site-radius), 12px);
+  background-color: #ffffff;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--site-ink);
+}
+
+.site-image {
+  overflow: hidden;
+  border-radius: var(--site-radius-image);
+  background-color: var(--site-surface-alt);
+}
+
+.site-image[data-shape='arch'] {
+  border-radius: 999px 999px var(--site-radius-image) var(--site-radius-image);
+}
+
+.site-image[data-shape='cut'] {
+  clip-path: polygon(0 0, 100% 0, 100% 88%, 88% 100%, 0 100%);
+}
+
+.site-eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--site-ink-muted);
+}
+
+.site-mark {
+  display: block;
+  height: 3px;
+  width: 2.5rem;
+  border-radius: 999px;
+  background-color: var(--site-accent);
+}
+
+.site-product-media {
+  aspect-ratio: var(--site-product-ratio);
+}
+
+@container (min-width: 48rem) {
+  .site-section {
+    padding-block: var(--site-space);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-btn {
+    transition: none;
+  }
+
+  .site-btn-primary:hover {
+    transform: none;
+  }
+}

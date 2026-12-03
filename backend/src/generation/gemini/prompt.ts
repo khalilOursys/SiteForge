@@ -1,8 +1,17 @@
-import type { StylePreset } from '@siteforge/shared';
+import {
+  SECTION_TYPES,
+  SECTORS,
+  SECTOR_LABELS,
+  STYLE_VARIANTS,
+  type Sector,
+  type StylePreset,
+} from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
 
 // The Gemini prompt (T027). It describes the answer that `response-schema.ts` asks for: keep the
-// two in sync. Fields the server fills itself (`SERVER_PLAN_FIELDS`, `SERVER_CONTENT_FIELDS`:
+// two in sync. Since step 35 (T070) it also asks for the sector (one of `SECTORS`) and a variant
+// per section, suggested by the style (`STYLE_VARIANTS`); the theme isn't asked: it follows the
+// sector, and the client can change it in Step 6. Fields the server fills itself (`SERVER_PLAN_FIELDS`, `SERVER_CONTENT_FIELDS`:
 // name, palette, section ids, images, address, phone, email) are not in the schema, and the
 // prompt tells the model not to write them anywhere else either. Gemini doesn't enforce
 // `maxLength`, so the length limits are stated here, below the schema maxima; the Zod validation
@@ -16,6 +25,33 @@ export const STYLE_TONES: Record<StylePreset, string> = {
   chaleureux: 'chaleureux : accueillant et proche, humain et bienveillant',
   minimaliste: 'minimaliste : très sobre, phrases brèves et factuelles, peu d’adjectifs',
 };
+
+/** Example activities of each sector, to help the model place the business (step 35). */
+export const SECTOR_EXAMPLES: Record<Sector, string> = {
+  food: 'boulangerie, pâtisserie, restaurant, traiteur, épicerie fine, café, fromagerie',
+  fashion: 'boutique de vêtements, créatrice de bijoux, maroquinerie, chaussures, prêt-à-porter',
+  craft: 'menuisier, plombier, électricien, maçon, ébéniste, peintre en bâtiment, couvreur',
+  beauty: 'institut de beauté, coiffeur, spa, onglerie, esthéticienne, barbier, massage bien-être',
+  advisory: 'expert-comptable, avocat, consultant, agence, architecte, assurances, formation',
+  health: 'kinésithérapeute, ostéopathe, dentiste, infirmier, psychologue, sage-femme, podologue',
+  sport: 'salle de sport, coach sportif, yoga, pilates, club, école de danse, arts martiaux',
+  tourism: 'hôtel, gîte, chambre d’hôtes, camping, guide, location de vacances',
+  auto: 'garage, carrosserie, auto-école, contrôle technique, vente de véhicules, moto',
+  general: 'fleuriste, librairie, pressing, services à domicile, cordonnerie, et tout le reste',
+};
+
+/** The sector list of the system instruction: one line per sector. */
+function sectorLines(): string[] {
+  return SECTORS.map(
+    (sector) => `  - ${sector} (${SECTOR_LABELS[sector]}) : ${SECTOR_EXAMPLES[sector]}`,
+  );
+}
+
+/** The variants the step 4 style suggests, as one line of the user turn. */
+export function suggestedVariants(style: StylePreset): string {
+  const variants = STYLE_VARIANTS[style];
+  return SECTION_TYPES.map((type) => `${type} « ${variants[type]} »`).join(', ');
+}
 
 /** Marks the client's data in the prompt; removed from the data itself so it can't be closed early. */
 const DATA_TAG = 'entreprise';
@@ -52,6 +88,18 @@ export const GEMINI_SYSTEM_INSTRUCTION = [
   '- footer : text, une phrase courte (120 caractères au plus), qui peut reprendre l’accroche.',
   '- highlights et values : chaque élément a un title (50 caractères au plus) et un text d’une phrase (150 caractères au plus).',
   '- imageAlt (hero et about) : le texte alternatif de la photo qui illustrera la section. Décris en une phrase courte (125 caractères au plus) ce qu’elle montrerait, concrètement et en restant fidèle à l’activité, sans commencer par « Image de » ou « Photo de », et sans détail inventé.',
+  '',
+  'Secteur et mise en page',
+  '- sector : le secteur d’activité de l’entreprise, déduit de l’activité et de la description. Il choisit l’apparence du site (polices, formes, ambiance). Une seule valeur parmi :',
+  ...sectorLines(),
+  '  Choisis le secteur le plus proche de l’activité principale. Si aucun ne convient vraiment, choisis general.',
+  '- variant : la mise en page de chaque section, une valeur parmi celles de son type :',
+  '  - hero : « split » (le texte d’un côté, la photo de l’autre) ou « centered » (un titre centré sur une grande photo ou un fond de couleur, pour une accroche courte et forte).',
+  '  - about : « split » (la photo à côté du texte) ou « stacked » (le texte centré, puis une photo large et les valeurs en cartes ; convient à une histoire plus longue).',
+  '  - services : « cards » (une grille de cartes, pour 3 ou 4 prestations bien décrites) ou « list » (une liste façon carte de restaurant ou grille tarifaire, une ligne par élément, pour 5 ou 6 éléments ou quand des prix sont donnés).',
+  '  - contact : « split » (les coordonnées à côté du formulaire) ou « stacked » (les coordonnées sur une ligne, le formulaire dessous).',
+  '  - footer : « simple » (un seul bloc) ou « columns » (trois colonnes : texte, liens, coordonnées).',
+  '- Les informations du client donnent la mise en page suggérée par le ton. Suis-la, sauf quand le contenu convient nettement mieux à l’autre variante (par exemple « list » pour 6 prestations avec leurs prix, « cards » pour 3 prestations).',
 ].join('\n');
 
 /** Whether the client wrote the description as « je » (then the site speaks as « je » too). */
@@ -88,6 +136,7 @@ export function buildGeminiPrompt(input: GenerationInput): string {
         : 'site vitrine (présentation de l’entreprise, sans vente en ligne)'
     }`,
     `Ton : ${STYLE_TONES[input.style]}`,
+    `Mise en page suggérée : ${suggestedVariants(input.style)}`,
     `Personne : ${
       writesInFirstPerson(input.description)
         ? '« je » (la description est écrite à la première personne du singulier)'

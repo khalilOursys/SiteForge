@@ -133,6 +133,11 @@ model Site {
   tagline  String?
   /// Plan `meta` (generatedAt, pack, style, usedLogo, source), set by the generator.
   planMeta Json?   @map("plan_meta")
+  /// Business sector (step 35, T070; `SECTORS` in `shared`), chosen by the generator. Null for
+  /// sites generated before step 35: the API works it out from `activity` and `description`.
+  sector   String?
+  /// Site theme (`SITE_THEMES`), changed by the client in Step 6. Null: the sector's own theme.
+  theme    String?
 
   /// Path of the uploaded logo in file storage (not a data URL).
   logoPath          String?   @map("logo_path")
@@ -187,6 +192,9 @@ model Section {
   pageId    String   @map("page_id") @db.Uuid
   /// Section type (hero | about | services | contact | footer), validated by `sectionSchema` in `shared`.
   type      String
+  /// Layout variant (step 35, `SECTION_VARIANTS` in `shared`). Null for sections saved before
+  /// step 35: the type's first variant.
+  variant   String?
   position  Int
   content   Json
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

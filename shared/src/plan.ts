@@ -2,6 +2,7 @@
 // The Zod schemas are the single source of truth: the TypeScript types are inferred from them,
 // the backend validates with them, and `planJsonSchema` is what the AI is asked to produce.
 import { z } from 'zod';
+import { detectSector, SECTORS, SITE_THEMES, themeForSector, type Sector } from './sector.js';
 
 export const PLAN_VERSION = 2;
 
@@ -9,9 +10,60 @@ export const PLAN_VERSION = 2;
 export const SECTION_TYPES = ['hero', 'about', 'services', 'contact', 'footer'] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
-/** Style presets, as stored in `site.style`. */
+/**
+ * Layout variants of each section type (step 35, T070, decision `site-variants`: 2 per type). The
+ * AI picks one per section; the first is the default for sections saved before step 35. What each
+ * variant looks like is in `docs/steps/site-design-plan.md` and the section components.
+ */
+export const SECTION_VARIANTS = {
+  hero: ['split', 'centered'],
+  about: ['split', 'stacked'],
+  services: ['cards', 'list'],
+  contact: ['split', 'stacked'],
+  footer: ['simple', 'columns'],
+} as const satisfies Record<SectionType, readonly [string, string, ...string[]]>;
+export type SectionVariant<T extends SectionType = SectionType> =
+  (typeof SECTION_VARIANTS)[T][number];
+
+/** Style presets, as stored in `site.style`. Since step 35 a hint for the AI (texts, variants), not the theme. */
 export const STYLE_PRESETS = ['moderne', 'editorial', 'chaleureux', 'minimaliste'] as const;
 export type StylePreset = (typeof STYLE_PRESETS)[number];
+
+/**
+ * The variants each step 4 style suggests (step 35, decision `site-style-role`; table in
+ * `docs/steps/site-design-plan.md`). The stub follows it exactly; the Gemini prompt gives it as a
+ * suggestion the model may leave when the content fits another layout better.
+ */
+export const STYLE_VARIANTS: { [S in StylePreset]: { [T in SectionType]: SectionVariant<T> } } = {
+  moderne: {
+    hero: 'split',
+    about: 'split',
+    services: 'cards',
+    contact: 'split',
+    footer: 'columns',
+  },
+  editorial: {
+    hero: 'centered',
+    about: 'stacked',
+    services: 'list',
+    contact: 'stacked',
+    footer: 'simple',
+  },
+  chaleureux: {
+    hero: 'split',
+    about: 'split',
+    services: 'cards',
+    contact: 'stacked',
+    footer: 'columns',
+  },
+  minimaliste: {
+    hero: 'centered',
+    about: 'stacked',
+    services: 'list',
+    contact: 'split',
+    footer: 'simple',
+  },
+};
 
 /** Pack values (decision `enum-values`: English values, French labels in the UI). */
 export const PACK_TYPES = ['showcase', 'ecommerce'] as const;
@@ -99,26 +151,36 @@ const sectionIdSchema = z.string().regex(SECTION_ID_PATTERN, 'Invalid section id
 export const heroSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('hero'),
+  /** Absent in sections saved before step 35: the first variant then. */
+  variant: z.enum(SECTION_VARIANTS.hero).optional(),
   content: heroContentSchema,
 });
 export const aboutSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('about'),
+  /** Absent in sections saved before step 35: the first variant then. */
+  variant: z.enum(SECTION_VARIANTS.about).optional(),
   content: aboutContentSchema,
 });
 export const servicesSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('services'),
+  /** Absent in sections saved before step 35: the first variant then. */
+  variant: z.enum(SECTION_VARIANTS.services).optional(),
   content: servicesContentSchema,
 });
 export const contactSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('contact'),
+  /** Absent in sections saved before step 35: the first variant then. */
+  variant: z.enum(SECTION_VARIANTS.contact).optional(),
   content: contactContentSchema,
 });
 export const footerSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('footer'),
+  /** Absent in sections saved before step 35: the first variant then. */
+  variant: z.enum(SECTION_VARIANTS.footer).optional(),
   content: footerContentSchema,
 });
 
@@ -159,6 +221,13 @@ const planObjectSchema = z.object({
   businessName: requiredText(120),
   tagline: optionalText(200),
   palette: paletteSchema,
+  /**
+   * Business sector (step 35), chosen by the AI. Absent in plans saved before step 35:
+   * `resolvePlanDesign()` works it out from the activity then.
+   */
+  sector: z.enum(SECTORS).optional(),
+  /** Site theme: the sector's own unless the client chose another in Step 6. Absent: the sector's. */
+  theme: z.enum(SITE_THEMES).optional(),
   meta: planMetaSchema.optional(),
   pages: z.array(pageSchema).min(1).max(20),
 });
@@ -237,21 +306,83 @@ export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionT
 }
 
 /**
- * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds.
+ * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds, nor
+ * `theme`, which follows the sector. Unlike stored plans, the AI must give the `sector` and each
+ * section's `variant` (step 35).
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the
  * answer with `sitePlanSchema`.
  * Zod writes the section union as `oneOf`; it becomes `anyOf`, which Gemini's structured output
  * supports. The branches can't overlap (each has its own `type` const), so the meaning is equal.
  */
-export const planJsonSchema = z.toJSONSchema(planObjectSchema.omit({ meta: true }), {
+export const planJsonSchema = z.toJSONSchema(planObjectSchema.omit({ meta: true, theme: true }), {
   override: (ctx) => {
     const schema = ctx.jsonSchema;
     if (schema.oneOf) {
       schema.anyOf = schema.oneOf;
       delete schema.oneOf;
     }
+    const properties = schema.properties ?? {};
+    const required = (name: string) => {
+      if (name in properties && !schema.required?.includes(name)) {
+        schema.required = [...(schema.required ?? []), name];
+      }
+    };
+    if ('pages' in properties) required('sector');
+    if ('content' in properties) required('variant');
   },
 });
+
+// ---------------------------------------------------------------------------------------------
+// Design choices (step 35, T070): sector, theme and section variants, with their defaults.
+
+/** The default (first) variant of a section type. */
+export function defaultVariant<T extends SectionType>(type: T): SectionVariant<T> {
+  return SECTION_VARIANTS[type][0] as SectionVariant<T>;
+}
+
+/** The section's variant, or its type's default when it has none or an unknown one. */
+export function sectionVariant<T extends SectionType>(section: {
+  type: T;
+  variant?: string;
+}): SectionVariant<T> {
+  const variants: readonly string[] = SECTION_VARIANTS[section.type];
+  return (
+    section.variant && variants.includes(section.variant)
+      ? section.variant
+      : defaultVariant(section.type)
+  ) as SectionVariant<T>;
+}
+
+/** What `resolvePlanDesign()` works the sector out from when the plan has none. */
+export interface PlanDesignHints {
+  activity?: string | null;
+  description?: string | null;
+}
+
+/**
+ * The plan with every design choice filled in: the sector (else `detectSector` on the activity and
+ * description, or on the plan's own texts without hints), the theme (else the sector's) and each
+ * section's variant (else its type's first). Plans and published snapshots saved before step 35
+ * have none of them. Returns a new plan; the input is left as is.
+ */
+export function resolvePlanDesign<P extends SitePlanV2>(
+  plan: P,
+  hints: PlanDesignHints = {},
+): P & { sector: Sector; theme: Sector } {
+  const hintText = [hints.activity, hints.description].filter(Boolean).join(' ');
+  const sector =
+    plan.sector ??
+    detectSector(hintText.trim() ? hintText : [plan.businessName, plan.tagline].join(' '));
+  return {
+    ...plan,
+    sector,
+    theme: plan.theme ?? themeForSector(sector),
+    pages: plan.pages.map((page) => ({
+      ...page,
+      sections: page.sections.map((section) => ({ ...section, variant: sectionVariant(section) })),
+    })),
+  };
+}
 
 // ---------------------------------------------------------------------------------------------
 // Legacy plan (v1): the fixed four-page structure the prototype stored in localStorage.
@@ -379,10 +510,11 @@ export function legacyPlanToV2(legacy: LegacySitePlan): SitePlanV2 {
 }
 
 /**
- * Accepts a v2 plan or a v1 plan (converted first) and returns a valid v2 plan, or null when it
+ * Accepts a v2 plan or a v1 plan (converted first) and returns a valid v2 plan with its design
+ * choices filled in (`resolvePlanDesign`, from `hints` when it has no sector), or null when it
  * doesn't validate. Use it on anything read from storage.
  */
-export function normalizePlan(value: unknown): SitePlanV2 | null {
+export function normalizePlan(value: unknown, hints?: PlanDesignHints): SitePlanV2 | null {
   let candidate: unknown = value;
   if (isLegacyPlan(value)) {
     try {
@@ -392,5 +524,5 @@ export function normalizePlan(value: unknown): SitePlanV2 | null {
     }
   }
   const result = sitePlanSchema.safeParse(candidate);
-  return result.success ? result.data : null;
+  return result.success ? resolvePlanDesign(result.data, hints) : null;
 }

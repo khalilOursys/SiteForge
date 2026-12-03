@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 07 - Plans",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.\n\nStep 35: the plan carries `sector`, `theme` and each section's `variant` (layout), always filled in (defaults from the site's activity). The Step 6 « Design » tab saves the layout through Update section (`variant`) and the theme through Update theme.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -26,7 +26,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/sites/{{siteId}}/plan",
-        "description": "200 `{ plan }`: the saved site plan v2 (`shared/src/plan.ts`), sections with their UUIDs, or `{ plan: null }` before the first generation. 401 without a session; 404 « Site introuvable. » (also another client’s site)."
+        "description": "200 `{ plan }`: the saved site plan v2 (`shared/src/plan.ts`), sections with their UUIDs, or `{ plan: null }` before the first generation. Since step 35 the plan has `sector` (one of the 10 sectors), `theme` (the theme in effect) and a `variant` on every section, filled in from the site's activity when they were never saved. 401 without a session; 404 « Site introuvable. » (also another client’s site)."
       }
     },
     {
@@ -49,7 +49,76 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
-        "description": "Step 08 (T015): replaces the whole `content` of one section, checked against the shared schema of that section’s type (unknown keys dropped). Run Get plan first: it fills `heroContent`. 200 with the section `{ id, type, content }`; 400 « Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur. » then one `path: message` line per problem; 401; 404 « Site introuvable. » or « Section introuvable. »."
+        "description": "Step 08 (T015): replaces the whole `content` of one section, checked against the shared schema of that section’s type (unknown keys dropped). Run Get plan first: it fills `heroContent`. The body may also carry `variant` (step 35, see Update section layout); at least one of `content` and `variant`. 200 with the section `{ id, type, variant, content }`; 400 « Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur. » then one `path: message` line per problem; 401; 404 « Site introuvable. » or « Section introuvable. »."
+      }
+    },
+    {
+      "name": "Update section layout",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"variant\": \"centered\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
+        "description": "Step 35 (T070): changes only the layout of one section, the content stays. The variants per type are in `SECTION_VARIANTS` (`shared/src/plan.ts`): hero `split|centered`, about `split|stacked`, services `cards|list`, contact `split|stacked`, footer `simple|columns`. `sectionId` is the hero (Get plan). Saved in the draft: a published site changes at the next « Republier ». 200 `{ id, type, variant: \"centered\", content }`; 400 unknown variant; 401; 404."
+      }
+    },
+    {
+      "name": "Update theme",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"theme\": \"beauty\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/theme",
+        "description": "Step 35 (T070): the site's theme, one of `SITE_THEMES` (food, fashion, craft, beauty, advisory, health, sport, tourism, auto, general). Saved in the draft (published sites change at the next « Republier »). 200 `{ \"theme\": \"beauty\" }`; 400 « Ce thème n’existe pas. »; 401; 404 « Site introuvable. »."
+      }
+    },
+    {
+      "name": "Reset theme to the sector's",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"theme\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/theme",
+        "description": "Step 35: `null` goes back to the theme of the site's sector (the one marked « Recommandé » in Step 6). 200 `{ theme }`, the theme now in effect (for a bakery: `food`); 401; 404."
       }
     },
     {
@@ -99,6 +168,75 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}/sections/00000000-0000-0000-0000-000000000000",
             "description": "404 « Section introuvable. » (also for a malformed id or a section of another site)."
+          }
+        },
+        {
+          "name": "Update section - unknown layout (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variant\": \"columns\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
+            "description": "400: « Cette mise en page n’existe pas pour ce type de section. » then `variant: expected one of split, centered` (`columns` is a footer layout, not a hero one). Nothing is saved."
+          }
+        },
+        {
+          "name": "Update section - empty body (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
+            "description": "400: « Le contenu de la section est invalide… »: the body needs `content`, `variant` or both."
+          }
+        },
+        {
+          "name": "Update theme - unknown theme (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"theme\": \"neon\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/theme",
+            "description": "400: « Ce thème n’existe pas. ». The theme stays as it was."
           }
         }
       ]

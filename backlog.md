@@ -457,7 +457,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 ## E11 Design des sites générés
 
 ### T070 : Design moderne des sites générés
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 6.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 6.0 jours | **Statut :** Terminé
 - **Description :** Refaire le rendu des sites générés, vitrine et e-commerce (composants de sections, pages publiques et boutique), avec un thème par secteur d'activité (10 secteurs : alimentation, mode, artisanat du bâtiment, beauté, conseil, santé, sport, tourisme, automobile, général) et 2 ou 3 mises en page (variantes) par type de section. L'IA déduit le secteur de l'activité et choisit une variante par section dans le plan ; le secteur et le thème sont enregistrés avec le site, et le client peut changer de thème à l'étape 6. L'IA continue de produire uniquement le plan JSON, jamais de HTML ni de CSS.
 - **Critères d'acceptation :** 10 thèmes de secteur ; chaque type de section a au moins 2 variantes ; le secteur et le thème sont enregistrés avec le site et dans l'instantané publié, avec des valeurs par défaut pour les plans déjà enregistrés et les sites déjà publiés (`normalizePlan`) ; Gemini et le générateur provisoire choisissent le secteur et les variantes ; le client peut changer de thème à l'étape 6 ; les sites déjà publiés s'affichent sans erreur ; les sites d'exemple et chaque thème passent à 375 px et 1280 px sans violation axe grave ou critique.
 - **Dépendances :** T012, T027, T029

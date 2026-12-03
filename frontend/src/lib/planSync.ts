@@ -4,6 +4,7 @@ import {
   type PlanSection,
   type SitePalette,
   type SitePlanV2,
+  type SiteTheme,
 } from '@siteforge/shared';
 
 /**
@@ -20,12 +21,14 @@ export interface PlanChanges {
   palette?: SitePalette;
   /** Plan header fields, saved on the site (`businessName` is the site's `name`). */
   header?: { name?: string; tagline?: string };
-  /** Sections whose content changed. */
+  /** Site theme chosen in Step 6 (step 35). */
+  theme?: SiteTheme;
+  /** Sections whose content or layout (`variant`, step 35) changed. */
   sections: PlanSection[];
 }
 
 export function hasChanges(changes: PlanChanges): boolean {
-  return Boolean(changes.palette || changes.header || changes.sections.length > 0);
+  return Boolean(changes.palette || changes.header || changes.theme || changes.sections.length > 0);
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -53,11 +56,18 @@ export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
   if (saved.businessName !== local.businessName) header.name = local.businessName;
   if (saved.tagline !== local.tagline) header.tagline = local.tagline;
   if (Object.keys(header).length > 0) changes.header = header;
+  if (local.theme && saved.theme !== local.theme) changes.theme = local.theme;
 
   const savedById = new Map(allSections(saved).map((s) => [s.id, s]));
   for (const section of allSections(local)) {
     const before = savedById.get(section.id);
-    if (!before || !sameJson(before.content, section.content)) changes.sections.push(section);
+    if (
+      !before ||
+      !sameJson(before.content, section.content) ||
+      (before.variant ?? null) !== (section.variant ?? null)
+    ) {
+      changes.sections.push(section);
+    }
   }
   return changes;
 }
@@ -91,10 +101,17 @@ export function localValidationError(changes: PlanChanges): string | null {
 /** `saved` with the changes the API accepted applied, to diff the next edits against. */
 export function applySaved(
   saved: SitePlanV2,
-  done: { palette?: SitePalette; name?: string; tagline?: string; sections?: PlanSection[] },
+  done: {
+    palette?: SitePalette;
+    name?: string;
+    tagline?: string;
+    theme?: SiteTheme;
+    sections?: PlanSection[];
+  },
 ): SitePlanV2 {
   const next = structuredClone(saved);
   if (done.palette) next.palette = { ...done.palette };
+  if (done.theme) next.theme = done.theme;
   if (done.name !== undefined) next.businessName = done.name;
   if (done.tagline !== undefined) next.tagline = done.tagline;
   if (done.sections?.length) {

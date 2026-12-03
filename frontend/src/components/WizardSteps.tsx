@@ -797,6 +797,9 @@ export function Step3Domain({
               <input
                 type="checkbox"
                 checked={dom.afnicAcknowledged}
+                // A check in flight writes back the domain it started from, which would undo a
+                // tick made meanwhile.
+                disabled={checking}
                 onChange={(e) =>
                   onUpdateSite({
                     ...site,

@@ -4,7 +4,12 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { PUBLISH_MESSAGES, visibleCatalogue, type PublicSite } from '@siteforge/shared';
+import {
+  PUBLISH_MESSAGES,
+  resolvePlanDesign,
+  visibleCatalogue,
+  type PublicSite,
+} from '@siteforge/shared';
 import type { Site } from '../generated/prisma/client';
 import { CatalogueService } from '../catalogue/catalogue.service';
 import { FILES_URL_PREFIX } from '../files/files.service';
@@ -74,7 +79,9 @@ export class PublicSiteResolver {
       // `find()` looked the site up by its subdomain.
       subdomain: site.subdomain as string,
       domain: snapshot.domain,
-      plan: snapshot.plan,
+      // Snapshots taken before step 35 have no sector, theme nor variants: filled in here, the
+      // sector from the site's activity.
+      plan: resolvePlanDesign(snapshot.plan, site),
       logo: snapshot.logoPath
         ? {
             url: `${FILES_URL_PREFIX}${snapshot.logoPath}`,

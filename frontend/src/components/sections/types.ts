@@ -1,4 +1,5 @@
-import type { SectionContent, SectionType, SitePalette } from '@siteforge/shared';
+import type { SectionContent, SectionType, SectionVariant, SitePalette } from '@siteforge/shared';
+import type { SiteThemeTokens } from './themes';
 
 /**
  * Where a section's buttons lead: another section of the page (anchor navigation, decision
@@ -20,4 +21,10 @@ export interface SectionProps<T extends SectionType> {
   palette: SitePalette;
   /** `id` of the `<section>` element, the target of the page's anchor navigation. */
   anchorId?: string;
+  /** Layout of the section (step 35): already resolved, see `sectionVariant()` in `shared`. */
+  variant: SectionVariant<T>;
+  /** The site theme's tokens (fonts and surfaces come from CSS variables on the site root). */
+  tokens: SiteThemeTokens;
+  /** Seed of the placeholder illustration (the section id). */
+  seed?: string;
 }

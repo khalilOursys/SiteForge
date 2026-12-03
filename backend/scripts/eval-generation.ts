@@ -4,7 +4,7 @@
  * For each fictional business of `scripts/fixtures/businesses.json`, generates a plan with the
  * real generator, replaying the service's loop (two attempts, no retry after a non-retryable
  * error), validates it with the shared `sitePlanSchema`, checks the structure (one page, the five
- * sections in order) and lists quality warnings (straight apostrophes, superlatives, numbers or
+ * sections in order; since step 35 the expected sector) and lists quality warnings (straight apostrophes, superlatives, numbers or
  * contact details absent from the input…). Writes `docs/steps/reports/gemini-eval.md`.
  *
  * Run from `backend/` (the key is read from `.env`, never printed):
@@ -22,8 +22,10 @@ import type { ConfigService } from '@nestjs/config';
 import {
   SECTION_TYPES,
   findSection,
+  sectionVariant,
   sitePlanSchema,
   type PlanSection,
+  type Sector,
   type SitePlanV2,
 } from '@siteforge/shared';
 import { GeneratorError } from '../src/generation/gemini/gemini.generator';
@@ -32,6 +34,8 @@ import { MAX_GENERATION_ATTEMPTS, type GenerationInput } from '../src/generation
 
 interface Fixture {
   id: string;
+  /** The sector the model should pick (step 35); another one fails the business. */
+  expectedSector: Sector;
   input: GenerationInput;
 }
 
@@ -169,9 +173,15 @@ function numbersIn(text: string): string[] {
 function checkPlan(
   plan: SitePlanV2,
   input: GenerationInput,
+  expectedSector: Sector,
 ): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+
+  // Design (step 35): the sector decides the theme, so a wrong one is an error.
+  if (plan.sector !== expectedSector) {
+    errors.push(`secteur ${plan.sector ?? 'absent'} au lieu de ${expectedSector}`);
+  }
 
   // Structure (decision `page-structure`): one page, the five sections in order.
   const types = plan.pages.flatMap((page) => page.sections.map((s: PlanSection) => s.type));
@@ -315,7 +325,7 @@ async function evaluate(
     }
     result.attempts.push({ ms, usage, outcome: 'valide' });
     result.plan = parsed.data;
-    const checks = checkPlan(parsed.data, fixture.input);
+    const checks = checkPlan(parsed.data, fixture.input, fixture.expectedSector);
     result.errors = checks.errors;
     result.warnings = checks.warnings;
     result.status = checks.errors.length === 0 ? 'pass' : 'fail';
@@ -334,6 +344,11 @@ const STATUS_LABEL: Record<Result['status'], string> = {
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+/** The plan's sector and its sections' variants, e.g. `food · hero split, about stacked…`. */
+const design = (plan: SitePlanV2) =>
+  `${plan.sector ?? '—'} · ${(plan.pages[0]?.sections ?? [])
+    .map((section) => `${section.type} ${sectionVariant(section)}`)
+    .join(', ')}`;
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 /** A whole generated page as readable Markdown, for the « Exemples complets » appendix. */
@@ -389,12 +404,12 @@ function writeReport(path: string, results: Result[], model: string, samples: st
     '',
     `Nouvelles tentatives : ${retries}. Latence moyenne d’une génération valide : ${seconds(meanMs)}. Jetons : ${usage.input} en entrée, ${usage.output} en sortie, soit environ ${cost.toFixed(4).replace('.', ',')} $ au tarif payant.`,
     '',
-    '| Entreprise | Pack · style | Résultat | Tentatives | Latence | Alertes |',
-    '|---|---|---|---|---|---|',
+    '| Entreprise | Pack · style | Résultat | Tentatives | Latence | Alertes | Secteur · mises en page |',
+    '|---|---|---|---|---|---|---|',
     ...results.map((r) => {
       const { input } = r.fixture;
       const last = r.attempts.at(-1);
-      return `| ${cell(input.businessName)} (\`${r.fixture.id}\`) | ${input.pack === 'ecommerce' ? 'boutique' : 'vitrine'} · ${input.style} | ${STATUS_LABEL[r.status]} | ${r.attempts.length} | ${last ? seconds(last.ms) : '—'} | ${r.warnings.length} |`;
+      return `| ${cell(input.businessName)} (\`${r.fixture.id}\`) | ${input.pack === 'ecommerce' ? 'boutique' : 'vitrine'} · ${input.style} | ${STATUS_LABEL[r.status]} | ${r.attempts.length} | ${last ? seconds(last.ms) : '—'} | ${r.warnings.length} | ${r.plan ? design(r.plan) : '—'} |`;
     }),
     '',
     '## Détail',
@@ -420,6 +435,7 @@ function writeReport(path: string, results: Result[], model: string, samples: st
         `- Sous-titre : « ${clip(hero?.subtitle ?? '', 200)} »`,
       );
     }
+    if (r.plan) lines.push(`- Secteur et mises en page : ${design(r.plan)}`);
     for (const error of r.errors) lines.push(`- **Structure** : ${error}`);
     if (r.warnings.length) {
       lines.push(`- Alertes : ${r.warnings.join(' ; ')}`);
@@ -485,7 +501,7 @@ async function main(): Promise<void> {
     );
     results.push(result);
     console.log(
-      `${fixture.id}: ${result.status} (${result.attempts.map((a) => a.outcome).join(' → ')}), ${result.warnings.length} alerte(s)`,
+      `${fixture.id}: ${result.status} (${result.attempts.map((a) => a.outcome).join(' → ')}), ${result.warnings.length} alerte(s)${result.plan ? `, ${design(result.plan)}` : ''}`,
     );
     for (const warning of result.warnings) console.log(`  - ${warning}`);
     if (result.status === 'quota') stopped = true;

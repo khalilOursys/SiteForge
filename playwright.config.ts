@@ -16,7 +16,9 @@ export default defineConfig({
   outputDir: 'e2e/.output/test-results',
   globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
-  timeout: 120_000,
+  // 4 min: the step 35 pages are taller (longer full-page audits), Step 6 has a Design round trip,
+  // and starting the browser alone took over a minute on the dev machine under load.
+  timeout: 240_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
   workers: 2,

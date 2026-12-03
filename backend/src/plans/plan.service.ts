@@ -7,13 +7,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  detectSector,
+  isSector,
+  isSiteTheme,
+  resolvePlanDesign,
   sectionContentSchemas,
   sitePlanSchema,
   SECTION_TYPES,
+  SECTION_VARIANTS,
+  themeForSector,
   type PlanMeta,
   type PlanSection,
   type SectionType,
   type SitePlanV2,
+  type SiteTheme,
 } from '@siteforge/shared';
 import { Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
@@ -25,6 +32,8 @@ export const CORRUPTED_PLAN_MESSAGE = 'Le plan enregistré pour ce site est illi
 export const SECTION_NOT_FOUND_MESSAGE = 'Section introuvable.';
 export const INVALID_SECTION_MESSAGE =
   'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
+export const INVALID_VARIANT_MESSAGE = 'Cette mise en page n’existe pas pour ce type de section.';
+export const INVALID_THEME_MESSAGE = 'Ce thème n’existe pas.';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,7 +53,9 @@ export function formatPlanIssues(error: {
 /**
  * Stores a site plan v2 (`shared/src/plan.ts`) as Page and Section rows, and rebuilds it.
  * The plan header lives on the site: `businessName` is `site.name`, `palette` is `site.palette`,
- * `tagline` and `meta` have their own columns. Callers check site ownership first
+ * `tagline`, `sector`, `theme` and `meta` have their own columns; a section's `variant` is a
+ * column of its row (step 35). A null sector, theme or variant (saved before step 35) is filled in
+ * on load by `resolvePlanDesign`, the sector from the site's activity and description. Callers check site ownership first
  * (`SitesService.findOwned()`).
  */
 @Injectable()
@@ -86,6 +97,8 @@ export class PlanService {
           name: plan.businessName,
           tagline: plan.tagline,
           palette: plan.palette,
+          sector: plan.sector ?? null,
+          theme: plan.theme ?? null,
           planMeta: plan.meta ?? Prisma.DbNull,
         },
       });
@@ -103,6 +116,7 @@ export class PlanService {
               create: page.sections.map((section, sectionIndex) => ({
                 id: ownIds.has(section.id) ? section.id : randomUUID(),
                 type: section.type,
+                variant: section.variant ?? null,
                 position: sectionIndex,
                 content: section.content,
               })),
@@ -118,20 +132,21 @@ export class PlanService {
   }
 
   /**
-   * Replaces one section's content (T015), validated against the shared schema of that section's
-   * type (`sectionContentSchemas`); unknown keys are dropped. The section must belong to the site
-   * (404 otherwise, also for a malformed id). Also bumps the site's `updatedAt`.
+   * Edits one section from Step 6: replaces its content (T015), validated against the shared
+   * schema of that section's type (`sectionContentSchemas`, unknown keys dropped), and/or sets its
+   * layout variant (step 35, one of `SECTION_VARIANTS` of its type). The section must belong to the
+   * site (404 otherwise, also for a malformed id). Also bumps the site's `updatedAt`.
    * 400 with the French message first, then one line per problem.
    */
-  async updateSectionContent(
+  async updateSection(
     siteId: string,
     sectionId: string,
-    content: unknown,
+    changes: { content?: unknown; variant?: string },
   ): Promise<PlanSection> {
     if (!UUID_PATTERN.test(sectionId)) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
     const section = await this.prisma.section.findFirst({
       where: { id: sectionId, page: { siteId } },
-      select: { id: true, type: true, content: true },
+      select: { id: true, type: true, content: true, variant: true },
     });
     if (!section) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
     if (!isSectionType(section.type)) {
@@ -139,17 +154,36 @@ export class PlanService {
       throw new InternalServerErrorException(CORRUPTED_PLAN_MESSAGE);
     }
 
-    const parsed = sectionContentSchemas[section.type].safeParse(content);
-    if (!parsed.success) {
+    const variants: readonly string[] = SECTION_VARIANTS[section.type];
+    if (changes.variant !== undefined && !variants.includes(changes.variant)) {
       throw new BadRequestException({
         statusCode: 400,
         error: 'Bad Request',
-        message: [INVALID_SECTION_MESSAGE, ...formatPlanIssues(parsed.error)],
+        message: [INVALID_VARIANT_MESSAGE, `variant: expected one of ${variants.join(', ')}`],
       });
     }
+    let content: unknown = section.content;
+    if (changes.content !== undefined) {
+      const parsed = sectionContentSchemas[section.type].safeParse(changes.content);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [INVALID_SECTION_MESSAGE, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      content = parsed.data;
+    }
+    const variant = changes.variant ?? section.variant;
 
     await this.prisma.$transaction([
-      this.prisma.section.update({ where: { id: section.id }, data: { content: parsed.data } }),
+      this.prisma.section.update({
+        where: { id: section.id },
+        data: {
+          ...(changes.content !== undefined ? { content: content as Prisma.InputJsonValue } : {}),
+          ...(changes.variant !== undefined ? { variant: changes.variant } : {}),
+        },
+      }),
       this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
     ]);
     // A replaced or removed section image uploaded to this site (step 12) is deleted from disk,
@@ -158,7 +192,7 @@ export class PlanService {
     const previous = pathFromUrl(sectionImageOf(section.content));
     if (
       previous?.includes(`/${siteId.toLowerCase()}/`) &&
-      previous !== pathFromUrl(sectionImageOf(parsed.data))
+      previous !== pathFromUrl(sectionImageOf(content))
     ) {
       const site = await this.prisma.site.findUnique({
         where: { id: siteId },
@@ -166,7 +200,37 @@ export class PlanService {
       });
       if (!site || !isPublishedFile(site, previous, pathFromUrl)) await this.files.remove(previous);
     }
-    return { id: section.id, type: section.type, content: parsed.data } as PlanSection;
+    return {
+      id: section.id,
+      type: section.type,
+      variant: variants.includes(variant ?? '') ? variant : variants[0],
+      content,
+    } as PlanSection;
+  }
+
+  /**
+   * Sets the site's theme from Step 6 (step 35): one of `SITE_THEMES`, or null to go back to the
+   * sector's own theme. Also bumps `updatedAt`. 400 for an unknown theme. Returns the theme now in
+   * effect (the sector's when `theme` is null).
+   */
+  async updateTheme(siteId: string, theme: string | null): Promise<SiteTheme> {
+    if (theme !== null && !isSiteTheme(theme)) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: [INVALID_THEME_MESSAGE],
+      });
+    }
+    const site = await this.prisma.site.update({
+      where: { id: siteId },
+      data: { theme },
+      select: { sector: true, activity: true, description: true, name: true, tagline: true },
+    });
+    if (theme !== null) return theme;
+    const sector = isSector(site.sector)
+      ? site.sector
+      : detectSector([site.activity, site.description].filter(Boolean).join(' ') || site.name);
+    return themeForSector(sector);
   }
 
   /**
@@ -191,6 +255,9 @@ export class PlanService {
       businessName: site.name,
       tagline: site.tagline ?? '',
       palette: site.palette,
+      // Unknown values (never written through the API) are dropped, then filled in below.
+      ...(isSector(site.sector) ? { sector: site.sector } : {}),
+      ...(isSector(site.theme) ? { theme: site.theme } : {}),
       ...(site.planMeta ? { meta: site.planMeta as unknown as PlanMeta } : {}),
       pages: site.pages.map((page) => ({
         slug: page.slug,
@@ -198,6 +265,7 @@ export class PlanService {
         sections: page.sections.map((section) => ({
           id: section.id,
           type: section.type,
+          ...(section.variant ? { variant: section.variant } : {}),
           content: section.content,
         })),
       })),
@@ -210,6 +278,6 @@ export class PlanService {
       );
       throw new InternalServerErrorException(CORRUPTED_PLAN_MESSAGE);
     }
-    return parsed.data;
+    return resolvePlanDesign(parsed.data, site);
   }
 }

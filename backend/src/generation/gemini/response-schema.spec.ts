@@ -1,9 +1,16 @@
-import { planJsonSchema, SECTION_TYPES, STYLE_PRESETS } from '@siteforge/shared';
+import {
+  planJsonSchema,
+  SECTION_TYPES,
+  SECTION_VARIANTS,
+  SECTORS,
+  STYLE_PRESETS,
+} from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
 import {
   buildGeminiPrompt,
   GEMINI_SYSTEM_INSTRUCTION,
   STYLE_TONES,
+  suggestedVariants,
   writesInFirstPerson,
 } from './prompt';
 import {
@@ -31,7 +38,7 @@ const branch = (type: string) => branches.find((b) => b.properties.type.const ==
 
 describe('geminiResponseSchema (T027)', () => {
   it('leaves out the fields the server sets', () => {
-    expect(Object.keys(schema.properties).sort()).toEqual(['pages', 'tagline']);
+    expect(Object.keys(schema.properties).sort()).toEqual(['pages', 'sector', 'tagline']);
     expect(schema.required).not.toContain('businessName');
     expect(schema).not.toHaveProperty('$schema');
     expect(Object.keys(page.properties)).toEqual(['sections']);
@@ -147,6 +154,28 @@ describe('buildGeminiPrompt (T027)', () => {
       }
     }
     expect(GEMINI_SYSTEM_INSTRUCTION).toContain('tagline');
+  });
+
+  it('lists every sector and every section variant (step 35)', () => {
+    for (const sector of SECTORS) {
+      expect(GEMINI_SYSTEM_INSTRUCTION).toContain(`  - ${sector} (`);
+    }
+    expect(GEMINI_SYSTEM_INSTRUCTION).toContain('sector :');
+    expect(GEMINI_SYSTEM_INSTRUCTION).toContain('variant :');
+    for (const type of SECTION_TYPES) {
+      for (const variant of SECTION_VARIANTS[type]) {
+        expect(GEMINI_SYSTEM_INSTRUCTION).toContain(`« ${variant} »`);
+      }
+    }
+  });
+
+  it('suggests the variants of the style (step 35)', () => {
+    expect(prompt).toContain(
+      'Mise en page suggérée : hero « split », about « split », services « cards », contact « stacked », footer « columns »',
+    );
+    for (const style of STYLE_PRESETS) {
+      expect(buildGeminiPrompt({ ...INPUT, style })).toContain(suggestedVariants(style));
+    }
   });
 });
 
