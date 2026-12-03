@@ -218,7 +218,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T026
 
 ### T029 : Test manuel du frontend sur le backend terminé
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Exécuter la liste de tests en français du README du template (comptes, RDAP, reprise IA, aperçu, catalogue, panier, publication) sur le backend NestJS. Consigner chaque bogue dans un ticket.
 - **Critères d'acceptation :** Tous les points de la liste passent sur ordinateur et sur une fenêtre de taille mobile ; les bogues sont consignés.
 - **Dépendances :** T028

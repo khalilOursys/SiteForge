@@ -31,7 +31,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 16 | CI: Docker Hub and deploy over SSH | T037, T035 | MVP | 14, 15 | None | todo |
 | 17 | Backups, restore test, alerts | T032, T040, T033 | MVP | 15 | None | todo |
 | 18 | Mobile 375 px, accessibility, legal pages | T024, T025, T026 | MVP | 06, 08 | Responsive UI, placeholder legal texts | done |
-| 19 | Full manual test on the backend | T029 | MVP | 12, 13 | README checklist (FR) | todo |
+| 19 | Full manual test on the backend | T029 | MVP | 12, 13 | README checklist (FR) | in progress |
 | 20 | Beta: final legal pages, 3 customers, then fixes | T066, T041, T042 | MVP | 15, 18, 19 | None | todo |
 | 21 | Manage sections, more section types | T043, T044 | V1 | 06, 08 | None (hours exist only as text) | todo |
 | 22 | Dashboard, deletion with a recovery window | T046, T047 | V1 | 12, 13 (17 only for the backup wording) | Sites dashboard (local); deletion is immediate | todo |
