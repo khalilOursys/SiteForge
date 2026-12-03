@@ -207,14 +207,14 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 ### T026 : Conditions d'utilisation et politique de confidentialité en français
 - **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
-- **Description :** Rédaction des documents (CGU, politique de confidentialité, mentions légales). La relecture par un juriste en droit français est reportée au ticket T066 (décision du 2026-12-03).
+- **Description :** Rédaction des documents (CGU, politique de confidentialité, mentions légales). La finalisation (informations de la société, relecture facultative par un juriste) est reportée au ticket T066 (décision du 2026-12-03).
 - **Critères d'acceptation :** Projets de documents rédigés et liés depuis la page d'inscription.
 - **Dépendances :** Aucune
 
-### T066 : Relecture juridique des CGU, de la politique de confidentialité et des mentions légales
+### T066 : Finaliser les CGU, la politique de confidentialité et les mentions légales
 - **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
-- **Description :** Faire relire les trois documents rédigés en T026 par un juriste en droit français. Compléter les informations de la société (raison sociale, forme juridique, SIRET, adresse, directeur de publication, e-mail de contact, contact RGPD) et de l'hébergeur. Appliquer les modifications demandées, retirer la mention « Projet — à faire relire par un juriste » et augmenter la version des CGU.
-- **Critères d'acceptation :** Relecture confirmée ; plus aucun champ « à compléter » ; mention « Projet » retirée ; fait avant l'arrivée des clients bêta réels (T041).
+- **Description :** Compléter les informations de la société (raison sociale, forme juridique, SIRET, adresse, directeur de publication, e-mail de contact, contact RGPD) et de l'hébergeur dans les trois documents rédigés en T026, retirer la mention « Projet » et augmenter la version des CGU. Relecture par un juriste en droit français facultative (recommandée) : si elle a lieu, appliquer ses modifications.
+- **Critères d'acceptation :** Plus aucun champ « à compléter » ; mention « Projet » retirée ; fait avant l'arrivée des clients bêta réels (T041).
 - **Dépendances :** T026
 
 ### T029 : Test manuel du frontend sur le backend terminé

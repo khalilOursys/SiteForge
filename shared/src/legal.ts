@@ -3,8 +3,8 @@
 /**
  * Version of the CGU and the privacy policy shown at sign-up. The sign-up form sends it and the
  * API stores it with the acceptance date, so we know which text each client accepted. The current
- * texts are drafts awaiting the lawyer's review (T066, decision `lawyer-review`): bump this when
- * the reviewed texts replace them, or whenever their content changes.
+ * texts are drafts until T066 fills in the company details (decision `lawyer-review`: a lawyer's
+ * review is optional): bump this when the final texts replace them, or whenever their content changes.
  */
 export const TERMS_VERSION = '2026-12-03-projet';
 
