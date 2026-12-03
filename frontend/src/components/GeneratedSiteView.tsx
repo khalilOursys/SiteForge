@@ -1,7 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
-import { findSection, type ContactMessageInput, type SectionType } from '@siteforge/shared';
+import {
+  findSection,
+  sectionVariant,
+  type ContactMessageInput,
+  type SectionType,
+} from '@siteforge/shared';
 import type {
   CartItem,
   OrderConfirmation,
@@ -24,7 +29,8 @@ import {
   ORDER_STATUS_LABELS,
 } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
-import { EditorialSvg } from './sections/EditorialSvg';
+import { SiteIllustration } from './sections/SiteIllustration';
+import { darkerSurface, loadThemeFonts, siteThemeStyle, themeTokens } from './sections/themes';
 import { FooterSection } from './sections/FooterSection';
 import { PageRenderer, sectionAnchorId } from './sections/PageRenderer';
 import type { SectionNavTarget } from './sections/types';
@@ -149,6 +155,12 @@ export function GeneratedSiteView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the route changes
   }, [route.page]);
 
+  // Step 35: the site theme (the client's choice, else the sector's own) and its fonts.
+  const theme = site.plan?.theme ?? site.plan?.sector ?? 'general';
+  useEffect(() => {
+    void loadThemeFonts(theme);
+  }, [theme]);
+
   const plan = site.plan;
   if (!plan) {
     return (
@@ -161,8 +173,15 @@ export function GeneratedSiteView({
     );
   }
 
-  // T025: the colors are darkened, if needed, to keep text readable (at least 4.5:1).
-  const { primary, secondary, accent } = renderablePalette(plan.palette);
+  const tokens = themeTokens(theme);
+  // T025: the colors are darkened, if needed, to keep text readable (at least 4.5:1) on the
+  // theme's surfaces (step 35: against the darker of the two).
+  const { primary, secondary, accent } = renderablePalette(
+    plan.palette,
+    undefined,
+    darkerSurface(tokens),
+  );
+  const centeredHeader = tokens.header === 'centered';
   const isEcommerce = site.pack === 'ecommerce';
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   // The whole vitrine is one page: one key, so moving between its sections doesn't replay it.
@@ -262,12 +281,7 @@ export function GeneratedSiteView({
             />
           ) : (
             <div className="h-full w-full transition-transform duration-300 group-hover:scale-105">
-              <EditorialSvg
-                title={product.name}
-                primary={primary}
-                accent={accent}
-                variant="product"
-              />
+              <SiteIllustration motif={tokens.motif} primary={primary} accent={accent} />
             </div>
           )}
         </button>
@@ -391,7 +405,11 @@ export function GeneratedSiteView({
   const contentId = `${anchorPrefix}-contenu`;
 
   return (
-    <div className="@container flex min-h-[600px] flex-col bg-white text-slate-900">
+    <div
+      className="site-root @container flex min-h-[600px] flex-col"
+      data-site-theme={theme}
+      style={siteThemeStyle(tokens, { primary, secondary, accent })}
+    >
       {standalone && (
         <a
           href={`#${contentId}`}
@@ -402,12 +420,19 @@ export function GeneratedSiteView({
         </a>
       )}
       {/* Generated Site Header */}
-      <header className="relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-slate-900/10 bg-white/95 px-6 py-4 backdrop-blur">
+      <header
+        className={`site-rule relative z-30 flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-6 py-4 ${
+          centeredHeader ? 'flex-col justify-center' : 'justify-between'
+        }`}
+        style={{ backgroundColor: 'var(--site-surface)' }}
+      >
         <button
           type="button"
           onClick={() => navigateTo('hero')}
-          className="flex min-h-11 items-center gap-3 text-left font-bold tracking-tight cursor-pointer"
-          style={{ color: secondary, fontFamily: 'var(--font-display)' }}
+          className={`site-heading flex min-h-11 items-center gap-3 cursor-pointer ${
+            centeredHeader ? 'flex-col text-center' : 'text-left'
+          }`}
+          style={{ color: secondary }}
         >
           {logoSrc(site.logo) && (
             <img
@@ -416,11 +441,13 @@ export function GeneratedSiteView({
               className="h-9 w-auto max-w-[120px] object-contain"
             />
           )}
-          <span className="text-lg whitespace-nowrap">{plan.businessName}</span>
+          <span className={centeredHeader ? 'text-2xl' : 'text-xl whitespace-nowrap'}>
+            {plan.businessName}
+          </span>
         </button>
 
         <nav
-          className="flex flex-wrap items-center gap-x-5 gap-y-1"
+          className={`flex flex-wrap items-center gap-x-6 gap-y-1 ${centeredHeader ? 'justify-center' : ''}`}
           aria-label="Navigation du site généré"
         >
           {navItems.map((item) => {
@@ -445,7 +472,7 @@ export function GeneratedSiteView({
                       className="inline-flex min-h-11 items-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                       style={{
                         borderColor: active ? primary : 'transparent',
-                        color: active ? primary : '#475569',
+                        color: active ? primary : 'var(--site-ink-muted)',
                       }}
                     >
                       {item.label}
@@ -629,7 +656,7 @@ export function GeneratedSiteView({
                 className="inline-flex min-h-11 items-center border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 style={{
                   borderColor: active ? primary : 'transparent',
-                  color: active ? primary : '#475569',
+                  color: active ? primary : 'var(--site-ink-muted)',
                 }}
               >
                 {item.label}
@@ -658,6 +685,8 @@ export function GeneratedSiteView({
             plan={plan}
             page={vitrinePage}
             palette={{ primary, secondary, accent }}
+            tokens={tokens}
+            footerLinks={navItems.map((item) => ({ label: item.label, target: item.key }))}
             anchorPrefix={anchorPrefix}
             onNavigate={navigateTo}
             ctaTarget={isEcommerce ? 'boutique' : 'services'}
@@ -743,11 +772,10 @@ export function GeneratedSiteView({
                               />
                             ) : (
                               <div className="h-full w-full transition-transform duration-300 group-hover:scale-105">
-                                <EditorialSvg
-                                  title={cat.name}
+                                <SiteIllustration
+                                  motif={tokens.motif}
                                   primary={primary}
                                   accent={accent}
-                                  variant="product"
                                 />
                               </div>
                             )}
@@ -1106,12 +1134,7 @@ export function GeneratedSiteView({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <EditorialSvg
-                          title={product.name}
-                          primary={primary}
-                          accent={accent}
-                          variant="product"
-                        />
+                        <SiteIllustration motif={tokens.motif} primary={primary} accent={accent} />
                       )}
                     </div>
 
@@ -1545,9 +1568,15 @@ export function GeneratedSiteView({
       {!isVitrineRoute && footer && (
         <FooterSection
           content={footer.content}
+          variant={sectionVariant(footer)}
           palette={{ primary, secondary, accent }}
+          tokens={tokens}
+          seed={footer.id}
           businessName={plan.businessName}
           domain={domain}
+          links={navItems.map((item) => ({ label: item.label, target: item.key }))}
+          onNavigate={navigateTo}
+          contact={findSection(plan, 'contact')?.content}
         />
       )}
     </div>

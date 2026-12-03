@@ -6,11 +6,13 @@ import type {
   SitePalette,
   SitePlanV2,
 } from '@siteforge/shared';
+import { findSection, sectionVariant } from '@siteforge/shared';
 import { AboutSection } from './AboutSection';
 import { ContactSection } from './ContactSection';
-import { FooterSection } from './FooterSection';
+import { FooterSection, type FooterLink } from './FooterSection';
 import { HeroSection } from './HeroSection';
 import { ServicesSection } from './ServicesSection';
+import type { SiteThemeTokens } from './themes';
 import type { SectionNavTarget } from './types';
 
 interface PageRendererProps {
@@ -18,6 +20,10 @@ interface PageRendererProps {
   page: PlanPage;
   /** Sanitized palette (the plan's colours, with fallbacks). */
   palette: SitePalette;
+  /** The site theme's tokens (step 35). */
+  tokens: SiteThemeTokens;
+  /** The site's navigation, repeated in the `columns` footer. */
+  footerLinks?: FooterLink[];
   /** Prefix of the sections' anchor ids, unique per rendered site (see `sectionAnchorId`). */
   anchorPrefix: string;
   /** Called by the sections' buttons: scroll to a section, or open the shop (Pack 2). */
@@ -48,6 +54,8 @@ export function PageRenderer({
   plan,
   page,
   palette,
+  tokens,
+  footerLinks,
   anchorPrefix,
   onNavigate,
   ctaTarget = 'services',
@@ -57,12 +65,18 @@ export function PageRenderer({
   afterSection,
 }: PageRendererProps) {
   const renderSection = (section: PlanSection): ReactNode => {
-    const common = { palette, anchorId: sectionAnchorId(anchorPrefix, section) };
+    const common = {
+      palette,
+      tokens,
+      anchorId: sectionAnchorId(anchorPrefix, section),
+      seed: section.id,
+    };
     switch (section.type) {
       case 'hero':
         return (
           <HeroSection
             {...common}
+            variant={sectionVariant(section)}
             content={section.content}
             businessName={plan.businessName}
             tagline={plan.tagline}
@@ -71,16 +85,36 @@ export function PageRenderer({
           />
         );
       case 'about':
-        return <AboutSection {...common} content={section.content} />;
+        return (
+          <AboutSection {...common} variant={sectionVariant(section)} content={section.content} />
+        );
       case 'services':
-        return <ServicesSection {...common} content={section.content} onNavigate={onNavigate} />;
+        return (
+          <ServicesSection
+            {...common}
+            variant={sectionVariant(section)}
+            content={section.content}
+            onNavigate={onNavigate}
+          />
+        );
       case 'contact':
-        return <ContactSection {...common} content={section.content} onSend={onSendContact} />;
+        return (
+          <ContactSection
+            {...common}
+            variant={sectionVariant(section)}
+            content={section.content}
+            onSend={onSendContact}
+          />
+        );
       case 'footer':
         return (
           <FooterSection
             {...common}
+            variant={sectionVariant(section)}
             content={section.content}
+            links={footerLinks}
+            onNavigate={onNavigate}
+            contact={findSection(plan, 'contact')?.content}
             businessName={plan.businessName}
             domain={domain}
             logo={footerLogo}

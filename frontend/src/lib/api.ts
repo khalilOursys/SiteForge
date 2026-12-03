@@ -16,6 +16,7 @@ import type {
   ShopProduct,
   SitePalette,
   SitePlanV2,
+  SiteTheme,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
@@ -378,13 +379,28 @@ export function updateSitePalette(siteId: string, palette: SitePalette) {
   return apiRequest<ApiSite>('PATCH', `/sites/${encodeURIComponent(siteId)}/palette`, palette);
 }
 
-/** 400 when the content doesn't match the section type's schema; 404 unknown section. */
+/**
+ * Saves a section's content and, since step 35, its layout (`variant`). 400 when the content
+ * doesn't match the section type's schema or the variant is unknown; 404 unknown section.
+ */
 export function updateSectionContent(siteId: string, section: PlanSection) {
   return apiRequest<PlanSection>(
     'PATCH',
     `/sites/${encodeURIComponent(siteId)}/sections/${encodeURIComponent(section.id)}`,
-    { content: section.content },
+    section.variant
+      ? { content: section.content, variant: section.variant }
+      : { content: section.content },
   );
+}
+
+/**
+ * The site theme chosen in Step 6 (step 35): one of `SITE_THEMES`, or null for the sector's own.
+ * Answers the theme in effect.
+ */
+export function updateSiteTheme(siteId: string, theme: SiteTheme | null) {
+  return apiRequest<{ theme: SiteTheme }>('PATCH', `/sites/${encodeURIComponent(siteId)}/theme`, {
+    theme,
+  });
 }
 
 /**

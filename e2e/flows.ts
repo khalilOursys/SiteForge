@@ -87,8 +87,8 @@ export interface AxeViolation {
   nodes: { target: string; summary: string }[];
 }
 
-/** Screens of the sample generated sites, where T025 requires zero serious or critical violations. */
-export const isSampleSiteScreen = (screen: string): boolean => /^[ve]1\d-/.test(screen);
+/** Screens of the sample generated sites (and the step 35 theme renders, `t-…`), where T025 requires zero serious or critical violations. */
+export const isSampleSiteScreen = (screen: string): boolean => /^([ve]1\d|t)-/.test(screen);
 
 /**
  * Runs axe on the current page: WCAG 2.0/2.1 A and AA, plus axe's best practices (heading order,
@@ -368,6 +368,16 @@ export async function finishAndPublish(
       .getByRole('textbox', { name: /^Code hexadécimal Couleur principale/ })
       .fill(PALE_PRIMARY);
     await expect(page.getByText(/Contraste trop faible sur fond clair/)).toBeVisible();
+    await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
+    // Step 35: the Design tab saves another theme, then back to the sector's own (the sample
+    // site keeps its look, for the before/after comparison of step 36).
+    await page.getByRole('tab', { name: 'Design' }).click();
+    await page.locator('label', { hasText: 'Beauté et bien-être' }).click();
+    await expect(page.locator('[data-site-theme="beauty"]')).toBeVisible();
+    await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
+    await auditScreen(page, testInfo, `${prefix}06-design`);
+    await page.locator('label', { hasText: 'Recommandé' }).click();
+    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
     await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
   }
   await auditScreen(page, testInfo, `${prefix}06-apercu`);

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlanSection, SitePalette, SitePlanV2 } from '@siteforge/shared';
+import type { PlanSection, SitePalette, SitePlanV2, SiteTheme } from '@siteforge/shared';
 import {
   ApiError,
   fetchSitePlan,
   updateSectionContent,
   updateSite,
   updateSitePalette,
+  updateSiteTheme,
 } from '../lib/api';
 import {
   applySaved,
@@ -41,6 +42,7 @@ type SavedParts = {
   palette?: SitePalette;
   name?: string;
   tagline?: string;
+  theme?: SiteTheme;
   sections: PlanSection[];
 };
 
@@ -48,6 +50,7 @@ type SavedParts = {
 async function sendChanges(
   siteId: string,
   changes: PlanChanges,
+  sector: SiteTheme | undefined,
 ): Promise<{ done: SavedParts; error: unknown }> {
   const done: SavedParts = { sections: [] };
   try {
@@ -58,6 +61,11 @@ async function sendChanges(
     if (changes.header) {
       await updateSite(siteId, changes.header);
       Object.assign(done, changes.header);
+    }
+    if (changes.theme) {
+      // The sector's own theme is saved as null, so it follows the sector if that changes.
+      await updateSiteTheme(siteId, changes.theme === sector ? null : changes.theme);
+      done.theme = changes.theme;
     }
     for (const section of changes.sections) {
       await updateSectionContent(siteId, section);
@@ -129,7 +137,7 @@ export function usePlanAutosave(
         }
 
         setState({ status: 'saving', message: '' });
-        const { done, error } = await sendChanges(siteId, changes);
+        const { done, error } = await sendChanges(siteId, changes, local.sector);
         savedRef.current = applySaved(saved, done);
         if (error) {
           const message =

@@ -18,12 +18,20 @@ import {
   PALETTE_MIN_CONTRAST,
   renderablePalette,
   samePalette,
-  SITE_LIGHT_BACKGROUND,
   type PaletteProposal,
 } from '../lib/palette';
 import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { SiteDesignEditor } from './SiteDesignEditor';
+import { darkerSurface, themeTokens } from './sections/themes';
+
+const TAB_LABELS = {
+  design: 'Design',
+  couleurs: 'Couleurs',
+  textes: 'Textes',
+  images: 'Images',
+} as const;
 import { usePlanAutosave, type AutosaveState } from './usePlanAutosave';
 
 const STYLE_NAMES: Record<StylePreset, string> = {
@@ -176,7 +184,9 @@ export function Step6PreviewEditor({
   onToast,
   lastOrderConfirmation,
 }: Step6PreviewEditorProps) {
-  const [editorTab, setEditorTab] = useState<'couleurs' | 'textes' | 'images'>('couleurs');
+  const [editorTab, setEditorTab] = useState<'design' | 'couleurs' | 'textes' | 'images'>(
+    'couleurs',
+  );
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
   const [showPaletteChoices, setShowPaletteChoices] = useState(false);
@@ -237,6 +247,8 @@ export function Step6PreviewEditor({
     });
   };
 
+  // Palette text colors are checked against the theme's darker surface (step 35), like the site.
+  const siteSurface = darkerSurface(themeTokens(plan.theme ?? plan.sector));
   const sections = plan.pages.flatMap((page) => page.sections);
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
@@ -322,7 +334,7 @@ export function Step6PreviewEditor({
             className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-1"
             role="tablist"
           >
-            {(['couleurs', 'textes', 'images'] as const).map((tab) => (
+            {(['design', 'couleurs', 'textes', 'images'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -335,10 +347,26 @@ export function Step6PreviewEditor({
                     : 'text-slate-600 hover:text-slate-950'
                 }`}
               >
-                {tab === 'couleurs' ? 'Couleurs' : tab === 'textes' ? 'Textes' : 'Images'}
+                {TAB_LABELS[tab]}
               </button>
             ))}
           </div>
+
+          {editorTab === 'design' && (
+            <SiteDesignEditor
+              plan={plan}
+              onThemeChange={(theme) =>
+                updatePlan((d) => {
+                  d.theme = theme;
+                })
+              }
+              onVariantChange={(sectionId, variant) =>
+                updateSection(sectionId, (d) => {
+                  (d as { variant?: string }).variant = variant;
+                })
+              }
+            />
+          )}
 
           {editorTab === 'couleurs' && (
             <div className="space-y-4">
@@ -445,10 +473,10 @@ export function Step6PreviewEditor({
                   <p className="text-xs font-medium text-slate-500">Couleurs personnalisées :</p>
                   {PALETTE_ROLES.map(({ key, label }) => {
                     const value = sanitizeHexColor(plan.palette[key], '');
-                    const background = key === 'accent' ? '#ffffff' : SITE_LIGHT_BACKGROUND;
+                    const background = siteSurface;
                     const ratio = value ? contrastRatio(value, background) : null;
                     // What the site will actually draw (T025: darkened to stay readable).
-                    const rendered = renderablePalette(plan.palette)[key];
+                    const rendered = renderablePalette(plan.palette, undefined, siteSurface)[key];
                     return (
                       <div key={key} className="space-y-1.5">
                         <label
