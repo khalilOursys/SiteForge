@@ -48,5 +48,5 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 33 | New frontend template (builder UI) | T063, T064, T065 | Later | 19, 35 | Current UI to replace; logic in `src/lib/` | todo |
 | 34 | Final browser test of the app on the API (after the non-Docker steps) | none (follow-up of T028) | MVP | 12, 13, 18, 19, 21, 22, 23, 24, 25, 27, 28, 30, 31, 33, 35, 36, 37 | README checklist rewritten in step 12; API-level two-browser check passed | todo |
 | 35 | Modern design of the generated sites: 10 sector themes (runs first among the unfinished steps) | T070 | MVP | 06, 08, 11, 13, 19 | Plain section components, placeholder images, one look for every site; 6 sectors only in the stub, not saved | done |
-| 36 | Full test after the new site design, before/after screenshots | none (follow-up test of T070) | MVP | 35 | Step 19 checklist and its Playwright run; before screens in `e2e/.baseline/before-step-35/` | todo |
+| 36 | Full test after the new site design, before/after screenshots | none (follow-up test of T070) | MVP | 35 | Step 19 checklist and its Playwright run; before screens in `e2e/.baseline/before-step-35/` | in progress |
 | 37 | A design tuned to each client by the AI (just before step 34) | T071 | Later | 35, 36 | None | todo |

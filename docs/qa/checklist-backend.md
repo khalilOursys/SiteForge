@@ -154,6 +154,19 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 | 9.2 | Build de production (`npm run build -w frontend`) : les blocs « Options de test RDAP » et « Simulation de sortie IA invalide » sont absents du bundle, et l’API ignore `simulate` avec `NODE_ENV=production`. | OK | s.o. | Aucun bloc de simulation dans `frontend/dist` ; API : test `generation.e2e-spec` « ignores the simulation in production », `DomainsService` (lecture du code). |
 | 9.3 | Aucune donnée de site dans `localStorage` ni `sessionStorage` du créateur après tout le parcours (seuls les paniers des sites publiés). | OK | OK | `localStorage` : seulement `atelier_web_v1_carts` ; `sessionStorage` vide. |
 
+## 10. Design des sites générés (étape 35, T070)
+
+Ajouté à l’étape 36. Les points 5.10, 5.11, 7.6 et 8.4b couvrent déjà l’onglet **Design**, la
+boutique et les anciens instantanés ; ceux-ci couvrent les secteurs, chacun des 10 thèmes et chaque
+mise en page sur le site publié.
+
+| # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
+|---|---|---|---|---|
+| 10.1 | Secteur tiré de l’activité à la génération, un exemple par secteur : « Boulangerie-pâtisserie » → alimentation, « Boutique de vêtements » → mode, « Plombier chauffagiste » → artisanat, « Salon de coiffure » → beauté, « Cabinet d’expertise comptable » → conseil, « Cabinet de kinésithérapie » → santé, « Studio de yoga » → sport, « Gîte rural » → tourisme, « Garage automobile » → automobile, « Mercerie de quartier » → commerce de proximité. En base, `site.sector` porte ce secteur et `site.theme` reste null ; à l’étape 6, la tuile de ce secteur porte « Recommandé ». | À faire | s.o. | Vérification serveur (générateur stub) ; la tuile « Recommandé » est contrôlée en 5.10. |
+| 10.2 | Chacun des 10 thèmes, choisi à l’étape 6 puis republié : le site publié porte `data-site-theme` du thème, ses deux polices se chargent (servies par le site, aucune requête vers Google Fonts), pas de défilement horizontal, aucune violation axe grave ou critique, contraste suffisant même avec une couleur principale pâle. | À faire | À faire | Comme `e2e/themes.spec.ts`. |
+| 10.3 | Chaque mise en page sur le site publié : accueil `split` / `centered`, à propos `split` / `stacked`, services `cards` / `list`, contact `split` / `stacked`, pied de page `simple` / `columns` ; titres, textes, coordonnées et liens de navigation présents dans les deux cas. | À faire | À faire |  |
+| 10.4 | Génération avec Gemini (`GEMINI_API_KEY`, sans `SITE_GENERATOR=stub`) : le plan reçu a un secteur parmi les 10, conforme à l’activité, et une mise en page valide pour chaque section ; aucun thème n’est imposé par l’IA (`site.theme` null). | À faire | s.o. | Passage Gemini de l’étape 36 (partie A, captures `after-step-35/gemini/`). |
+
 ## Résultat du passage du 2026-12-03
 
 Passage automatisé (décision `test-driver`) : `npx playwright test -c playwright.checklist.config.ts`

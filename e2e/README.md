@@ -23,7 +23,12 @@ npm run e2e:report    # rapport HTML (traces des échecs)
 - Pour comparer l’ancien et le nouvel affichage, les jeux de captures à garder sont copiés dans
   `e2e/.baseline/<nom>/` (non versionné, jamais vidé par les tests). `before-step-35/` contient
   les captures d’avant le nouveau design des sites (étape 35), générées avec le stub (`stub/`) et
-  avec Gemini (`gemini/`) ; l’étape 36 y ajoute `after-step-35/` et une page de comparaison.
+  avec Gemini (`gemini/`) ; l’étape 36 y ajoute `after-step-35/` (mêmes sous-dossiers).
+- `npm run e2e:compare -- <avant> <après>` (par exemple `before-step-35/stub after-step-35/stub`)
+  écrit `e2e/.output/compare/index.html` : chaque écran des deux jeux côte à côte, par largeur,
+  avec les pastilles de leur audit (débordement, cibles, texte, axe) et la liste des écrans
+  présents d’un seul côté. Les images ne sont pas copiées : la page pointe vers `e2e/.baseline/`.
+  `--out <dossier>` change l’emplacement de la page.
 - Peut tourner pendant `npm run dev` (ports différents ; Vite est lancé avec `--bypass-lock`).
 
 ## Liste de vérification complète (étape 19, T029)
