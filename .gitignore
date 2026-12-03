@@ -165,3 +165,5 @@ backend/src/generated/
 # Playwright checks (step 18): screenshots, reports and their own DATA_DIR
 /e2e/.output/
 /e2e/.data/
+# Saved screenshot sets kept across runs, to compare old and new screens (e2e/.baseline/<name>/)
+/e2e/.baseline/
