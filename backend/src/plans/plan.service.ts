@@ -25,7 +25,12 @@ import {
 import { Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { isPublishedFile, sectionImageOf } from '../publishing/published-snapshot';
+import {
+  isPublishedFile,
+  readSnapshot,
+  sectionImageOf,
+  snapshotFiles,
+} from '../publishing/published-snapshot';
 
 export const INVALID_PLAN_MESSAGE = 'Le plan du site est invalide.';
 export const CORRUPTED_PLAN_MESSAGE = 'Le plan enregistré pour ce site est illisible.';
@@ -49,6 +54,12 @@ export function formatPlanIssues(error: {
     issue.path.length ? `${issue.path.map(String).join('.')}: ${issue.message}` : issue.message,
   );
 }
+
+/**
+ * A section image nothing uses is deleted only after this long (T069): enough for the editor to
+ * save the section that will hold a fresh upload.
+ */
+export const ORPHAN_IMAGE_MIN_AGE_MS = 60 * 60 * 1000;
 
 /**
  * Stores a site plan v2 (`shared/src/plan.ts`) as Page and Section rows, and rebuilds it.
@@ -200,12 +211,42 @@ export class PlanService {
       });
       if (!site || !isPublishedFile(site, previous, pathFromUrl)) await this.files.remove(previous);
     }
+    await this.removeOrphanSectionImages(siteId);
     return {
       id: section.id,
       type: section.type,
       variant: variants.includes(variant ?? '') ? variant : variants[0],
       content,
     } as PlanSection;
+  }
+
+  /**
+   * Deletes the section images uploaded to this site that nothing uses: neither a section of the
+   * draft nor the published snapshot (T069: an upload whose section was never saved, e.g. the page
+   * was closed in between). Only files older than `ORPHAN_IMAGE_MIN_AGE_MS`, so an image whose
+   * section save is still on its way is kept. Runs after each section save.
+   */
+  private async removeOrphanSectionImages(siteId: string): Promise<void> {
+    const now = Date.now();
+    const old = (await this.files.listSiteFolder('images', siteId)).filter(
+      (file) => now - file.modifiedAt >= ORPHAN_IMAGE_MIN_AGE_MS,
+    );
+    if (old.length === 0) return;
+    const [sections, site] = await Promise.all([
+      this.prisma.section.findMany({ where: { page: { siteId } }, select: { content: true } }),
+      this.prisma.site.findUnique({ where: { id: siteId }, select: { publishedSnapshot: true } }),
+    ]);
+    const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
+    const used = snapshotFiles(readSnapshot(site?.publishedSnapshot), pathFromUrl);
+    for (const section of sections) {
+      const path = pathFromUrl(sectionImageOf(section.content));
+      if (path) used.add(path);
+    }
+    for (const file of old) {
+      if (used.has(file.path)) continue;
+      this.logger.log(`Deleting unused section image ${file.path}`);
+      await this.files.remove(file.path);
+    }
   }
 
   /**

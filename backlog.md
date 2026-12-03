@@ -446,7 +446,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Dépendances :** T029
 
 ### T069 : « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Gravité :** Majeure (point 5.7, ordinateur et mobile : perte de l’image si l’on recharge ou ferme l’onglet trop tôt)
 - **Étapes :** Étape 6, onglet Images : téléverser une image pour l’accueil sur une connexion lente (le test retarde `POST /api/sites/:id/images` de 1,5 s), regarder l’indicateur, puis recharger la page juste après l’apparition de l’image.
 - **Résultat attendu :** L’indicateur passe à « Enregistrement… » dès le choix du fichier et ne revient à « Enregistré » qu’une fois l’adresse de l’image enregistrée dans la section ; l’image est toujours là après rechargement.

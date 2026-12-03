@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
+import { utimes } from 'node:fs/promises';
+import path from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { findSection, type SitePlanV2 } from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { FILES_URL_PREFIX, FilesService } from '../src/files/files.service';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import {
   INVALID_SECTION_MESSAGE,
   INVALID_THEME_MESSAGE,
   INVALID_VARIANT_MESSAGE,
+  ORPHAN_IMAGE_MIN_AGE_MS,
   PlanService,
   SECTION_NOT_FOUND_MESSAGE,
 } from '../src/plans/plan.service';
@@ -178,6 +182,40 @@ describe('Plan editing (e2e)', () => {
     expect(saved.content).not.toHaveProperty('extra');
     // The other sections are untouched.
     expect(findSection(read.body.plan as SitePlanV2, 'about')).toEqual(findSection(plan, 'about'));
+  });
+
+  it('deletes the section images nothing uses once they are an hour old (T069)', async () => {
+    const cookie = await newClient();
+    const { siteId, plan } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    const files = app.get(FilesService);
+    const bytes = Buffer.from('fake image bytes');
+    const used = await files.saveImage('images', siteId, 'png', bytes);
+    const oldOrphan = await files.saveImage('images', siteId, 'png', bytes);
+    const freshOrphan = await files.saveImage('images', siteId, 'png', bytes);
+    try {
+      const hero = findSection(plan, 'hero')!;
+      await request(server)
+        .patch(`/api/sites/${siteId}/sections/${hero.id}`)
+        .set('Cookie', cookie)
+        .send({ content: { ...hero.content, image: `${FILES_URL_PREFIX}${used}` } })
+        .expect(200);
+      // Both old: the one the hero shows stays, the unused one goes at the next section save.
+      const longAgo = new Date(Date.now() - ORPHAN_IMAGE_MIN_AGE_MS - 60_000);
+      for (const file of [used, oldOrphan]) {
+        await utimes(path.join(files.root, file), longAgo, longAgo);
+      }
+      const about = findSection(plan, 'about')!;
+      await request(server)
+        .patch(`/api/sites/${siteId}/sections/${about.id}`)
+        .set('Cookie', cookie)
+        .send({ content: { ...about.content, title: 'Notre histoire' } })
+        .expect(200);
+      const left = (await files.listSiteFolder('images', siteId)).map((f) => f.path).sort();
+      expect(left).toEqual([used, freshOrphan].sort());
+    } finally {
+      await files.removeSiteFiles(siteId);
+    }
   });
 
   it("validates the content against the section type's schema (400)", async () => {

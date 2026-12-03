@@ -280,8 +280,9 @@ export function Step6PreviewEditor({
       return;
     }
     try {
-      // Stored on the API (step 12); the section then holds its URL, saved by the autosave.
-      const url = await uploadSectionImage(site.id, file);
+      // Stored on the API (step 12); the section then holds its URL, which the autosave sends
+      // at once. Until then the indicator says « Enregistrement… » (T069).
+      const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
       setSectionImage(sectionId, { image: url });
       onToast('Image enregistrée et mise à jour dans l’aperçu.', 'success');
     } catch (err) {
