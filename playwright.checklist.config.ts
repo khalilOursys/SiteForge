@@ -15,8 +15,10 @@ export default defineConfig({
   globalSetup: undefined,
   reporter: [['list']],
   use: { ...base.use, actionTimeout: 15_000, navigationTimeout: 30_000 },
+  // The API's output goes to e2e/.api.log, which item 4.7 reads (generator name, no API key).
   webServer: (Array.isArray(base.webServer) ? base.webServer : []).map((server) => ({
     ...server,
+    command: server.env?.SITE_GENERATOR ? `${server.command} > e2e/.api.log 2>&1` : server.command,
     reuseExistingServer: true,
   })),
 });

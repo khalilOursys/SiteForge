@@ -98,8 +98,8 @@ La vérification passe par le serveur (`GET /api/domains/check`) ; le navigateur
 | 5.7 | Onglet **Images** : une image pour l’accueil et pour « À propos » part sur le serveur (`POST /api/sites/:id/images`, fichier dans `backend/data/images/<id du site>/`), « Enregistré », l’image revient après rechargement ; la remplacer supprime l’ancien fichier. | Échec (T069) | Échec (T069) | Fichiers dans `images/<id>/`, image relue après rechargement, ancien fichier supprimé ; mais « Enregistré » pendant l’envoi, image perdue si l’on recharge trop tôt → **T069**. |
 | 5.8 | Formulaire de contact dans l’aperçu de l’étape 6 : « Aperçu : … aucun message n’est envoyé ». | OK | OK | Message « Aperçu : … aucun message n’est envoyé » ; rien en base. |
 | 5.9 | Bascule de l’aperçu **Ordinateur** / **Mobile** : la mise en page s’adapte. | OK | OK | Cadre ≤ 390 px en mode Mobile. |
-| 5.10 | Onglet **Design** (étape 35) : la tuile du thème du secteur tiré de l’activité porte « Recommandé » ; un autre thème change aussitôt polices, coins, fonds et illustrations de l’aperçu, « Enregistré », et revient après rechargement (`PATCH /api/sites/:id/theme`, colonne `site.theme`) ; revenir à « Recommandé » remet `site.theme` à null. | À faire | À faire | Ajouté à l’étape 35, rejoué à l’étape 36. |
-| 5.11 | Onglet **Design** : une mise en page par section (deux choix chacune) change l’aperçu en direct sans toucher aux textes et reste après rechargement (`section.variant`). Une section sans image montre une illustration aux couleurs de la palette. | À faire | À faire | Ajouté à l’étape 35, rejoué à l’étape 36. |
+| 5.10 | Onglet **Design** (étape 35) : la tuile du thème du secteur tiré de l’activité porte « Recommandé » ; un autre thème change aussitôt polices, coins, fonds et illustrations de l’aperçu, « Enregistré », et revient après rechargement (`PATCH /api/sites/:id/theme`, colonne `site.theme`) ; revenir à « Recommandé » remet `site.theme` à null. | OK | OK | Étape 36 : tuile « Recommandé » sur « Alimentation et restauration » (boulangerie) ; « Mode et accessoires » change la police des titres de l’aperçu, `site.theme` = fashion, gardé après rechargement ; retour à « Recommandé » → `site.theme` null. |
+| 5.11 | Onglet **Design** : une mise en page par section (deux choix chacune) change l’aperçu en direct sans toucher aux textes et reste après rechargement (`section.variant`). Une section sans image montre une illustration aux couleurs de la palette. | OK | OK | Étape 36 : accueil « Centré » change la mise en page, titre identique, `section.variant` = centered après rechargement ; illustrations présentes sans image. Une fois, l’assistant est resté sur l’étape 2 au lieu de la 6 (T073). |
 
 ## 6. Catalogue Pack 2 et visibilité des catégories
 
@@ -127,7 +127,7 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 | 7.3 | Recharger (`F5`) : le panier est conservé (`localStorage`, seule donnée gardée dans le navigateur, une clé par site). | OK | OK | Clé `atelier_web_v1_carts`, panier rangé sous l’id du site. |
 | 7.4 | Commande : mention **« Paiement en ligne : Bientôt disponible »** ; bouton désactivé pendant l’envoi, panier vidé, confirmation avec le statut **« nouvelle »** et la référence ; stock baissé ; total recalculé par le serveur (`commande.total_cents`) ; commande visible dans l’onglet **« Commandes »** de l’étape 7. | OK | OK | « Envoi de la commande… » désactivé (requête ralentie) ; statut « nouvelle », référence `CMD-…` ; `total_cents` 33000 ; stock 4 → 2 ; listée dans « Commandes ». |
 | 7.5 | Quantité supérieure au stock : refus en français (HTTP 409), rien n’est enregistré. | OK | OK | 409 « Stock insuffisant… : 2 disponibles. », aucune commande ; testé par l’API (l’interface plafonne la quantité au stock). |
-| 7.6 | Pages de la boutique (accueil, catégorie, produit, panier, commande) et bloc « Sélection boutique » au thème du site ; à 375 px, deux produits par ligne, pas de défilement horizontal, boutons d’au moins 44 px. | À faire | À faire | Ajouté à l’étape 35 ; `npm run e2e` mesure ces écrans. |
+| 7.6 | Pages de la boutique (accueil, catégorie, produit, panier, commande) et bloc « Sélection boutique » au thème du site ; à 375 px, deux produits par ligne, pas de défilement horizontal, boutons d’au moins 44 px. | OK | Échec | Étape 36 : thème « fashion » et même police des titres sur accueil, boutique, catégorie, produit, panier / commande et confirmation ; 2 produits par ligne à 375 px ; pas de défilement horizontal. À 375 px, bouton du nom « Gilet » de 40 × 44 px (T074). |
 
 ## 8. Publication, multi-sites et suppression
 
@@ -137,7 +137,7 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 | 8.2 | Publier : adresse `http://<sous-domaine>.localhost:3000` tirée du domaine choisi, sinon du nom de l’entreprise (`-2`, `-3`… en cas de collision). **« Ouvrir le site publié »** l’ouvre dans un nouvel onglet : le site (et la boutique pour un Pack 2) s’affiche, le titre de l’onglet est le nom de l’entreprise. | OK | OK | `http://<label du domaine>.localhost:3200` (API de test) ; nouvel onglet ; titre = nom de l’entreprise. |
 | 8.3 | Sous-domaines réservés : un site nommé « www », « api » ou « admin » reçoit une autre adresse (`www-2`…), jamais le mot réservé. | OK | s.o. | Par l’API : `www` → `www-2`, `api` → `api-2`, `admin` → `admin-2`. |
 | 8.4 | Modifier un texte à l’étape 6 : le site publié montre encore l’ancienne version. **« Republier »** : la modification est en ligne, à la même adresse. | OK | OK | Ancienne version en ligne jusqu’à « Republier ». |
-| 8.4b | Thème et mises en page (onglet **Design**) : le site publié garde l’ancien design jusqu’à « Republier ». Un site publié avant l’étape 35 (instantané sans secteur, thème ni mise en page) s’affiche toujours, avec le thème du secteur tiré de l’activité. | À faire | À faire | Ajouté à l’étape 35 ; l’ancien instantané est aussi couvert par `backend/test/publishing.e2e-spec.ts`. |
+| 8.4b | Thème et mises en page (onglet **Design**) : le site publié garde l’ancien design jusqu’à « Republier ». Un site publié avant l’étape 35 (instantané sans secteur, thème ni mise en page) s’affiche toujours, avec le thème du secteur tiré de l’activité. | OK | OK | Étape 36 : thème « sport » invisible en ligne avant « Republier », visible après ; instantané privé de secteur, thème et mises en page → thème « food » tiré de l’activité, titre affiché. |
 | 8.5 | Formulaire de contact du site publié : un message valide affiche « Merci, votre message a bien été envoyé. » et s’enregistre (`contact_message`) ; un champ invalide affiche l’erreur en français. | OK | OK | E-mail invalide : « Adresse e-mail invalide. » ; message valide enregistré dans `contact_message`. |
 | 8.6 | Panier, commande (Pack 2) et formulaire de contact fonctionnent sur le site publié sans être connecté. | OK | OK | Contexte sans cookie `sf_session`. |
 | 8.7 | **« Dépublier »** : statut « brouillon », adresse conservée pour le site (republier redonne la même), statut conservé après rechargement. | OK | OK | Statut « brouillon » après rechargement, sous-domaine conservé. |
@@ -162,12 +162,26 @@ mise en page sur le site publié.
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 10.1 | Secteur tiré de l’activité à la génération, un exemple par secteur : « Boulangerie-pâtisserie » → alimentation, « Boutique de vêtements » → mode, « Plombier chauffagiste » → artisanat, « Salon de coiffure » → beauté, « Cabinet d’expertise comptable » → conseil, « Cabinet de kinésithérapie » → santé, « Studio de yoga » → sport, « Gîte rural » → tourisme, « Garage automobile » → automobile, « Mercerie de quartier » → commerce de proximité. En base, `site.sector` porte ce secteur et `site.theme` reste null ; à l’étape 6, la tuile de ce secteur porte « Recommandé ». | À faire | s.o. | Vérification serveur (générateur stub) ; la tuile « Recommandé » est contrôlée en 5.10. |
-| 10.2 | Chacun des 10 thèmes, choisi à l’étape 6 puis republié : le site publié porte `data-site-theme` du thème, ses deux polices se chargent (servies par le site, aucune requête vers Google Fonts), pas de défilement horizontal, aucune violation axe grave ou critique, contraste suffisant même avec une couleur principale pâle. | À faire | À faire | Comme `e2e/themes.spec.ts`. |
-| 10.3 | Chaque mise en page sur le site publié : accueil `split` / `centered`, à propos `split` / `stacked`, services `cards` / `list`, contact `split` / `stacked`, pied de page `simple` / `columns` ; titres, textes, coordonnées et liens de navigation présents dans les deux cas. | À faire | À faire |  |
-| 10.4 | Génération avec Gemini (`GEMINI_API_KEY`, sans `SITE_GENERATOR=stub`) : le plan reçu a un secteur parmi les 10, conforme à l’activité, et une mise en page valide pour chaque section ; aucun thème n’est imposé par l’IA (`site.theme` null). | À faire | s.o. | Passage Gemini de l’étape 36 (partie A, captures `after-step-35/gemini/`). |
+| 10.1 | Secteur tiré de l’activité à la génération, un exemple par secteur : « Boulangerie-pâtisserie » → alimentation, « Boutique de vêtements » → mode, « Plombier chauffagiste » → artisanat, « Salon de coiffure » → beauté, « Cabinet d’expertise comptable » → conseil, « Cabinet de kinésithérapie » → santé, « Studio de yoga » → sport, « Gîte rural » → tourisme, « Garage automobile » → automobile, « Mercerie de quartier » → commerce de proximité. En base, `site.sector` porte ce secteur et `site.theme` reste null ; à l’étape 6, la tuile de ce secteur porte « Recommandé ». | OK | s.o. | Étape 36 : les 10 exemples donnent le secteur attendu ; `site.theme` null. |
+| 10.2 | Chacun des 10 thèmes, choisi à l’étape 6 puis republié : le site publié porte `data-site-theme` du thème, ses deux polices se chargent (servies par le site, aucune requête vers Google Fonts), pas de défilement horizontal, aucune violation axe grave ou critique, contraste suffisant même avec une couleur principale pâle. | OK | OK | Étape 36 : principale #facc15 ; pour chaque thème, les deux polices chargées depuis le site (aucune requête Google Fonts), pas de débordement, 0 violation axe grave ou critique. |
+| 10.3 | Chaque mise en page sur le site publié : accueil `split` / `centered`, à propos `split` / `stacked`, services `cards` / `list`, contact `split` / `stacked`, pied de page `simple` / `columns` ; titres, textes, coordonnées et liens de navigation présents dans les deux cas. | OK | OK | Étape 36 : les deux mises en page de chaque section ont une structure différente, avec tous les textes ; le pied de page `columns` reprend la navigation. |
+| 10.4 | Génération avec Gemini (`GEMINI_API_KEY`, sans `SITE_GENERATOR=stub`) : le plan reçu a un secteur parmi les 10, conforme à l’activité, et une mise en page valide pour chaque section ; aucun thème n’est imposé par l’IA (`site.theme` null). | OK | s.o. | Étape 36 : API sur :3202 avec Gemini (`gemini-3.5-flash-lite`), « Garage automobile » → auto, « Institut de beauté » → beauty ; mise en page valide pour chaque section ; `site.theme` null en base. |
 
-## Résultat du passage du 2026-12-03
+## Résultat du passage du 2026-12-03 (étape 36)
+
+Après le nouveau design des sites (étape 35), même passage automatisé que celui de l’étape 19
+ci-dessous, avec la section 10 et les points 5.10, 5.11, 7.6 et 8.4b ajoutés
+(`e2e/checklist/10-design.check.ts`). Le point 10.4 a été vérifié à part, avec le vrai générateur
+Gemini (API lancée sur :3202 sans `SITE_GENERATOR=stub`, deux générations).
+
+**82 points** : 78 passent aux deux tailles (ou une fois pour les vérifications serveur), **4
+échouent** et ont chacun leur ticket : T067, T068 et T069 (inchangés depuis l’étape 19) et T074
+(7.6, à 375 px seulement). T073 a été vu une fois pendant 5.11 (l’assistant resté sur l’étape 2)
+sans faire échouer le point. Les premiers échecs de 4.4, 4.7, 5.6 et 10.2 venaient des tests
+eux-mêmes (attente trop courte, journal de l’API non écrit, vérification trop stricte pour la
+nouvelle section Contact) : corrigés, puis rejoués aux deux tailles.
+
+## Résultat du passage du 2026-12-03 (étape 19)
 
 Passage automatisé (décision `test-driver`) : `npx playwright test -c playwright.checklist.config.ts`
 (fichiers `e2e/checklist/*.check.ts`, résultats bruts dans `e2e/.output/checklist/` et
@@ -189,3 +203,5 @@ automatisé.
 | T067 | 4.9 | Apostrophe droite dans le message d’échec de génération IA | Mineure |
 | T068 | 5.4 | L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée | Mineure |
 | T069 | 5.7 | « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue | Majeure |
+| T073 | 5.11 | L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique l’étape 6 (étape 36) | Mineure |
+| T074 | 7.6 | Bouton du nom de produit de moins de 44 px de large quand le nom est court (étape 36) | Mineure |

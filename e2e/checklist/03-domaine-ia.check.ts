@@ -298,7 +298,8 @@ test('4. Logo, informations et sortie IA invalide', async ({ page, context }, te
     expect(after[0]).not.toBe(before[0]);
     await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
     await expect(logoImg(page)).toHaveCount(0);
-    expect((await logoFilesOf(siteId)).length).toBe(0);
+    // The file goes once the API has answered, maybe after the image left the page.
+    await expect.poll(async () => (await logoFilesOf(siteId)).length).toBe(0);
     // Back to the colored logo for the palette (5.1).
     await page.locator('#rlogo-file').setInputFiles(LOGO_FILE);
     await expect(logoImg(page)).toBeVisible();
