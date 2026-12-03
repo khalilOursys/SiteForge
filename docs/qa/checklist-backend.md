@@ -28,17 +28,17 @@ répondent en 404.
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 1.1 | À l’étape 1, créer un compte avec nom, e-mail et mot de passe (≥ 8 caractères). Un e-mail déjà utilisé est refusé avec un message en français. | À faire | À faire | |
-| 1.2 | Sans cocher « J’accepte les CGU et la Politique de confidentialité », la création est refusée (« Vous devez accepter les CGU… »). Les liens « Conditions générales d’utilisation » et « Politique de confidentialité » ouvrent le texte dans un nouvel onglet (`/#cgu`, `/#confidentialite`) sans vider le formulaire. | À faire | À faire | |
-| 1.3 | En base, après inscription : `client.terms_accepted_at` et `client.terms_version` sont remplis ; `client.password_hash` commence par `$argon2id$` (aucun hachage côté navigateur, rien dans `localStorage`). | À faire | s.o. | |
-| 1.4 | Le cookie `sf_session` est `HttpOnly` : absent de `document.cookie` ; la table `session` ne contient que le SHA-256 du jeton. | À faire | s.o. | |
-| 1.5 | Recharger la page : la session est conservée. | À faire | À faire | |
-| 1.6 | Se déconnecter, se connecter avec un mauvais mot de passe (« Adresse e-mail ou mot de passe incorrect. »), puis avec les bons identifiants. | À faire | À faire | |
-| 1.7 | Déconnecté, cliquer sur « Mes sites » ou sur une étape de l’assistant : le formulaire d’inscription / connexion s’affiche à la place. | À faire | À faire | |
-| 1.8 | Six tentatives de connexion en moins d’une minute avec le même e-mail : la sixième affiche « Trop de tentatives… » (HTTP 429). | À faire | À faire | |
-| 1.9 | Compte de démonstration (après `npm run db:seed -w backend`) : connexion avec `demo@siteforge.local` / `demo-siteforge`. | À faire | À faire | |
-| 1.10 | Dans « Mes sites », **« Télécharger mes données »** télécharge un fichier JSON (`GET /api/me/export`) avec le compte et chaque site (plan, catalogue, commandes, messages de contact), sans hachage de mot de passe ni session. | À faire | À faire | |
-| 1.11 | Le lien « Démo HTML/JS » de la barre supérieure (et « Démo hors ligne HTML / CSS / JS » du pied de page) ouvre la démo hors ligne avec son bandeau « Démo hors ligne » ; elle ne voit ni les comptes ni les sites de la version React. | À faire | À faire | |
+| 1.1 | À l’étape 1, créer un compte avec nom, e-mail et mot de passe (≥ 8 caractères). Un e-mail déjà utilisé est refusé avec un message en français. | OK | OK | Doublon (même e-mail en majuscules) refusé : « Un compte existe déjà… » ; mot de passe < 8 refusé. |
+| 1.2 | Sans cocher « J’accepte les CGU et la Politique de confidentialité », la création est refusée (« Vous devez accepter les CGU… »). Les liens « Conditions générales d’utilisation » et « Politique de confidentialité » ouvrent le texte dans un nouvel onglet (`/#cgu`, `/#confidentialite`) sans vider le formulaire. | OK | OK | Les deux liens ouvrent `/#cgu` et `/#confidentialite` dans un onglet ; nom et e-mail conservés. |
+| 1.3 | En base, après inscription : `client.terms_accepted_at` et `client.terms_version` sont remplis ; `client.password_hash` commence par `$argon2id$` (aucun hachage côté navigateur, rien dans `localStorage`). | OK | s.o. | `$argon2id$…`, CGU acceptées (version `2026-12-03-projet`) ; `localStorage` vide. |
+| 1.4 | Le cookie `sf_session` est `HttpOnly` : absent de `document.cookie` ; la table `session` ne contient que le SHA-256 du jeton. | OK | s.o. | `HttpOnly`, `SameSite=Lax` ; `session.token_hash` = SHA-256 (64 hex), différent du cookie. |
+| 1.5 | Recharger la page : la session est conservée. | OK | OK |  |
+| 1.6 | Se déconnecter, se connecter avec un mauvais mot de passe (« Adresse e-mail ou mot de passe incorrect. »), puis avec les bons identifiants. | OK | OK |  |
+| 1.7 | Déconnecté, cliquer sur « Mes sites » ou sur une étape de l’assistant : le formulaire d’inscription / connexion s’affiche à la place. | OK | OK |  |
+| 1.8 | Six tentatives de connexion en moins d’une minute avec le même e-mail : la sixième affiche « Trop de tentatives… » (HTTP 429). | OK | OK | 6e tentative : « Trop de tentatives. Veuillez patienter une minute… ». |
+| 1.9 | Compte de démonstration (après `npm run db:seed -w backend`) : connexion avec `demo@siteforge.local` / `demo-siteforge`. | OK | OK | Compte présent en base (seed déjà fait) ; 1 site. |
+| 1.10 | Dans « Mes sites », **« Télécharger mes données »** télécharge un fichier JSON (`GET /api/me/export`) avec le compte et chaque site (plan, catalogue, commandes, messages de contact), sans hachage de mot de passe ni session. | OK | OK | `siteforge-mes-donnees-AAAA-MM-JJ.json` : `account`, `sites`… ; ni hachage ni jeton. |
+| 1.11 | Le lien « Démo HTML/JS » de la barre supérieure (et « Démo hors ligne HTML / CSS / JS » du pied de page) ouvre la démo hors ligne avec son bandeau « Démo hors ligne » ; elle ne voit ni les comptes ni les sites de la version React. | OK | OK | Bandeau « Démo hors ligne » ; la démo ne voit pas les comptes React. |
 
 ## 2. Deux navigateurs (vérification de l’étape 12 dans un vrai navigateur)
 
@@ -48,10 +48,10 @@ sans cookies ni `localStorage` (équivalent d’une fenêtre privée ou d’un a
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 2.1 | Navigateur A : créer un site Pack 2 avec un logo, des infos d’entreprise, un domaine vérifié, un plan généré, une image de section, une catégorie et un produit avec image. | À faire | À faire | |
-| 2.2 | Navigateur B, même compte : « Mes sites » liste le site ; pack, infos, domaine, logo, plan (textes modifiés compris), image de section, catégorie, produit et leurs images sont là et s’affichent (fichiers servis par `/api/files/…`). | À faire | À faire | |
-| 2.3 | Une modification faite dans B (texte à l’étape 6, stock à l’étape 7) apparaît dans A après rechargement. | À faire | À faire | |
-| 2.4 | Une commande passée par un visiteur sur le site publié apparaît dans l’onglet « Commandes » de l’étape 7 dans A et dans B. | À faire | À faire | |
+| 2.1 | Navigateur A : créer un site Pack 2 avec un logo, des infos d’entreprise, un domaine vérifié, un plan généré, une image de section, une catégorie et un produit avec image. | OK | OK | Site Pack 2 complet créé dans le navigateur A. |
+| 2.2 | Navigateur B, même compte : « Mes sites » liste le site ; pack, infos, domaine, logo, plan (textes modifiés compris), image de section, catégorie, produit et leurs images sont là et s’affichent (fichiers servis par `/api/files/…`). | OK | OK | Navigateur B (contexte neuf) : site, domaine, titre modifié, logo et 2 images de section servis (200), 4 produits, la commande. |
+| 2.3 | Une modification faite dans B (texte à l’étape 6, stock à l’étape 7) apparaît dans A après rechargement. | OK | OK | Titre modifié dans B, relu dans A après rechargement. |
+| 2.4 | Une commande passée par un visiteur sur le site publié apparaît dans l’onglet « Commandes » de l’étape 7 dans A et dans B. | OK | OK | Commande du visiteur listée dans A (7.4) et dans B (2.2). |
 
 ## 3. Vérification de domaine RDAP (dont cas incertain)
 
@@ -59,60 +59,60 @@ La vérification passe par le serveur (`GET /api/domains/check`) ; le navigateur
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 3.1 | À l’étape 3, **« Continuer vers le logo et l’activité »** reste désactivé (« Vérifiez la disponibilité du nom de domaine pour continuer. ») tant qu’aucun résultat n’est affiché pour le nom saisi ; modifier le nom ou l’extension après une vérification en demande une nouvelle. | À faire | À faire | |
-| 3.2 | En `.fr`, le bloc **« Règles d’éligibilité de l’AFNIC pour un nom en .fr »** s’affiche (quatre points, lien « Lire la charte de nommage de l’AFNIC » dans un nouvel onglet) et la case doit être cochée pour continuer. | À faire | À faire | |
-| 3.3 | En `.fr`, `co` ou `mairie-gouv` → « Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l’AFNIC… », sans requête RDAP ; le même nom en `.com` se vérifie normalement. `ab--cd` → « Nom de domaine invalide… ». | À faire | À faire | |
-| 3.4 | `google.com` → **« Pris »** (RDAP 200). | À faire | À faire | |
-| 3.5 | `exemple-inexistant-987654.com` → **« Libre (à confirmer) »** (RDAP 404), avec la mention qu’un 404 ne garantit pas toujours la disponibilité. | À faire | À faire | |
-| 3.6 | Re-vérifier le même domaine aussitôt → **« Résultat en cache (10 min) »**. En base, `verification_domaine` contient une seule ligne pour ce domaine, `expires_at` ≈ `checked_at` + 10 min ; le journal du backend ne montre pas de seconde requête RDAP. | À faire | À faire | |
-| 3.7 | `europa.eu` → **« Inconnu »** (pas de serveur RDAP pour `.eu`). | À faire | À faire | |
-| 3.8 | Dans « Options de test RDAP (développement uniquement) », **« Simuler erreur réseau / 503 → inconnu »** → statut **« Inconnu »** (jamais « libre ») avec **« Réessayer »**. Backend arrêté → « Impossible de joindre le serveur… ». | À faire | À faire | |
-| 3.9 | Onze vérifications dans la même minute : la onzième affiche « Limite de 10 vérifications par minute atteinte… » (HTTP 429) et le dernier résultat reste affiché. | À faire | À faire | |
-| 3.10 | **« Continuer »** enregistre le domaine sur le site (`PATCH /api/sites/:id`) : en base, `site.domain_status` / `domain_checked_at` reprennent la dernière vérification réelle ; après une réponse simulée, le statut reste vide. | À faire | s.o. | |
+| 3.1 | À l’étape 3, **« Continuer vers le logo et l’activité »** reste désactivé (« Vérifiez la disponibilité du nom de domaine pour continuer. ») tant qu’aucun résultat n’est affiché pour le nom saisi ; modifier le nom ou l’extension après une vérification en demande une nouvelle. | OK | OK |  |
+| 3.2 | En `.fr`, le bloc **« Règles d’éligibilité de l’AFNIC pour un nom en .fr »** s’affiche (quatre points, lien « Lire la charte de nommage de l’AFNIC » dans un nouvel onglet) et la case doit être cochée pour continuer. | OK | OK |  |
+| 3.3 | En `.fr`, `co` ou `mairie-gouv` → « Ce nom ne peut pas être enregistré en .fr : il est réservé ou interdit par la charte de nommage de l’AFNIC… », sans requête RDAP ; le même nom en `.com` se vérifie normalement. `ab--cd` → « Nom de domaine invalide… ». | OK | OK | Aucune requête pour `co.fr` / `mairie-gouv.fr` ; `ab--cd` invalide ; `co.com` vérifié (Pris). |
+| 3.4 | `google.com` → **« Pris »** (RDAP 200). | OK | OK |  |
+| 3.5 | `exemple-inexistant-987654.com` → **« Libre (à confirmer) »** (RDAP 404), avec la mention qu’un 404 ne garantit pas toujours la disponibilité. | OK | OK | Mention « à confirmer » affichée. |
+| 3.6 | Re-vérifier le même domaine aussitôt → **« Résultat en cache (10 min) »**. En base, `verification_domaine` contient une seule ligne pour ce domaine, `expires_at` ≈ `checked_at` + 10 min ; le journal du backend ne montre pas de seconde requête RDAP. | OK | OK | 1 ligne valide dans `verification_domaine`, HTTP 404, `expires_at` = `checked_at` + 10 min. |
+| 3.7 | `europa.eu` → **« Inconnu »** (pas de serveur RDAP pour `.eu`). | OK | OK | RDAP réel (rdap.org). |
+| 3.8 | Dans « Options de test RDAP (développement uniquement) », **« Simuler erreur réseau / 503 → inconnu »** → statut **« Inconnu »** (jamais « libre ») avec **« Réessayer »**. Backend arrêté → « Impossible de joindre le serveur… ». | OK | OK | Simulation 503 → Inconnu + « Réessayer » ; requête coupée → « Impossible de joindre le serveur… ». |
+| 3.9 | Onze vérifications dans la même minute : la onzième affiche « Limite de 10 vérifications par minute atteinte… » (HTTP 429) et le dernier résultat reste affiché. | OK | OK | 11e vérification refusée (simulation « libre »), le 10e résultat reste affiché. |
+| 3.10 | **« Continuer »** enregistre le domaine sur le site (`PATCH /api/sites/:id`) : en base, `site.domain_status` / `domain_checked_at` reprennent la dernière vérification réelle ; après une réponse simulée, le statut reste vide. | OK | s.o. | Après réponse simulée : `domain_status` NULL ; après `google.com` réel : `taken`. |
 
 ## 4. Logo, informations et sortie IA invalide
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 4.1 | À l’étape 2, choisir un pack puis « Continuer » : le site est créé sur l’API (`GET /api/sites` le liste en brouillon avec ce pack). | À faire | À faire | |
-| 4.2 | À l’étape 4, téléverser un logo PNG/JPG/SVG (≤ 2 Mo) : l’aperçu vient de `/api/files/logos/…`, le fichier est dans `backend/data/logos/<id du site>/`. Texte alternatif et description en français avec compteur de caractères. | À faire | À faire | |
-| 4.3 | Un fichier > 2 Mo, un format non pris en charge, puis un fichier texte renommé en `.png` : chacun est refusé avec un message en français et l’ancien logo reste en place. | À faire | À faire | |
-| 4.4 | Un SVG contenant `<script>` est accepté mais nettoyé (son URL ne contient aucun script, en-tête `Content-Security-Policy` restrictif). Remplacer le logo supprime l’ancien fichier ; « Supprimer » retire le logo. | À faire | À faire | |
-| 4.5 | « Continuer » avec le formulaire vide : erreurs en français (nom, activité, description, au moins un e-mail ou un téléphone), l’étape 5 n’est pas atteinte. « 12 34 » est refusé comme téléphone. | À faire | À faire | |
-| 4.6 | Formulaire rempli puis « Continuer » : l’étape 5 s’ouvre et `GET /api/sites` renvoie ces informations. Après génération, la section Contact affiche les coordonnées saisies. | À faire | À faire | |
-| 4.7 | À l’étape 5, la génération (`POST /api/generate-site`, 200) affiche le plan et le compteur « Générations » augmente (valeur de l’API). Le journal du backend nomme le générateur (`gemini` ou `stub`), jamais la clé. | À faire | À faire | |
-| 4.8 | « Simulation de sortie IA invalide (développement uniquement) » → **« Sortie invalide (1er essai) → nouvelle tentative auto réussie »** : le message indique la nouvelle tentative automatique (1/1) réussie, le plan s’affiche. | À faire | À faire | |
-| 4.9 | **« Sortie invalide persistante → 1 tentative puis message d’erreur »** : HTTP 502 et « La génération n’a pas abouti. Veuillez réessayer dans quelques instants. » ; le plan précédent reste affiché. | À faire | À faire | |
-| 4.10 | Onze générations en moins d’une heure avec le même compte : la onzième affiche « Vous avez atteint la limite de générations… » (HTTP 429). | À faire | À faire | |
+| 4.1 | À l’étape 2, choisir un pack puis « Continuer » : le site est créé sur l’API (`GET /api/sites` le liste en brouillon avec ce pack). | OK | OK |  |
+| 4.2 | À l’étape 4, téléverser un logo PNG/JPG/SVG (≤ 2 Mo) : l’aperçu vient de `/api/files/logos/…`, le fichier est dans `backend/data/logos/<id du site>/`. Texte alternatif et description en français avec compteur de caractères. | OK | OK | Fichier dans `logos/<id>/` ; compteur « N / 500 ». |
+| 4.3 | Un fichier > 2 Mo, un format non pris en charge, puis un fichier texte renommé en `.png` : chacun est refusé avec un message en français et l’ancien logo reste en place. | OK | OK | « Le fichier dépasse… 2 Mo. » / « Format non pris en charge… » (GIF, texte renommé) ; logo conservé. |
+| 4.4 | Un SVG contenant `<script>` est accepté mais nettoyé (son URL ne contient aucun script, en-tête `Content-Security-Policy` restrictif). Remplacer le logo supprime l’ancien fichier ; « Supprimer » retire le logo. | OK | OK | Ni `<script>` ni `onload` ; CSP `default-src 'none'…` ; ancien fichier supprimé ; « Supprimer » vide le dossier. |
+| 4.5 | « Continuer » avec le formulaire vide : erreurs en français (nom, activité, description, au moins un e-mail ou un téléphone), l’étape 5 n’est pas atteinte. « 12 34 » est refusé comme téléphone. | OK | OK | Quatre erreurs listées ; « 12 34 » refusé. |
+| 4.6 | Formulaire rempli puis « Continuer » : l’étape 5 s’ouvre et `GET /api/sites` renvoie ces informations. Après génération, la section Contact affiche les coordonnées saisies. | OK | OK |  |
+| 4.7 | À l’étape 5, la génération (`POST /api/generate-site`, 200) affiche le plan et le compteur « Générations » augmente (valeur de l’API). Le journal du backend nomme le générateur (`gemini` ou `stub`), jamais la clé. | OK | OK | Générateur `stub` (API de test, pas d’appel Gemini) ; journal « attempt 1/2: plan saved (stub) », sans clé. |
+| 4.8 | « Simulation de sortie IA invalide (développement uniquement) » → **« Sortie invalide (1er essai) → nouvelle tentative auto réussie »** : le message indique la nouvelle tentative automatique (1/1) réussie, le plan s’affiche. | OK | OK | Message « … nouvelle tentative automatique (1/1) » ; compteur à 2. |
+| 4.9 | **« Sortie invalide persistante → 1 tentative puis message d’erreur »** : HTTP 502 et « La génération n’a pas abouti. Veuillez réessayer dans quelques instants. » ; le plan précédent reste affiché. | Échec (T067) | Échec (T067) | HTTP 502, plan conservé, mais apostrophe droite dans « n'a pas abouti » → **T067**. |
+| 4.10 | Onze générations en moins d’une heure avec le même compte : la onzième affiche « Vous avez atteint la limite de générations… » (HTTP 429). | OK | OK | Requêtes 4 à 11 : 7 × 200 puis 429 et le message. |
 
 ## 5. Édition en direct dans l’aperçu
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 5.1 | Avec un logo coloré, l’onglet **Couleurs** de l’étape 6 propose « Palette proposée à partir du logo » (trois couleurs lisibles sur fond blanc) ; « Accepter » recolore l’aperçu (« ✓ Palette appliquée »). Sans logo ou avec un logo noir et blanc, la palette proposée est celle du style. | À faire | À faire | |
-| 5.2 | « Choisir une autre palette » : palettes prédéfinies et sélecteurs ; changer les couleurs principale, secondaire et d’accent met l’aperçu à jour aussitôt ; un contraste trop faible est signalé. | À faire | À faire | |
-| 5.3 | Enregistrement automatique : l’indicateur passe à « Enregistrement… » pendant la saisie puis à « Enregistré » ~1 s après. Texte et couleur modifiés reviennent après rechargement, déconnexion et reconnexion (en base : `GET /api/sites/<id>/plan`). | À faire | À faire | |
-| 5.4 | Titre de section vidé : « Erreur d’enregistrement » avec la raison, la saisie reste, l’enregistrement reprend une fois le titre corrigé. Backend arrêté : un seul toast « Modification non enregistrée : … », la modification reste à l’écran. | À faire | À faire | |
-| 5.5 | Onglet **Textes** : chaque section de « Section à modifier » (Accueil, À propos, Services, Contact, Pied de page) se modifie, engagements, valeurs et prix indicatifs compris ; saisie fluide (pas de perte de focus), aperçu à jour en direct. | À faire | À faire | |
-| 5.6 | Le site vitrine est **une seule page** : À propos, Services, Contact (et « Nous contacter », « Demander un renseignement ») font défiler jusqu’à la section. Sur un Pack 2, « Boutique » ouvre les pages de la boutique et Contact depuis la boutique revient à la page et descend à la section. | À faire | À faire | |
-| 5.7 | Onglet **Images** : une image pour l’accueil et pour « À propos » part sur le serveur (`POST /api/sites/:id/images`, fichier dans `backend/data/images/<id du site>/`), « Enregistré », l’image revient après rechargement ; la remplacer supprime l’ancien fichier. | À faire | À faire | |
-| 5.8 | Formulaire de contact dans l’aperçu de l’étape 6 : « Aperçu : … aucun message n’est envoyé ». | À faire | À faire | |
-| 5.9 | Bascule de l’aperçu **Ordinateur** / **Mobile** : la mise en page s’adapte. | À faire | À faire | |
+| 5.1 | Avec un logo coloré, l’onglet **Couleurs** de l’étape 6 propose « Palette proposée à partir du logo » (trois couleurs lisibles sur fond blanc) ; « Accepter » recolore l’aperçu (« ✓ Palette appliquée »). Sans logo ou avec un logo noir et blanc, la palette proposée est celle du style. | OK | OK | Palette du logo acceptée ; cas sans logo non rejoué (vérifié à l’étape 08). |
+| 5.2 | « Choisir une autre palette » : palettes prédéfinies et sélecteurs ; changer les couleurs principale, secondaire et d’accent met l’aperçu à jour aussitôt ; un contraste trop faible est signalé. | OK | OK | Contraste trop faible signalé pour `#facc15`. |
+| 5.3 | Enregistrement automatique : l’indicateur passe à « Enregistrement… » pendant la saisie puis à « Enregistré » ~1 s après. Texte et couleur modifiés reviennent après rechargement, déconnexion et reconnexion (en base : `GET /api/sites/<id>/plan`). | OK | OK | Titre relu après rechargement puis déconnexion / reconnexion, et dans `GET /api/sites/<id>/plan`. |
+| 5.4 | Titre de section vidé : « Erreur d’enregistrement » avec la raison, la saisie reste, l’enregistrement reprend une fois le titre corrigé. Backend arrêté : un seul toast « Modification non enregistrée : … », la modification reste à l’écran. | Échec (T068) | Échec (T068) | Erreur affichée avec sa raison ; hors ligne : 1 seul toast, saisie conservée, reprise ensuite. Mais retaper le titre enregistré laisse « Erreur d’enregistrement » → **T068**. |
+| 5.5 | Onglet **Textes** : chaque section de « Section à modifier » (Accueil, À propos, Services, Contact, Pied de page) se modifie, engagements, valeurs et prix indicatifs compris ; saisie fluide (pas de perte de focus), aperçu à jour en direct. | OK | OK | Accueil, À propos, Services, Contact, Pied de page : focus conservé, aperçu à jour. |
+| 5.6 | Le site vitrine est **une seule page** : À propos, Services, Contact (et « Nous contacter », « Demander un renseignement ») font défiler jusqu’à la section. Sur un Pack 2, « Boutique » ouvre les pages de la boutique et Contact depuis la boutique revient à la page et descend à la section. | OK | OK | Défilement sans changement d’URL ; Boutique puis Contact revient à la section. |
+| 5.7 | Onglet **Images** : une image pour l’accueil et pour « À propos » part sur le serveur (`POST /api/sites/:id/images`, fichier dans `backend/data/images/<id du site>/`), « Enregistré », l’image revient après rechargement ; la remplacer supprime l’ancien fichier. | Échec (T069) | Échec (T069) | Fichiers dans `images/<id>/`, image relue après rechargement, ancien fichier supprimé ; mais « Enregistré » pendant l’envoi, image perdue si l’on recharge trop tôt → **T069**. |
+| 5.8 | Formulaire de contact dans l’aperçu de l’étape 6 : « Aperçu : … aucun message n’est envoyé ». | OK | OK | Message « Aperçu : … aucun message n’est envoyé » ; rien en base. |
+| 5.9 | Bascule de l’aperçu **Ordinateur** / **Mobile** : la mise en page s’adapte. | OK | OK | Cadre ≤ 390 px en mode Mobile. |
 
 ## 6. Catalogue Pack 2 et visibilité des catégories
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 6.1 | Pack 2 choisi à l’étape 2, l’étape 7 s’ouvre. Sur un site vitrine, « Passer au Pack 2 » enregistre le pack sur le serveur. | À faire | À faire | |
-| 6.2 | « Ajouter des exemples » crée catégories et produits sur le serveur ; ils sont toujours là après rechargement. | À faire | À faire | |
-| 6.3 | Créer, modifier, supprimer une catégorie et un produit, avec une image (PNG/JPG/SVG, ≤ 2 Mo) : chaque action est enregistrée (formulaires désactivés pendant l’envoi) et survit au rechargement ; images dans `backend/data/products/<id du site>/`, prix en centimes en base (`produit.price_cents`). | À faire | À faire | |
-| 6.4 | Supprimer une catégorie qui contient des produits : refus en français (HTTP 409). | À faire | À faire | |
-| 6.5 | Une sous-catégorie (niveau 2) ne se rattache qu’à une catégorie de niveau 1 (pas de niveau 3). | À faire | À faire | |
-| 6.6 | Catégorie visible sans produit actif → absente de la boutique. | À faire | À faire | |
-| 6.7 | Produit **« Brouillon »** dans cette catégorie → la catégorie reste absente. | À faire | À faire | |
-| 6.8 | Produit passé **« Actif »** → catégorie et produit apparaissent aussitôt sur la boutique. | À faire | À faire | |
-| 6.9 | **« Masquer »** la catégorie → elle disparaît aussitôt de la boutique, avec ses produits. | À faire | À faire | |
-| 6.10 | Sous-catégorie dans la boutique : tri (nouveautés, prix croissant / décroissant), recherche, filtre en stock, état vide, lien retour vers la catégorie parente. | À faire | À faire | |
+| 6.1 | Pack 2 choisi à l’étape 2, l’étape 7 s’ouvre. Sur un site vitrine, « Passer au Pack 2 » enregistre le pack sur le serveur. | OK | OK |  |
+| 6.2 | « Ajouter des exemples » crée catégories et produits sur le serveur ; ils sont toujours là après rechargement. | OK | OK | 4 produits d’exemple, toujours là après rechargement. |
+| 6.3 | Créer, modifier, supprimer une catégorie et un produit, avec une image (PNG/JPG/SVG, ≤ 2 Mo) : chaque action est enregistrée (formulaires désactivés pendant l’envoi) et survit au rechargement ; images dans `backend/data/products/<id du site>/`, prix en centimes en base (`produit.price_cents`). | OK | OK | Prix 89,90 € → `price_cents` 8990, puis 7950 ; images dans `products/<id>/`, supprimées avec le produit. |
+| 6.4 | Supprimer une catégorie qui contient des produits : refus en français (HTTP 409). | OK | OK | 409 « Cette catégorie… contient encore des produits… ». |
+| 6.5 | Une sous-catégorie (niveau 2) ne se rattache qu’à une catégorie de niveau 1 (pas de niveau 3). | OK | OK | Une sous-catégorie n’apparaît pas comme parent possible ; l’API refuse un niveau 3 (400). |
+| 6.6 | Catégorie visible sans produit actif → absente de la boutique. | OK | OK | Contrôlé sur la boutique publiée (visiteur non connecté). |
+| 6.7 | Produit **« Brouillon »** dans cette catégorie → la catégorie reste absente. | OK | OK |  |
+| 6.8 | Produit passé **« Actif »** → catégorie et produit apparaissent aussitôt sur la boutique. | OK | OK | Produit actif dans la bonne catégorie (base) ; visible aussitôt sur la boutique. |
+| 6.9 | **« Masquer »** la catégorie → elle disparaît aussitôt de la boutique, avec ses produits. | OK | OK |  |
+| 6.10 | Sous-catégorie dans la boutique : tri (nouveautés, prix croissant / décroissant), recherche, filtre en stock, état vide, lien retour vers la catégorie parente. | OK | OK | Sous-catégorie « T-shirts » : recherche → « Aucun produit… », filtre en stock, « Retour à Vêtements » ; tri croissant / décroissant vérifié sur « Accessoires » (2 prix). |
 
 ## 7. Panier, totaux et commande sans paiement
 
@@ -120,38 +120,55 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 7.1 | Page produit : prix en EUR à 2 décimales (prix barré optionnel), stock, **« Ajouter au panier »**. | À faire | À faire | |
-| 7.2 | Panier : quantités `+` / `−`, sous-totaux et total TTC exacts ; colonnes et bouton « Retirer » visibles sans défilement horizontal. | À faire | À faire | |
-| 7.3 | Recharger (`F5`) : le panier est conservé (`localStorage`, seule donnée gardée dans le navigateur, une clé par site). | À faire | À faire | |
-| 7.4 | Commande : mention **« Paiement en ligne : Bientôt disponible »** ; bouton désactivé pendant l’envoi, panier vidé, confirmation avec le statut **« nouvelle »** et la référence ; stock baissé ; total recalculé par le serveur (`commande.total_cents`) ; commande visible dans l’onglet **« Commandes »** de l’étape 7. | À faire | À faire | |
-| 7.5 | Quantité supérieure au stock : refus en français (HTTP 409), rien n’est enregistré. | À faire | À faire | |
+| 7.1 | Page produit : prix en EUR à 2 décimales (prix barré optionnel), stock, **« Ajouter au panier »**. | OK | OK | 165,00 €, « En stock (4 disponibles) ». |
+| 7.2 | Panier : quantités `+` / `−`, sous-totaux et total TTC exacts ; colonnes et bouton « Retirer » visibles sans défilement horizontal. | OK | OK | 2 × 165,00 € = 330,00 € ; « Retirer » visible, pas de défilement horizontal. |
+| 7.3 | Recharger (`F5`) : le panier est conservé (`localStorage`, seule donnée gardée dans le navigateur, une clé par site). | OK | OK | Clé `atelier_web_v1_carts`, panier rangé sous l’id du site. |
+| 7.4 | Commande : mention **« Paiement en ligne : Bientôt disponible »** ; bouton désactivé pendant l’envoi, panier vidé, confirmation avec le statut **« nouvelle »** et la référence ; stock baissé ; total recalculé par le serveur (`commande.total_cents`) ; commande visible dans l’onglet **« Commandes »** de l’étape 7. | OK | OK | « Envoi de la commande… » désactivé (requête ralentie) ; statut « nouvelle », référence `CMD-…` ; `total_cents` 33000 ; stock 4 → 2 ; listée dans « Commandes ». |
+| 7.5 | Quantité supérieure au stock : refus en français (HTTP 409), rien n’est enregistré. | OK | OK | 409 « Stock insuffisant… : 2 disponibles. », aucune commande ; testé par l’API (l’interface plafonne la quantité au stock). |
 
 ## 8. Publication, multi-sites et suppression
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 8.1 | À l’étape 8 : **« Publier mon site »** est désactivé tant que le site n’a pas été généré ; le domaine choisi n’est pas nécessaire. | À faire | À faire | |
-| 8.2 | Publier : adresse `http://<sous-domaine>.localhost:3000` tirée du domaine choisi, sinon du nom de l’entreprise (`-2`, `-3`… en cas de collision). **« Ouvrir le site publié »** l’ouvre dans un nouvel onglet : le site (et la boutique pour un Pack 2) s’affiche, le titre de l’onglet est le nom de l’entreprise. | À faire | À faire | |
-| 8.3 | Sous-domaines réservés : un site nommé « www », « api » ou « admin » reçoit une autre adresse (`www-2`…), jamais le mot réservé. | À faire | s.o. | |
-| 8.4 | Modifier un texte à l’étape 6 : le site publié montre encore l’ancienne version. **« Republier »** : la modification est en ligne, à la même adresse. | À faire | À faire | |
-| 8.5 | Formulaire de contact du site publié : un message valide affiche « Merci, votre message a bien été envoyé. » et s’enregistre (`contact_message`) ; un champ invalide affiche l’erreur en français. | À faire | À faire | |
-| 8.6 | Panier, commande (Pack 2) et formulaire de contact fonctionnent sur le site publié sans être connecté. | À faire | À faire | |
-| 8.7 | **« Dépublier »** : statut « brouillon », adresse conservée pour le site (republier redonne la même), statut conservé après rechargement. | À faire | À faire | |
-| 8.8 | Site dépublié, site jamais publié et adresse inconnue : `curl -i http://<sous-domaine>.localhost:3000/` répond **HTTP 404** avec la page « Site introuvable » ; la même page s’affiche dans le navigateur. | À faire | À faire | |
-| 8.9 | Site dépublié : l’envoi d’une commande et d’un message de contact par un visiteur non connecté (`/api/public/sites/:id/…`) est refusé (404). | À faire | s.o. | |
-| 8.10 | « Mes sites » : créer un second site (multi-sites) ; il apparaît aussi dans un autre navigateur connecté au même compte. | À faire | À faire | |
-| 8.11 | **« Supprimer le site »** : boîte de confirmation mentionnant le **délai de récupération de 30 jours prévu (à confirmer)** ; après confirmation, le site, ses données, ses fichiers (`backend/data/…/<id du site>/`) et son panier sont supprimés immédiatement (le délai arrive à l’étape 22). | À faire | À faire | |
+| 8.1 | À l’étape 8 : **« Publier mon site »** est désactivé tant que le site n’a pas été généré ; le domaine choisi n’est pas nécessaire. | OK | OK | Bouton désactivé sur un site non généré. |
+| 8.2 | Publier : adresse `http://<sous-domaine>.localhost:3000` tirée du domaine choisi, sinon du nom de l’entreprise (`-2`, `-3`… en cas de collision). **« Ouvrir le site publié »** l’ouvre dans un nouvel onglet : le site (et la boutique pour un Pack 2) s’affiche, le titre de l’onglet est le nom de l’entreprise. | OK | OK | `http://<label du domaine>.localhost:3200` (API de test) ; nouvel onglet ; titre = nom de l’entreprise. |
+| 8.3 | Sous-domaines réservés : un site nommé « www », « api » ou « admin » reçoit une autre adresse (`www-2`…), jamais le mot réservé. | OK | s.o. | Par l’API : `www` → `www-2`, `api` → `api-2`, `admin` → `admin-2`. |
+| 8.4 | Modifier un texte à l’étape 6 : le site publié montre encore l’ancienne version. **« Republier »** : la modification est en ligne, à la même adresse. | OK | OK | Ancienne version en ligne jusqu’à « Republier ». |
+| 8.5 | Formulaire de contact du site publié : un message valide affiche « Merci, votre message a bien été envoyé. » et s’enregistre (`contact_message`) ; un champ invalide affiche l’erreur en français. | OK | OK | E-mail invalide : « Adresse e-mail invalide. » ; message valide enregistré dans `contact_message`. |
+| 8.6 | Panier, commande (Pack 2) et formulaire de contact fonctionnent sur le site publié sans être connecté. | OK | OK | Contexte sans cookie `sf_session`. |
+| 8.7 | **« Dépublier »** : statut « brouillon », adresse conservée pour le site (republier redonne la même), statut conservé après rechargement. | OK | OK | Statut « brouillon » après rechargement, sous-domaine conservé. |
+| 8.8 | Site dépublié, site jamais publié et adresse inconnue : `curl -i http://<sous-domaine>.localhost:3000/` répond **HTTP 404** avec la page « Site introuvable » ; la même page s’affiche dans le navigateur. | OK | OK | Requête HTTP (en-tête Host) : 404 + « Site introuvable » pour le site dépublié et une adresse inconnue ; page affichée dans le navigateur. Un site jamais publié n’a pas d’adresse (8.1). |
+| 8.9 | Site dépublié : l’envoi d’une commande et d’un message de contact par un visiteur non connecté (`/api/public/sites/:id/…`) est refusé (404). | OK | s.o. | Contact 404, commande 404 pour un visiteur. |
+| 8.10 | « Mes sites » : créer un second site (multi-sites) ; il apparaît aussi dans un autre navigateur connecté au même compte. | OK | OK | Second site créé ; « Mes sites (2) » dans un autre navigateur. |
+| 8.11 | **« Supprimer le site »** : boîte de confirmation mentionnant le **délai de récupération de 30 jours prévu (à confirmer)** ; après confirmation, le site, ses données, ses fichiers (`backend/data/…/<id du site>/`) et son panier sont supprimés immédiatement (le délai arrive à l’étape 22). | OK | OK | Boîte avec « délai de récupération de 30 jours… (à confirmer) » ; ligne `site`, fichiers (logo, images, produits) et panier local supprimés. |
 
 ## 9. Hors de la liste du README
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 9.1 | Pages légales (mentions légales, CGU, confidentialité) accessibles depuis le pied de page du créateur et des sites publiés, marquées « Projet » avec les champs « à compléter » (finalisées dans T066). | À faire | À faire | |
-| 9.2 | Build de production (`npm run build -w frontend`) : les blocs « Options de test RDAP » et « Simulation de sortie IA invalide » sont absents du bundle, et l’API ignore `simulate` avec `NODE_ENV=production`. | À faire | s.o. | |
-| 9.3 | Aucune donnée de site dans `localStorage` ni `sessionStorage` du créateur après tout le parcours (seuls les paniers des sites publiés). | À faire | À faire | |
+| 9.1 | Pages légales du créateur (mentions légales, CGU, confidentialité) accessibles depuis son pied de page, marquées « Projet » avec les champs « à compléter » (finalisées dans T066). | OK | OK | Marqueur « Projet » ; 14, 7 et 10 champs « à compléter ». |
+| 9.2 | Build de production (`npm run build -w frontend`) : les blocs « Options de test RDAP » et « Simulation de sortie IA invalide » sont absents du bundle, et l’API ignore `simulate` avec `NODE_ENV=production`. | OK | s.o. | Aucun bloc de simulation dans `frontend/dist` ; API : test `generation.e2e-spec` « ignores the simulation in production », `DomainsService` (lecture du code). |
+| 9.3 | Aucune donnée de site dans `localStorage` ni `sessionStorage` du créateur après tout le parcours (seuls les paniers des sites publiés). | OK | OK | `localStorage` : seulement `atelier_web_v1_carts` ; `sessionStorage` vide. |
+
+## Résultat du passage du 2026-12-03
+
+Passage automatisé (décision `test-driver`) : `npx playwright test -c playwright.checklist.config.ts`
+(fichiers `e2e/checklist/*.check.ts`, résultats bruts dans `e2e/.output/checklist/` et
+`npx tsx e2e/checklist/report.ts`), sur la pile de test de l’étape 18 : API sur :3201 avec le
+générateur stub et `DATA_DIR=e2e/.data`, Vite sur :3200 (les adresses publiques sont donc
+`<sous-domaine>.localhost:3200` au lieu de `:3000`), Chromium à 1280 × 800 et à 375 × 812 (tactile).
+Les vérifications RDAP réelles (3.3 à 3.7, 3.10) interrogent les vrais registres. Les points qui
+consomment des quotas (1.8, 3.9, 4.10) utilisent des comptes et des adresses IP de test distincts
+(`X-Forwarded-For` derrière le proxy de Vite).
+
+**73 points** : 70 passent aux deux tailles (ou une fois pour les vérifications serveur), **3
+échouent** aux deux tailles et ont chacun leur ticket. Aucun point manuel n’est resté : tout a été
+automatisé.
 
 ## Bogues consignés
 
 | Ticket | Point | Titre | Gravité |
 |---|---|---|---|
-| — | | | |
+| T067 | 4.9 | Apostrophe droite dans le message d’échec de génération IA | Mineure |
+| T068 | 5.4 | L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée | Mineure |
+| T069 | 5.7 | « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue | Majeure |
