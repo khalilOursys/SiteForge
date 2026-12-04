@@ -5,7 +5,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 | Phase | Tickets | Jours |
 |---|---|---|
-| MVP | 49 | 59.35 |
+| MVP | 50 | 61.85 |
 | V1 | 14 | 26.1 |
 | Plus tard | 11 | 31.5 |
 
@@ -495,3 +495,11 @@ Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau d
 - **Résultat obtenu :** Le bouton « Gilet » mesure 40 × 44 px : il a une hauteur minimale (`min-h-11`) mais pas de largeur minimale (`renderProductCard`, `frontend/src/components/GeneratedSiteView.tsx`, vers la ligne 314).
 - **Critères d'acceptation :** Le bouton du nom a aussi une largeur minimale de 44 px (`min-w-11`) ; le point 7.6 passe à 375 px.
 - **Dépendances :** T070
+
+## E13 Administration de la plateforme
+
+### T075 : Panneau d’administration de la plateforme
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 2.5 jours | **Statut :** À faire
+- **Description :** Un espace réservé à l’exploitant de la plateforme, séparé des comptes clients, pour le support, la modération et les demandes RGPD. Comptes administrateurs dans une table `admin` à part (mot de passe Argon2id), créés uniquement en ligne de commande, sans inscription publique ; sessions dans `admin_session`, avec leur propre cookie limité à `/api/admin` ; chaque action et chaque consultation de données d’un client consignée dans `admin_action`, sans lien en cascade avec `client` pour que le journal survive à la purge. Le panneau lit les tables existantes (clients, sites, commandes) et agit via les services existants (dépublier, restaurer, exporter), sans contourner leurs règles.
+- **Critères d'acceptation :** Un administrateur se connecte sur un écran dédié ; une session client ne donne accès à aucune route `/api/admin` et une session administrateur à aucune route client ; liste des clients (e-mail, date d’inscription, nombre de sites, état de suppression) et des sites (statut, sous-domaine, propriétaire, dernière publication), sans jamais afficher d’empreinte de mot de passe ; fiche d’un client avec ses sites et commandes ; actions : dépublier un site, restaurer un site ou un compte supprimé dans le délai de récupération, export RGPD d’un client ; chaque action et chaque ouverture de fiche client est inscrite dans `admin_action` et reste après la purge ; tests e2e et contrôles à 375 px et 1280 px.
+- **Dépendances :** T005, T028, T046, T047, T054
