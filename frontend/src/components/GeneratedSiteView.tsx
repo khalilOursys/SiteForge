@@ -311,7 +311,7 @@ export function GeneratedSiteView({
             <button
               type="button"
               onClick={() => openProduct(product.id)}
-              className="inline-flex min-h-11 items-center text-left underline-offset-4 hover:underline cursor-pointer"
+              className="inline-flex min-h-11 min-w-11 items-center text-left underline-offset-4 hover:underline cursor-pointer"
             >
               {product.name}
             </button>

@@ -290,30 +290,14 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
       )
     )[0]?.variant;
 
-  // T073: the wizard once kept showing Step 2 while the strip said Step 6 (seen once at 1280 px,
-  // not reproduced in 25 tries). Counted here and given in the notes; going to another step and
-  // back shows the right one.
-  let stuckSteps = 0;
+  // T073 (fixed): the wizard once kept showing Step 2 while the strip said Step 6. Step 6 must now
+  // show every time; `e2e/wizard-steps.spec.ts` checks fast step changes and reloads.
   const openDesignTab = async () => {
     await page.goto('/');
     await goToStep(page, /Aperçu direct/);
-    const step6 = page.getByText(/^Étape 6 sur 8/).first();
-    const shown = await step6
-      .waitFor({ state: 'visible', timeout: 8_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (!shown) {
-      stuckSteps += 1;
-      await goToStep(page, /Génération IA/);
-      await goToStep(page, /Aperçu direct/);
-      await expect(step6).toBeVisible();
-    }
+    await expect(page.getByText(/^Étape 6 sur 8/).first()).toBeVisible({ timeout: 8_000 });
     await page.getByRole('tab', { name: 'Design' }).click();
   };
-  const stuckNote = () =>
-    stuckSteps
-      ? ` ; T073 : contenu resté sur une autre étape ${stuckSteps} fois (repris en changeant d’étape)`
-      : '';
   const preview = (theme: string) => page.locator(`[data-site-theme="${theme}"]`).first();
   const saved = () =>
     expect(page.getByText('Enregistré', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
@@ -344,7 +328,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(preview('food')).toBeVisible();
     await saved();
     await expect.poll(async () => (await siteRow()).theme).toBeNull();
-    return `« Recommandé » sur ${SECTOR_LABELS.food} ; mode → police du titre changée, site.theme = fashion, gardé après rechargement ; retour à « Recommandé » → site.theme null${stuckNote()}`;
+    return `« Recommandé » sur ${SECTOR_LABELS.food} ; mode → police du titre changée, site.theme = fashion, gardé après rechargement ; retour à « Recommandé » → site.theme null`;
   });
 
   await item(page, testInfo, '5.11', async () => {
@@ -374,7 +358,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
       .click();
     await saved();
     await expect.poll(() => variantOf('hero')).toBe('split');
-    return `accueil « Centré » : mise en page changée, titre identique, section.variant = centered après rechargement ; ${illustrations} illustration(s) sans image${stuckNote()}`;
+    return `accueil « Centré » : mise en page changée, titre identique, section.variant = centered après rechargement ; ${illustrations} illustration(s) sans image`;
   });
 
   await item(page, testInfo, '10.3', async () => {

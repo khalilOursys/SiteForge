@@ -1086,193 +1086,189 @@ export default function App() {
 
         {/* Main Workspace */}
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={
-                isAuthGated
-                  ? `auth-${authStatus}`
-                  : view === 'wizard'
-                    ? `wizard-${wizardStep}`
-                    : view
-              }
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {view === 'home' && (
-                <LandingHomePage
-                  onStartBuilder={(pack) => {
-                    if (pack && currentUser && activeSite) {
-                      handleSelectPack(pack);
-                    }
-                    handleGoToStep(currentUser ? 2 : 1);
-                  }}
-                  onToast={showToast}
-                />
-              )}
+          {/* No AnimatePresence here (T073): with mode="wait", a view change during the previous
+              view's exit animation could leave that view on screen while the step bar showed the
+              new one. The key remounts the view, which plays its entry animation only. */}
+          <motion.div
+            key={
+              isAuthGated ? `auth-${authStatus}` : view === 'wizard' ? `wizard-${wizardStep}` : view
+            }
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {view === 'home' && (
+              <LandingHomePage
+                onStartBuilder={(pack) => {
+                  if (pack && currentUser && activeSite) {
+                    handleSelectPack(pack);
+                  }
+                  handleGoToStep(currentUser ? 2 : 1);
+                }}
+                onToast={showToast}
+              />
+            )}
 
-              {/* Builder views need a session: logged out, they show the sign-up / login form. */}
-              {isAuthGated && authStatus === 'loading' && (
-                <p role="status" className="py-16 text-center text-sm text-slate-500">
-                  Vérification de votre session…
-                </p>
-              )}
+            {/* Builder views need a session: logged out, they show the sign-up / login form. */}
+            {isAuthGated && authStatus === 'loading' && (
+              <p role="status" className="py-16 text-center text-sm text-slate-500">
+                Vérification de votre session…
+              </p>
+            )}
 
-              {isAuthGated && authStatus === 'ready' && (
-                <Step1Account
-                  user={null}
-                  userSitesCount={0}
-                  totalGenerations={0}
-                  onAuthSubmit={handleAuthSubmit}
-                  onLogout={handleLogout}
-                  onExportGdpr={handleExportGdpr}
-                  onGoToStep={handleGoToStep}
-                  onGoToSites={() => setView('sites')}
-                />
-              )}
+            {isAuthGated && authStatus === 'ready' && (
+              <Step1Account
+                user={null}
+                userSitesCount={0}
+                totalGenerations={0}
+                onAuthSubmit={handleAuthSubmit}
+                onLogout={handleLogout}
+                onExportGdpr={handleExportGdpr}
+                onGoToStep={handleGoToStep}
+                onGoToSites={() => setView('sites')}
+              />
+            )}
 
-              {view === 'sites' && currentUser && (
-                <SitesDashboard
-                  user={currentUser}
-                  sites={userSites}
-                  sitesStatus={sitesStatus}
-                  onReloadSites={handleReloadSites}
-                  onDashboardLoaded={handleDashboardLoaded}
-                  onSetStatus={handleSetStatus}
-                  onConfirm={setConfirmModal}
-                  onToast={showToast}
-                  activeSiteId={activeSite?.id || null}
-                  onCreateSite={handleCreateSite}
-                  onOpenSite={(siteId, step) => {
-                    setActiveSiteId(siteId);
-                    setPreviewRoute(createDefaultRoute());
-                    setLastOrderConfirmation(null);
-                    setWizardStep(step);
-                    setView('wizard');
-                  }}
-                  onDeleteSite={handleDeleteSite}
-                  onRestoreSite={handleRestoreSite}
-                  onDeleteAccount={handleDeleteAccount}
-                  onExportGdpr={handleExportGdpr}
-                  onGoToLogin={() => handleGoToStep(1)}
-                />
-              )}
+            {view === 'sites' && currentUser && (
+              <SitesDashboard
+                user={currentUser}
+                sites={userSites}
+                sitesStatus={sitesStatus}
+                onReloadSites={handleReloadSites}
+                onDashboardLoaded={handleDashboardLoaded}
+                onSetStatus={handleSetStatus}
+                onConfirm={setConfirmModal}
+                onToast={showToast}
+                activeSiteId={activeSite?.id || null}
+                onCreateSite={handleCreateSite}
+                onOpenSite={(siteId, step) => {
+                  setActiveSiteId(siteId);
+                  setPreviewRoute(createDefaultRoute());
+                  setLastOrderConfirmation(null);
+                  setWizardStep(step);
+                  setView('wizard');
+                }}
+                onDeleteSite={handleDeleteSite}
+                onRestoreSite={handleRestoreSite}
+                onDeleteAccount={handleDeleteAccount}
+                onExportGdpr={handleExportGdpr}
+                onGoToLogin={() => handleGoToStep(1)}
+              />
+            )}
 
-              {(view === 'mentions' || view === 'cgu' || view === 'confidentialite') && (
-                <LegalPage
-                  type={view}
-                  onBack={() => {
-                    if (window.location.hash) {
-                      window.history.replaceState(null, '', window.location.pathname);
-                    }
-                    setView('home');
-                  }}
-                />
-              )}
+            {(view === 'mentions' || view === 'cgu' || view === 'confidentialite') && (
+              <LegalPage
+                type={view}
+                onBack={() => {
+                  if (window.location.hash) {
+                    window.history.replaceState(null, '', window.location.pathname);
+                  }
+                  setView('home');
+                }}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 1 && currentUser && (
-                <Step1Account
-                  user={currentUser}
-                  userSitesCount={userSites.length}
-                  totalGenerations={totalUserGenerations}
-                  onAuthSubmit={handleAuthSubmit}
-                  onLogout={handleLogout}
-                  onExportGdpr={handleExportGdpr}
-                  onGoToStep={handleGoToStep}
-                  onGoToSites={() => setView('sites')}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 1 && currentUser && (
+              <Step1Account
+                user={currentUser}
+                userSitesCount={userSites.length}
+                totalGenerations={totalUserGenerations}
+                onAuthSubmit={handleAuthSubmit}
+                onLogout={handleLogout}
+                onExportGdpr={handleExportGdpr}
+                onGoToStep={handleGoToStep}
+                onGoToSites={() => setView('sites')}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 2 && activeSite && (
-                <Step2Pack
-                  site={activeSite}
-                  onSelectPack={handleSelectPack}
-                  onGoToStep={handleGoToStep}
-                  onContinue={handlePackContinue}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 2 && activeSite && (
+              <Step2Pack
+                site={activeSite}
+                onSelectPack={handleSelectPack}
+                onGoToStep={handleGoToStep}
+                onContinue={handlePackContinue}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 3 && activeSite && (
-                <Step3Domain
-                  site={activeSite}
-                  domainSimMode={domainSimMode}
-                  onDomainSimModeChange={setDomainSimMode}
-                  onUpdateSite={handleUpdateSite}
-                  onSaveDomain={handleSaveDomain}
-                  onGoToStep={handleGoToStep}
-                  onToast={showToast}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 3 && activeSite && (
+              <Step3Domain
+                site={activeSite}
+                domainSimMode={domainSimMode}
+                onDomainSimModeChange={setDomainSimMode}
+                onUpdateSite={handleUpdateSite}
+                onSaveDomain={handleSaveDomain}
+                onGoToStep={handleGoToStep}
+                onToast={showToast}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 4 && activeSite && (
-                <Step4Brand
-                  site={activeSite}
-                  onUpdateSite={handleUpdateSite}
-                  onSave={handleSaveBusinessInfo}
-                  onUploadLogo={handleUploadLogo}
-                  onRemoveLogo={handleRemoveLogo}
-                  onGoToStep={handleGoToStep}
-                  onToast={showToast}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 4 && activeSite && (
+              <Step4Brand
+                site={activeSite}
+                onUpdateSite={handleUpdateSite}
+                onSave={handleSaveBusinessInfo}
+                onUploadLogo={handleUploadLogo}
+                onRemoveLogo={handleRemoveLogo}
+                onGoToStep={handleGoToStep}
+                onToast={showToast}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 5 && activeSite && (
-                <Step5Generate
-                  site={activeSite}
-                  onGenerate={handleGenerateSite}
-                  onUpdateSite={handleUpdateSite}
-                  onGoToStep={handleGoToStep}
-                  onToast={showToast}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 5 && activeSite && (
+              <Step5Generate
+                site={activeSite}
+                onGenerate={handleGenerateSite}
+                onUpdateSite={handleUpdateSite}
+                onGoToStep={handleGoToStep}
+                onToast={showToast}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 6 && activeSite && (
-                <Step6PreviewEditor
-                  site={activeSite}
-                  route={previewRoute}
-                  onRouteChange={setPreviewRoute}
-                  onUpdateSite={handleUpdateSite}
-                  onGoToStep={handleGoToStep}
-                  cart={previewStore.siteCart}
-                  onAddToCart={previewStore.onAddToCart}
-                  onUpdateCartQty={previewStore.onUpdateCartQty}
-                  onRemoveFromCart={previewStore.onRemoveFromCart}
-                  onPlaceOrder={previewStore.onPlaceOrder}
-                  onToast={showToast}
-                  lastOrderConfirmation={lastOrderConfirmation}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 6 && activeSite && (
+              <Step6PreviewEditor
+                site={activeSite}
+                route={previewRoute}
+                onRouteChange={setPreviewRoute}
+                onUpdateSite={handleUpdateSite}
+                onGoToStep={handleGoToStep}
+                cart={previewStore.siteCart}
+                onAddToCart={previewStore.onAddToCart}
+                onUpdateCartQty={previewStore.onUpdateCartQty}
+                onRemoveFromCart={previewStore.onRemoveFromCart}
+                onPlaceOrder={previewStore.onPlaceOrder}
+                onToast={showToast}
+                lastOrderConfirmation={lastOrderConfirmation}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 7 && activeSite && (
-                <Step7Catalogue
-                  site={activeSite}
-                  onPatchSite={patchActiveSite}
-                  onSavePack={(site) => saveSiteToApi(site, { pack: toApiPack(site.pack) })}
-                  onGoToStep={handleGoToStep}
-                  onOpenStorePreview={() => {
-                    setPreviewRoute({ ...createDefaultRoute(), page: 'boutique' });
-                    handleGoToStep(6);
-                  }}
-                  onToast={showToast}
-                  onConfirmAction={(opts) => setConfirmModal(opts)}
-                />
-              )}
+            {view === 'wizard' && wizardStep === 7 && activeSite && (
+              <Step7Catalogue
+                site={activeSite}
+                onPatchSite={patchActiveSite}
+                onSavePack={(site) => saveSiteToApi(site, { pack: toApiPack(site.pack) })}
+                onGoToStep={handleGoToStep}
+                onOpenStorePreview={() => {
+                  setPreviewRoute({ ...createDefaultRoute(), page: 'boutique' });
+                  handleGoToStep(6);
+                }}
+                onToast={showToast}
+                onConfirmAction={(opts) => setConfirmModal(opts)}
+              />
+            )}
 
-              {view === 'wizard' && wizardStep === 8 && activeSite && (
-                <Step8Publish
-                  site={activeSite}
-                  domainSimMode={domainSimMode}
-                  onUpdateSite={handleUpdateSite}
-                  onSaveDomain={handleSaveDomain}
-                  onGoToStep={handleGoToStep}
-                  onGoToSites={() => setView('sites')}
-                  onSetStatus={handleSetStatus}
-                  onToast={showToast}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
+            {view === 'wizard' && wizardStep === 8 && activeSite && (
+              <Step8Publish
+                site={activeSite}
+                domainSimMode={domainSimMode}
+                onUpdateSite={handleUpdateSite}
+                onSaveDomain={handleSaveDomain}
+                onGoToStep={handleGoToStep}
+                onGoToSites={() => setView('sites')}
+                onSetStatus={handleSetStatus}
+                onToast={showToast}
+              />
+            )}
+          </motion.div>
         </main>
 
         {/* Bloc 8 : Pied de page */}

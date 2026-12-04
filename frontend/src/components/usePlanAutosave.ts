@@ -212,8 +212,20 @@ export function usePlanAutosave(
   // Every edit restarts the timer.
   useEffect(() => {
     if (!savedRef.current || !plan) return;
-    if (!hasChanges(diffPlans(savedRef.current, plan))) return;
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (!hasChanges(diffPlans(savedRef.current, plan))) {
+      // Back to the saved values (say, after an invalid edit): nothing to send, so drop the
+      // pending save and show the real state again (T068). A run in flight sets it itself.
+      timerRef.current = null;
+      if (!inFlightRef.current) {
+        setState((s) =>
+          s.status === 'error' || s.status === 'saving'
+            ? { status: uploadsRef.current > 0 ? 'saving' : 'saved', message: '' }
+            : s,
+        );
+      }
+      return;
+    }
     if (saveNowRef.current) {
       saveNowRef.current = false;
       timerRef.current = null;

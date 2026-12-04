@@ -46,7 +46,7 @@ export type GenerationSimulation = (typeof GENERATION_SIMULATIONS)[number];
 
 /** The message of the 502 after the retry also failed (T010). */
 export const GENERATION_FAILED_MESSAGE =
-  "La génération n'a pas abouti. Veuillez réessayer dans quelques instants.";
+  'La génération n’a pas abouti. Veuillez réessayer dans quelques instants.';
 
 /** Attempts per request: the first one and a single retry (T010). */
 export const MAX_GENERATION_ATTEMPTS = 2;

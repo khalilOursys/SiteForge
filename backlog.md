@@ -428,7 +428,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checklist-backend.md`, décision `bug-tracking`). Gravité : Bloquante (empêche un parcours), Majeure (perte de données ou résultat faux), Mineure (gêne ou défaut d’affichage).
 
 ### T067 : Apostrophe droite dans le message d’échec de génération IA
-- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 4.9 de la liste, ordinateur et mobile)
 - **Étapes :** Étape 5, « Simulation de sortie IA invalide (développement uniquement) » → « Sortie invalide persistante → 1 tentative puis message d’erreur », puis « Régénérer le plan ».
 - **Résultat attendu :** « La génération n’a pas abouti. Veuillez réessayer dans quelques instants. », avec l’apostrophe typographique (’) comme le reste de l’interface.
@@ -437,7 +437,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Dépendances :** T029
 
 ### T068 : L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.25 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.25 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 5.4, ordinateur et mobile ; les données restent justes)
 - **Étapes :** Étape 6, onglet Textes, section Accueil : vider « Titre principal » (« Erreur d’enregistrement » s’affiche, c’est attendu), puis retaper exactement le titre d’avant.
 - **Résultat attendu :** L’indicateur revient à « Enregistré » dès que le titre est corrigé.
@@ -479,7 +479,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau design des sites (étape 36). T067 à T069 (étape 19) échouent toujours de la même façon : l'étape 35 ne les a pas changés.
 
 ### T073 : L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique l’étape 6
-- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 5.11, ordinateur ; vu une fois à l’étape 36, non reproduit en 25 essais ciblés ; revu à l’étape 41, point 6.2 à 1280 px : après `page.reload()` sur l’étape 7, la barre indique « Catalogue » et le contenu reste sur « Étape 2 sur 8 · Choix du pack », ce qui a fait échouer à la suite 6.3 à 6.5, 8.1, 8.2 et 8.7 à 8.10 ; tous passent au passage suivant. Le rechargement montre que la cause n’est pas seulement un double clic rapide : l’étape affichée peut aussi rester en retard pendant la restauration de la session)
 - **Étapes :** Connecté avec un site généré, ouvrir `http://localhost:3000/`, cliquer sur « Créateur » puis aussitôt sur « Aperçu direct » dans la barre des étapes.
 - **Résultat attendu :** L’étape 6 « Aperçu en direct » s’affiche.
@@ -488,7 +488,7 @@ Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau d
 - **Dépendances :** T029
 
 ### T074 : Bouton du nom de produit de moins de 44 px de large quand le nom est court
-- **Phase :** V1 | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 7.6, mobile 375 px)
 - **Étapes :** Site Pack 2 publié avec un produit nommé « Gilet » ; à 375 px, ouvrir l’accueil (bloc « Sélection boutique ») ou la catégorie, mesurer le bouton du nom du produit.
 - **Résultat attendu :** Toutes les cibles tactiles du site font au moins 44 × 44 px (T025).
