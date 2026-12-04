@@ -7,6 +7,7 @@ import { SessionsService } from './sessions.service';
 @Module({
   controllers: [AuthController],
   providers: [AuthService, SessionsService],
-  exports: [SessionsService],
+  // AuthService: the admin panel's account restore (step 40).
+  exports: [SessionsService, AuthService],
 })
 export class AuthModule {}

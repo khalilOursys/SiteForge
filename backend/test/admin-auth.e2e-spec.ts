@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { jest } from '@jest/globals';
 import { Controller, Get, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ADMIN_MESSAGES, ADMIN_SESSION_HOURS } from '@siteforge/shared';
@@ -44,6 +45,10 @@ class AdminProbe {
 }
 
 const CLIENT_PASSWORD = 'motdepasse-solide';
+
+// Argon2 hashes on every login: under the full suite's load a test can pass 5 s, like the
+// heavy tests of account, auth and deletion.
+jest.setTimeout(30_000);
 
 describe('Admin auth (e2e)', () => {
   let app: INestApplication;

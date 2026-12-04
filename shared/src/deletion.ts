@@ -30,4 +30,6 @@ export const DELETION_MESSAGES = {
   wrongPassword: 'Mot de passe incorrect.',
   restoreExpired:
     'Le délai de récupération de ce site est dépassé : il ne peut plus être restauré.',
+  accountRestoreExpired:
+    'Le délai de récupération de ce compte est dépassé : il ne peut plus être restauré.',
 } as const;

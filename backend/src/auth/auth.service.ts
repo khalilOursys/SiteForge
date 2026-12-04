@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -90,6 +91,26 @@ export class AuthService {
       data: { deletedAt: null },
     });
     this.logger.log(`Account ${client.id} restored`);
+    return toAuthClient(restored);
+  }
+
+  /**
+   * The admin panel's « Restaurer le compte » (step 40, T075): the same effect as « Restaurer mon
+   * compte » without the client's password: `deleted_at` cleared, the sites stay drafts, no session
+   * is opened. 404 `accountRestoreExpired` past the recovery window. An account that isn't deleted
+   * is left as is (idempotent, like `SitesService.restore()`).
+   */
+  async restoreById(clientId: string): Promise<AuthClient> {
+    const client = await this.prisma.client.findUniqueOrThrow({ where: { id: clientId } });
+    if (!client.deletedAt) return toAuthClient(client);
+    if (!isRestorable(client.deletedAt)) {
+      throw new NotFoundException(DELETION_MESSAGES.accountRestoreExpired);
+    }
+    const restored = await this.prisma.client.update({
+      where: { id: client.id },
+      data: { deletedAt: null },
+    });
+    this.logger.log(`Account ${client.id} restored from the admin panel`);
     return toAuthClient(restored);
   }
 
