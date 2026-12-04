@@ -1,6 +1,7 @@
 import {
   ACCOUNT_DELETED_CODE,
   type CategoryCreateInput,
+  type CategoryOrderInput,
   CategoryUpdateInput,
   type ContactMessageInput,
   type DomainCheckResult,
@@ -9,6 +10,8 @@ import {
   type OrderRequestInput,
   type PlanSection,
   type ProductCreateInput,
+  type ProductImageOrderInput,
+  type ProductImageUpdateInput,
   type ProductUpdateInput,
   type PublicSite,
   type ShopCatalogue,
@@ -71,7 +74,7 @@ function messageOf(body: unknown): string | null {
 }
 
 async function apiRequest<T>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -348,7 +351,15 @@ export function updateCategory(siteId: string, categoryId: string, input: Catego
   );
 }
 
-/** 409 while the category or one of its subcategories still holds products. */
+/**
+ * `PUT …/categories/order` (step 23): the new order of one level (every level-1 category, or every
+ * subcategory of `parentId`). Answers with all the site's categories, in order.
+ */
+export function reorderCategories(siteId: string, input: CategoryOrderInput) {
+  return apiRequest<ShopCategory[]>('PUT', `${sitePath(siteId)}/categories/order`, input);
+}
+
+/** 409 while the category still has subcategories or products. */
 export async function deleteCategory(siteId: string, categoryId: string): Promise<void> {
   await apiRequest<null>(
     'DELETE',
@@ -390,7 +401,10 @@ export async function deleteProduct(siteId: string, productId: string): Promise<
   await apiRequest<null>('DELETE', `${sitePath(siteId)}/products/${encodeURIComponent(productId)}`);
 }
 
-/** Appends an image to the product; returns the product with its images. */
+/**
+ * Appends an image to the product (PNG, JPG or WebP, ≤ 2 MB, alt required, at most 6: decision
+ * `product-image-limits`); returns the product with its images.
+ */
 export function addProductImage(siteId: string, productId: string, file: File, alt: string) {
   const form = new FormData();
   form.append('alt', alt);
@@ -399,6 +413,33 @@ export function addProductImage(siteId: string, productId: string, file: File, a
     'POST',
     `${sitePath(siteId)}/products/${encodeURIComponent(productId)}/images`,
     form,
+  );
+}
+
+/** Changes an image's alt text (step 23). */
+export function updateProductImage(
+  siteId: string,
+  productId: string,
+  imageId: string,
+  input: ProductImageUpdateInput,
+) {
+  return apiRequest<ShopProduct>(
+    'PATCH',
+    `${sitePath(siteId)}/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`,
+    input,
+  );
+}
+
+/** Every image id of the product once, in the new order; the first is the main image (step 23). */
+export function reorderProductImages(
+  siteId: string,
+  productId: string,
+  input: ProductImageOrderInput,
+) {
+  return apiRequest<ShopProduct>(
+    'PUT',
+    `${sitePath(siteId)}/products/${encodeURIComponent(productId)}/images/order`,
+    input,
   );
 }
 

@@ -409,7 +409,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await page.locator('#rp-stock').fill('4');
     await page.locator('#rp-status').selectOption('active');
     await page.locator('#rp-img').setInputFiles(pngFile(testInfo, 'housse.png'));
-    await page.locator('#rp-img-alt').fill('Housse de couette en lin lavé');
+    // Step 23: one required alt field per image (`#rp-img-alt-<index>`).
+    await page.locator('#rp-img-alt-0').fill('Housse de couette en lin lavé');
     const add = page.getByRole('button', { name: 'Ajouter le produit' });
     await add.click();
     const row = page.getByRole('row').filter({ hasText: 'Housse de couette lin' });
@@ -551,7 +552,6 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await page.locator('#rp-price').fill('24');
     await page.locator('#rp-stock').fill('3');
     await page.locator('#rp-status').selectOption('draft');
-    await page.locator('#rp-img-alt').fill('Bougie dans un pot en verre');
     await page.getByRole('button', { name: 'Ajouter le produit' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'Bougie lin et figue' })).toBeVisible();
     expect(await shopHas('Bougies parfumées')).toBe(false);

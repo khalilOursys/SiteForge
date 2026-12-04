@@ -174,6 +174,7 @@ describe('Account export, site deletion and section images (e2e)', () => {
     const withImage = await http()
       .post(`/api/sites/${siteId}/products/${product.body.id}/images`)
       .set('Cookie', cookie)
+      .field('alt', 'Monstera en pot')
       .attach('file', PNG, { filename: 'monstera.png', contentType: 'image/png' })
       .expect(201);
     const files = [logo.body.logoUrl, image.url, withImage.body.images[0].url] as string[];

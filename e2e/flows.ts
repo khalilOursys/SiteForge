@@ -55,6 +55,12 @@ export const SAMPLES: Record<
 
 export const LOGO_FILE = path.join(import.meta.dirname, 'fixtures', 'logo.svg');
 
+/** A 1×1 PNG for the product image manager (product images can't be SVG, step 23). */
+const PRODUCT_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 /** A unique e-mail for this test (the teardown deletes `e2e-…@siteforge.test`). */
 export function e2eEmail(testInfo: TestInfo, pack: SamplePack): string {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -392,6 +398,11 @@ export async function finishAndPublish(
     await expect(productsTab).toBeVisible();
     await productsTab.click();
     await expect(page.getByText('T-shirt coton lourd Écru').first()).toBeVisible();
+    // Step 23: the image manager, with one picked image (never saved), is audited too.
+    await page
+      .locator('#rp-img')
+      .setInputFiles({ name: 'produit.png', mimeType: 'image/png', buffer: PRODUCT_PNG });
+    await page.locator('#rp-img-alt-0').fill('T-shirt écru plié sur une table');
     await auditScreen(page, testInfo, `${prefix}07-catalogue`);
     await visible(
       page.getByRole('button', { name: /Continuer vers la publication|Passer à la publication/ }),

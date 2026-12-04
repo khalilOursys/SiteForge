@@ -1,3 +1,12 @@
+import {
+  CATALOGUE_LIMITS,
+  CATALOGUE_MESSAGES,
+  compareAtPriceError,
+  formatEuroInput,
+  parseEuroInput,
+  PRODUCT_IMAGE_ACCEPT,
+} from '@siteforge/shared';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
 import {
@@ -11,11 +20,14 @@ import {
   deleteProductImage,
   fetchCatalogue,
   fetchOrders,
+  reorderCategories,
+  reorderProductImages,
   updateCategory,
   updateProduct,
+  updateProductImage,
   uploadCategoryImage,
 } from '../lib/api';
-import { checkImageFile, formatDateTimeFr, formatEur } from '../lib/storage';
+import { checkImageFile, checkProductImageFile, formatDateTimeFr, formatEur } from '../lib/storage';
 import {
   createSampleCatalogueData,
   getActiveProducts,
@@ -52,8 +64,18 @@ interface DraftImage {
   file?: File;
 }
 
-/** Euros typed in a form (« 12,50 » or « 12.50 ») → a number, or NaN. */
-const parseEuros = (value: string) => Number.parseFloat(value.replace(',', '.'));
+/** The line under a price field: how the amount will show, or why it can't be read. */
+function priceHint(value: string, empty: string): { text: string; invalid: boolean } {
+  if (!value.trim()) return { text: empty, invalid: false };
+  const euros = parseEuroInput(value);
+  return euros === null
+    ? { text: 'Montant invalide : chiffres et au plus 2 décimales (ex. : 12,50).', invalid: true }
+    : { text: `Affiché : ${formatEur(euros)}`, invalid: false };
+}
+
+/** Image buttons of the product form: 44 px squares (step 18's tap-target rule). */
+const IMAGE_ICON_BUTTON =
+  'flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
  * Step 7 (Pack 2): categories, products and orders, all on the API since step 12. Every change is
@@ -77,7 +99,6 @@ export function Step7Catalogue({
   const [catName, setCatName] = useState('');
   const [catParentId, setCatParentId] = useState('');
   const [catDesc, setCatDesc] = useState('');
-  const [catOrder, setCatOrder] = useState(1);
   const [catVisible, setCatVisible] = useState(true);
   /** Preview: the saved image's URL or a local object URL for `catImageFile`. */
   const [catImage, setCatImage] = useState('');
@@ -94,7 +115,8 @@ export function Step7Catalogue({
   const [prodStatus, setProdStatus] = useState<ShopProduct['status']>('active');
   const [prodDesc, setProdDesc] = useState('');
   const [prodImages, setProdImages] = useState<DraftImage[]>([]);
-  const [prodImgAltDraft, setProdImgAltDraft] = useState('');
+  /** The product form's last error (local check or API, French), shown above its button. */
+  const [prodError, setProdError] = useState<string | null>(null);
 
   // The orders tab shows the API's latest list (orders arrive from the storefront).
   const siteId = site.id;
@@ -159,14 +181,23 @@ export function Step7Catalogue({
   const activeProducts = getActiveProducts(site);
   const catsById = new Map(site.categories.map((c) => [c.id, c]));
 
-  /** Runs one API action with the form locked; errors become a toast. True when it succeeded. */
-  const run = async (action: () => Promise<void>, fallback: string): Promise<boolean> => {
+  /**
+   * Runs one API action with the form locked; errors become a toast, or go to `onError` (the
+   * product form shows them inline). True when it succeeded.
+   */
+  const run = async (
+    action: () => Promise<void>,
+    fallback: string,
+    onError?: (message: string) => void,
+  ): Promise<boolean> => {
     setBusy(true);
     try {
       await action();
       return true;
     } catch (error) {
-      onToast(apiErrorMessage(error, fallback), 'error');
+      const message = apiErrorMessage(error, fallback);
+      if (onError) onError(message);
+      else onToast(message, 'error');
       return false;
     } finally {
       setBusy(false);
@@ -199,7 +230,6 @@ export function Step7Catalogue({
     setCatName('');
     setCatParentId('');
     setCatDesc('');
-    setCatOrder(level1.length + 1);
     setCatVisible(true);
     setCatImage('');
     setCatImageFile(null);
@@ -211,7 +241,6 @@ export function Step7Catalogue({
     setCatName(c.name);
     setCatParentId(c.parentId || '');
     setCatDesc(c.description);
-    setCatOrder(c.position);
     setCatVisible(c.visible);
     setCatImage(c.imageUrl ?? '');
     setCatImageFile(null);
@@ -238,12 +267,56 @@ export function Step7Catalogue({
       putCategory(await updateCategory(site.id, category.id, { visible: !category.visible }));
     }, 'La catégorie n’a pas pu être modifiée.');
 
+  /** Moves a category one place up (-1) or down (+1) among its siblings (step 23, T048). */
+  const moveCategory = (category: ShopCategory, siblings: ShopCategory[], delta: -1 | 1) => {
+    const from = siblings.findIndex((c) => c.id === category.id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= siblings.length) return;
+    const ids = siblings.map((c) => c.id);
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    return run(async () => {
+      const categories = await reorderCategories(site.id, { parentId: category.parentId, ids });
+      onPatchSite((s) => ({ ...s, categories }));
+    }, 'L’ordre des catégories n’a pas pu être modifié.');
+  };
+
+  /** « Monter » / « Descendre » for one category row. */
+  const orderButtons = (category: ShopCategory, siblings: ShopCategory[]) => {
+    const index = siblings.findIndex((c) => c.id === category.id);
+    const button =
+      'flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
+    return (
+      <>
+        <button
+          type="button"
+          disabled={busy || index <= 0}
+          onClick={() => void moveCategory(category, siblings, -1)}
+          aria-label={`Monter « ${category.name} »`}
+          title="Monter"
+          className={button}
+        >
+          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          disabled={busy || index < 0 || index >= siblings.length - 1}
+          onClick={() => void moveCategory(category, siblings, 1)}
+          aria-label={`Descendre « ${category.name} »`}
+          title="Descendre"
+          className={button}
+        >
+          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </>
+    );
+  };
+
   const removeCategory = (category: ShopCategory) =>
     run(async () => {
       await deleteCategory(site.id, category.id);
       onPatchSite((s) => ({
         ...s,
-        categories: s.categories.filter((c) => c.id !== category.id && c.parentId !== category.id),
+        categories: s.categories.filter((c) => c.id !== category.id),
       }));
       onToast('Catégorie supprimée.', 'success');
     }, 'La catégorie n’a pas pu être supprimée.');
@@ -275,11 +348,12 @@ export function Step7Catalogue({
     }
 
     const editing = editingCatId ? site.categories.find((c) => c.id === editingCatId) : null;
+    // No position: a new category, or one moved to another parent, goes last (« Monter » /
+    // « Descendre » reorder it).
     const input = {
       name: trimmed,
       description: catDesc.trim(),
       imageAlt: catImageAlt.trim() || trimmed,
-      position: Math.max(0, Math.round(Number(catOrder) || 0)),
       visible: catVisible,
       parentId,
     };
@@ -309,40 +383,101 @@ export function Step7Catalogue({
     setProdStatus('active');
     setProdDesc('');
     setProdImages([]);
-    setProdImgAltDraft('');
+    setProdError(null);
   };
 
   const startEditProd = (p: ShopProduct) => {
     setEditingProdId(p.id);
     setProdName(p.name);
     setProdCatId(p.categoryId);
-    setProdPrice(p.price.toFixed(2));
-    setProdCompare(p.compareAtPrice !== null ? p.compareAtPrice.toFixed(2) : '');
+    setProdPrice(formatEuroInput(p.price));
+    setProdCompare(p.compareAtPrice !== null ? formatEuroInput(p.compareAtPrice) : '');
     setProdStock(String(p.stock));
     setProdStatus(p.status);
     setProdDesc(p.description);
     setProdImages(p.images.map((i) => ({ id: i.id, url: i.url, alt: i.alt })));
+    setProdError(null);
   };
 
+  /**
+   * Adds the picked files to the image manager (uploaded with « Enregistrer », previewed until
+   * then), up to `productImagesMax`. Their alt text starts empty: the owner describes each one.
+   */
   const handleProdImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!file) return;
-    const error = checkImageFile(file);
-    if (error) {
-      onToast(error, 'error');
-      return;
+    if (files.length === 0) return;
+    const room = CATALOGUE_LIMITS.productImagesMax - prodImages.length;
+    const added: DraftImage[] = [];
+    for (const file of files) {
+      const error = checkProductImageFile(file);
+      if (error) {
+        onToast(`${file.name} : ${error}`, 'error');
+        continue;
+      }
+      if (added.length >= room) {
+        onToast(CATALOGUE_MESSAGES.tooManyImages, 'error');
+        break;
+      }
+      added.push({ url: URL.createObjectURL(file), alt: '', file });
     }
-    // Uploaded with « Enregistrer »; previewed until then.
-    setProdImages((prev) => [
-      ...prev,
-      {
-        url: URL.createObjectURL(file),
-        alt: prodImgAltDraft.trim() || file.name.replace(/\.[^.]+$/, ''),
-        file,
-      },
-    ]);
-    setProdImgAltDraft('');
+    if (added.length === 0) return;
+    const firstNew = prodImages.length;
+    setProdImages((prev) => [...prev, ...added]);
+    // Straight to the first new alt field, which is required.
+    window.setTimeout(() => document.getElementById(`rp-img-alt-${firstNew}`)?.focus(), 0);
+  };
+
+  const setProdImageAlt = (index: number, alt: string) =>
+    setProdImages((prev) => prev.map((img, i) => (i === index ? { ...img, alt } : img)));
+
+  const moveProdImage = (index: number, delta: -1 | 1) =>
+    setProdImages((prev) => {
+      const to = index + delta;
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[to]] = [next[to], next[index]];
+      return next;
+    });
+
+  const removeProdImage = (index: number) =>
+    setProdImages((prev) => {
+      const image = prev[index];
+      if (image?.file) URL.revokeObjectURL(image.url);
+      return prev.filter((_, i) => i !== index);
+    });
+
+  /**
+   * Sends the image manager's changes once the product itself is saved: removed images, changed
+   * alt texts, new files, then the order if it differs. `drafts` get their ids as uploads succeed,
+   * so a retry after a failure doesn't upload the same file twice.
+   */
+  const syncProductImages = async (start: ShopProduct, drafts: DraftImage[]) => {
+    let product = start;
+    const kept = new Set(drafts.map((d) => d.id).filter(Boolean));
+    for (const image of start.images) {
+      if (!kept.has(image.id)) product = await deleteProductImage(site.id, product.id, image.id);
+    }
+    for (const draft of drafts) {
+      const saved = draft.id ? product.images.find((i) => i.id === draft.id) : undefined;
+      if (saved && saved.alt !== draft.alt.trim()) {
+        product = await updateProductImage(site.id, product.id, saved.id, {
+          alt: draft.alt.trim(),
+        });
+      }
+    }
+    for (const draft of drafts) {
+      if (draft.id || !draft.file) continue;
+      const before = new Set(product.images.map((i) => i.id));
+      product = await addProductImage(site.id, product.id, draft.file, draft.alt.trim());
+      draft.id = product.images.find((i) => !before.has(i.id))?.id;
+    }
+    const ids = drafts.map((d) => d.id).filter((id): id is string => Boolean(id));
+    const savedOrder = product.images.map((i) => i.id);
+    if (ids.length === savedOrder.length && ids.join() !== savedOrder.join()) {
+      product = await reorderProductImages(site.id, product.id, { ids });
+    }
+    return product;
   };
 
   const removeProduct = (product: ShopProduct) =>
@@ -352,51 +487,65 @@ export function Step7Catalogue({
       onToast('Produit supprimé.', 'success');
     }, 'Le produit n’a pas pu être supprimé.');
 
+  /** The first problem the API would refuse, in its French words, or null (the API checks again). */
+  const productFormError = (): string | null => {
+    if (!prodName.trim()) return CATALOGUE_MESSAGES.productNameRequired;
+    if (!prodCatId) return CATALOGUE_MESSAGES.categoryRequired;
+    const price = parseEuroInput(prodPrice);
+    if (price === null) return CATALOGUE_MESSAGES.invalidPrice;
+    const compareAtPrice = prodCompare.trim() ? parseEuroInput(prodCompare) : null;
+    if (prodCompare.trim() && compareAtPrice === null) {
+      return CATALOGUE_MESSAGES.invalidCompareAtPrice;
+    }
+    const compareError = compareAtPriceError(price, compareAtPrice);
+    if (compareError) return compareError;
+    if (!/^\d+$/.test(prodStock.trim()) || Number(prodStock) > CATALOGUE_LIMITS.stockMax) {
+      return CATALOGUE_MESSAGES.invalidStock;
+    }
+    const missingAlt = prodImages.findIndex((img) => !img.alt.trim());
+    if (missingAlt >= 0) return `Image ${missingAlt + 1} : ${CATALOGUE_MESSAGES.imageAltRequired}`;
+    if (prodImages.some((img) => img.alt.trim().length > CATALOGUE_LIMITS.imageAltMax)) {
+      return CATALOGUE_MESSAGES.imageAltTooLong;
+    }
+    return null;
+  };
+
   const handleProductSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const name = prodName.trim();
-    const price = Math.round(parseEuros(prodPrice) * 100) / 100;
-    const compareAtPrice =
-      prodCompare.trim() !== '' && Number.isFinite(parseEuros(prodCompare))
-        ? Math.round(parseEuros(prodCompare) * 100) / 100
-        : null;
-    const stock = Math.max(0, Number.parseInt(prodStock, 10) || 0);
+    const localError = productFormError();
+    setProdError(localError);
+    if (localError) return;
 
-    if (!name || !prodCatId || !Number.isFinite(price) || price < 0) {
-      onToast('Veuillez renseigner le nom, la catégorie et un prix valide en euros.', 'error');
-      return;
-    }
-    if (compareAtPrice !== null && compareAtPrice <= price) {
-      onToast('Le prix barré doit être strictement supérieur au prix de vente.', 'error');
-      return;
-    }
-
+    const compareAtPrice = prodCompare.trim() ? parseEuroInput(prodCompare) : null;
     const editing = editingProdId ? site.products.find((p) => p.id === editingProdId) : null;
     const input = {
-      name,
+      name: prodName.trim(),
       categoryId: prodCatId,
-      price,
+      price: parseEuroInput(prodPrice) ?? 0,
       compareAtPrice,
       description: prodDesc.trim(),
-      stock,
+      stock: Number(prodStock),
       status: prodStatus,
     };
-    const ok = await run(async () => {
-      let product = editing
-        ? await updateProduct(site.id, editing.id, input)
-        : await createProduct(site.id, input);
-      // Images removed from the form, then the new ones in their order.
-      const kept = new Set(prodImages.filter((i) => i.id).map((i) => i.id));
-      for (const image of product.images) {
-        if (!kept.has(image.id)) product = await deleteProductImage(site.id, product.id, image.id);
-      }
-      for (const image of prodImages) {
-        if (image.file) {
-          product = await addProductImage(site.id, product.id, image.file, image.alt.trim());
+    const drafts = prodImages.map((image) => ({ ...image }));
+    const ok = await run(
+      async () => {
+        try {
+          let product = editing
+            ? await updateProduct(site.id, editing.id, input)
+            : await createProduct(site.id, input);
+          // Created: a retry after an image error must update it, not create a second one.
+          setEditingProdId(product.id);
+          putProduct(product);
+          product = await syncProductImages(product, drafts);
+          putProduct(product);
+        } finally {
+          setProdImages(drafts);
         }
-      }
-      putProduct(product);
-    }, 'Le produit n’a pas pu être enregistré.');
+      },
+      'Le produit n’a pas pu être enregistré.',
+      setProdError,
+    );
     if (!ok) return;
     onToast(editing ? 'Produit mis à jour.' : 'Produit ajouté au catalogue.', 'success');
     resetProdForm();
@@ -565,30 +714,21 @@ export function Step7Catalogue({
                 />
               </div>
 
-              <div className="grid grid-cols-2 items-end gap-3">
-                <div className="space-y-1">
-                  <label htmlFor="rcat-order" className="text-xs font-semibold">
-                    Ordre d’affichage
-                  </label>
-                  <input
-                    id="rcat-order"
-                    type="number"
-                    min={0}
-                    value={catOrder}
-                    onChange={(e) => setCatOrder(parseInt(e.target.value, 10) || 0)}
-                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
-                  />
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={catVisible}
-                    onChange={(e) => setCatVisible(e.target.checked)}
-                    className="h-4 w-4 accent-blue-700"
-                  />
-                  <span>Visible</span>
-                </label>
-              </div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={catVisible}
+                  onChange={(e) => setCatVisible(e.target.checked)}
+                  className="h-4 w-4 accent-blue-700"
+                />
+                <span>Visible sur la boutique</span>
+              </label>
+              {!editingCatId && (
+                <p className="text-xs text-slate-500">
+                  La nouvelle catégorie s’ajoute à la fin de son niveau ; utilisez les flèches de
+                  l’arborescence pour la déplacer.
+                </p>
+              )}
 
               <div className="space-y-1.5">
                 <label htmlFor="rcat-img" className="text-xs font-semibold">
@@ -683,8 +823,6 @@ export function Step7Catalogue({
                           <div>
                             <div className="font-semibold text-slate-950">{cat.name}</div>
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
-                              <span>Ordre {cat.position}</span>
-                              <span aria-hidden="true">·</span>
                               <span>
                                 {activeDirect} actif{activeDirect > 1 ? 's' : ''}
                               </span>
@@ -703,6 +841,7 @@ export function Step7Catalogue({
                         </div>
 
                         <div className="flex flex-wrap gap-2">
+                          {orderButtons(cat, level1)}
                           <button
                             type="button"
                             disabled={busy}
@@ -723,7 +862,7 @@ export function Step7Catalogue({
                             onClick={() =>
                               onConfirmAction({
                                 title: `Supprimer la catégorie « ${cat.name} » ?`,
-                                body: 'Les éventuelles sous-catégories rattachées seront également supprimées. Une catégorie qui contient encore des produits ne peut pas être supprimée : déplacez ou supprimez d’abord ces produits.',
+                                body: 'Une catégorie qui contient encore des sous-catégories ou des produits ne peut pas être supprimée : déplacez-les ou supprimez-les d’abord.',
                                 confirmLabel: 'Supprimer',
                                 onConfirm: () => void removeCategory(cat),
                               })
@@ -752,8 +891,6 @@ export function Step7Catalogue({
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
                                 <span>Niveau 2</span>
                                 <span aria-hidden="true">·</span>
-                                <span>Ordre {sub.position}</span>
-                                <span aria-hidden="true">·</span>
                                 <span>
                                   {subActive} actif{subActive > 1 ? 's' : ''}
                                 </span>
@@ -770,6 +907,7 @@ export function Step7Catalogue({
                               </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
+                              {orderButtons(sub, subs)}
                               <button
                                 type="button"
                                 disabled={busy}
@@ -873,37 +1011,69 @@ export function Step7Catalogue({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 items-start gap-3">
                   <div className="space-y-1">
                     <label htmlFor="rp-price" className="text-xs font-semibold">
                       Prix en EUR *
                     </label>
-                    <input
-                      id="rp-price"
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      required
-                      value={prodPrice}
-                      onChange={(e) => setProdPrice(e.target.value)}
-                      className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
-                      placeholder="49.90"
-                    />
+                    <div className="relative">
+                      <input
+                        id="rp-price"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        required
+                        value={prodPrice}
+                        onChange={(e) => setProdPrice(e.target.value)}
+                        aria-describedby="rp-price-hint"
+                        aria-invalid={priceHint(prodPrice, '').invalid || undefined}
+                        className="min-h-11 w-full rounded-lg border border-slate-300 pl-3 pr-8 text-sm tabular-nums"
+                        placeholder="49,90"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500"
+                      >
+                        €
+                      </span>
+                    </div>
+                    <p
+                      id="rp-price-hint"
+                      className={`text-xs ${priceHint(prodPrice, '').invalid ? 'text-red-700' : 'text-slate-500'}`}
+                    >
+                      {priceHint(prodPrice, 'Ex. : 12,50').text}
+                    </p>
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="rp-compare" className="text-xs font-semibold">
                       Prix barré (optionnel)
                     </label>
-                    <input
-                      id="rp-compare"
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      value={prodCompare}
-                      onChange={(e) => setProdCompare(e.target.value)}
-                      className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
-                      placeholder="69.90"
-                    />
+                    <div className="relative">
+                      <input
+                        id="rp-compare"
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={prodCompare}
+                        onChange={(e) => setProdCompare(e.target.value)}
+                        aria-describedby="rp-compare-hint"
+                        aria-invalid={priceHint(prodCompare, '').invalid || undefined}
+                        className="min-h-11 w-full rounded-lg border border-slate-300 pl-3 pr-8 text-sm tabular-nums"
+                        placeholder="69,90"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500"
+                      >
+                        €
+                      </span>
+                    </div>
+                    <p
+                      id="rp-compare-hint"
+                      className={`text-xs ${priceHint(prodCompare, '').invalid ? 'text-red-700' : 'text-slate-500'}`}
+                    >
+                      {priceHint(prodCompare, 'Plus élevé que le prix').text}
+                    </p>
                   </div>
                 </div>
 
@@ -952,49 +1122,112 @@ export function Step7Catalogue({
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <label htmlFor="rp-img-alt" className="text-xs font-semibold">
-                    Texte alternatif de la prochaine image
-                  </label>
-                  <input
-                    id="rp-img-alt"
-                    value={prodImgAltDraft}
-                    onChange={(e) => setProdImgAltDraft(e.target.value)}
-                    placeholder="Vue de face du produit"
-                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
-                  />
-                  <label htmlFor="rp-img" className="block text-xs font-semibold">
-                    Ajouter une image (PNG/JPG/SVG, 2 Mo max)
-                  </label>
-                  <input
-                    id="rp-img"
-                    type="file"
-                    accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
-                    onChange={handleProdImageUpload}
-                    className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
-                  />
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-semibold">
+                    Images ({prodImages.length} / {CATALOGUE_LIMITS.productImagesMax})
+                  </legend>
+                  <p className="text-xs text-slate-500">
+                    PNG, JPG ou WebP, 2 Mo max par image. La première est l’image principale de la
+                    boutique. Décrivez chaque image (texte alternatif obligatoire).
+                  </p>
                   {prodImages.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-1">
+                    <ol className="space-y-2">
                       {prodImages.map((img, idx) => (
-                        <div
+                        <li
                           key={img.id ?? img.url}
-                          className="w-20 overflow-hidden rounded-lg border border-slate-200"
+                          className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2"
                         >
-                          <img src={img.url} alt={img.alt} className="h-14 w-full object-cover" />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setProdImages((prev) => prev.filter((_, i) => i !== idx))
-                            }
-                            className="w-full border-t border-slate-200 py-1 text-xs font-medium text-red-700 hover:bg-red-50 cursor-pointer"
-                          >
-                            Retirer
-                          </button>
-                        </div>
+                          <img
+                            src={img.url}
+                            alt=""
+                            className="h-14 w-14 shrink-0 rounded-md border border-slate-200 object-cover"
+                          />
+                          <div className="min-w-0 flex-1 basis-40 space-y-1">
+                            <label
+                              htmlFor={`rp-img-alt-${idx}`}
+                              className="block text-xs font-semibold"
+                            >
+                              Image {idx + 1}
+                              {idx === 0 ? ' (principale)' : ''} : texte alternatif{'\u00a0'}*
+                            </label>
+                            <input
+                              id={`rp-img-alt-${idx}`}
+                              value={img.alt}
+                              maxLength={CATALOGUE_LIMITS.imageAltMax}
+                              onChange={(e) => setProdImageAlt(idx, e.target.value)}
+                              placeholder="Ex. : Bougie dans un pot en verre ambré"
+                              aria-invalid={!img.alt.trim() || undefined}
+                              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
+                            />
+                          </div>
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busy || idx === 0}
+                              onClick={() => moveProdImage(idx, -1)}
+                              aria-label={`Monter l’image ${idx + 1}`}
+                              title="Monter"
+                              className={IMAGE_ICON_BUTTON}
+                            >
+                              <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || idx === prodImages.length - 1}
+                              onClick={() => moveProdImage(idx, 1)}
+                              aria-label={`Descendre l’image ${idx + 1}`}
+                              title="Descendre"
+                              className={IMAGE_ICON_BUTTON}
+                            >
+                              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => removeProdImage(idx)}
+                              aria-label={`Retirer l’image ${idx + 1}`}
+                              className="min-h-11 rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                            >
+                              Retirer
+                            </button>
+                          </div>
+                        </li>
                       ))}
-                    </div>
+                    </ol>
                   )}
-                </div>
+                  {prodImages.length < CATALOGUE_LIMITS.productImagesMax ? (
+                    <>
+                      <label htmlFor="rp-img" className="block text-xs font-semibold">
+                        Ajouter des images
+                      </label>
+                      <input
+                        id="rp-img"
+                        type="file"
+                        multiple
+                        accept={PRODUCT_IMAGE_ACCEPT}
+                        onChange={handleProdImageUpload}
+                        className="min-h-11 w-full rounded-lg border border-slate-300 p-2 text-xs"
+                      />
+                    </>
+                  ) : (
+                    <p className="text-xs text-slate-600">
+                      Nombre maximal d’images atteint : retirez-en une pour en ajouter une autre.
+                    </p>
+                  )}
+                  <p className="text-xs text-slate-500">
+                    Les images sont envoyées avec «{'\u00a0'}
+                    {editingProdId ? 'Enregistrer' : 'Ajouter'} le produit{'\u00a0'}».
+                  </p>
+                </fieldset>
+
+                {prodError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+                  >
+                    {prodError}
+                  </p>
+                )}
 
                 <button
                   type="submit"

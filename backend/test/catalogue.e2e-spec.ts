@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CATALOGUE_MESSAGES, type ShopCatalogue, type ShopOrder } from '@siteforge/shared';
+import {
+  CATALOGUE_LIMITS,
+  CATALOGUE_MESSAGES,
+  type ShopCatalogue,
+  type ShopOrder,
+} from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -16,7 +21,6 @@ import {
   SHOP_NOT_FOUND_MESSAGE,
 } from '../src/catalogue/catalogue.service';
 import { ORDER_MESSAGES } from '../src/catalogue/orders.service';
-import { LOGO_MESSAGES } from '../src/files/logo-file';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RATE_LIMIT_MESSAGES } from '../src/rate-limit/rate-limit';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
@@ -32,6 +36,9 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** A real 1×1 lossless WebP. */
+const WEBP = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
 
 const CUSTOMER = {
   name: 'Camille Durand',
@@ -85,7 +92,12 @@ describe('Catalogue and orders (e2e)', () => {
         .set('Cookie', cookie)
         .send(body)
         .expect(201)
-    ).body as { id: string; imageUrl: string | null };
+    ).body as {
+      id: string;
+      imageUrl: string | null;
+      position: number;
+      parentId: string | null;
+    };
 
   const createProduct = async (siteId: string, body: Record<string, unknown>) =>
     (
@@ -210,7 +222,7 @@ describe('Catalogue and orders (e2e)', () => {
         .expect((res) => expect(res.body.parentId).toBeNull());
     });
 
-    it('deletes a category with its subcategories, but not while they hold products (409)', async () => {
+    it('refuses to delete a category that still has subcategories or products (409)', async () => {
       const siteId = await newSite(cookie);
       const top = await createCategory(siteId, { name: 'Accessoires' });
       const sub = await createCategory(siteId, { name: 'Sacs', parentId: top.id });
@@ -219,27 +231,122 @@ describe('Catalogue and orders (e2e)', () => {
         categoryId: sub.id,
         price: 89.5,
       });
+      const del = (id: string, status: number) =>
+        http().delete(`/api/sites/${siteId}/categories/${id}`).set('Cookie', cookie).expect(status);
 
-      const refused = await http()
-        .delete(`/api/sites/${siteId}/categories/${top.id}`)
-        .set('Cookie', cookie)
-        .expect(409);
-      expect(refused.body.message).toEqual([CATALOGUE_MESSAGES.categoryHasProducts]);
+      // Step 23: nothing cascades; children first, then products.
+      expect((await del(top.id, 409)).body.message).toEqual([
+        CATALOGUE_MESSAGES.categoryHasChildren,
+      ]);
+      expect((await del(sub.id, 409)).body.message).toEqual([
+        CATALOGUE_MESSAGES.categoryHasProducts,
+      ]);
+      expect(await prisma.category.count({ where: { siteId } })).toBe(2);
 
       await http()
         .delete(`/api/sites/${siteId}/products/${product.id}`)
         .set('Cookie', cookie)
         .expect(204);
-      await http()
-        .delete(`/api/sites/${siteId}/categories/${top.id}`)
-        .set('Cookie', cookie)
-        .expect(204);
+      await del(sub.id, 204);
+      await del(top.id, 204);
       expect(await prisma.category.count({ where: { siteId } })).toBe(0);
-      await http()
-        .delete(`/api/sites/${siteId}/categories/${top.id}`)
+      expect((await del(top.id, 404)).body.message).toBe(CATEGORY_NOT_FOUND_MESSAGE);
+    });
+
+    it('puts a new or moved category after its siblings', async () => {
+      const siteId = await newSite(cookie);
+      const a = await createCategory(siteId, { name: 'A' });
+      const b = await createCategory(siteId, { name: 'B' });
+      const a1 = await createCategory(siteId, { name: 'A1', parentId: a.id });
+      const a2 = await createCategory(siteId, { name: 'A2', parentId: a.id });
+      expect([a.position, b.position, a1.position, a2.position]).toEqual([0, 1, 0, 1]);
+
+      const moved = await http()
+        .patch(`/api/sites/${siteId}/categories/${b.id}`)
         .set('Cookie', cookie)
-        .expect(404)
-        .expect((res) => expect(res.body.message).toBe(CATEGORY_NOT_FOUND_MESSAGE));
+        .send({ parentId: a.id })
+        .expect(200);
+      expect(moved.body).toMatchObject({ parentId: a.id, position: 2 });
+      const back = await http()
+        .patch(`/api/sites/${siteId}/categories/${a2.id}`)
+        .set('Cookie', cookie)
+        .send({ parentId: null })
+        .expect(200);
+      expect(back.body).toMatchObject({ parentId: null, position: 1 });
+    });
+
+    it('hides and shows a category', async () => {
+      const siteId = await newSite(cookie);
+      const a = await createCategory(siteId, { name: 'A' });
+      const toggle = (visible: boolean) =>
+        http()
+          .patch(`/api/sites/${siteId}/categories/${a.id}`)
+          .set('Cookie', cookie)
+          .send({ visible })
+          .expect(200);
+      expect((await toggle(false)).body.visible).toBe(false);
+      expect((await toggle(true)).body.visible).toBe(true);
+      const bad = await http()
+        .patch(`/api/sites/${siteId}/categories/${a.id}`)
+        .set('Cookie', cookie)
+        .send({ visible: 'non' })
+        .expect(400);
+      expect(bad.body.message).toEqual([CATALOGUE_MESSAGES.invalidVisible]);
+    });
+
+    it('reorders one level at a time (PUT categories/order)', async () => {
+      const siteId = await newSite(cookie);
+      const a = await createCategory(siteId, { name: 'A' });
+      const b = await createCategory(siteId, { name: 'B' });
+      const c = await createCategory(siteId, { name: 'C' });
+      const b1 = await createCategory(siteId, { name: 'B1', parentId: b.id });
+      const b2 = await createCategory(siteId, { name: 'B2', parentId: b.id });
+      const put = (body: object) =>
+        http().put(`/api/sites/${siteId}/categories/order`).set('Cookie', cookie).send(body);
+
+      const top = await put({ parentId: null, ids: [c.id, a.id, b.id] }).expect(200);
+      const names = (list: { name: string; parentId: string | null }[], parentId: string | null) =>
+        list.filter((x) => x.parentId === parentId).map((x) => x.name);
+      expect(names(top.body, null)).toEqual(['C', 'A', 'B']);
+      const subs = await put({ parentId: b.id, ids: [b2.id, b1.id] }).expect(200);
+      expect(names(subs.body, b.id)).toEqual(['B2', 'B1']);
+      expect(names(subs.body, null)).toEqual(['C', 'A', 'B']);
+      const owner = await http()
+        .get(`/api/sites/${siteId}/catalogue`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(names(owner.body.categories, null)).toEqual(['C', 'A', 'B']);
+
+      // Missing, duplicated, foreign or wrong-level ids; an empty list.
+      const otherSite = await newSite(cookie);
+      const foreign = await createCategory(otherSite, { name: 'Ailleurs' });
+      for (const ids of [
+        [a.id, b.id],
+        [a.id, b.id, c.id, c.id],
+        [a.id, b.id, foreign.id],
+        [a.id, b.id, b1.id],
+        [],
+      ]) {
+        const res = await put({ parentId: null, ids }).expect(400);
+        expect(res.body.message).toEqual([CATALOGUE_MESSAGES.invalidCategoryOrder]);
+      }
+      // The parent must be a level-1 category of the site.
+      for (const parentId of [b1.id, foreign.id, randomUUID()]) {
+        const res = await put({ parentId, ids: [b1.id, b2.id] }).expect(400);
+        expect(res.body.message).toEqual([CATALOGUE_MESSAGES.invalidParent]);
+      }
+      // Nothing moved; another client's site answers 404.
+      const after = await prisma.category.findMany({
+        where: { siteId, parentId: null },
+        orderBy: { position: 'asc' },
+      });
+      expect(after.map((x) => x.name)).toEqual(['C', 'A', 'B']);
+      const stranger = await newClient();
+      await http()
+        .put(`/api/sites/${siteId}/categories/order`)
+        .set('Cookie', stranger)
+        .send({ parentId: null, ids: [a.id, b.id, c.id] })
+        .expect(404);
     });
   });
 
@@ -333,10 +440,21 @@ describe('Catalogue and orders (e2e)', () => {
         .field('alt', 'Bague en argent, vue de face')
         .attach('file', PNG, { filename: 'bague.png', contentType: 'image/png' })
         .expect(201);
+      // Step 23 (`product-image-limits`): the alt text is required.
+      for (const alt of [undefined, '   ']) {
+        const base = http()
+          .post(`/api/sites/${siteId}/products/${product.id}/images`)
+          .set('Cookie', cookie);
+        const noAlt = await (alt === undefined ? base : base.field('alt', alt))
+          .attach('file', PNG, { filename: 'bague-2.png', contentType: 'image/png' })
+          .expect(400);
+        expect(noAlt.body.message).toEqual([CATALOGUE_MESSAGES.imageAltRequired]);
+      }
       const second = await http()
         .post(`/api/sites/${siteId}/products/${product.id}/images`)
         .set('Cookie', cookie)
-        .attach('file', PNG, { filename: 'bague-2.png', contentType: 'image/png' })
+        .field('alt', ' Bague portée ')
+        .attach('file', WEBP, { filename: 'bague-2.webp', contentType: 'image/webp' })
         .expect(201);
       const images = second.body.images as { id: string; url: string; alt: string }[];
       expect(images).toHaveLength(2);
@@ -344,21 +462,28 @@ describe('Catalogue and orders (e2e)', () => {
         id: first.body.images[0].id,
         alt: 'Bague en argent, vue de face',
       });
-      expect(images[1].alt).toBe('Bague'); // default alt: the product name
+      expect(images[1].alt).toBe('Bague portée');
       expect(images[0].url).toMatch(
         new RegExp(`^/api/files/products/${siteId}/[0-9a-f-]{36}\\.png$`),
       );
+      expect(images[1].url).toMatch(/\.webp$/);
       await http().get(images[0].url).expect(200).expect('Content-Type', 'image/png');
+      await http().get(images[1].url).expect(200).expect('Content-Type', 'image/webp');
+      expect(await prisma.productImage.count({ where: { productId: product.id } })).toBe(2); // the refused uploads saved nothing
 
-      const notImage = await http()
-        .post(`/api/sites/${siteId}/products/${product.id}/images`)
-        .set('Cookie', cookie)
-        .attach('file', Buffer.from('pas une image'), {
-          filename: 'x.png',
-          contentType: 'image/png',
-        })
-        .expect(415);
-      expect(notImage.body.message).toBe(LOGO_MESSAGES.unsupportedType);
+      // Product images: PNG, JPG or WebP; no SVG (unlike logos and category images).
+      for (const [bytes, filename] of [
+        [Buffer.from('pas une image'), 'x.png'],
+        [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), 'x.svg'],
+      ] as const) {
+        const refused = await http()
+          .post(`/api/sites/${siteId}/products/${product.id}/images`)
+          .set('Cookie', cookie)
+          .field('alt', 'Image')
+          .attach('file', bytes, { filename, contentType: 'image/png' })
+          .expect(415);
+        expect(refused.body.message).toBe(CATALOGUE_MESSAGES.productImageType);
+      }
 
       const afterDelete = await http()
         .delete(`/api/sites/${siteId}/products/${product.id}/images/${images[0].id}`)
@@ -384,6 +509,131 @@ describe('Catalogue and orders (e2e)', () => {
         .send({ name: 'Disparu' })
         .expect(404)
         .expect((res) => expect(res.body.message).toBe(PRODUCT_NOT_FOUND_MESSAGE));
+    });
+
+    it('caps images at 6, edits alt texts and reorders them', async () => {
+      const siteId = await newSite(cookie);
+      const cat = await createCategory(siteId, { name: 'Bijoux' });
+      const product = await createProduct(siteId, {
+        name: 'Collier',
+        categoryId: cat.id,
+        price: 60,
+      });
+      const upload = (alt: string) =>
+        http()
+          .post(`/api/sites/${siteId}/products/${product.id}/images`)
+          .set('Cookie', cookie)
+          .field('alt', alt)
+          .attach('file', PNG, { filename: 'collier.png', contentType: 'image/png' });
+      let images: { id: string; alt: string; url: string }[] = [];
+      for (let i = 1; i <= CATALOGUE_LIMITS.productImagesMax; i += 1) {
+        images = (await upload(`Vue ${i}`).expect(201)).body.images;
+      }
+      expect(images.map((i) => i.alt)).toEqual([
+        'Vue 1',
+        'Vue 2',
+        'Vue 3',
+        'Vue 4',
+        'Vue 5',
+        'Vue 6',
+      ]);
+      const seventh = await upload('Vue 7').expect(400);
+      expect(seventh.body.message).toEqual([CATALOGUE_MESSAGES.tooManyImages]);
+
+      // Alt text: required, trimmed, at most 200 characters; 404 for an unknown image.
+      const patch = (imageId: string, body: unknown) =>
+        http()
+          .patch(`/api/sites/${siteId}/products/${product.id}/images/${imageId}`)
+          .set('Cookie', cookie)
+          .send(body as object);
+      const renamed = await patch(images[2].id, { alt: '  Collier sur le cou  ' }).expect(200);
+      expect(renamed.body.images[2].alt).toBe('Collier sur le cou');
+      for (const body of [{ alt: '' }, {}]) {
+        const res = await patch(images[2].id, body).expect(400);
+        expect(res.body.message).toEqual([CATALOGUE_MESSAGES.imageAltRequired]);
+      }
+      const long = await patch(images[2].id, { alt: 'x'.repeat(201) }).expect(400);
+      expect(long.body.message).toEqual([CATALOGUE_MESSAGES.imageAltTooLong]);
+      await patch(randomUUID(), { alt: 'Ailleurs' })
+        .expect(404)
+        .expect((res) => expect(res.body.message).toBe(IMAGE_NOT_FOUND_MESSAGE));
+
+      // Order: every image once.
+      const put = (ids: string[]) =>
+        http()
+          .put(`/api/sites/${siteId}/products/${product.id}/images/order`)
+          .set('Cookie', cookie)
+          .send({ ids });
+      const ids = images.map((i) => i.id);
+      const reversed = [...ids].reverse();
+      const ordered = await put(reversed).expect(200);
+      expect(ordered.body.images.map((i: { id: string }) => i.id)).toEqual(reversed);
+      const owner = await http()
+        .get(`/api/sites/${siteId}/catalogue`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(owner.body.products[0].images.map((i: { id: string }) => i.id)).toEqual(reversed);
+      for (const bad of [
+        ids.slice(1),
+        [...ids.slice(1), ids[1]],
+        [...ids.slice(1), randomUUID()],
+        [],
+      ]) {
+        const res = await put(bad).expect(400);
+        expect(res.body.message).toEqual([CATALOGUE_MESSAGES.invalidImageOrder]);
+      }
+      // A deleted image's file goes; the others keep their order.
+      await http()
+        .delete(`/api/sites/${siteId}/products/${product.id}/images/${reversed[0]}`)
+        .set('Cookie', cookie)
+        .expect(200)
+        .expect((res) =>
+          expect(res.body.images.map((i: { id: string }) => i.id)).toEqual(reversed.slice(1)),
+        );
+      expect(existsSync(diskPath(images[images.length - 1].url))).toBe(false);
+    });
+
+    it('saves a product in a subcategory with a EUR price and a stock (T049)', async () => {
+      const siteId = await newSite(cookie);
+      const top = await createCategory(siteId, { name: 'Maison' });
+      const sub = await createCategory(siteId, { name: 'Bougies', parentId: top.id });
+      const res = await http()
+        .post(`/api/sites/${siteId}/products`)
+        .set('Cookie', cookie)
+        .send({ name: 'Bougie figue', categoryId: sub.id, price: 12.5, stock: 8, status: 'draft' })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        categoryId: sub.id,
+        price: 12.5,
+        stock: 8,
+        status: 'draft',
+      });
+      const row = await prisma.product.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect(row).toMatchObject({ categoryId: sub.id, priceCents: 1250, stock: 8 });
+
+      // Missing category, negative or non-numeric price, fractional stock: 400 in French.
+      for (const [body, message] of [
+        [{ name: 'X', price: 10 }, CATALOGUE_MESSAGES.categoryRequired],
+        [{ name: 'X', categoryId: sub.id, price: -1 }, CATALOGUE_MESSAGES.invalidPrice],
+        [{ name: 'X', categoryId: sub.id, price: '12,50' }, CATALOGUE_MESSAGES.invalidPrice],
+        [{ name: 'X', categoryId: sub.id, price: 1, stock: 1.5 }, CATALOGUE_MESSAGES.invalidStock],
+      ] as const) {
+        const bad = await http()
+          .post(`/api/sites/${siteId}/products`)
+          .set('Cookie', cookie)
+          .send(body)
+          .expect(400);
+        expect(bad.body.message).toEqual([message]);
+      }
+      // Moving it to a category of another site is refused too.
+      const otherSite = await newSite(cookie);
+      const foreign = await createCategory(otherSite, { name: 'Ailleurs' });
+      const moved = await http()
+        .patch(`/api/sites/${siteId}/products/${res.body.id}`)
+        .set('Cookie', cookie)
+        .send({ categoryId: foreign.id })
+        .expect(400);
+      expect(moved.body.message).toEqual([CATALOGUE_MESSAGES.categoryRequired]);
     });
 
     it('replaces a category image and deletes the old file', async () => {

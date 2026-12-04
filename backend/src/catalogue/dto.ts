@@ -5,7 +5,10 @@ import { CATALOGUE_LIMITS, CATALOGUE_MESSAGES } from '@siteforge/shared';
 const trimOrNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
 
-/** Text field sent with a category or product image (multipart). Empty: a default alt text. */
+/**
+ * Text field sent with a category or product image (multipart). Empty or missing: a default alt
+ * text for a category image, 400 for a product image (decision `product-image-limits`).
+ */
 export class ImageUploadDto {
   @Transform(trimOrNull)
   @IsOptional()
