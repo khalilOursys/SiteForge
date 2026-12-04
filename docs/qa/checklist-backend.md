@@ -170,7 +170,8 @@ mise en page sur le site publié.
 
 ## 11. Panneau d’administration de la plateforme (étape 40, T075)
 
-Ajouté à l’étape 40 ; le passage complet est celui de l’étape 41 (décision `admin-panel-test`). Le
+Ajouté à l’étape 40 ; le passage complet est celui de l’étape 41 (décision `admin-panel-test`), qui a
+ajouté les points 11.13 à 11.15 (`e2e/checklist/11-admin.check.ts`). Le
 panneau est à `/admin` (décision `admin-ui`), avec ses propres comptes (table `admin`, premier
 compte tiré de `ADMIN_EMAIL` / `ADMIN_PASSWORD` dans `backend/.env`, décision `admin-accounts`) et sa
 session (cookie `sf_admin`). Déjà couverts par des tests automatiques à l’étape 40 :
@@ -179,18 +180,53 @@ session (cookie `sf_admin`). Déjà couverts par des tests automatiques à l’�
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
-| 11.1 | Premier administrateur : table `admin` vide, `ADMIN_EMAIL` et `ADMIN_PASSWORD` (≥ 12 caractères) dans `backend/.env` → au démarrage, le compte est créé (Argon2id) et le journal de démarrage ne montre que l’e-mail. Redémarrer avec d’autres valeurs ne change rien. Variables absentes ou mot de passe trop court : un avertissement, aucun compte, l’API démarre quand même. Aucune route ne crée d’administrateur. | À faire | s.o. | Tests unitaires `admin-bootstrap.service.spec.ts`. |
-| 11.2 | `/admin` affiche « Espace administrateur » ; rien dans le créateur n’y mène. Un compte client ne s’y connecte pas (message générique) ; mauvais mot de passe → « Adresse e-mail ou mot de passe incorrect. » ; sixième essai en 15 minutes depuis la même adresse avec le même e-mail → « Trop de tentatives… » (HTTP 429). | À faire | À faire | `a01-connexion`. |
-| 11.3 | Cookie `sf_admin` : `HttpOnly`, `SameSite=Strict`, `Path=/api/admin`, 8 heures, absent de `document.cookie` ; `admin_session` ne garde que le SHA-256 du jeton. Une session client n’ouvre aucune route `/api/admin` (401) et une session administrateur aucune route client (401). Après « Se déconnecter », l’ancienne session est refusée. | À faire | s.o. | `admin-auth.e2e-spec.ts`. |
-| 11.4 | Après la connexion, « Vue d’ensemble » : les quatre chiffres, « Suppressions en cours » (purge la plus proche d’abord, « Restaurer »), « Dernières actions », « Inscriptions récentes », « Publications récentes » ; la recherche par e-mail ouvre « Clients » filtré. | À faire | À faire | `a02-vue-ensemble`. |
-| 11.5 | « Clients » : recherche par e-mail ou nom, puces Tous / Actifs / Supprimés avec leurs nombres, 25 par page, aucune empreinte de mot de passe ; une ligne ouvre la fiche. Le tableau défile seul sur mobile (pas la page). | À faire | À faire | `a03-clients`. |
-| 11.6 | Fiche client : l’ouverture écrit `client.view` dans `admin_action` (bandeau « Ouverture de cette fiche inscrite dans le journal… ») ; sites (statut, formule, sous-domaine, dates, domaine choisi, commandes), commandes (les 6 plus récentes, « Afficher les N autres », chaque page lue est journalisée), compte (identifiant court, CGU, « Mot de passe : Jamais affiché »), « Journal de ce client ». | À faire | À faire | `a04-fiche-client`. |
-| 11.7 | « Dépublier » avec un motif : dialogue (focus dedans, Échap le ferme et rend le focus au bouton) ; le site public répond 404, le sous-domaine est gardé, `site.unpublish` porte le motif ; « Sites » affiche « Dépublié aujourd’hui ». | À faire | À faire | `a05-dialogue-depublier`, `a07-sites`. |
-| 11.8 | « Restaurer le site » (supprimé depuis moins de 30 jours) → brouillon chez le client ; « Restaurer le compte » → le client peut se reconnecter, ses sites en brouillon. Après le délai : refus ; site d’un compte supprimé : « restaurez d’abord le compte ». | À faire | À faire | `a06-fiche-compte-supprime`. |
-| 11.9 | « Export RGPD » : fichier `siteforge-export-<8 caractères de l’identifiant>-<date>.json`, le même document que « Télécharger mes données » du client, sans hachage ni jeton ; `client.export` porte le motif et le nombre de sites. | À faire | À faire |  |
-| 11.10 | « Journal » : filtres Action, Administrateur, Client ou site (e-mail, nom, sous-domaine, identifiant ou ses premiers caractères), plus récentes d’abord, 25 par page. Après la purge d’un client, ses entrées restent, la cible affichée « Client purgé » avec l’identifiant court. | À faire | À faire | `a08-journal` ; purge : `admin.e2e-spec.ts`. |
-| 11.11 | « Mot de passe » : l’actuel est demandé, le nouveau fait au moins 12 caractères ; après le changement, les autres sessions sont fermées et `admin.password` est inscrit. | À faire | À faire | `a09-mot-de-passe`. |
-| 11.12 | Chaque écran du panneau aux deux tailles : aucune violation axe grave ou critique, pas de débordement horizontal, cibles d’au moins 44 px, focus clavier visible, lien « Aller au contenu ». | À faire | À faire | 0 constat sur les 18 écrans de `e2e/admin.spec.ts` le 2026-12-04. |
+| 11.1 | Premier administrateur : table `admin` vide, `ADMIN_EMAIL` et `ADMIN_PASSWORD` (≥ 12 caractères) dans `backend/.env` → au démarrage, le compte est créé (Argon2id) et le journal de démarrage ne montre que l’e-mail. Redémarrer avec d’autres valeurs ne change rien. Variables absentes ou mot de passe trop court : un avertissement, aucun compte, l’API démarre quand même. Aucune route ne crée d’administrateur. | OK | s.o. | Étape 41 : aucune route ne crée d’administrateur (401/404) ; partie A sur une base jetable `siteforge_step41` : compte créé, seul l’e-mail au journal, redémarrage sans effet, variable absente, e-mail invalide ou mot de passe de 11 caractères → avertissement, aucun compte, l’API démarre. |
+| 11.2 | `/admin` affiche « Espace administrateur » ; rien dans le créateur n’y mène. Un compte client ne s’y connecte pas (message générique) ; mauvais mot de passe → « Adresse e-mail ou mot de passe incorrect. » ; sixième essai en 15 minutes depuis la même adresse avec le même e-mail → « Trop de tentatives… » (HTTP 429). | OK | OK | Étape 41 : aucun lien vers `/admin` dans le créateur ; compte client et mauvais mot de passe → message générique ; sixième essai → 429. Écran `a01-connexion`. |
+| 11.3 | Cookie `sf_admin` : `HttpOnly`, `SameSite=Strict`, `Path=/api/admin`, 8 heures, absent de `document.cookie` ; `admin_session` ne garde que le SHA-256 du jeton. Une session client n’ouvre aucune route `/api/admin` (401) et une session administrateur aucune route client (401). Après « Se déconnecter », l’ancienne session est refusée. | OK | s.o. | Étape 41 : `HttpOnly`, `SameSite=Strict`, `Path=/api/admin`, 8 h, absent de `document.cookie`, SHA-256 seul en base ; route par route : `backend/test/admin-access.e2e-spec.ts` (partie A). |
+| 11.4 | Après la connexion, « Vue d’ensemble » : les quatre chiffres, « Suppressions en cours » (purge la plus proche d’abord, « Restaurer »), « Dernières actions », « Inscriptions récentes », « Publications récentes » ; la recherche par e-mail ouvre « Clients » filtré. | OK | OK | Étape 41 : quatre chiffres, quatre blocs, « Restaurer » ; la recherche ouvre « Clients » filtré. |
+| 11.5 | « Clients » : recherche par e-mail ou nom, puces Tous / Actifs / Supprimés avec leurs nombres, 25 par page, aucune empreinte de mot de passe ; une ligne ouvre la fiche. Le tableau défile seul sur mobile (pas la page). | OK | OK | Étape 41 : puces avec nombres, 25 lignes au plus, recherche, aucune empreinte ; tableau défilant dans sa boîte à 375 px. |
+| 11.6 | Fiche client : l’ouverture écrit `client.view` dans `admin_action` (bandeau « Ouverture de cette fiche inscrite dans le journal… ») ; sites (statut, formule, sous-domaine, dates, domaine choisi, commandes), commandes (les 6 plus récentes, « Afficher les N autres », chaque page lue est journalisée), compte (identifiant court, CGU, « Mot de passe : Jamais affiché »), « Journal de ce client ». | OK | OK | Étape 41 : `client.view` écrit à l’ouverture ; 6 commandes puis « Afficher les 2 autres commandes » (journalisé) ; « Jamais affiché ». |
+| 11.7 | « Dépublier » avec un motif : dialogue (focus dedans, Échap le ferme et rend le focus au bouton) ; le site public répond 404, le sous-domaine est gardé, `site.unpublish` porte le motif ; « Sites » affiche « Dépublié aujourd’hui ». | OK | OK | Étape 41 : Échap ferme et rend le focus ; site public 404 « Site introuvable », sous-domaine gardé, motif au journal ; « Dépublié aujourd’hui ». |
+| 11.8 | « Restaurer le site » (supprimé depuis moins de 30 jours) → brouillon chez le client ; « Restaurer le compte » → le client peut se reconnecter, ses sites en brouillon. Après le délai : refus ; site d’un compte supprimé : « restaurez d’abord le compte ». | OK | OK | Étape 41 : site restauré en brouillon ; délai dépassé : pas de bouton, API 404 ; site d’un compte supprimé → 409 « Restaurez d’abord le compte » ; compte restauré → reconnexion, sites en brouillon. |
+| 11.9 | « Export RGPD » : fichier `siteforge-export-<8 caractères de l’identifiant>-<date>.json`, le même document que « Télécharger mes données » du client, sans hachage ni jeton ; `client.export` porte le motif et le nombre de sites. | OK | OK | Étape 41 : `siteforge-export-<8 car.>-<date>.json`, identique à « Télécharger mes données » (hors `exportedAt`), ni hachage ni jeton ; motif et nombre de sites au journal. |
+| 11.10 | « Journal » : filtres Action, Administrateur, Client ou site (e-mail, nom, sous-domaine, identifiant ou ses premiers caractères), plus récentes d’abord, 25 par page. Après la purge d’un client, ses entrées restent, la cible affichée « Client purgé » avec l’identifiant court. | OK | OK | Étape 41 : 25 par page ; filtres action, administrateur, e-mail, nom, sous-domaine, début d’identifiant ; client purgé → « Client purgé » et `abcd…wxyz`. |
+| 11.11 | « Mot de passe » : l’actuel est demandé, le nouveau fait au moins 12 caractères ; après le changement, les autres sessions sont fermées et `admin.password` est inscrit. | OK | OK | Étape 41 : trop court et mauvais mot de passe actuel refusés ; après le changement, l’autre session est fermée, celle-ci gardée, `admin.password` au journal. |
+| 11.12 | Chaque écran du panneau aux deux tailles : aucune violation axe grave ou critique, pas de débordement horizontal, cibles d’au moins 44 px, focus clavier visible, lien « Aller au contenu ». | Échec (T076) | Échec (T076, T077) | Étape 41 : sur les écrans du panneau, le lien masqué « Aller au contenu » mesure 32 × 24 px (T076) ; à 375 px, la vue d’ensemble et la fiche s’élargissent avec un nom long (T077). Sinon 0 débordement, 0 texte < 12 px, 0 violation axe grave ou critique ; focus visible. |
+| 11.13 | Deux fenêtres, un client en A et l’administrateur en B : A supprime un site → B le voit sur la fiche avec « Purge le … » et le restaure → A, après rechargement, le revoit en brouillon ; B dépublie un site → A le voit en brouillon. La session du client reste valide tout du long ; les deux actions sont au journal. | OK | OK | Étape 41 : A supprime → B voit « Purge le … » et restaure → A le revoit en brouillon ; B dépublie → A voit un brouillon ; session du client gardée ; les deux actions au journal. |
+| 11.14 | Au clavier seul, de la connexion à une action (Clients → recherche → fiche → « Export RGPD » → téléchargement). Chaque dialogue (Export RGPD, Restaurer le site, Dépublier, Restaurer depuis la vue d’ensemble) : le focus y entre, Tab et Maj+Tab n’atteignent jamais la page derrière, Échap le ferme et rend le focus au bouton. | OK | OK | Étape 41 : de la connexion à l’export RGPD au clavier seul ; 4 dialogues (`<dialog>` natif) : le focus n’atteint jamais la page derrière, Échap ferme, focus rendu au bouton. Titre coupé à 375 px avec un e-mail long : T078 (11.15). |
+| 11.15 | États vides (aucun client, aucun site, aucune entrée du journal, fiche sans site ni commande) ; valeurs longues (e-mail de 254 caractères, noms de 100) sans débordement ; texte en français partout (titres, `aria-label`, `title`, `placeholder`, aucune valeur brute du type `undefined`). | OK | Échec (T077, T078) | Étape 41 : listes vides et fiche sans site ni commande ; français partout (19 écrans). À 375 px, un nom de 100 caractères sans espace élargit la vue d’ensemble (404–423 px) et la fiche (767 px) (T077) ; e-mail long coupé dans le titre d’un dialogue (T078). |
+
+## Résultat du passage du 2026-12-04 (étape 41)
+
+Après le panneau d’administration (étape 40, T075) : toute la liste, rejouée aux deux tailles avec la
+section 11 complète (`e2e/checklist/11-admin.check.ts`, points 11.13 à 11.15 ajoutés par l’étape
+41), sur la même pile de test que les passages précédents. Les accès, les fuites de données et le
+journal de l’API d’administration ont été vérifiés à part, dans la partie A de l’étape 41
+(`backend/test/admin-access.e2e-spec.ts`, `backend/test/admin-rules.e2e-spec.ts`) : aucun échec.
+
+**97 points** : 92 passent aux deux tailles (ou une fois pour les vérifications serveur), **5
+échouent** et ont chacun leur ticket : T067 (4.9), T068 (5.4) et T074 (7.6, à 375 px), inchangés
+depuis l’étape 36, et les trois nouveaux tickets du panneau, tous mineurs : T076 (11.12), T077
+(11.12 et 11.15, à 375 px) et T078 (11.15, à 375 px). Aucun ne touche à la sécurité ni aux données.
+
+- Les points 2.2, 2.3, 6.1, 8.1 et 8.7 à 8.10, signalés en échec à l’étape 23, passent : 2.2
+  cherchait encore le domaine et le bouton « Modifier dans l’aperçu » sur la carte de « Mes sites »,
+  que l’étape 22 a remplacés par l’adresse publique et « Modifier » (test corrigé) ; les autres
+  échouaient à la suite de 2.2.
+- T073 a été revu une fois (point 6.2 à 1280 px : barre sur « Catalogue », contenu sur l’étape 2),
+  ce qui a fait échouer à la suite 6.3 à 8.10 sur ce passage ; tous passent au passage suivant.
+- Les premiers échecs de 11.4, 11.10, 11.11, 11.14 et 11.15 venaient du test lui-même (libellé de la
+  tuile, format de l’identifiant court, focus sur la barre du navigateur après le dernier bouton
+  d’un `<dialog>` natif, dialogue resté ouvert) : corrigés, puis rejoués aux deux tailles. La mesure
+  du débordement signale aussi, désormais, une fenêtre mobile élargie par le contenu (375 → 423 px),
+  que la largeur de défilement seule ne montrait pas.
+- Captures avant et après l’étape 40 (`e2e/.baseline/before-step-40/stub/` et
+  `after-step-40/stub/`, `npm run e2e:compare`) : le créateur, les sites publiés et la boutique sont
+  inchangés ; les écarts viennent des valeurs aléatoires de chaque passage (e-mails, domaines,
+  numéros de commande, illustrations tirées de l’identifiant du site, notifications) et de la
+  nouvelle version des pages juridiques (`2026-12-04-2-projet`, paragraphe sur le panneau dans la
+  politique de confidentialité). Les écrans du panneau (a01 à a09) correspondent à la maquette
+  approuvée, hors T076 à T078.
 
 ## Passage partiel du 2026-12-04 (étape 22)
 
@@ -239,5 +275,8 @@ automatisé.
 | T067 | 4.9 | Apostrophe droite dans le message d’échec de génération IA | Mineure |
 | T068 | 5.4 | L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée | Mineure |
 | T069 | 5.7 | « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue (corrigé le 2026-12-03) | Majeure |
-| T073 | 5.11 | L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique l’étape 6 (étape 36) | Mineure |
+| T073 | 5.11, 6.2 | L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique une autre étape (étape 36 ; revu à l’étape 41) | Mineure |
 | T074 | 7.6 | Bouton du nom de produit de moins de 44 px de large quand le nom est court (étape 36) | Mineure |
+| T076 | 11.12 | Lien « Aller au contenu » du panneau d’administration mesuré comme une cible de 32 × 24 px (étape 41) | Mineure |
+| T077 | 11.12, 11.15 | Un nom long sans espace déborde de la vue d’ensemble et de la fiche client (mobile, étape 41) | Mineure |
+| T078 | 11.15 | Titre des dialogues de confirmation coupé avec un e-mail long (mobile, étape 41) | Mineure |

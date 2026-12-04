@@ -855,9 +855,14 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(pb.locator('#rauth-email')).toBeHidden();
     await visible(pb.getByRole('button', { name: /^Mes sites/ })).click();
     await expect(pb.getByText(sample.name).first()).toBeVisible();
-    await expect(pb.getByText(`${label}.com`).first()).toBeVisible();
-    await pb.getByRole('button', { name: 'Modifier dans l’aperçu' }).first().click();
+    // Step 22's card: « Modifier » opens a generated site on step 6 (the live preview).
+    await pb.getByRole('button', { name: 'Modifier', exact: true }).first().click();
     await expect(pb.locator('main').getByText(`${newTitle} (v2)`).first()).toBeVisible();
+    // The chosen domain: since step 22 the « Mes sites » card shows the public address instead,
+    // so it is read from the « Site en cours » strip of the builder.
+    await expect(
+      pb.getByRole('region', { name: 'Site en cours' }).getByText(`${label}.com`),
+    ).toBeVisible();
     const imgs = pb.locator('img[src*="/api/files/"]');
     await expect(imgs.first()).toBeVisible();
     const srcs = await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src));
