@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   PUBLISH_MESSAGES,
+  purgeDateOf,
   SUBDOMAIN_FALLBACK,
   missingImageAlts,
   isValidSubdomain,
@@ -137,13 +138,17 @@ export class PublishingService {
 
   /**
    * The client dashboard (step 22, T046): every site, most recently updated first, with whether a
-   * published site's draft differs from what its public site shows.
+   * published site's draft differs from what its public site shows, and the deleted sites still
+   * restorable (T047).
    */
   async dashboard(clientId: string): Promise<DashboardResponse> {
-    const sites = await this.prisma.site.findMany({
-      where: { clientId },
-      orderBy: { updatedAt: 'desc' },
-    });
+    const [sites, deleted] = await Promise.all([
+      this.prisma.site.findMany({
+        where: { clientId, deletedAt: null },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.sites.listDeleted(clientId),
+    ]);
     return {
       sites: await Promise.all(
         sites.map(async (site) => ({
@@ -151,6 +156,10 @@ export class PublishingService {
           unpublishedChanges: await this.hasUnpublishedChanges(site),
         })),
       ),
+      deletedSites: deleted.map((site) => {
+        const deletedAt = site.deletedAt as Date;
+        return { ...toSiteResponse(site, this.urls), deletedAt, purgeAt: purgeDateOf(deletedAt) };
+      }),
     };
   }
 

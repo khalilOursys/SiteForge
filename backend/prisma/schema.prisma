@@ -68,12 +68,17 @@ model Client {
   termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
   /// The accepted version (`TERMS_VERSION` in `shared`).
   termsVersion    String?   @map("terms_version")
+  /// Account deletion (step 22, decision `account-deletion-effect`): login is blocked and its
+  /// sites are offline; logging in through « Restaurer mon compte » within `RECOVERY_DAYS` clears
+  /// it, after which the daily purge erases the account, its sites and their files.
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sites    Site[]
   sessions Session[]
 
+  @@index([deletedAt])
   @@map("client")
 }
 
@@ -154,6 +159,9 @@ model Site {
   /// What the public site shows (step 13, decision `publish-model`): `PublishedSnapshot` in
   /// `src/publishing/` (plan, logo, domain at the last publication). Null while not published.
   publishedSnapshot Json?     @map("published_snapshot")
+  /// Soft deletion (step 22, T047): set by « Supprimer », hidden from every query, restorable for
+  /// `RECOVERY_DAYS` (shared), then erased with its files by the daily purge. Null otherwise.
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -165,6 +173,7 @@ model Site {
   orders          Order[]
 
   @@index([clientId])
+  @@index([deletedAt])
   @@map("site")
 }
 

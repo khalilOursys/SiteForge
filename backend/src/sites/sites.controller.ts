@@ -85,11 +85,24 @@ export class SitesController {
     return this.sites.setLogo(client.id, id, file, dto.alt ?? undefined);
   }
 
-  /** 204. Deletes the site, its content and its files at once (no recovery window until step 22). */
+  /**
+   * 204. Deletes the site with a recovery window (step 22): offline at once, restorable for
+   * `RECOVERY_DAYS`, then erased with its files by the daily purge. 404 afterwards.
+   */
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<void> {
     return this.sites.remove(client.id, id);
+  }
+
+  /**
+   * « Restaurer » a deleted site within the recovery window (step 22): 200 with the site, back as
+   * a draft; 404 « Le délai de récupération… » past the window, « Site introuvable. » otherwise.
+   */
+  @Post(':id/restore')
+  @HttpCode(HttpStatus.OK)
+  restore(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<SiteResponse> {
+    return this.sites.restore(client.id, id);
   }
 
   /**

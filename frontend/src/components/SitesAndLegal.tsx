@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { TERMS_VERSION } from '@siteforge/shared';
+import { RECOVERY_DAYS, TERMS_VERSION } from '@siteforge/shared';
 import { MotionBlock } from './MotionBlock';
 
 export type LegalPageType = 'mentions' | 'cgu' | 'confidentialite';
@@ -237,8 +237,9 @@ const CGU_SECTIONS: LegalSection[] = [
     title: '11. Suspension et fin du service',
     body: (
       <p>
-        Le client peut supprimer ses sites à tout moment depuis son espace, et demander la
-        suppression de son compte à <ToComplete what="adresse e-mail de contact" />. Nous pouvons
+        Le client peut supprimer ses sites et son compte à tout moment depuis son espace (« Mes
+        sites »). Un site ou un compte supprimé est mis hors ligne immédiatement ; il peut être
+        restauré pendant {RECOVERY_DAYS} jours, puis il est supprimé définitivement. Nous pouvons
         suspendre ou fermer un compte en cas de manquement grave aux présentes CGU, après
         notification au client sauf urgence ou obligation légale.
       </p>
@@ -361,12 +362,18 @@ const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          Compte et contenus des sites : tant que le compte existe, puis suppression ; un compte
-          inactif est supprimé après <ToComplete what="durée d’inactivité" />.
+          Compte et contenus des sites : tant que le compte existe ; un compte inactif est supprimé
+          après <ToComplete what="durée d’inactivité" />.
         </li>
         <li>
-          Un site supprimé par son propriétaire est effacé avec ses images, son catalogue, ses
-          commandes et ses messages.
+          Site supprimé par son propriétaire : mis hors ligne immédiatement, il reste restaurable
+          pendant {RECOVERY_DAYS} jours, puis il est effacé définitivement avec ses images, son
+          catalogue, ses commandes et ses messages.
+        </li>
+        <li>
+          Compte supprimé par son titulaire : ses sites sont mis hors ligne et la connexion est
+          bloquée immédiatement ; il peut être restauré en se reconnectant pendant {RECOVERY_DAYS}{' '}
+          jours, puis le compte et tous ses sites sont effacés définitivement de la même façon.
         </li>
         <li>
           Sessions : 30 jours au plus après la dernière utilisation, ou jusqu’à la déconnexion.
@@ -374,8 +381,11 @@ const PRIVACY_SECTIONS: LegalSection[] = [
         <li>Compteurs de tentatives : quelques minutes.</li>
         <li>Vérifications de noms de domaine : 10 minutes.</li>
         <li>
-          Sauvegardes : les données supprimées disparaissent des sauvegardes après{' '}
-          <ToComplete what="durée de conservation des sauvegardes" />.
+          Sauvegardes : les données effacées définitivement restent dans les sauvegardes de la base
+          de données et des fichiers jusqu’à leur renouvellement, soit au plus{' '}
+          <ToComplete what="durée de conservation des sauvegardes" /> après l’effacement ; elles ne
+          sont pas restaurées en dehors d’une reprise après incident, et ne sont pas utilisées à
+          d’autres fins.
         </li>
         <li>Pièces comptables (factures) : 10 ans (article L123-22 du Code de commerce).</li>
       </ul>

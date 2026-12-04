@@ -60,6 +60,52 @@
       }
     },
     {
+      "name": "Delete account",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/auth/account",
+        "description": "Step 22 (« Supprimer mon compte »). 204, logged out (cookie cleared). Every site of the account goes offline at once (draft, the public site answers 404), login is blocked, and everything can be restored for 30 days (RECOVERY_DAYS) with « Restore account »; the daily purge then erases the account, its sites and their files. 403 « Mot de passe incorrect. »; 400 « Saisissez votre mot de passe pour confirmer la suppression. » without a password; 401 logged out."
+      }
+    },
+    {
+      "name": "Restore account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/auth/restore",
+        "description": "Step 22 (« Restaurer mon compte »), after « Delete account ». 200 with the client and a new session cookie: the account is back, its sites as drafts (republish them). Same credentials and the same `auth` rate limit as Login; 401 « Adresse e-mail ou mot de passe incorrect. » for wrong credentials or an account past its 30-day recovery window. An account that isn't deleted is simply logged in."
+      }
+    },
+    {
       "name": "Logout",
       "request": {
         "method": "POST",
@@ -151,6 +197,52 @@
             ],
             "url": "{{baseUrl}}/auth/me",
             "description": "401 with an unknown session token."
+          }
+        },
+        {
+          "name": "Login - deleted account (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Run it after « Delete account », before « Restore account ». 403 { message: « Ce compte a été supprimé. Vous pouvez le restaurer avec ses sites pendant 30 jours après la suppression. », code: \"account-deleted\", purgeAt } (only with the right password; a wrong one stays the generic 401). No session cookie is set."
+          }
+        },
+        {
+          "name": "Delete account - wrong password (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"mauvais-mot-de-passe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/account",
+            "description": "Logged in. 403 « Mot de passe incorrect. »; nothing changes."
           }
         }
       ]

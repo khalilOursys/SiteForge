@@ -152,7 +152,7 @@ describe('Account export, site deletion and section images (e2e)', () => {
     await http().get('/api/me/export').expect(401);
   }, 30_000);
 
-  it('deletes a site with its content and files; another client gets 404', async () => {
+  it('deletes a site (recovery window: content and files kept until the purge); another client gets 404', async () => {
     const cookie = await newClient();
     const siteId = await newSite(cookie);
     const logo = await http()
@@ -188,8 +188,9 @@ describe('Account export, site deletion and section images (e2e)', () => {
 
     await http().delete(`/api/sites/${siteId}`).set('Cookie', cookie).expect(204);
     await http().get(`/api/sites/${siteId}`).set('Cookie', cookie).expect(404);
-    expect(await prisma.product.count({ where: { siteId } })).toBe(0);
-    for (const url of files) expect(existsSync(diskPath(url))).toBe(false);
+    // Step 22: kept for the recovery window; the purge is tested in test/deletion.e2e-spec.ts.
+    expect(await prisma.product.count({ where: { siteId } })).toBe(1);
+    for (const url of files) expect(existsSync(diskPath(url))).toBe(true);
     await http().delete(`/api/sites/${siteId}`).set('Cookie', cookie).expect(404);
   }, 30_000);
 

@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
-import { fetchDashboard, type ApiDashboardSite, type AuthClient } from '../lib/api';
+import { RECOVERY_DAYS } from '@siteforge/shared';
+import {
+  fetchDashboard,
+  type ApiDashboardSite,
+  type ApiDeletedSite,
+  type AuthClient,
+} from '../lib/api';
 import type { SiteProject, SiteStatus } from '../types/builder';
 import { formatDateTimeFr, logoSrc } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
@@ -28,7 +34,12 @@ interface SitesDashboardProps {
   activeSiteId: string | null;
   onCreateSite: () => void;
   onOpenSite: (siteId: string, step: number) => void;
-  onDeleteSite: (site: SiteProject) => void;
+  /** Deletes on the API (recovery window, step 22) once confirmed here; true when done. */
+  onDeleteSite: (site: SiteProject) => Promise<boolean>;
+  /** « Restaurer » a deleted site; the French error, or null. */
+  onRestoreSite: (siteId: string) => Promise<string | null>;
+  /** « Supprimer mon compte » with the password; the French error, or null (then logged out). */
+  onDeleteAccount: (password: string) => Promise<string | null>;
   onExportGdpr: () => void;
   onGoToLogin: () => void;
 }
@@ -64,20 +75,30 @@ export function SitesDashboard({
   onCreateSite,
   onOpenSite,
   onDeleteSite,
+  onRestoreSite,
+  onDeleteAccount,
   onExportGdpr,
   onGoToLogin,
 }: SitesDashboardProps) {
   /** Site id → draft differs from the published snapshot, from `GET /api/dashboard`. */
   const [unpublished, setUnpublished] = useState<Record<string, boolean>>({});
   const [freshStatus, setFreshStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  /** Site id whose publish or unpublish is running. */
+  /** Deleted sites still restorable (step 22, T047). */
+  const [deletedSites, setDeletedSites] = useState<ApiDeletedSite[]>([]);
+  /** Site id whose publish, unpublish or restore is running. */
   const [busySiteId, setBusySiteId] = useState<string | null>(null);
+  /** « Supprimer mon compte »: the password form, open or not. */
+  const [accountFormOpen, setAccountFormOpen] = useState(false);
+  const [accountPassword, setAccountPassword] = useState('');
+  const [accountError, setAccountError] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   /** Applies a fresh `GET /api/dashboard` answer. */
   const apply = useCallback(
-    (fresh: ApiDashboardSite[]) => {
-      setUnpublished(Object.fromEntries(fresh.map((s) => [s.id, s.unpublishedChanges])));
-      onDashboardLoaded(fresh);
+    (fresh: { sites: ApiDashboardSite[]; deletedSites: ApiDeletedSite[] }) => {
+      setUnpublished(Object.fromEntries(fresh.sites.map((s) => [s.id, s.unpublishedChanges])));
+      setDeletedSites(fresh.deletedSites);
+      onDashboardLoaded(fresh.sites);
       setFreshStatus('ready');
     },
     [onDashboardLoaded],
@@ -86,7 +107,7 @@ export function SitesDashboard({
   const refresh = () => {
     setFreshStatus('loading');
     fetchDashboard()
-      .then(({ sites: fresh }) => apply(fresh))
+      .then(apply)
       .catch(() => setFreshStatus('error'));
   };
 
@@ -96,7 +117,7 @@ export function SitesDashboard({
     if (!userId) return;
     let cancelled = false;
     fetchDashboard()
-      .then(({ sites: fresh }) => {
+      .then((fresh) => {
         if (!cancelled) apply(fresh);
       })
       .catch(() => {
@@ -166,6 +187,49 @@ export function SitesDashboard({
         })();
       },
     });
+  };
+
+  const remove = (site: SiteProject) => {
+    const label = site.plan?.businessName || site.name || 'ce site';
+    onConfirm({
+      title: `Supprimer « ${label} » ?`,
+      body: `Le site est mis hors ligne immédiatement. Vous pouvez le restaurer pendant ${RECOVERY_DAYS} jours depuis « Mes sites » ; passé ce délai, ses pages, textes, images, produits et commandes sont supprimés définitivement.`,
+      confirmLabel: 'Supprimer le site',
+      onConfirm: () => {
+        void onDeleteSite(site).then((done) => {
+          if (done) refresh();
+        });
+      },
+    });
+  };
+
+  const restore = async (siteId: string) => {
+    setBusySiteId(siteId);
+    const error = await onRestoreSite(siteId);
+    setBusySiteId(null);
+    if (error) {
+      onToast(error, 'error');
+      refresh();
+      return;
+    }
+    setDeletedSites((prev) => prev.filter((s) => s.id !== siteId));
+    setUnpublished((prev) => ({ ...prev, [siteId]: false }));
+  };
+
+  const deleteAccount = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!accountPassword) {
+      setAccountError('Saisissez votre mot de passe pour confirmer la suppression.');
+      return;
+    }
+    setAccountError('');
+    setDeletingAccount(true);
+    const error = await onDeleteAccount(accountPassword);
+    // On success the app logs out and this dashboard is gone.
+    if (error) {
+      setDeletingAccount(false);
+      setAccountError(error);
+    }
   };
 
   const header = (
@@ -423,7 +487,7 @@ export function SitesDashboard({
 
                     <button
                       type="button"
-                      onClick={() => onDeleteSite(site)}
+                      onClick={() => remove(site)}
                       className="min-h-11 rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                     >
                       Supprimer
@@ -435,6 +499,126 @@ export function SitesDashboard({
           })}
         </ul>
       )}
+
+      {deletedSites.length > 0 && (
+        <section aria-labelledby="deleted-sites-title" className="space-y-3">
+          <div className="space-y-1">
+            <h2 id="deleted-sites-title" className="text-xl font-bold text-slate-950">
+              Sites supprimés ({deletedSites.length})
+            </h2>
+            <p className="text-sm text-slate-600">
+              Hors ligne. Vous pouvez les restaurer pendant {RECOVERY_DAYS} jours après leur
+              suppression ; ils reviennent en brouillon.
+            </p>
+          </div>
+          <ul className="space-y-3">
+            {deletedSites.map((site) => (
+              <li
+                key={site.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="break-words font-semibold text-slate-900">{site.name}</p>
+                  <p className="text-xs text-slate-600 tabular-nums">
+                    Supprimé le {formatDateTimeFr(site.deletedAt)} · suppression définitive le{' '}
+                    {formatDateTimeFr(site.purgeAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busySiteId === site.id}
+                  onClick={() => void restore(site.id)}
+                  className={BUTTON_SECONDARY}
+                >
+                  {busySiteId === site.id && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  )}
+                  Restaurer
+                  <span className="sr-only"> « {site.name} »</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section
+        aria-labelledby="account-deletion-title"
+        className="space-y-3 rounded-2xl border border-red-200 bg-white p-4 sm:p-5"
+      >
+        <div className="space-y-1">
+          <h2 id="account-deletion-title" className="text-lg font-bold text-slate-950">
+            Supprimer mon compte
+          </h2>
+          <p className="text-sm text-slate-600">
+            Tous vos sites sont mis hors ligne immédiatement et vous êtes déconnecté. Pendant{' '}
+            {RECOVERY_DAYS} jours, vous pouvez tout restaurer en vous reconnectant ; ensuite votre
+            compte, vos sites, leurs images, produits et commandes sont supprimés définitivement.
+            Pensez à télécharger vos données avant.
+          </p>
+        </div>
+        {accountFormOpen ? (
+          <form onSubmit={deleteAccount} className="space-y-3" noValidate>
+            <div className="space-y-1">
+              <label
+                htmlFor="account-delete-password"
+                className="text-sm font-semibold text-slate-900"
+              >
+                Mot de passe *
+              </label>
+              <input
+                id="account-delete-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={accountPassword}
+                onChange={(e) => setAccountPassword(e.target.value)}
+                aria-describedby={accountError ? 'account-delete-error' : undefined}
+                className="min-h-11 w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3.5 text-sm"
+              />
+            </div>
+            {accountError && (
+              <p
+                id="account-delete-error"
+                role="alert"
+                className="text-sm font-medium text-red-700"
+              >
+                {accountError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="submit"
+                disabled={deletingAccount}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50 cursor-pointer"
+              >
+                {deletingAccount && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                Supprimer définitivement mon compte
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setAccountFormOpen(false);
+                  setAccountPassword('');
+                  setAccountError('');
+                }}
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                Annuler
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAccountFormOpen(true)}
+            className="min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+          >
+            Supprimer mon compte…
+          </button>
+        )}
+      </section>
     </div>
   );
 }

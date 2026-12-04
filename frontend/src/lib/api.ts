@@ -1,22 +1,23 @@
-import type {
-  CategoryCreateInput,
+import {
+  ACCOUNT_DELETED_CODE,
+  type CategoryCreateInput,
   CategoryUpdateInput,
-  ContactMessageInput,
-  DomainCheckResult,
-  DomainCheckStatus,
-  DomainSimulation,
-  OrderRequestInput,
-  PlanSection,
-  ProductCreateInput,
-  ProductUpdateInput,
-  PublicSite,
-  ShopCatalogue,
-  ShopCategory,
-  ShopOrder,
-  ShopProduct,
-  SitePalette,
-  SitePlanV2,
-  SiteTheme,
+  type ContactMessageInput,
+  type DomainCheckResult,
+  type DomainCheckStatus,
+  type DomainSimulation,
+  type OrderRequestInput,
+  type PlanSection,
+  type ProductCreateInput,
+  type ProductUpdateInput,
+  type PublicSite,
+  type ShopCatalogue,
+  type ShopCategory,
+  type ShopOrder,
+  type ShopProduct,
+  type SitePalette,
+  type SitePlanV2,
+  type SiteTheme,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
@@ -48,6 +49,8 @@ export class ApiError extends Error {
     /** HTTP status, or 0 when the server couldn't be reached. */
     readonly status: number,
     message: string,
+    /** The parsed JSON body of the error, for routes that send more than a message. */
+    readonly body: unknown = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -100,7 +103,7 @@ async function apiRequest<T>(
   if (!res.ok) {
     // A 5xx from the Vite proxy (backend down) has no JSON body.
     const fallback = res.status >= 500 ? NETWORK_ERROR_MESSAGE : GENERIC_ERROR_MESSAGE;
-    throw new ApiError(res.status, messageOf(data) ?? fallback);
+    throw new ApiError(res.status, messageOf(data) ?? fallback, data);
   }
   return data as T;
 }
@@ -119,6 +122,31 @@ export function register(data: {
 
 export function login(data: { email: string; password: string }): Promise<AuthClient> {
   return apiRequest<AuthClient>('POST', '/auth/login', data);
+}
+
+/**
+ * When a login fails because the account was deleted (step 22: 403 `account-deleted`, only with
+ * the right password), the date it will be erased for good (ISO); else null.
+ */
+export function deletedAccountPurgeAt(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 403) return null;
+  const body = error.body as { code?: unknown; purgeAt?: unknown } | null;
+  return body?.code === ACCOUNT_DELETED_CODE && typeof body.purgeAt === 'string'
+    ? body.purgeAt
+    : null;
+}
+
+/** « Restaurer mon compte » (step 22): same credentials as a login; logs in on success. */
+export function restoreAccount(data: { email: string; password: string }): Promise<AuthClient> {
+  return apiRequest<AuthClient>('POST', '/auth/restore', data);
+}
+
+/**
+ * « Supprimer mon compte » (step 22): 204 and logged out; sites offline at once, everything
+ * restorable for `RECOVERY_DAYS`. 403 « Mot de passe incorrect. ».
+ */
+export async function deleteAccount(password: string): Promise<void> {
+  await apiRequest<null>('DELETE', '/auth/account', { password });
 }
 
 export async function logout(): Promise<void> {
@@ -213,9 +241,22 @@ export interface ApiDashboardSite extends ApiSite {
   unpublishedChanges: boolean;
 }
 
-/** The client dashboard (step 22): every site with its publication state, latest update first. */
+/** A deleted site still restorable (step 22). */
+export interface ApiDeletedSite extends ApiSite {
+  deletedAt: string;
+  /** When the API's daily purge erases it for good. */
+  purgeAt: string;
+}
+
+/**
+ * The client dashboard (step 22): every site with its publication state, latest update first, and
+ * the deleted sites still restorable, most recently deleted first.
+ */
 export function fetchDashboard() {
-  return apiRequest<{ sites: ApiDashboardSite[] }>('GET', '/dashboard');
+  return apiRequest<{ sites: ApiDashboardSite[]; deletedSites: ApiDeletedSite[] }>(
+    'GET',
+    '/dashboard',
+  );
 }
 
 export function createSite(data: { name?: string; pack: ApiPack; style?: StylePreset }) {
@@ -255,9 +296,17 @@ export function deleteLogo(siteId: string) {
   return apiRequest<ApiSite>('DELETE', `/sites/${encodeURIComponent(siteId)}/logo`);
 }
 
-/** Deletes the site, its content and its files at once (step 12; a recovery window comes in step 22). */
+/**
+ * Deletes the site (step 22): offline at once, restorable for `RECOVERY_DAYS`, then erased with its
+ * files by the API's daily purge.
+ */
 export async function deleteSite(siteId: string): Promise<void> {
   await apiRequest<null>('DELETE', `/sites/${encodeURIComponent(siteId)}`);
+}
+
+/** « Restaurer » a deleted site within the recovery window (step 22): back as a draft. */
+export function restoreSite(siteId: string) {
+  return apiRequest<ApiSite>('POST', `/sites/${encodeURIComponent(siteId)}/restore`);
 }
 
 /** Uploads an image for a section of the plan (hero, about) and returns its URL. */

@@ -51,12 +51,15 @@ export class SessionsService {
   async validate(token: string): Promise<ValidSession | null> {
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: hashToken(token) },
-      include: { client: { select: { id: true, name: true, email: true, createdAt: true } } },
+      include: {
+        client: { select: { id: true, name: true, email: true, createdAt: true, deletedAt: true } },
+      },
     });
     if (!session) return null;
 
     const now = Date.now();
-    if (session.expiresAt.getTime() <= now) {
+    // A deleted account's sessions are removed with it (step 22); this one slipped through.
+    if (session.expiresAt.getTime() <= now || session.client.deletedAt) {
       await this.prisma.session.deleteMany({ where: { id: session.id } });
       return null;
     }
@@ -69,7 +72,8 @@ export class SessionsService {
       });
       refreshed = true;
     }
-    return { sessionId: session.id, client: session.client, refreshed };
+    const { deletedAt: _deleted, ...client } = session.client;
+    return { sessionId: session.id, client, refreshed };
   }
 
   /** Deletes the session of this raw token, if it exists. */

@@ -19,6 +19,8 @@ import {
   type AuthClient,
   createSite as apiCreateSite,
   deleteLogo as apiDeleteLogo,
+  deleteAccount as apiDeleteAccount,
+  deletedAccountPurgeAt,
   deleteSite as apiDeleteSite,
   fetchAccountExport,
   fetchCatalogue,
@@ -32,14 +34,16 @@ import {
   placeOrder as apiPlaceOrder,
   publishSite as apiPublishSite,
   register as apiRegister,
+  restoreAccount as apiRestoreAccount,
+  restoreSite as apiRestoreSite,
   toApiPack,
   unpublishSite as apiUnpublishSite,
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
-import { TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
+import { RECOVERY_DAYS, TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
 import { businessInfoPatch } from './lib/businessInfo';
-import { loadClientSites, siteFromApi } from './lib/sites';
+import { loadClientSites, loadSiteDetails, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
 import {
   cartWithAdded,
@@ -50,6 +54,8 @@ import {
   isDeliveryComplete,
 } from './lib/storefront';
 import {
+  type AuthMode,
+  type AuthSubmitError,
   Step1Account,
   Step2Pack,
   Step3Domain,
@@ -280,9 +286,9 @@ export default function App() {
 
   const handleAuthSubmit = useCallback(
     async (
-      mode: 'signup' | 'login',
+      mode: AuthMode,
       data: { name: string; email: string; password: string; acceptTerms: boolean },
-    ): Promise<string | null> => {
+    ): Promise<AuthSubmitError | null> => {
       const email = data.email.trim().toLowerCase();
       const name = data.name.trim();
       const password = data.password;
@@ -315,8 +321,13 @@ export default function App() {
                 acceptTerms: true,
                 termsVersion: TERMS_VERSION,
               })
-            : await apiLogin({ email, password });
+            : mode === 'restore'
+              ? await apiRestoreAccount({ email, password })
+              : await apiLogin({ email, password });
       } catch (error) {
+        // A deleted account (step 22): the form offers « Restaurer mon compte ».
+        const purgeAt = deletedAccountPurgeAt(error);
+        if (purgeAt && error instanceof ApiError) return { message: error.message, purgeAt };
         return error instanceof ApiError
           ? error.message
           : 'Une erreur est survenue. Veuillez réessayer.';
@@ -334,7 +345,9 @@ export default function App() {
       showToast(
         mode === 'signup'
           ? `Compte créé. Bienvenue ${client.name} !`
-          : `Content de vous revoir, ${client.name}.`,
+          : mode === 'restore'
+            ? `Compte restauré. Vos sites sont de retour en brouillon : republiez-les pour les remettre en ligne.`
+            : `Content de vous revoir, ${client.name}.`,
         'success',
       );
       return null;
@@ -393,36 +406,80 @@ export default function App() {
     }
   }, [currentUser, showToast]);
 
+  /**
+   * Deletes a site on the API (step 22: offline at once, restorable for `RECOVERY_DAYS`); the
+   * dashboard asks for confirmation first. True when it left the list.
+   */
   const handleDeleteSite = useCallback(
-    (target: SiteProject) => {
-      const label = target.plan?.businessName || target.name || 'ce site';
-      setConfirmModal({
-        title: `Supprimer définitivement « ${label} » ?`,
-        body: 'Cette action supprime immédiatement les pages, textes, images téléversées, produits et commandes de ce site. Note : un délai de récupération de 30 jours est prévu en production (à confirmer), mais la suppression est immédiate pour l’instant.',
-        confirmLabel: 'Supprimer le site',
-        onConfirm: async () => {
-          setConfirmModal(null);
-          try {
-            await apiDeleteSite(target.id);
-          } catch (error) {
-            // Already gone from the API: it only has to leave the list.
-            if (!(error instanceof ApiError && error.status === 404)) {
-              showToast(apiErrorMessage(error, 'La suppression du site a échoué.'), 'error');
-              return;
-            }
-          }
-          setSites((prev) => prev.filter((s) => s.id !== target.id));
-          if (carts[target.id]) {
-            const nextCarts = { ...carts };
-            delete nextCarts[target.id];
-            persistCarts(nextCarts);
-          }
-          if (activeSiteId === target.id) setActiveSiteId(null);
-          showToast('Site et données associées supprimés.', 'success');
-        },
-      });
+    async (target: SiteProject): Promise<boolean> => {
+      try {
+        await apiDeleteSite(target.id);
+      } catch (error) {
+        // Already gone from the API: it only has to leave the list.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          showToast(apiErrorMessage(error, 'La suppression du site a échoué.'), 'error');
+          return false;
+        }
+      }
+      setSites((prev) => prev.filter((s) => s.id !== target.id));
+      if (carts[target.id]) {
+        const nextCarts = { ...carts };
+        delete nextCarts[target.id];
+        persistCarts(nextCarts);
+      }
+      if (activeSiteId === target.id) setActiveSiteId(null);
+      showToast(
+        `Site supprimé et mis hors ligne. Vous pouvez le restaurer pendant ${RECOVERY_DAYS} jours depuis « Mes sites ».`,
+        'success',
+      );
+      return true;
     },
     [carts, persistCarts, activeSiteId, showToast],
+  );
+
+  /** « Restaurer » a deleted site (step 22): back in the list as a draft. The French error, or null. */
+  const handleRestoreSite = useCallback(
+    async (siteId: string): Promise<string | null> => {
+      try {
+        const restored = await apiRestoreSite(siteId);
+        const details = await loadSiteDetails(restored.id);
+        setSites((prev) => [
+          siteFromApi(restored, details),
+          ...prev.filter((s) => s.id !== restored.id),
+        ]);
+        showToast('Site restauré en brouillon. Republiez-le pour le remettre en ligne.', 'success');
+        return null;
+      } catch (error) {
+        return apiErrorMessage(error, 'La restauration du site a échoué.');
+      }
+    },
+    [showToast],
+  );
+
+  /**
+   * « Supprimer mon compte » (step 22, decision `account-deletion-effect`): every site offline,
+   * logged out, restorable by logging in again within `RECOVERY_DAYS`. The French error, or null.
+   */
+  const handleDeleteAccount = useCallback(
+    async (password: string): Promise<string | null> => {
+      try {
+        await apiDeleteAccount(password);
+      } catch (error) {
+        return apiErrorMessage(error, 'La suppression du compte a échoué.');
+      }
+      setCurrentUser(null);
+      setSites([]);
+      setSitesStatus('idle');
+      setActiveSiteId(null);
+      setView('home');
+      setWizardStep(1);
+      showToast(
+        `Compte supprimé et sites mis hors ligne. Vous pouvez tout restaurer pendant ${RECOVERY_DAYS} jours en vous reconnectant.`,
+        'success',
+      );
+      return null;
+    },
+    [showToast],
   );
 
   const handleSelectPack = useCallback(
@@ -1095,6 +1152,8 @@ export default function App() {
                     setView('wizard');
                   }}
                   onDeleteSite={handleDeleteSite}
+                  onRestoreSite={handleRestoreSite}
+                  onDeleteAccount={handleDeleteAccount}
                   onExportGdpr={handleExportGdpr}
                   onGoToLogin={() => handleGoToStep(1)}
                 />

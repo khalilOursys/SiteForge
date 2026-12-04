@@ -321,6 +321,7 @@ describe('Publishing on a subdomain (e2e)', () => {
       ).body,
     ).toEqual({
       sites: [],
+      deletedSites: [],
     });
     await http().get('/api/dashboard').expect(401);
   }, 30_000);

@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
+import { DELETION_MESSAGES, TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
 import { Equals, IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 /** Decision `password-min-length`. */
@@ -51,5 +51,13 @@ export class LoginDto {
   @IsString({ message: 'Le mot de passe est obligatoire.' })
   @IsNotEmpty({ message: 'Le mot de passe est obligatoire.' })
   @MaxLength(PASSWORD_MAX_LENGTH, { message: 'Adresse e-mail ou mot de passe incorrect.' })
+  password: string;
+}
+
+/** « Supprimer mon compte » (step 22): the password confirms it. */
+export class DeleteAccountDto {
+  @IsString({ message: DELETION_MESSAGES.passwordRequired })
+  @IsNotEmpty({ message: DELETION_MESSAGES.passwordRequired })
+  @MaxLength(PASSWORD_MAX_LENGTH, { message: DELETION_MESSAGES.wrongPassword })
   password: string;
 }

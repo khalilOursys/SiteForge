@@ -1006,23 +1006,27 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await page.reload();
     await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
     const card = page
-      .locator('div')
+      .locator('li')
       .filter({ has: page.getByRole('heading', { name: sample.name }) })
-      .filter({ has: page.getByRole('button', { name: 'Supprimer le site' }) })
-      .last();
-    await card.getByRole('button', { name: 'Supprimer le site' }).click();
-    await expect(dialog).toContainText(
-      'délai de récupération de 30 jours est prévu en production (à confirmer)',
-    );
+      .filter({ has: page.getByRole('button', { name: 'Supprimer', exact: true }) });
+    await card.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    // Step 22: a recovery window of 30 days instead of an immediate deletion.
+    await expect(dialog).toContainText('Vous pouvez le restaurer pendant 30 jours');
     await dialog.getByRole('button', { name: 'Supprimer le site' }).click();
     await expect(page.getByRole('heading', { name: sample.name })).toHaveCount(0);
-    const rows = await db('SELECT id FROM site WHERE id = $1', [siteId]);
-    expect(rows.length).toBe(0);
+    const deleted = page.getByRole('region', { name: /Sites supprimés/ });
+    await expect(deleted).toContainText(sample.name);
+    await expect(deleted).toContainText('suppression définitive le');
+    await expect(deleted.getByRole('button', { name: /^Restaurer/ })).toBeVisible();
+    const rows = await db('SELECT deleted_at, status FROM site WHERE id = $1', [siteId]);
+    expect(rows.length, 'ligne gardée pendant le délai de récupération').toBe(1);
+    expect(rows[0].deleted_at).not.toBeNull();
+    expect(rows[0].status).toBe('draft');
     const after = ['logos', 'images', 'products'].map((d) => filesIn(d, siteId).length);
-    expect(after).toEqual([0, 0, 0]);
+    expect(after, 'fichiers gardés jusqu’à la purge').toEqual(before);
     const carts = await page.evaluate(() => localStorage.getItem('atelier_web_v1_carts') ?? '');
     expect(carts, 'panier du site retiré du navigateur du créateur').not.toContain(siteId);
-    return `fichiers logos/images/products ${before.join('/')} → ${after.join('/')} ; ligne site supprimée (panier visiteur : clé locale du navigateur du visiteur)`;
+    return `site dans « Sites supprimés » avec « Restaurer » ; ligne gardée (deleted_at posé, brouillon) ; fichiers logos/images/products ${before.join('/')} gardés jusqu’à la purge (testée par backend/test/deletion.e2e-spec.ts)`;
   });
 
   await item(page, testInfo, '9.3', async () => {

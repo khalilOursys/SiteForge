@@ -40,8 +40,8 @@ export class ContactService {
       });
     }
 
-    const site = await this.prisma.site.findUnique({
-      where: { id: siteId },
+    const site = await this.prisma.site.findFirst({
+      where: { id: siteId, deletedAt: null },
       select: { id: true, status: true, clientId: true },
     });
     if (!site || !isPubliclyReachable(site, viewerClientId)) {
