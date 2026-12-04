@@ -208,3 +208,99 @@ test('1. Inscription, connexion et RGPD', async ({ page, context }, testInfo) =>
   // Sign-up form with a plain helper, so the next sections can reuse `signUpAs`.
   void signUpAs;
 });
+
+// Step 22 (T047, decision `account-deletion-effect`): « Supprimer mon compte » and
+// « Restaurer mon compte ». The 30-day purge itself is tested by backend/test/deletion.e2e-spec.ts.
+test('1.12. Suppression et restauration du compte', async ({ page, context }, testInfo) => {
+  await useFreshIp(context, testInfo);
+  const email = freshEmail(testInfo, 'suppression');
+
+  await item(page, testInfo, '1.12', async () => {
+    await openAuth(page);
+    await signUpAs(page, 'Lucie Bernard', email);
+
+    // A published site, set up through the API (stub generator): it must go offline.
+    let siteId = '';
+    await expect
+      .poll(async () => {
+        siteId = String((await apiSites(page))[0]?.id ?? '');
+        return siteId;
+      })
+      .not.toBe('');
+    const patch = await page.request.patch(`/api/sites/${siteId}`, {
+      data: {
+        name: 'Fleurs de Lucie',
+        activity: 'Fleuriste',
+        description:
+          'Fleuriste artisanale à Lyon : bouquets de saison et compositions pour vos événements.',
+        email: 'contact@fleurs-de-lucie.fr',
+      },
+    });
+    expect(patch.status()).toBe(200);
+    expect((await page.request.post('/api/generate-site', { data: { siteId } })).status()).toBe(
+      200,
+    );
+    const published = await page.request.post(`/api/sites/${siteId}/publish`);
+    expect(published.status()).toBe(200);
+    const publicUrl = String(((await published.json()) as { publicUrl: string }).publicUrl);
+    const visitor = await context.newPage();
+    expect((await visitor.goto(publicUrl))?.status()).toBe(200);
+
+    // « Supprimer mon compte… » in « Mes sites »: a wrong password is refused.
+    await page.reload();
+    await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
+    await page.getByRole('button', { name: 'Supprimer mon compte…' }).click();
+    const password = page.locator('#account-delete-password');
+    const confirm = page.getByRole('button', { name: 'Supprimer définitivement mon compte' });
+    await password.fill('pas-le-bon-mot-de-passe');
+    await confirm.click();
+    await expect(page.locator('#account-delete-error')).toHaveText('Mot de passe incorrect.');
+    const [before] = await db<{ deleted_at: Date | null }>(
+      'SELECT deleted_at FROM client WHERE email = $1',
+      [email],
+    );
+    expect(before.deleted_at, 'rien ne change avec un mauvais mot de passe').toBeNull();
+
+    // The right password: logged out, every site offline, the account flagged.
+    await password.fill(E2E_PASSWORD);
+    await confirm.click();
+    await expect(page.getByText(/Compte supprimé et sites mis hors ligne/)).toBeVisible();
+    expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+    expect((await visitor.goto(publicUrl))?.status(), 'site public hors ligne').toBe(404);
+    const [deleted] = await db<{ deleted_at: Date | null; status: string }>(
+      'SELECT c.deleted_at, s.status FROM client c JOIN site s ON s.client_id = c.id WHERE c.email = $1',
+      [email],
+    );
+    expect(deleted.deleted_at).not.toBeNull();
+    expect(deleted.status).toBe('draft');
+
+    // Login: a wrong password stays generic; the right one offers « Restaurer mon compte ».
+    await openAuth(page);
+    await logIn(page, email, 'pas-le-bon-mot-de-passe');
+    await expect(page.getByRole('alert')).toContainText(
+      'Adresse e-mail ou mot de passe incorrect.',
+    );
+    await logIn(page, email);
+    const notice = page.getByRole('alert').filter({ hasText: 'Ce compte a été supprimé' });
+    await expect(notice).toContainText('supprimés définitivement le');
+    const purgeDate = (await notice.locator('strong').textContent())?.trim() ?? '';
+    await notice.getByRole('button', { name: 'Restaurer mon compte' }).click();
+    await expect(page.locator('#rauth-email')).toBeHidden();
+    await expect(page.getByText(/Compte restauré/)).toBeVisible();
+    const [restored] = await db<{ deleted_at: Date | null }>(
+      'SELECT deleted_at FROM client WHERE email = $1',
+      [email],
+    );
+    expect(restored.deleted_at).toBeNull();
+
+    // The site is back as a draft, still offline until it is republished.
+    await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
+    const card = page
+      .locator('li')
+      .filter({ has: page.getByRole('heading', { name: 'Fleurs de Lucie' }) });
+    await expect(card).toContainText('Brouillon');
+    expect((await visitor.goto(publicUrl))?.status()).toBe(404);
+    await visitor.close();
+    return `mauvais mot de passe refusé ; compte supprimé → déconnexion, site public 404, deleted_at posé ; reconnexion : « Ce compte a été supprimé… » (suppression définitive le ${purgeDate}) ; « Restaurer mon compte » → reconnecté, site en brouillon`;
+  });
+});
