@@ -1,0 +1,151 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ADMIN_REASON_MAX_LENGTH } from '@siteforge/shared';
+import { apiErrorMessage } from '../lib/api';
+import { BTN_DANGER, BTN_OUTLINE, BTN_PRIMARY, INPUT } from './ui';
+
+export interface ConfirmRequest {
+  /** « Dépublier boulangerie-dupont ? » */
+  title: string;
+  /** What will happen, in plain words. */
+  description: ReactNode;
+  confirmLabel: string;
+  /** `danger` for « Dépublier », `primary` for restore and export. */
+  tone: 'danger' | 'primary';
+  icon: ReactNode;
+  /** Runs the action with the « Motif » (may be empty); throws an `ApiError` to show its message. */
+  run: (reason: string) => Promise<void>;
+}
+
+/**
+ * The confirmation dialog of every admin action (design: « Confirmation dialogs »): a real modal
+ * `<dialog>`, focus moved into it, Escape closes it, focus back on the button that opened it. The
+ * optional « Motif » goes into the log entry.
+ */
+export function ConfirmDialog({
+  request,
+  onClose,
+}: {
+  request: ConfirmRequest | null;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const ids = useId();
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (request && !element.open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      setReason('');
+      setError('');
+      setBusy(false);
+      element.showModal();
+    } else if (!request && element.open) {
+      element.close();
+    }
+  }, [request]);
+
+  const handleClose = () => {
+    onClose();
+    // The button that opened the dialog gets the focus back (if it is still on the page).
+    const target = opener.current;
+    opener.current = null;
+    if (target?.isConnected) target.focus();
+  };
+
+  const confirm = async () => {
+    if (!request || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await request.run(reason.trim());
+      dialog.current?.close();
+    } catch (err) {
+      setError(apiErrorMessage(err, 'L’action a échoué. Veuillez réessayer.'));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={`${ids}-title`}
+      aria-describedby={`${ids}-desc`}
+      onClose={handleClose}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-[520px] rounded-[20px] bg-white p-0 text-sm text-slate-700 shadow-[0_24px_48px_rgb(2_6_23/0.35)] backdrop:bg-slate-900/60"
+    >
+      {request && (
+        <form
+          method="dialog"
+          className="flex flex-col gap-3.5 p-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void confirm();
+          }}
+        >
+          <div className="flex items-center gap-3.5">
+            <span
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                request.tone === 'danger' ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'
+              }`}
+            >
+              {request.icon}
+            </span>
+            <h2
+              id={`${ids}-title`}
+              className="m-0 font-display text-[22px] leading-tight font-bold break-words text-slate-900"
+            >
+              {request.title}
+            </h2>
+          </div>
+          <p id={`${ids}-desc`} className="m-0 text-slate-600">
+            {request.description}
+          </p>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${ids}-reason`} className="text-[13px] font-semibold text-slate-900">
+              Motif, inscrit dans le journal (facultatif)
+            </label>
+            <textarea
+              id={`${ids}-reason`}
+              rows={2}
+              maxLength={ADMIN_REASON_MAX_LENGTH}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Par exemple : demande du client"
+              className={`${INPUT} min-h-16 resize-y py-2.5`}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="m-0 rounded-xl bg-rose-50 px-3.5 py-2.5 text-rose-800">
+              {error}
+            </p>
+          )}
+          <div className="mt-1 flex flex-wrap justify-end gap-2.5">
+            <button
+              type="button"
+              className={BTN_OUTLINE}
+              disabled={busy}
+              onClick={() => dialog.current?.close()}
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              className={request.tone === 'danger' ? BTN_DANGER : BTN_PRIMARY}
+              disabled={busy}
+            >
+              {busy ? 'En cours…' : request.confirmLabel}
+            </button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  );
+}

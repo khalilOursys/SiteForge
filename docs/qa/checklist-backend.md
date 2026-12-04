@@ -168,6 +168,30 @@ mise en page sur le site publié.
 | 10.3 | Chaque mise en page sur le site publié : accueil `split` / `centered`, à propos `split` / `stacked`, services `cards` / `list`, contact `split` / `stacked`, pied de page `simple` / `columns` ; titres, textes, coordonnées et liens de navigation présents dans les deux cas. | OK | OK | Étape 36 : les deux mises en page de chaque section ont une structure différente, avec tous les textes ; le pied de page `columns` reprend la navigation. |
 | 10.4 | Génération avec Gemini (`GEMINI_API_KEY`, sans `SITE_GENERATOR=stub`) : le plan reçu a un secteur parmi les 10, conforme à l’activité, et une mise en page valide pour chaque section ; aucun thème n’est imposé par l’IA (`site.theme` null). | OK | s.o. | Étape 36 : API sur :3202 avec Gemini (`gemini-3.5-flash-lite`), « Garage automobile » → auto, « Institut de beauté » → beauty ; mise en page valide pour chaque section ; `site.theme` null en base. |
 
+## 11. Panneau d’administration de la plateforme (étape 40, T075)
+
+Ajouté à l’étape 40 ; le passage complet est celui de l’étape 41 (décision `admin-panel-test`). Le
+panneau est à `/admin` (décision `admin-ui`), avec ses propres comptes (table `admin`, premier
+compte tiré de `ADMIN_EMAIL` / `ADMIN_PASSWORD` dans `backend/.env`, décision `admin-accounts`) et sa
+session (cookie `sf_admin`). Déjà couverts par des tests automatiques à l’étape 40 :
+`backend/test/admin-auth.e2e-spec.ts` et `backend/test/admin.e2e-spec.ts` (API), et
+`e2e/admin.spec.ts` (navigateur, 375 et 1280 px, écrans `a01` à `a09`).
+
+| # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
+|---|---|---|---|---|
+| 11.1 | Premier administrateur : table `admin` vide, `ADMIN_EMAIL` et `ADMIN_PASSWORD` (≥ 12 caractères) dans `backend/.env` → au démarrage, le compte est créé (Argon2id) et le journal de démarrage ne montre que l’e-mail. Redémarrer avec d’autres valeurs ne change rien. Variables absentes ou mot de passe trop court : un avertissement, aucun compte, l’API démarre quand même. Aucune route ne crée d’administrateur. | À faire | s.o. | Tests unitaires `admin-bootstrap.service.spec.ts`. |
+| 11.2 | `/admin` affiche « Espace administrateur » ; rien dans le créateur n’y mène. Un compte client ne s’y connecte pas (message générique) ; mauvais mot de passe → « Adresse e-mail ou mot de passe incorrect. » ; sixième essai en 15 minutes depuis la même adresse avec le même e-mail → « Trop de tentatives… » (HTTP 429). | À faire | À faire | `a01-connexion`. |
+| 11.3 | Cookie `sf_admin` : `HttpOnly`, `SameSite=Strict`, `Path=/api/admin`, 8 heures, absent de `document.cookie` ; `admin_session` ne garde que le SHA-256 du jeton. Une session client n’ouvre aucune route `/api/admin` (401) et une session administrateur aucune route client (401). Après « Se déconnecter », l’ancienne session est refusée. | À faire | s.o. | `admin-auth.e2e-spec.ts`. |
+| 11.4 | Après la connexion, « Vue d’ensemble » : les quatre chiffres, « Suppressions en cours » (purge la plus proche d’abord, « Restaurer »), « Dernières actions », « Inscriptions récentes », « Publications récentes » ; la recherche par e-mail ouvre « Clients » filtré. | À faire | À faire | `a02-vue-ensemble`. |
+| 11.5 | « Clients » : recherche par e-mail ou nom, puces Tous / Actifs / Supprimés avec leurs nombres, 25 par page, aucune empreinte de mot de passe ; une ligne ouvre la fiche. Le tableau défile seul sur mobile (pas la page). | À faire | À faire | `a03-clients`. |
+| 11.6 | Fiche client : l’ouverture écrit `client.view` dans `admin_action` (bandeau « Ouverture de cette fiche inscrite dans le journal… ») ; sites (statut, formule, sous-domaine, dates, domaine choisi, commandes), commandes (les 6 plus récentes, « Afficher les N autres », chaque page lue est journalisée), compte (identifiant court, CGU, « Mot de passe : Jamais affiché »), « Journal de ce client ». | À faire | À faire | `a04-fiche-client`. |
+| 11.7 | « Dépublier » avec un motif : dialogue (focus dedans, Échap le ferme et rend le focus au bouton) ; le site public répond 404, le sous-domaine est gardé, `site.unpublish` porte le motif ; « Sites » affiche « Dépublié aujourd’hui ». | À faire | À faire | `a05-dialogue-depublier`, `a07-sites`. |
+| 11.8 | « Restaurer le site » (supprimé depuis moins de 30 jours) → brouillon chez le client ; « Restaurer le compte » → le client peut se reconnecter, ses sites en brouillon. Après le délai : refus ; site d’un compte supprimé : « restaurez d’abord le compte ». | À faire | À faire | `a06-fiche-compte-supprime`. |
+| 11.9 | « Export RGPD » : fichier `siteforge-export-<8 caractères de l’identifiant>-<date>.json`, le même document que « Télécharger mes données » du client, sans hachage ni jeton ; `client.export` porte le motif et le nombre de sites. | À faire | À faire |  |
+| 11.10 | « Journal » : filtres Action, Administrateur, Client ou site (e-mail, nom, sous-domaine, identifiant ou ses premiers caractères), plus récentes d’abord, 25 par page. Après la purge d’un client, ses entrées restent, la cible affichée « Client purgé » avec l’identifiant court. | À faire | À faire | `a08-journal` ; purge : `admin.e2e-spec.ts`. |
+| 11.11 | « Mot de passe » : l’actuel est demandé, le nouveau fait au moins 12 caractères ; après le changement, les autres sessions sont fermées et `admin.password` est inscrit. | À faire | À faire | `a09-mot-de-passe`. |
+| 11.12 | Chaque écran du panneau aux deux tailles : aucune violation axe grave ou critique, pas de débordement horizontal, cibles d’au moins 44 px, focus clavier visible, lien « Aller au contenu ». | À faire | À faire | 0 constat sur les 18 écrans de `e2e/admin.spec.ts` le 2026-12-04. |
+
 ## Passage partiel du 2026-12-04 (étape 22)
 
 Après le tableau de bord et la suppression avec délai de récupération (étape 22, T046 et T047) :
