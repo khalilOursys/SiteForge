@@ -472,7 +472,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Phase :** MVP | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** À faire
 - **Description :** Le rendu des sites générés livré par T070 ne convient pas au client. Refaire l'apparence générale des sites générés, vitrine et e-commerce (sections, pages publiques et boutique), en s'inspirant de 2 ou 3 sites de référence fournis par le client : mise en page, typographie, espacements, images et composants. Le texte, les images, les logos et la marque de ces sites ne sont jamais copiés. La structure de T070 reste en place, sauf décision contraire du client : secteur, thème et mise en page de chaque section dans le plan, onglet « Design » de l'étape 6, instantané publié, l'IA ne produisant que le plan JSON.
 - **Critères d'acceptation :** Le client valide le nouveau rendu sur les sites d'exemple, en regard des sites de référence ; chaque thème et les sites d'exemple passent à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA ; les points 5.10, 5.11, 7.6, 8.4b et 10.1 à 10.4 de `docs/qa/checklist-backend.md` passent ; les sites déjà publiés s'affichent toujours.
-- **Dépendances :** T070
+- **Dépendances :** T070, T071
 
 ## E12 Bogues du test complet (étape 36)
 
