@@ -83,3 +83,4 @@ A step asks only for the keys not listed here. Edit a line to change a decision;
 - **admin-2fa**: (a) Password only for now: Argon2id, admin sessions of 8 h and a strict login rate limit; a second factor can come later. (step 40, 2026-12-04)
 - **admin-actions**: (a) Unpublish a site, restore a deleted site or account within the recovery window, and a client's GDPR export. No account suspension and no early erasure. (step 40, 2026-12-04)
 - **admin-ui**: (a) A `/admin` page in the same React app, with its own login, not linked from the builder. (step 40, 2026-12-04)
+- **step41-bugs**: Fix T076, T077 and T078 (minor admin panel display bugs found by step 41) right away, on a branch `fix-t076-t078` from `step-41`, before step 37. (step 41, 2026-12-04)

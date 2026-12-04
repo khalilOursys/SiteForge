@@ -264,7 +264,9 @@ function OverviewContent({
               >
                 <Avatar name={client.name} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold text-slate-900">{client.name}</span>
+                  <span className="font-semibold [overflow-wrap:anywhere] text-slate-900">
+                    {client.name}
+                  </span>
                   <span className="text-[13px] [overflow-wrap:anywhere] text-slate-600">
                     {client.email}
                   </span>
@@ -285,7 +287,9 @@ function OverviewContent({
                 className="flex min-h-11 items-center gap-3 rounded-[10px] px-2 py-2.5 text-inherit no-underline hover:bg-slate-50"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold text-slate-900">{site.name}</span>
+                  <span className="font-semibold [overflow-wrap:anywhere] text-slate-900">
+                    {site.name}
+                  </span>
                   <span className="font-mono text-xs [overflow-wrap:anywhere] text-slate-600">
                     {site.subdomain}
                   </span>

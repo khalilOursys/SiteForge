@@ -897,6 +897,19 @@ test('11. Panneau d’administration', async ({ page, context, browser, playwrig
       await page.goto(`/admin/clients/${longId}`);
       await expect(page.getByRole('heading', { level: 1 })).toContainText(longName.slice(0, 40));
       await audit(page, 'c11-fiche-longue');
+      // A dialog titled with the 254-character e-mail: the title wraps inside the dialog (T078).
+      await page.getByRole('button', { name: 'Export RGPD' }).click();
+      const dialogTitle = page.getByRole('dialog').getByRole('heading', { level: 2 });
+      await expect(dialogTitle).toContainText(longMail.slice(-30));
+      const titleOut = await dialogTitle.evaluate((el) => {
+        const box = el.closest('dialog')!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return r.right > box.right + 1 || el.scrollWidth > el.clientWidth + 1;
+      });
+      expect(titleOut, 'titre du dialogue coupé avec un e-mail long').toBe(false);
+      await audit(page, 'c11-dialogue-long');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
       await nav(page, 'Sites').click();
       await search(page, '#site-search', longSite.subdomain!, 'Liste des sites');
       await audit(page, 'c11-sites-long');
@@ -912,7 +925,7 @@ test('11. Panneau d’administration', async ({ page, context, browser, playwrig
         .flatMap((s) => findings(testInfo, s).filter((f) => /déborde|page de|élargie/.test(f)));
       expect(long, 'débordement avec les valeurs longues').toEqual([]);
       expect(english, 'texte en anglais ou valeur brute affichée').toEqual([]);
-      return `listes vides (clients, sites, journal) et fiche sans site ni commande ; e-mail de 254 caractères et noms de 100 : pas de débordement sur ${screens.filter((s) => /-(long|longue)$/.test(s)).length} écrans ; français partout (${screens.length} écrans, titres, aria-label, title, placeholder)`;
+      return `listes vides (clients, sites, journal) et fiche sans site ni commande ; e-mail de 254 caractères (titre de dialogue compris) et noms de 100 : pas de débordement sur ${screens.filter((s) => /-(long|longue)$/.test(s)).length} écrans ; français partout (${screens.length} écrans, titres, aria-label, title, placeholder)`;
     });
 
     await item(page, testInfo, '11.11', async () => {

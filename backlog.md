@@ -506,10 +506,10 @@ Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau d
 
 ## E14 Bogues du test complet (étape 41)
 
-Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/checklist-backend.md`, section 11). Aucun ne touche à la sécurité ni aux données : la partie A n’a trouvé aucun échec.
+Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/checklist-backend.md`, section 11). Aucun ne touche à la sécurité ni aux données : la partie A n’a trouvé aucun échec. Corrigés le 2026-12-04 (branche `fix-t076-t078`, décision `step41-bugs`) : le lien d’évitement n’a de remplissage qu’au focus ; les noms (vue d’ensemble, fiche, listes, fil d’Ariane) et les titres des dialogues reviennent à la ligne n’importe où (`[overflow-wrap:anywhere]`, `min-w-0`) ; le point 11.15 ouvre un dialogue avec l’e-mail de 254 caractères et vérifie que le titre reste dans le dialogue (il échoue sans la correction). La section 11 passe aux deux tailles.
 
 ### T076 : Lien « Aller au contenu » du panneau d’administration mesuré comme une cible de 32 × 24 px
-- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 11.12, ordinateur et mobile 375 px ; invisible pour l’utilisateur)
 - **Étapes :** Se connecter à `/admin`, ouvrir n’importe quel écran sauf la connexion, lancer `npm run e2e` (mesure des cibles tactiles) ou mesurer le lien « Aller au contenu » sans lui donner le focus.
 - **Résultat attendu :** Aucune cible de moins de 44 px sur les écrans du panneau ; le lien d’évitement masqué ne compte pas (1 × 1 px tant qu’il n’a pas le focus, comme dans le créateur).
@@ -518,7 +518,7 @@ Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/che
 - **Dépendances :** T075
 
 ### T077 : Un nom long sans espace déborde de la vue d’ensemble et de la fiche client (mobile)
-- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 11.15, mobile 375 px)
 - **Étapes :** Un client dont le nom (ou le nom de son site publié) contient un long mot sans espace (par exemple 60 caractères) ; à 375 px, ouvrir `/admin` (« Vue d’ensemble »), puis la fiche de ce client.
 - **Résultat attendu :** Le nom revient à la ligne, comme l’e-mail ou le sous-domaine juste en dessous ; la page garde la largeur de l’écran.
@@ -527,7 +527,7 @@ Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/che
 - **Dépendances :** T075
 
 ### T078 : Titre des dialogues de confirmation coupé avec un e-mail long (mobile)
-- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** Terminé
 - **Gravité :** Mineure (point 11.14, mobile 375 px)
 - **Étapes :** À 375 px, ouvrir la fiche d’un client dont l’e-mail est long (par exemple `e2e-ck-mobile-375-adm-owner-mx8z0o7187ix@siteforge.test`) et cliquer sur « Export RGPD ».
 - **Résultat attendu :** Le titre « Export RGPD de <e-mail> ? » revient à la ligne dans le dialogue.

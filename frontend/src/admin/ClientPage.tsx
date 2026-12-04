@@ -173,7 +173,7 @@ export function ClientPage({ clientId, admin }: { clientId: string; admin: Admin
         <Avatar name={client.name} size="lg" />
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="m-0 font-display text-[28px] leading-tight font-bold tracking-[-0.02em] text-slate-900">
+            <h1 className="m-0 min-w-0 font-display text-[28px] leading-tight font-bold tracking-[-0.02em] [overflow-wrap:anywhere] text-slate-900">
               {client.name}
             </h1>
             {client.deletedAt ? (
@@ -356,7 +356,10 @@ function Breadcrumb({ name }: { name: string }) {
       <span aria-hidden="true" className="text-slate-400">
         /
       </span>
-      <span aria-current="page" className="font-semibold text-slate-700">
+      <span
+        aria-current="page"
+        className="min-w-0 font-semibold [overflow-wrap:anywhere] text-slate-700"
+      >
         {name}
       </span>
     </nav>
@@ -399,7 +402,7 @@ function SiteCard({
           )}
           <Badge tone="slate">{PACK_LABELS[site.pack]}</Badge>
         </div>
-        <h3 className="m-0 font-display text-lg font-bold break-words text-slate-900">
+        <h3 className="m-0 font-display text-lg font-bold [overflow-wrap:anywhere] text-slate-900">
           {site.name}
         </h3>
         <span

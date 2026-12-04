@@ -188,7 +188,7 @@ export default function AdminApp() {
     <div className="flex min-h-screen flex-wrap items-stretch bg-slate-50 text-sm leading-normal text-slate-700">
       <a
         href="#admin-main"
-        className="sr-only z-50 rounded-lg bg-white px-4 py-3 font-semibold text-blue-800 focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+        className="sr-only font-semibold text-blue-800 focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3"
       >
         Aller au contenu
       </a>
