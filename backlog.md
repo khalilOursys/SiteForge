@@ -480,7 +480,7 @@ Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau d
 
 ### T073 : L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique l’étape 6
 - **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.5 jours | **Statut :** À faire
-- **Gravité :** Mineure (point 5.11, ordinateur ; vu une fois, non reproduit en 25 essais ciblés ni dans les passages suivants)
+- **Gravité :** Mineure (point 5.11, ordinateur ; vu une fois à l’étape 36, non reproduit en 25 essais ciblés ; revu à l’étape 41, point 6.2 à 1280 px : après `page.reload()` sur l’étape 7, la barre indique « Catalogue » et le contenu reste sur « Étape 2 sur 8 · Choix du pack », ce qui a fait échouer à la suite 6.3 à 6.5, 8.1, 8.2 et 8.7 à 8.10 ; tous passent au passage suivant. Le rechargement montre que la cause n’est pas seulement un double clic rapide : l’étape affichée peut aussi rester en retard pendant la restauration de la session)
 - **Étapes :** Connecté avec un site généré, ouvrir `http://localhost:3000/`, cliquer sur « Créateur » puis aussitôt sur « Aperçu direct » dans la barre des étapes.
 - **Résultat attendu :** L’étape 6 « Aperçu en direct » s’affiche.
 - **Résultat obtenu :** La barre des étapes met « 6 Aperçu direct » en avant, mais le contenu reste sur « Étape 2 sur 8 · Choix du pack » (plus de 15 s, capture du passage). Changer d’étape puis revenir affiche la bonne. Cause probable : `<AnimatePresence mode="wait">` autour du contenu de l’assistant (`frontend/src/App.tsx`, clé `wizard-${wizardStep}`) garde l’écran sortant quand l’étape change de nouveau pendant son animation de sortie.
@@ -503,3 +503,34 @@ Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau d
 - **Description :** Un espace réservé à l’exploitant de la plateforme, séparé des comptes clients, pour le support, la modération et les demandes RGPD. Comptes administrateurs dans une table `admin` à part (mot de passe Argon2id), sans inscription publique : le premier est créé au démarrage du backend à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` dans `backend/.env` quand la table est vide, sans aucune valeur par défaut ; sessions dans `admin_session`, avec leur propre cookie limité à `/api/admin` ; chaque action et chaque consultation de données d’un client consignée dans `admin_action`, sans lien en cascade avec `client` pour que le journal survive à la purge. Le panneau lit les tables existantes (clients, sites, commandes) et agit via les services existants (dépublier, restaurer, exporter), sans contourner leurs règles.
 - **Critères d'acceptation :** Au premier démarrage avec la table vide, l’administrateur est créé depuis `backend/.env`, et plus jamais ensuite ; il peut changer son mot de passe dans le panneau ; un administrateur se connecte sur un écran dédié ; une session client ne donne accès à aucune route `/api/admin` et une session administrateur à aucune route client ; liste des clients (e-mail, date d’inscription, nombre de sites, état de suppression) et des sites (statut, sous-domaine, propriétaire, dernière publication), sans jamais afficher d’empreinte de mot de passe ; fiche d’un client avec ses sites et commandes ; actions : dépublier un site, restaurer un site ou un compte supprimé dans le délai de récupération, export RGPD d’un client ; chaque action et chaque ouverture de fiche client est inscrite dans `admin_action` et reste après la purge ; tests e2e et contrôles à 375 px et 1280 px.
 - **Dépendances :** T005, T028, T046, T047 (avancé le 2026-12-04 : les commandes s’affichent telles qu’elles sont à ce moment-là ; T054, T057–T058 et T064 mettent ensuite le panneau à jour)
+
+## E14 Bogues du test complet (étape 41)
+
+Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/checklist-backend.md`, section 11). Aucun ne touche à la sécurité ni aux données : la partie A n’a trouvé aucun échec.
+
+### T076 : Lien « Aller au contenu » du panneau d’administration mesuré comme une cible de 32 × 24 px
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 11.12, ordinateur et mobile 375 px ; invisible pour l’utilisateur)
+- **Étapes :** Se connecter à `/admin`, ouvrir n’importe quel écran sauf la connexion, lancer `npm run e2e` (mesure des cibles tactiles) ou mesurer le lien « Aller au contenu » sans lui donner le focus.
+- **Résultat attendu :** Aucune cible de moins de 44 px sur les écrans du panneau ; le lien d’évitement masqué ne compte pas (1 × 1 px tant qu’il n’a pas le focus, comme dans le créateur).
+- **Résultat obtenu :** Le lien masqué mesure 32 × 24 px sur les écrans a02 à a09 : `frontend/src/admin/AdminApp.tsx` (vers la ligne 189) met `px-4 py-3` sur le lien `sr-only` sans préfixe `focus:`, alors que le créateur (`App.tsx`) et les sites (`GeneratedSiteView.tsx`) ne donnent leur remplissage qu’au focus.
+- **Critères d'acceptation :** Le remplissage (et le fond) du lien ne s’appliquent qu’au focus (`focus:px-4 focus:py-3`…), le lien visible au focus fait toujours au moins 44 px de haut ; 0 cible < 44 px sur les écrans a01 à a09 et le point 11.12 passe aux deux tailles.
+- **Dépendances :** T075
+
+### T077 : Un nom long sans espace déborde de la vue d’ensemble et de la fiche client (mobile)
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 11.15, mobile 375 px)
+- **Étapes :** Un client dont le nom (ou le nom de son site publié) contient un long mot sans espace (par exemple 60 caractères) ; à 375 px, ouvrir `/admin` (« Vue d’ensemble »), puis la fiche de ce client.
+- **Résultat attendu :** Le nom revient à la ligne, comme l’e-mail ou le sous-domaine juste en dessous ; la page garde la largeur de l’écran.
+- **Résultat obtenu :** Dans « Inscriptions récentes » et « Publications récentes », le nom dépasse le bord droit de la carte et passe sous la date ; sur la fiche, le titre `h1` dépasse et toute la page s’élargit (fenêtre mobile élargie à 423 px sur la vue d’ensemble, 767 px sur la fiche ; captures `c11-vue-ensemble-long` et `c11-fiche-longue`). Ces noms n’ont pas `[overflow-wrap:anywhere]` (`frontend/src/admin/OverviewPage.tsx`, lignes 267 et 288 ; `frontend/src/admin/ClientPage.tsx`, ligne 176), contrairement aux lignes de l’e-mail.
+- **Critères d'acceptation :** Les noms des deux listes et le titre de la fiche reviennent à la ligne (vérifier aussi les autres noms affichés : listes Clients et Sites, journal) ; avec les valeurs longues du point 11.15, aucune page du panneau ne s’élargit, aux deux tailles.
+- **Dépendances :** T075
+
+### T078 : Titre des dialogues de confirmation coupé avec un e-mail long (mobile)
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Mineure (point 11.14, mobile 375 px)
+- **Étapes :** À 375 px, ouvrir la fiche d’un client dont l’e-mail est long (par exemple `e2e-ck-mobile-375-adm-owner-mx8z0o7187ix@siteforge.test`) et cliquer sur « Export RGPD ».
+- **Résultat attendu :** Le titre « Export RGPD de <e-mail> ? » revient à la ligne dans le dialogue.
+- **Résultat obtenu :** La fin de l’e-mail et le « ? » sont coupés au bord droit du dialogue (« …@siteforge.t »). Le titre `h2` de `frontend/src/admin/ConfirmDialog.tsx` a `break-words`, mais il est un élément flex sans `min-w-0`, donc il ne rétrécit pas et ne coupe pas le mot.
+- **Critères d'acceptation :** Le titre a `min-w-0` et `[overflow-wrap:anywhere]` (ou équivalent) ; un e-mail de 254 caractères reste entièrement lisible dans les quatre dialogues, aux deux tailles.
+- **Dépendances :** T075
