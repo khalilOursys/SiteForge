@@ -48,6 +48,17 @@ avec sa propre adresse (`X-Forwarded-For`).
 npx playwright test e2e/admin.spec.ts   # le panneau seul, ~1,5 min
 ```
 
+## Changements d’étape rapides (T073)
+
+`wizard-steps.spec.ts` vérifie que l’étape affichée (« Étape N sur 8 ») est toujours celle que la
+barre des étapes indique : « Créateur » puis « Aperçu direct » sans attendre (8 fois), cinq clics
+d’étape à la suite (4 fois), puis rechargement de la page sur une étape (4 fois). Un compte
+`e2e-steps-…@siteforge.test` avec un site Pack 2 généré par l’API.
+
+```bash
+npx playwright test e2e/wizard-steps.spec.ts   # ~3 min par taille
+```
+
 ## Liste de vérification complète (étape 19, T029)
 
 `e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (82 points ; le point

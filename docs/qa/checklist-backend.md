@@ -83,7 +83,7 @@ La vérification passe par le serveur (`GET /api/domains/check`) ; le navigateur
 | 4.6 | Formulaire rempli puis « Continuer » : l’étape 5 s’ouvre et `GET /api/sites` renvoie ces informations. Après génération, la section Contact affiche les coordonnées saisies. | OK | OK |  |
 | 4.7 | À l’étape 5, la génération (`POST /api/generate-site`, 200) affiche le plan et le compteur « Générations » augmente (valeur de l’API). Le journal du backend nomme le générateur (`gemini` ou `stub`), jamais la clé. | OK | OK | Générateur `stub` (API de test, pas d’appel Gemini) ; journal « attempt 1/2: plan saved (stub) », sans clé. |
 | 4.8 | « Simulation de sortie IA invalide (développement uniquement) » → **« Sortie invalide (1er essai) → nouvelle tentative auto réussie »** : le message indique la nouvelle tentative automatique (1/1) réussie, le plan s’affiche. | OK | OK | Message « … nouvelle tentative automatique (1/1) » ; compteur à 2. |
-| 4.9 | **« Sortie invalide persistante → 1 tentative puis message d’erreur »** : HTTP 502 et « La génération n’a pas abouti. Veuillez réessayer dans quelques instants. » ; le plan précédent reste affiché. | Échec (T067) | Échec (T067) | HTTP 502, plan conservé, mais apostrophe droite dans « n'a pas abouti » → **T067**. |
+| 4.9 | **« Sortie invalide persistante → 1 tentative puis message d’erreur »** : HTTP 502 et « La génération n’a pas abouti. Veuillez réessayer dans quelques instants. » ; le plan précédent reste affiché. | OK | OK | HTTP 502, plan conservé. L’apostrophe droite de « n'a pas abouti » (**T067**) est corrigée le 2026-12-04. |
 | 4.10 | Onze générations en moins d’une heure avec le même compte : la onzième affiche « Vous avez atteint la limite de générations… » (HTTP 429). | OK | OK | Requêtes 4 à 11 : 7 × 200 puis 429 et le message. |
 
 ## 5. Édition en direct dans l’aperçu
@@ -93,14 +93,14 @@ La vérification passe par le serveur (`GET /api/domains/check`) ; le navigateur
 | 5.1 | Avec un logo coloré, l’onglet **Couleurs** de l’étape 6 propose « Palette proposée à partir du logo » (trois couleurs lisibles sur fond blanc) ; « Accepter » recolore l’aperçu (« ✓ Palette appliquée »). Sans logo ou avec un logo noir et blanc, la palette proposée est celle du style. | OK | OK | Palette du logo acceptée ; cas sans logo non rejoué (vérifié à l’étape 08). |
 | 5.2 | « Choisir une autre palette » : palettes prédéfinies et sélecteurs ; changer les couleurs principale, secondaire et d’accent met l’aperçu à jour aussitôt ; un contraste trop faible est signalé. | OK | OK | Contraste trop faible signalé pour `#facc15`. |
 | 5.3 | Enregistrement automatique : l’indicateur passe à « Enregistrement… » pendant la saisie puis à « Enregistré » ~1 s après. Texte et couleur modifiés reviennent après rechargement, déconnexion et reconnexion (en base : `GET /api/sites/<id>/plan`). | OK | OK | Titre relu après rechargement puis déconnexion / reconnexion, et dans `GET /api/sites/<id>/plan`. |
-| 5.4 | Titre de section vidé : « Erreur d’enregistrement » avec la raison, la saisie reste, l’enregistrement reprend une fois le titre corrigé. Backend arrêté : un seul toast « Modification non enregistrée : … », la modification reste à l’écran. | Échec (T068) | Échec (T068) | Erreur affichée avec sa raison ; hors ligne : 1 seul toast, saisie conservée, reprise ensuite. Mais retaper le titre enregistré laisse « Erreur d’enregistrement » → **T068**. |
+| 5.4 | Titre de section vidé : « Erreur d’enregistrement » avec la raison, la saisie reste, l’enregistrement reprend une fois le titre corrigé. Backend arrêté : un seul toast « Modification non enregistrée : … », la modification reste à l’écran. | OK | OK | Erreur affichée avec sa raison ; hors ligne : 1 seul toast, saisie conservée, reprise ensuite. Retaper le titre enregistré remet « Enregistré » (**T068**, corrigé le 2026-12-04). |
 | 5.5 | Onglet **Textes** : chaque section de « Section à modifier » (Accueil, À propos, Services, Contact, Pied de page) se modifie, engagements, valeurs et prix indicatifs compris ; saisie fluide (pas de perte de focus), aperçu à jour en direct. | OK | OK | Accueil, À propos, Services, Contact, Pied de page : focus conservé, aperçu à jour. |
 | 5.6 | Le site vitrine est **une seule page** : À propos, Services, Contact (et « Nous contacter », « Demander un renseignement ») font défiler jusqu’à la section. Sur un Pack 2, « Boutique » ouvre les pages de la boutique et Contact depuis la boutique revient à la page et descend à la section. | OK | OK | Défilement sans changement d’URL ; Boutique puis Contact revient à la section. |
 | 5.7 | Onglet **Images** : une image pour l’accueil et pour « À propos » part sur le serveur (`POST /api/sites/:id/images`, fichier dans `backend/data/images/<id du site>/`), « Enregistré », l’image revient après rechargement ; la remplacer supprime l’ancien fichier. | OK | OK | Corrigé (T069, 2026-12-03) : « Enregistrement… » pendant l’envoi, adresse de l’image enregistrée aussitôt ; fichiers dans `images/<id>/`, image relue après rechargement, ancien fichier supprimé ; recharger pendant l’envoi fait demander confirmation. |
 | 5.8 | Formulaire de contact dans l’aperçu de l’étape 6 : « Aperçu : … aucun message n’est envoyé ». | OK | OK | Message « Aperçu : … aucun message n’est envoyé » ; rien en base. |
 | 5.9 | Bascule de l’aperçu **Ordinateur** / **Mobile** : la mise en page s’adapte. | OK | OK | Cadre ≤ 390 px en mode Mobile. |
 | 5.10 | Onglet **Design** (étape 35) : la tuile du thème du secteur tiré de l’activité porte « Recommandé » ; un autre thème change aussitôt polices, coins, fonds et illustrations de l’aperçu, « Enregistré », et revient après rechargement (`PATCH /api/sites/:id/theme`, colonne `site.theme`) ; revenir à « Recommandé » remet `site.theme` à null. | OK | OK | Étape 36 : tuile « Recommandé » sur « Alimentation et restauration » (boulangerie) ; « Mode et accessoires » change la police des titres de l’aperçu, `site.theme` = fashion, gardé après rechargement ; retour à « Recommandé » → `site.theme` null. |
-| 5.11 | Onglet **Design** : une mise en page par section (deux choix chacune) change l’aperçu en direct sans toucher aux textes et reste après rechargement (`section.variant`). Une section sans image montre une illustration aux couleurs de la palette. | OK | OK | Étape 36 : accueil « Centré » change la mise en page, titre identique, `section.variant` = centered après rechargement ; illustrations présentes sans image. Une fois, l’assistant est resté sur l’étape 2 au lieu de la 6 (T073). |
+| 5.11 | Onglet **Design** : une mise en page par section (deux choix chacune) change l’aperçu en direct sans toucher aux textes et reste après rechargement (`section.variant`). Une section sans image montre une illustration aux couleurs de la palette. | OK | OK | Étape 36 : accueil « Centré » change la mise en page, titre identique, `section.variant` = centered après rechargement ; illustrations présentes sans image. Une fois, l’assistant est resté sur l’étape 2 au lieu de la 6 (**T073**, corrigé le 2026-12-04 ; `e2e/wizard-steps.spec.ts`). |
 
 ## 6. Catalogue Pack 2 et visibilité des catégories
 
@@ -128,7 +128,7 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 | 7.3 | Recharger (`F5`) : le panier est conservé (`localStorage`, seule donnée gardée dans le navigateur, une clé par site). | OK | OK | Clé `atelier_web_v1_carts`, panier rangé sous l’id du site. |
 | 7.4 | Commande : mention **« Paiement en ligne : Bientôt disponible »** ; bouton désactivé pendant l’envoi, panier vidé, confirmation avec le statut **« nouvelle »** et la référence ; stock baissé ; total recalculé par le serveur (`commande.total_cents`) ; commande visible dans l’onglet **« Commandes »** de l’étape 7. | OK | OK | « Envoi de la commande… » désactivé (requête ralentie) ; statut « nouvelle », référence `CMD-…` ; `total_cents` 33000 ; stock 4 → 2 ; listée dans « Commandes ». |
 | 7.5 | Quantité supérieure au stock : refus en français (HTTP 409), rien n’est enregistré. | OK | OK | 409 « Stock insuffisant… : 2 disponibles. », aucune commande ; testé par l’API (l’interface plafonne la quantité au stock). |
-| 7.6 | Pages de la boutique (accueil, catégorie, produit, panier, commande) et bloc « Sélection boutique » au thème du site ; à 375 px, deux produits par ligne, pas de défilement horizontal, boutons d’au moins 44 px. | OK | Échec | Étape 36 : thème « fashion » et même police des titres sur accueil, boutique, catégorie, produit, panier / commande et confirmation ; 2 produits par ligne à 375 px ; pas de défilement horizontal. À 375 px, bouton du nom « Gilet » de 40 × 44 px (T074). |
+| 7.6 | Pages de la boutique (accueil, catégorie, produit, panier, commande) et bloc « Sélection boutique » au thème du site ; à 375 px, deux produits par ligne, pas de défilement horizontal, boutons d’au moins 44 px. | OK | OK | Étape 36 : thème « fashion » et même police des titres sur accueil, boutique, catégorie, produit, panier / commande et confirmation ; 2 produits par ligne à 375 px ; pas de défilement horizontal. À 375 px, bouton du nom « Gilet » de 40 × 44 px (**T074**, corrigé le 2026-12-04 : `min-w-11`). |
 
 ## 8. Publication, multi-sites et suppression
 
@@ -209,7 +209,12 @@ journal de l’API d’administration ont été vérifiés à part, dans la part
 depuis l’étape 36, et les trois nouveaux tickets du panneau, tous mineurs : T076 (11.12), T077
 (11.12 et 11.15, à 375 px) et T078 (11.15, à 375 px). Aucun ne touche à la sécurité ni aux données.
 T076 à T078 ont été corrigés juste après (branche `fix-t076-t078`, décision `step41-bugs`) : la
-section 11 passe entièrement aux deux tailles.
+section 11 passe entièrement aux deux tailles. T067, T068, T073 et T074 ont été corrigés ensuite
+(branche `fix-t067-t068-t073-t074`, 2026-12-04) : 4.9, 5.4 et 7.6 passent aux deux tailles (rejoués :
+tests « 4. », « 5–8 et 2. » et « 7.6. »), et `e2e/wizard-steps.spec.ts` vérifie l’étape affichée
+après des changements d’étape rapides et des rechargements. Pendant ce passage, 2.2 a échoué une
+fois à 1280 px (le site absent de « Mes sites » dans le second navigateur après 15 s, 2.3 à la
+suite) ; le test rejoué passe entièrement (40 points).
 
 - Les points 2.2, 2.3, 6.1, 8.1 et 8.7 à 8.10, signalés en échec à l’étape 23, passent : 2.2
   cherchait encore le domaine et le bouton « Modifier dans l’aperçu » sur la carte de « Mes sites »,
@@ -274,11 +279,11 @@ automatisé.
 
 | Ticket | Point | Titre | Gravité |
 |---|---|---|---|
-| T067 | 4.9 | Apostrophe droite dans le message d’échec de génération IA | Mineure |
-| T068 | 5.4 | L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée | Mineure |
+| T067 | 4.9 | Apostrophe droite dans le message d’échec de génération IA (corrigé le 2026-12-04) | Mineure |
+| T068 | 5.4 | L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée (corrigé le 2026-12-04) | Mineure |
 | T069 | 5.7 | « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue (corrigé le 2026-12-03) | Majeure |
-| T073 | 5.11, 6.2 | L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique une autre étape (étape 36 ; revu à l’étape 41) | Mineure |
-| T074 | 7.6 | Bouton du nom de produit de moins de 44 px de large quand le nom est court (étape 36) | Mineure |
+| T073 | 5.11, 6.2 | L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique une autre étape (étape 36 ; revu à l’étape 41 ; corrigé le 2026-12-04) | Mineure |
+| T074 | 7.6 | Bouton du nom de produit de moins de 44 px de large quand le nom est court (étape 36 ; corrigé le 2026-12-04) | Mineure |
 | T076 | 11.12 | Lien « Aller au contenu » du panneau d’administration mesuré comme une cible de 32 × 24 px (étape 41 ; corrigé le 2026-12-04) | Mineure |
 | T077 | 11.12, 11.15 | Un nom long sans espace déborde de la vue d’ensemble et de la fiche client (mobile, étape 41 ; corrigé le 2026-12-04) | Mineure |
 | T078 | 11.15 | Titre des dialogues de confirmation coupé avec un e-mail long (mobile, étape 41 ; corrigé le 2026-12-04) | Mineure |
