@@ -73,7 +73,7 @@ function messageOf(body: unknown): string | null {
   return null;
 }
 
-async function apiRequest<T>(
+export async function apiRequest<T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,

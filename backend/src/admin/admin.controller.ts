@@ -1,0 +1,152 @@
+import { Body, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type {
+  AdminActionList,
+  AdminClientList,
+  AdminClientPage,
+  AdminClientSite,
+  AdminOrderRow,
+  AdminOverview,
+  AdminPage,
+  AdminSiteList,
+} from '@siteforge/shared';
+import type { Response } from 'express';
+import type { AccountExport } from '../account/account.service';
+import { AdminActionsService, type AdminActor } from './admin-actions.service';
+import { AdminReadService } from './admin-read.service';
+import { AdminController, CurrentAdmin } from './admin.decorators';
+import type { AdminRequest, AuthAdmin } from './admin.types';
+import {
+  AdminActionsQuery,
+  AdminClientsQuery,
+  AdminPageQuery,
+  AdminReasonDto,
+  AdminSitesQuery,
+} from './dto';
+
+/**
+ * The admin panel's screens and actions (step 40, T075), under /api/admin, admin session only.
+ * Shapes in `shared/src/admin.ts`; what each screen shows in `docs/steps/admin-panel-design.md`.
+ */
+@AdminController()
+export class AdminPanelController {
+  constructor(
+    private readonly read: AdminReadService,
+    private readonly actions: AdminActionsService,
+  ) {}
+
+  /** « Vue d'ensemble »: the four figures, soonest purges, latest log, sign-ups, publications. */
+  @Get('overview')
+  overview(): Promise<AdminOverview> {
+    return this.read.overview();
+  }
+
+  /** « Clients »: `?q=&state=all|active|deleted&page=`. 400 on a bad filter or page. */
+  @Get('clients')
+  clients(@Query() query: AdminClientsQuery): Promise<AdminClientList> {
+    return this.read.listClients(query);
+  }
+
+  /** « Fiche client »: writes `client.view`, then answers. 404 « Client introuvable. ». */
+  @Get('clients/:id')
+  client(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Req() req: AdminRequest,
+  ): Promise<AdminClientPage> {
+    return this.read.clientPage(admin.id, id, req.ip);
+  }
+
+  /** The client's orders, 25 per page (« Afficher les N autres »); each page logged as a view. */
+  @Get('clients/:id/orders')
+  clientOrders(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Query() query: AdminPageQuery,
+    @Req() req: AdminRequest,
+  ): Promise<AdminPage<AdminOrderRow>> {
+    return this.read.clientOrders(admin.id, id, query.page, req.ip);
+  }
+
+  /**
+   * « Restaurer le compte » `{ reason? }` → 200 the client header. 409 not deleted, 404 unknown or
+   * past the recovery window. Logged as `client.restore`.
+   */
+  @Post('clients/:id/restore')
+  @HttpCode(HttpStatus.OK)
+  restoreClient(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Body() dto: AdminReasonDto,
+    @Req() req: AdminRequest,
+  ): Promise<AdminClientPage['client']> {
+    return this.actions.restoreClient(actorOf(admin, req, dto), id);
+  }
+
+  /**
+   * « Export RGPD » `{ reason? }` → 200 the client's GDPR export as a JSON download (the same
+   * document as `GET /api/me/export`). Logged as `client.export` before it is built.
+   */
+  @Post('clients/:id/export')
+  @HttpCode(HttpStatus.OK)
+  async exportClient(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Body() dto: AdminReasonDto,
+    @Req() req: AdminRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AccountExport> {
+    const document = await this.actions.exportClient(actorOf(admin, req, dto), id);
+    const day = new Date().toISOString().slice(0, 10);
+    res.set(
+      'Content-Disposition',
+      `attachment; filename="siteforge-export-${id.slice(0, 8)}-${day}.json"`,
+    );
+    return document;
+  }
+
+  /** « Sites »: `?q=&status=all|published|draft|deleted&page=`. */
+  @Get('sites')
+  sites(@Query() query: AdminSitesQuery): Promise<AdminSiteList> {
+    return this.read.listSites(query);
+  }
+
+  /**
+   * « Dépublier » `{ reason? }` → 200 the site card, offline at once (subdomain kept). 409 when it
+   * isn't published, 404 unknown. Logged as `site.unpublish`.
+   */
+  @Post('sites/:id/unpublish')
+  @HttpCode(HttpStatus.OK)
+  unpublishSite(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Body() dto: AdminReasonDto,
+    @Req() req: AdminRequest,
+  ): Promise<AdminClientSite> {
+    return this.actions.unpublishSite(actorOf(admin, req, dto), id);
+  }
+
+  /**
+   * « Restaurer le site » `{ reason? }` → 200 the site card, as a draft. 409 not deleted or its
+   * account deleted, 404 unknown or past the recovery window. Logged as `site.restore`.
+   */
+  @Post('sites/:id/restore')
+  @HttpCode(HttpStatus.OK)
+  restoreSite(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Body() dto: AdminReasonDto,
+    @Req() req: AdminRequest,
+  ): Promise<AdminClientSite> {
+    return this.actions.restoreSite(actorOf(admin, req, dto), id);
+  }
+
+  /** « Journal des actions »: `?action=&adminId=&target=&page=`, newest first. */
+  @Get('actions')
+  log(@Query() query: AdminActionsQuery): Promise<AdminActionList> {
+    return this.read.listActions(query);
+  }
+}
+
+function actorOf(admin: AuthAdmin, req: AdminRequest, dto: AdminReasonDto): AdminActor {
+  return { adminId: admin.id, ip: req.ip, reason: dto.reason };
+}

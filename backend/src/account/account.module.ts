@@ -10,5 +10,7 @@ import { AccountService } from './account.service';
   imports: [PlansModule, CatalogueModule, SitesModule],
   controllers: [AccountController],
   providers: [AccountService],
+  // The admin panel's GDPR export of a client (step 40).
+  exports: [AccountService],
 })
 export class AccountModule {}

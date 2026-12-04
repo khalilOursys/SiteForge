@@ -19,6 +19,7 @@ import { PublishingService } from './publishing.service';
   imports: [SitesModule, PlansModule, FilesModule, CatalogueModule],
   controllers: [PublishingController, PublicSiteController, DashboardController],
   providers: [PublishingService, PublicSiteResolver],
-  exports: [PublicSiteResolver],
+  // PublishingService: the admin panel's unpublish (step 40).
+  exports: [PublicSiteResolver, PublishingService],
 })
 export class PublishingModule {}

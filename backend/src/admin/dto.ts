@@ -1,0 +1,130 @@
+import { Transform } from 'class-transformer';
+import {
+  ADMIN_ACTION_MESSAGES,
+  ADMIN_ACTIONS,
+  ADMIN_CLIENT_FILTERS,
+  ADMIN_MESSAGES,
+  ADMIN_PASSWORD_MAX_LENGTH,
+  ADMIN_PASSWORD_MIN_LENGTH,
+  ADMIN_REASON_MAX_LENGTH,
+  ADMIN_SEARCH_MAX_LENGTH,
+  ADMIN_SITE_FILTERS,
+  type AdminActionKind,
+  type AdminClientFilter,
+  type AdminSiteFilter,
+} from '@siteforge/shared';
+import {
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+
+const normalizeEmail = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+export class AdminLoginDto {
+  @Transform(normalizeEmail)
+  @IsEmail({}, { message: ADMIN_MESSAGES.emailInvalid })
+  @MaxLength(254, { message: ADMIN_MESSAGES.emailInvalid })
+  email: string;
+
+  @IsString({ message: ADMIN_MESSAGES.passwordRequired })
+  @IsNotEmpty({ message: ADMIN_MESSAGES.passwordRequired })
+  @MaxLength(ADMIN_PASSWORD_MAX_LENGTH, { message: ADMIN_MESSAGES.invalidCredentials })
+  password: string;
+}
+
+/** « Changer mon mot de passe » (decision `admin-accounts`): the current password is required. */
+export class AdminPasswordDto {
+  @IsString({ message: ADMIN_MESSAGES.currentPasswordRequired })
+  @IsNotEmpty({ message: ADMIN_MESSAGES.currentPasswordRequired })
+  @MaxLength(ADMIN_PASSWORD_MAX_LENGTH, { message: ADMIN_MESSAGES.currentPasswordWrong })
+  currentPassword: string;
+
+  @IsString({ message: ADMIN_MESSAGES.newPasswordTooShort })
+  @MinLength(ADMIN_PASSWORD_MIN_LENGTH, { message: ADMIN_MESSAGES.newPasswordTooShort })
+  @MaxLength(ADMIN_PASSWORD_MAX_LENGTH, { message: ADMIN_MESSAGES.newPasswordTooLong })
+  newPassword: string;
+}
+
+/** A blank optional text counts as absent. */
+const trimOrDrop = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
+/** `?page=2` arrives as a string; anything that isn't a whole number fails `@IsInt`. */
+const toPage = ({ value }: { value: unknown }) =>
+  value === undefined || value === ''
+    ? undefined
+    : /^\d+$/.test(String(value))
+      ? Number(value)
+      : value;
+
+/** `?page=` of every admin list (1-based, `ADMIN_PAGE_SIZE` rows). */
+export class AdminPageQuery {
+  @IsOptional()
+  @Transform(toPage)
+  @IsInt({ message: ADMIN_ACTION_MESSAGES.invalidPage })
+  @Min(1, { message: ADMIN_ACTION_MESSAGES.invalidPage })
+  @Max(100_000, { message: ADMIN_ACTION_MESSAGES.invalidPage })
+  page?: number;
+}
+
+/** `?q=&page=`: a list with a search box. */
+export class AdminSearchQuery extends AdminPageQuery {
+  @IsOptional()
+  @Transform(trimOrDrop)
+  @IsString({ message: ADMIN_ACTION_MESSAGES.searchTooLong })
+  @MaxLength(ADMIN_SEARCH_MAX_LENGTH, { message: ADMIN_ACTION_MESSAGES.searchTooLong })
+  q?: string;
+}
+
+/** « Clients »: `?q=&state=all|active|deleted&page=`. */
+export class AdminClientsQuery extends AdminSearchQuery {
+  @IsOptional()
+  @IsIn(ADMIN_CLIENT_FILTERS, { message: ADMIN_ACTION_MESSAGES.invalidFilter })
+  state?: AdminClientFilter;
+}
+
+/** « Sites »: `?q=&status=all|published|draft|deleted&page=`. */
+export class AdminSitesQuery extends AdminSearchQuery {
+  @IsOptional()
+  @IsIn(ADMIN_SITE_FILTERS, { message: ADMIN_ACTION_MESSAGES.invalidFilter })
+  status?: AdminSiteFilter;
+}
+
+/** « Journal des actions »: `?action=&adminId=&target=&page=`. */
+export class AdminActionsQuery extends AdminPageQuery {
+  @IsOptional()
+  @IsIn(ADMIN_ACTIONS, { message: ADMIN_ACTION_MESSAGES.invalidFilter })
+  action?: AdminActionKind;
+
+  @IsOptional()
+  @IsUUID('all', { message: ADMIN_ACTION_MESSAGES.invalidFilter })
+  adminId?: string;
+
+  /** A client's email or name, a site's name or subdomain, or an id (or its first characters). */
+  @IsOptional()
+  @Transform(trimOrDrop)
+  @IsString({ message: ADMIN_ACTION_MESSAGES.searchTooLong })
+  @MaxLength(ADMIN_SEARCH_MAX_LENGTH, { message: ADMIN_ACTION_MESSAGES.searchTooLong })
+  target?: string;
+}
+
+/** Body of unpublish, restore and export: the optional « Motif », saved in the log entry. */
+export class AdminReasonDto {
+  @IsOptional()
+  @Transform(trimOrDrop)
+  @IsString({ message: ADMIN_MESSAGES.reasonTooLong })
+  @MaxLength(ADMIN_REASON_MAX_LENGTH, { message: ADMIN_MESSAGES.reasonTooLong })
+  reason?: string;
+}

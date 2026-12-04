@@ -32,6 +32,22 @@ npm run e2e:report    # rapport HTML (traces des échecs)
   `--out <dossier>` change l’emplacement de la page.
 - Peut tourner pendant `npm run dev` (ports différents ; Vite est lancé avec `--bypass-lock`).
 
+## Panneau d’administration (étape 40, T075)
+
+`admin.spec.ts` parcourt `/admin` aux deux tailles : connexion (mauvais mot de passe puis le bon),
+vue d’ensemble, clients, fiche client, dialogue « Dépublier » avec motif, restauration d’un site et
+d’un compte, export RGPD (fichier téléchargé), sites, journal filtré, « Mot de passe », déconnexion.
+Écrans `a01` à `a09`, audités comme les autres, et **aucune violation axe grave ou critique**
+n’est admise. Les données passent par l’API (deux comptes `e2e-admin-…@siteforge.test`) ;
+l’administrateur est écrit directement en base (aucune route n’en crée), avec `e2e/db.ts`, et
+supprimé à la fin avec ses entrées du journal (`global-teardown.ts`). La connexion administrateur
+est limitée à 5 essais par 15 minutes (adresse IP + e-mail) : chaque projet se connecte une fois,
+avec sa propre adresse (`X-Forwarded-For`).
+
+```bash
+npx playwright test e2e/admin.spec.ts   # le panneau seul, ~1,5 min
+```
+
 ## Liste de vérification complète (étape 19, T029)
 
 `e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (82 points ; le point

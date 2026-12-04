@@ -1,16 +1,25 @@
 import { SetMetadata } from '@nestjs/common';
+import { ADMIN_MESSAGES } from '@siteforge/shared';
 import { isIPv6 } from 'node:net';
 import type { AuthRequest } from '../auth/auth.types';
 
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
- * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site')`,
- * and then by
+ * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site'
+ * | 'admin-auth' | 'admin-password')`, and then by
  * every rule of that group. Counters are shared by all the routes of a group (register and login
  * draw on one budget).
  */
 export type RateLimitGroup =
-  'auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site';
+  | 'auth'
+  | 'generation'
+  | 'contact'
+  | 'domain'
+  | 'catalogue'
+  | 'order'
+  | 'public-site'
+  | 'admin-auth'
+  | 'admin-password';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -40,6 +49,8 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   order: 'Trop de commandes envoyées. Veuillez réessayer dans quelques minutes.',
   'public-site':
     'Trop de requêtes. Veuillez patienter quelques secondes avant de recharger la page.',
+  'admin-auth': ADMIN_MESSAGES.tooManyAttempts,
+  'admin-password': ADMIN_MESSAGES.tooManyAttempts,
 };
 
 /**
@@ -67,6 +78,12 @@ export function normalizeIp(ip: string | undefined): string {
 export function emailOf(req: AuthRequest): string {
   const email = (req.body as Record<string, unknown> | undefined)?.email;
   return typeof email === 'string' ? email.trim().toLowerCase().slice(0, 254) : '';
+}
+
+/** The logged-in admin's id (set by `AdminSessionGuard`, which runs first), else the IP. */
+export function adminOrIp(req: AuthRequest): string {
+  const admin = (req as AuthRequest & { admin?: { id: string } }).admin;
+  return admin ? `admin:${admin.id}` : `ip:${normalizeIp(req.ip)}`;
 }
 
 /** The logged-in client's id (set by `AuthGuard`, which runs first), else the IP. */
@@ -144,5 +161,25 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
       windowMs: MINUTE_MS,
       tracker: (req) => normalizeIp(req.ip),
     },
+  ],
+  // Admin login (step 40, decision `admin-2fa`: password only, so a strict limit). Stricter than
+  // the client login: 5 per 15 minutes per IP + email, 10 per 15 minutes per IP.
+  'admin-auth': [
+    {
+      name: 'admin-auth-ip-email',
+      limit: 5,
+      windowMs: 15 * MINUTE_MS,
+      tracker: (req) => `${normalizeIp(req.ip)}|${emailOf(req)}`,
+    },
+    {
+      name: 'admin-auth-ip',
+      limit: 10,
+      windowMs: 15 * MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
+    },
+  ],
+  // « Changer mon mot de passe » checks the current password: 5 per 15 minutes per admin.
+  'admin-password': [
+    { name: 'admin-password', limit: 5, windowMs: 15 * MINUTE_MS, tracker: adminOrIp },
   ],
 };

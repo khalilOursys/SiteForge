@@ -1,0 +1,596 @@
+import type {
+  AdminAccount,
+  AdminActionKind,
+  AdminActionRow,
+  AdminClientPage,
+  AdminClientSite,
+  AdminOrderRow,
+} from '@siteforge/shared';
+import { ChevronLeft, Download, ExternalLink, EyeOff, RotateCcw } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { apiErrorMessage } from '../lib/api';
+import { downloadJson, formatEur } from '../lib/storage';
+import {
+  exportClient,
+  fetchClientOrders,
+  fetchClientPage,
+  restoreClient,
+  restoreSite,
+  unpublishSite,
+} from './adminApi';
+import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog';
+import {
+  ACTION_TONES,
+  actionDetails,
+  actionLabel,
+  daysUntil,
+  formatDate,
+  formatDateTime,
+  formatDay,
+  formatLongDate,
+  formatTime,
+  formatWhen,
+  PACK_LABELS,
+  plural,
+  shortId,
+} from './format';
+import { AdminLink, adminHref } from './router';
+import {
+  Avatar,
+  Badge,
+  BTN_DANGER_OUTLINE,
+  BTN_OUTLINE,
+  BTN_PRIMARY,
+  CARD,
+  ErrorState,
+  ICON_SM,
+  InfoStrip,
+  LINK,
+  Loading,
+  StatusLine,
+  TableBox,
+  TD,
+  TH,
+  useLoad,
+} from './ui';
+
+const DIALOG_ICON = 'h-[22px] w-[22px]';
+
+/**
+ * « Fiche client » (design screen 4). Opening it writes `client.view` in the log on the server
+ * (the info strip shows when); the actions patch the page with what the API returns rather than
+ * reloading it, which would log another visit.
+ */
+export function ClientPage({ clientId, admin }: { clientId: string; admin: AdminAccount }) {
+  const page = useLoad(() => fetchClientPage(clientId), [clientId]);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [status, setStatus] = useState('');
+
+  if (page.error && !page.data) {
+    return (
+      <>
+        <Breadcrumb name="Fiche client" />
+        <ErrorState message={page.error} onRetry={page.loading ? undefined : page.reload} />
+      </>
+    );
+  }
+  if (!page.data) return <Loading />;
+  const data = page.data;
+  const { client } = data;
+
+  /** The log entry the API just wrote, shown at once in « Journal de ce client ». */
+  const logged = (action: AdminActionKind, reason: string, site?: AdminClientSite) => {
+    const entry = localLogEntry(admin, client, action, reason, site);
+    page.setData((current) => ({ ...current, actions: [entry, ...current.actions] }));
+  };
+  const replaceSite = (updated: AdminClientSite) =>
+    page.setData((current) => ({
+      ...current,
+      sites: current.sites.map((site) => (site.id === updated.id ? updated : site)),
+    }));
+
+  const askExport = () => {
+    setStatus('');
+    setConfirm({
+      title: `Export RGPD de ${client.email} ?`,
+      description:
+        'Le fichier JSON contient le compte, les sites, le catalogue, les commandes et les messages reçus, sans mot de passe. Il est téléchargé sur cet appareil : transmettez-le au client par un moyen sûr.',
+      confirmLabel: 'Télécharger l’export',
+      tone: 'primary',
+      icon: <Download className={DIALOG_ICON} strokeWidth={1.8} aria-hidden="true" />,
+      run: async (reason) => {
+        const document = await exportClient(client.id, reason);
+        const day = new Date().toISOString().slice(0, 10);
+        downloadJson(document, `siteforge-export-${client.id.slice(0, 8)}-${day}.json`);
+        logged('client.export', reason);
+        setStatus('Export RGPD téléchargé. L’action est inscrite dans le journal.');
+      },
+    });
+  };
+  const askRestoreAccount = () => {
+    setStatus('');
+    setConfirm({
+      title: `Restaurer le compte ${client.email} ?`,
+      description: `${client.name} pourra de nouveau se connecter. Ses sites reviennent en brouillon : ils restent hors ligne jusqu’à ce qu’il ou elle les republie.`,
+      confirmLabel: 'Restaurer le compte',
+      tone: 'primary',
+      icon: <RotateCcw className={DIALOG_ICON} strokeWidth={1.8} aria-hidden="true" />,
+      run: async (reason) => {
+        const updated = await restoreClient(client.id, reason);
+        page.setData((current) => ({ ...current, client: updated }));
+        logged('client.restore', reason);
+        setStatus('Compte restauré. L’action est inscrite dans le journal.');
+      },
+    });
+  };
+  const askUnpublish = (site: AdminClientSite) => {
+    setStatus('');
+    setConfirm({
+      title: `Dépublier ${site.subdomain ?? site.name} ?`,
+      description: `Le site ${site.name} de ${client.email} ne sera plus en ligne : ses visiteurs verront la page « Site introuvable ». Le site reste en brouillon chez son propriétaire, qui pourra le republier.`,
+      confirmLabel: 'Dépublier le site',
+      tone: 'danger',
+      icon: <EyeOff className={DIALOG_ICON} strokeWidth={1.8} aria-hidden="true" />,
+      run: async (reason) => {
+        const updated = await unpublishSite(site.id, reason);
+        replaceSite(updated);
+        logged('site.unpublish', reason, updated);
+        setStatus(`Site ${site.name} dépublié. L’action est inscrite dans le journal.`);
+      },
+    });
+  };
+  const askRestoreSite = (site: AdminClientSite) => {
+    setStatus('');
+    setConfirm({
+      title: `Restaurer ${site.subdomain ?? site.name} ?`,
+      description: `Le site ${site.name} revient en brouillon dans « Mes sites » de ${client.email}, qui pourra le republier.`,
+      confirmLabel: 'Restaurer le site',
+      tone: 'primary',
+      icon: <RotateCcw className={DIALOG_ICON} strokeWidth={1.8} aria-hidden="true" />,
+      run: async (reason) => {
+        const updated = await restoreSite(site.id, reason);
+        replaceSite(updated);
+        logged('site.restore', reason, updated);
+        setStatus(`Site ${site.name} restauré. L’action est inscrite dans le journal.`);
+      },
+    });
+  };
+
+  const termsLine = client.termsAcceptedAt
+    ? formatDate(client.termsAcceptedAt) === formatDate(client.createdAt)
+      ? 'CGU et politique de confidentialité acceptées le même jour'
+      : `CGU et politique de confidentialité acceptées le ${formatLongDate(client.termsAcceptedAt)}`
+    : 'Acceptation des CGU non enregistrée (compte antérieur)';
+
+  return (
+    <>
+      <Breadcrumb name={client.name} />
+
+      <section
+        aria-label="Client"
+        className="flex flex-wrap items-center gap-5 rounded-[20px] border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgb(15_23_42/0.04)]"
+      >
+        <Avatar name={client.name} size="lg" />
+        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="m-0 font-display text-[28px] leading-tight font-bold tracking-[-0.02em] text-slate-900">
+              {client.name}
+            </h1>
+            {client.deletedAt ? (
+              <Badge tone="rose">Supprimé</Badge>
+            ) : (
+              <Badge tone="green">Actif</Badge>
+            )}
+          </div>
+          <span className="[overflow-wrap:anywhere] text-slate-700">{client.email}</span>
+          <span className="text-[13px] text-slate-600">
+            Inscription le {formatLongDate(client.createdAt)} · {termsLine}
+          </span>
+        </div>
+        <button type="button" className={BTN_PRIMARY} onClick={askExport}>
+          <Download className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+          Export RGPD
+        </button>
+      </section>
+
+      {client.deletedAt && client.purgeAt && (
+        <section
+          aria-label="Compte supprimé"
+          className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4"
+        >
+          <div className="min-w-0 flex-[1_1_300px]">
+            <p className="m-0 font-semibold text-rose-900">
+              Compte supprimé le {formatLongDate(client.deletedAt)}
+            </p>
+            <p className="m-0 mt-0.5 text-[13px] text-rose-800">
+              {client.restorable
+                ? `Connexion bloquée et sites hors ligne. Purge définitive le ${formatLongDate(client.purgeAt)}, dans ${plural(daysUntil(client.purgeAt), 'jour', 'jours')}.`
+                : 'Le délai de récupération est dépassé : le compte sera effacé à la prochaine purge.'}
+            </p>
+          </div>
+          {client.restorable && (
+            <button type="button" className={BTN_OUTLINE} onClick={askRestoreAccount}>
+              <RotateCcw className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+              Restaurer le compte
+            </button>
+          )}
+        </section>
+      )}
+
+      <InfoStrip icon="eye">
+        Ouverture de cette fiche inscrite dans le journal {formatDay(data.viewedAt)} à{' '}
+        {formatTime(data.viewedAt)}.
+      </InfoStrip>
+      <StatusLine message={status} />
+
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[2_1_520px] flex-col gap-6">
+          <section aria-labelledby="sites-title" className="flex flex-col gap-3">
+            <h2 id="sites-title" className="m-0 font-display text-[22px] font-bold text-slate-900">
+              Sites{' '}
+              <span className="ml-1 text-base font-semibold text-slate-600">
+                {data.sites.length}
+              </span>
+            </h2>
+            {data.sites.length === 0 ? (
+              <p className={`${CARD} m-0 px-5 py-6 text-center text-slate-600`}>Aucun site.</p>
+            ) : (
+              <div className="flex flex-wrap gap-4">
+                {data.sites.map((site) => (
+                  <SiteCard
+                    key={site.id}
+                    site={site}
+                    accountDeleted={Boolean(client.deletedAt)}
+                    onUnpublish={() => askUnpublish(site)}
+                    onRestore={() => askRestoreSite(site)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+          <OrdersSection clientId={client.id} orders={data.orders} />
+        </div>
+
+        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
+          <section aria-labelledby="account-title" className={`${CARD} p-5`}>
+            <h2
+              id="account-title"
+              className="m-0 mb-3 font-display text-xl font-bold text-slate-900"
+            >
+              Compte
+            </h2>
+            <dl className="m-0 flex flex-col gap-2.5 text-[13px]">
+              <Row label="Identifiant">
+                <span className="font-mono">{shortId(client.id)}</span>
+              </Row>
+              <Row label="Inscription">{formatDate(client.createdAt)}</Row>
+              <Row label="CGU acceptées">
+                {client.termsAcceptedAt ? formatDate(client.termsAcceptedAt) : 'Non enregistrée'}
+              </Row>
+              <Row label="Suppression">
+                {client.deletedAt && client.purgeAt
+                  ? `Le ${formatDate(client.deletedAt)}, purge le ${formatDate(client.purgeAt)}`
+                  : 'Aucune'}
+              </Row>
+              <Row label="Mot de passe">Jamais affiché</Row>
+            </dl>
+            <p className="m-0 mt-3 text-[13px] text-slate-600">
+              L’export RGPD contient le compte, les sites, le catalogue et les commandes, au format
+              JSON.
+            </p>
+          </section>
+
+          <section aria-labelledby="client-log-title" className={`${CARD} px-5 pt-5 pb-2`}>
+            <div className="flex items-center justify-between gap-3">
+              <h2
+                id="client-log-title"
+                className="m-0 font-display text-xl font-bold text-slate-900"
+              >
+                Journal de ce client
+              </h2>
+              <AdminLink href={adminHref('/journal', { target: client.id })} className={LINK}>
+                Tout voir
+              </AdminLink>
+            </div>
+            <ul className="m-0 mt-1 list-none p-0">
+              {data.actions.map((entry) => (
+                <li key={entry.id} className="flex flex-col gap-1 border-t border-slate-100 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone={ACTION_TONES[entry.action] ?? 'slate'}>
+                      {actionLabel(entry.action)}
+                    </Badge>
+                    <span className="text-xs whitespace-nowrap text-slate-600">
+                      {formatWhen(entry.createdAt)}
+                    </span>
+                  </div>
+                  <span className="text-[13px] [overflow-wrap:anywhere] text-slate-600">
+                    {entry.site?.subdomain ?? entry.site?.name ?? ''}
+                    {entry.site && actionDetails(entry) !== '—' ? ' · ' : ''}
+                    {actionDetails(entry) !== '—'
+                      ? actionDetails(entry)
+                      : entry.site
+                        ? ''
+                        : entry.admin.email}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
+    </>
+  );
+}
+
+/** What the API wrote for an action just done here (the real entry shows on the next visit). */
+function localLogEntry(
+  admin: AdminAccount,
+  client: AdminClientPage['client'],
+  action: AdminActionKind,
+  reason: string,
+  site?: AdminClientSite,
+): AdminActionRow {
+  const now = new Date();
+  return {
+    id: `local-${now.getTime()}`,
+    createdAt: now.toISOString(),
+    action,
+    admin: { id: admin.id, email: admin.email },
+    clientId: client.id,
+    client: { name: client.name, email: client.email },
+    siteId: site?.id ?? null,
+    site: site ? { name: site.name, subdomain: site.subdomain } : null,
+    details: reason ? { reason } : null,
+  };
+}
+
+function Breadcrumb({ name }: { name: string }) {
+  return (
+    <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-2 text-[13px]">
+      <AdminLink href={adminHref('/clients')} className={`${LINK} gap-1`}>
+        <ChevronLeft className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+        Clients
+      </AdminLink>
+      <span aria-hidden="true" className="text-slate-400">
+        /
+      </span>
+      <span aria-current="page" className="font-semibold text-slate-700">
+        {name}
+      </span>
+    </nav>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-slate-600">{label}</dt>
+      <dd className="m-0 text-right font-semibold [overflow-wrap:anywhere] text-slate-900">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function SiteCard({
+  site,
+  accountDeleted,
+  onUnpublish,
+  onRestore,
+}: {
+  site: AdminClientSite;
+  accountDeleted: boolean;
+  onUnpublish: () => void;
+  onRestore: () => void;
+}) {
+  const online = site.status === 'published' && !site.deletedAt;
+  return (
+    <article className={`${CARD} flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 p-5`}>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap gap-2">
+          {site.deletedAt ? (
+            <Badge tone="rose">Supprimé</Badge>
+          ) : online ? (
+            <Badge tone="green">Publié</Badge>
+          ) : (
+            <Badge tone="slate">Brouillon</Badge>
+          )}
+          <Badge tone="slate">{PACK_LABELS[site.pack]}</Badge>
+        </div>
+        <h3 className="m-0 font-display text-lg font-bold break-words text-slate-900">
+          {site.name}
+        </h3>
+        <span
+          className={
+            site.subdomain
+              ? 'font-mono text-xs [overflow-wrap:anywhere] text-slate-600'
+              : 'text-[13px] text-slate-600'
+          }
+        >
+          {site.subdomain ?? 'Pas encore de sous-domaine'}
+        </span>
+      </div>
+      <dl className="m-0 flex flex-col gap-1.5 text-[13px]">
+        <Row label="Créé le">{formatDate(site.createdAt)}</Row>
+        <Row label="Dernière publication">
+          {site.lastPublishedAt
+            ? formatDateTime(site.lastPublishedAt)
+            : site.subdomain
+              ? '—'
+              : 'Jamais publié'}
+        </Row>
+        <Row label="Domaine choisi">{site.domain ?? 'Aucun'}</Row>
+        {site.pack === 'ecommerce' && <Row label="Commandes">{site.orderCount}</Row>}
+        {site.deletedAt && site.purgeAt && (
+          <Row label="Supprimé le">
+            <span>
+              {formatDate(site.deletedAt)}
+              <span className="block font-semibold text-amber-800">
+                Purge le {formatDate(site.purgeAt)}
+              </span>
+            </span>
+          </Row>
+        )}
+      </dl>
+      <div className="mt-auto flex flex-wrap gap-2">
+        {site.publicUrl && (
+          <a
+            href={site.publicUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={BTN_OUTLINE}
+          >
+            <ExternalLink className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+            Voir le site
+            <span className="sr-only"> {site.name} (nouvel onglet)</span>
+          </a>
+        )}
+        {online && (
+          <button type="button" className={BTN_DANGER_OUTLINE} onClick={onUnpublish}>
+            <EyeOff className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+            Dépublier
+            <span className="sr-only"> {site.name}</span>
+          </button>
+        )}
+        {site.deletedAt && site.restorable && !accountDeleted && (
+          <button type="button" className={BTN_OUTLINE} onClick={onRestore}>
+            <RotateCcw className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+            Restaurer le site
+            <span className="sr-only"> {site.name}</span>
+          </button>
+        )}
+        {site.deletedAt && site.restorable && accountDeleted && (
+          <p className="m-0 text-[13px] text-slate-600">
+            Restaurez d’abord le compte pour restaurer ce site.
+          </p>
+        )}
+        {site.deletedAt && !site.restorable && (
+          <p className="m-0 text-[13px] text-slate-600">Délai de récupération dépassé.</p>
+        )}
+        {!site.deletedAt && !online && (
+          <p className="m-0 text-[13px] text-slate-600">Aucune action possible sur un brouillon.</p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function OrdersSection({
+  clientId,
+  orders,
+}: {
+  clientId: string;
+  orders: AdminClientPage['orders'];
+}) {
+  const [rows, setRows] = useState<AdminOrderRow[]>(orders.items);
+  const [loadedPage, setLoadedPage] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const remaining = orders.total - rows.length;
+
+  /** Each page read is logged as a view of the client's orders. */
+  const more = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const next = await fetchClientOrders(clientId, loadedPage + 1);
+      // Page 1 holds the newest orders already shown, so it replaces them; later pages add on.
+      setRows((current) => {
+        if (loadedPage === 0) return next.items;
+        const seen = new Set(current.map((order) => order.id));
+        return [...current, ...next.items.filter((order) => !seen.has(order.id))];
+      });
+      setLoadedPage(next.page);
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Le chargement des commandes a échoué.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="orders-title" className={CARD}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-3">
+        <h2 id="orders-title" className="m-0 font-display text-[22px] font-bold text-slate-900">
+          Commandes{' '}
+          <span className="ml-1 text-base font-semibold text-slate-600">{orders.total}</span>
+        </h2>
+        {orders.total > 0 && (
+          <span className="font-semibold text-slate-700">
+            {formatEur(orders.totalAmount)} au total
+          </span>
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="m-0 border-t border-slate-100 px-5 py-6 text-center text-slate-600">
+          Aucune commande.
+        </p>
+      ) : (
+        <TableBox label="Commandes du client" card={false}>
+          <table className="w-full min-w-[600px] border-collapse">
+            <caption className="sr-only">Commandes, de la plus récente à la plus ancienne</caption>
+            <thead className="bg-slate-50">
+              <tr className="border-y border-slate-200">
+                <th scope="col" className={TH}>
+                  Référence
+                </th>
+                <th scope="col" className={TH}>
+                  Date
+                </th>
+                <th scope="col" className={TH}>
+                  Acheteur
+                </th>
+                <th scope="col" className={TH}>
+                  Articles
+                </th>
+                <th scope="col" className={TH}>
+                  Total
+                </th>
+                <th scope="col" className={TH}>
+                  Statut
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((order) => (
+                <tr key={order.id} className="border-b border-slate-100 last:border-b-0">
+                  <td className={`${TD} font-mono text-xs text-slate-900`}>
+                    {order.reference}
+                    <span className="block font-sans text-xs text-slate-600">{order.siteName}</span>
+                  </td>
+                  <td className={`${TD} text-slate-700`}>{formatDateTime(order.createdAt)}</td>
+                  <td className={`${TD} [overflow-wrap:anywhere] text-slate-700`}>
+                    {order.customerName}
+                  </td>
+                  <td className={`${TD} text-slate-700`}>{order.itemCount}</td>
+                  <td className={`${TD} font-semibold whitespace-nowrap text-slate-900`}>
+                    {formatEur(order.total)}
+                  </td>
+                  <td className={TD}>
+                    <Badge tone="blue">Nouvelle</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableBox>
+      )}
+      {error && (
+        <p role="alert" className="m-0 mx-5 mb-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-rose-800">
+          {error}
+        </p>
+      )}
+      {remaining > 0 && (
+        <div className="border-t border-slate-100 px-5 py-3">
+          <button type="button" className={BTN_OUTLINE} disabled={busy} onClick={() => void more()}>
+            {busy
+              ? 'Chargement…'
+              : `Afficher ${remaining > 1 ? `les ${remaining} autres commandes` : 'l’autre commande'}`}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

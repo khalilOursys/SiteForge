@@ -1,0 +1,126 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ADMIN_ACTION_MESSAGES,
+  type AdminClientPage,
+  type AdminClientSite,
+} from '@siteforge/shared';
+import { AccountService, type AccountExport } from '../account/account.service';
+import { AuthService } from '../auth/auth.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { PublishingService } from '../publishing/publishing.service';
+import { SitesService } from '../sites/sites.service';
+import { AdminAuditService } from './admin-audit.service';
+import { AdminReadService } from './admin-read.service';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Who acts, from where, and why (the optional « Motif »). */
+export interface AdminActor {
+  adminId: string;
+  ip?: string;
+  reason?: string;
+}
+
+/**
+ * The admin panel's actions (decision `admin-actions`), each through the service a client's own
+ * action uses, so the same rules hold (recovery window, offline snapshot files…), then written to
+ * the log. An export is a read of the client's data, so it is logged before it runs.
+ */
+@Injectable()
+export class AdminActionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AdminAuditService,
+    private readonly read: AdminReadService,
+    private readonly publishing: PublishingService,
+    private readonly sites: SitesService,
+    private readonly auth: AuthService,
+    private readonly account: AccountService,
+  ) {}
+
+  /** « Dépublier »: `PublishingService.unpublish()`. 409 when the site isn't online. */
+  async unpublishSite(actor: AdminActor, siteId: string): Promise<AdminClientSite> {
+    const site = await this.findSite(siteId);
+    if (site.status !== 'published' || site.deletedAt) {
+      throw new ConflictException(ADMIN_ACTION_MESSAGES.notPublished);
+    }
+    await this.publishing.unpublish(site.clientId, site.id);
+    await this.log(actor, 'site.unpublish', site.clientId, site.id);
+    return this.read.clientSite(site.id);
+  }
+
+  /**
+   * « Restaurer le site »: `SitesService.restore()` (back as a draft; 404 `restoreExpired` past
+   * the window). 409 when it isn't deleted, or when its account is deleted (restore that first).
+   */
+  async restoreSite(actor: AdminActor, siteId: string): Promise<AdminClientSite> {
+    const site = await this.findSite(siteId);
+    if (!site.deletedAt) throw new ConflictException(ADMIN_ACTION_MESSAGES.siteNotDeleted);
+    if (site.client.deletedAt) {
+      throw new ConflictException(ADMIN_ACTION_MESSAGES.accountDeletedFirst);
+    }
+    await this.sites.restore(site.clientId, site.id);
+    await this.log(actor, 'site.restore', site.clientId, site.id);
+    return this.read.clientSite(site.id);
+  }
+
+  /**
+   * « Restaurer le compte »: `AuthService.restoreById()` (sites stay drafts; 404
+   * `accountRestoreExpired` past the window). 409 when the account isn't deleted.
+   */
+  async restoreClient(actor: AdminActor, clientId: string): Promise<AdminClientPage['client']> {
+    await this.read.assertClient(clientId);
+    const client = await this.prisma.client.findUniqueOrThrow({
+      where: { id: clientId },
+      select: { deletedAt: true },
+    });
+    if (!client.deletedAt) throw new ConflictException(ADMIN_ACTION_MESSAGES.accountNotDeleted);
+    await this.auth.restoreById(clientId);
+    await this.log(actor, 'client.restore', clientId, null);
+    return this.read.clientSummary(clientId);
+  }
+
+  /** « Export RGPD »: the client's own export (`AccountService.export()`), logged first. */
+  async exportClient(actor: AdminActor, clientId: string): Promise<AccountExport> {
+    await this.read.assertClient(clientId);
+    const sites = await this.prisma.site.count({ where: { clientId, deletedAt: null } });
+    await this.log(actor, 'client.export', clientId, null, { sites });
+    return this.account.export(clientId);
+  }
+
+  /** A site with its owner's deletion date; 404 « Site introuvable. » (also a malformed id). */
+  private async findSite(siteId: string) {
+    const site = UUID_PATTERN.test(siteId)
+      ? await this.prisma.site.findUnique({
+          where: { id: siteId },
+          select: {
+            id: true,
+            clientId: true,
+            status: true,
+            deletedAt: true,
+            client: { select: { deletedAt: true } },
+          },
+        })
+      : null;
+    if (!site) throw new NotFoundException(ADMIN_ACTION_MESSAGES.siteNotFound);
+    return site;
+  }
+
+  private async log(
+    actor: AdminActor,
+    action: 'site.unpublish' | 'site.restore' | 'client.restore' | 'client.export',
+    clientId: string,
+    siteId: string | null,
+    extra: { sites?: number } = {},
+  ): Promise<void> {
+    const details = { ...(actor.reason ? { reason: actor.reason } : {}), ...extra };
+    await this.audit.log({
+      adminId: actor.adminId,
+      action,
+      clientId,
+      siteId,
+      details: Object.keys(details).length > 0 ? details : undefined,
+      ip: actor.ip,
+    });
+  }
+}

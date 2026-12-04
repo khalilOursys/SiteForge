@@ -310,6 +310,11 @@ const PRIVACY_SECTIONS: LegalSection[] = [
         </li>
         <li>Conserver la preuve de l’acceptation des CGU : intérêt légitime (article 6.1.f).</li>
         <li>
+          Assister nos clients, modérer les sites publiés, répondre aux demandes d’exercice des
+          droits, et tenir le journal des consultations et actions de notre équipe sur vos données :
+          intérêt légitime (article 6.1.f) et obligation de sécurité (article 32).
+        </li>
+        <li>
           Respecter nos obligations comptables et fiscales : obligation légale (article 6.1.c).
         </li>
       </ul>
@@ -319,6 +324,15 @@ const PRIVACY_SECTIONS: LegalSection[] = [
     title: '4. Destinataires et sous-traitants',
     body: (
       <>
+        <p>
+          Au sein d’Atelier Web, seuls les administrateurs de la plateforme peuvent consulter les
+          données de votre compte, de vos sites et des commandes que vous recevez, depuis un espace
+          d’administration distinct des comptes clients. Ils le font uniquement pour l’assistance,
+          la modération des sites publiés ou pour répondre à une demande d’exercice de vos droits,
+          et peuvent mettre un site hors ligne, restaurer un site ou un compte supprimé pendant le
+          délai de récupération, ou exporter vos données. Chaque ouverture de votre fiche et chaque
+          action sont inscrites dans un journal (administrateur, date, action, motif éventuel).
+        </p>
         <p>Vos données ne sont ni vendues ni louées. Elles sont transmises uniquement :</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
@@ -379,6 +393,12 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           Sessions : 30 jours au plus après la dernière utilisation, ou jusqu’à la déconnexion.
         </li>
         <li>Compteurs de tentatives : quelques minutes.</li>
+        <li>
+          Journal des consultations et actions des administrateurs : il reste après l’effacement
+          définitif du compte, sans votre nom ni votre adresse e-mail (seulement les identifiants
+          techniques du compte et du site, l’action, sa date et le motif éventuel), pendant{' '}
+          <ToComplete what="durée de conservation du journal d’administration" />.
+        </li>
         <li>Vérifications de noms de domaine : 10 minutes.</li>
         <li>
           Sauvegardes : les données effacées définitivement restent dans les sauvegardes de la base
@@ -409,7 +429,9 @@ const PRIVACY_SECTIONS: LegalSection[] = [
       <p>
         Les mots de passe sont hachés avec Argon2id, le cookie de session n’est pas lisible par les
         scripts de la page et seule son empreinte est enregistrée, et les tentatives de connexion
-        sont limitées. Les échanges sont chiffrés (HTTPS).
+        sont limitées. L’espace d’administration a ses propres comptes et son propre cookie, des
+        sessions de 8 heures au plus et une limite stricte de tentatives de connexion. Les échanges
+        sont chiffrés (HTTPS).
       </p>
     ),
   },

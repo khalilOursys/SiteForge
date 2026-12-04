@@ -1,0 +1,33 @@
+import { Module } from '@nestjs/common';
+import { AccountModule } from '../account/account.module';
+import { AuthModule } from '../auth/auth.module';
+import { PublishingModule } from '../publishing/publishing.module';
+import { SitesModule } from '../sites/sites.module';
+import { AdminActionsService } from './admin-actions.service';
+import { AdminAuditService } from './admin-audit.service';
+import { AdminAuthController } from './admin-auth.controller';
+import { AdminAuthService } from './admin-auth.service';
+import { AdminBootstrapService } from './admin-bootstrap.service';
+import { AdminReadService } from './admin-read.service';
+import { AdminSessionsService } from './admin-sessions.service';
+import { AdminPanelController } from './admin.controller';
+
+/**
+ * The platform admin panel's API (step 40, T075), under /api/admin. The global
+ * `AdminSessionGuard` is registered in AppModule, between AuthGuard and RateLimitGuard. It reads
+ * the existing tables and acts through the existing services (publishing, sites, auth, account).
+ */
+@Module({
+  imports: [SitesModule, PublishingModule, AuthModule, AccountModule],
+  controllers: [AdminAuthController, AdminPanelController],
+  providers: [
+    AdminAuthService,
+    AdminSessionsService,
+    AdminAuditService,
+    AdminBootstrapService,
+    AdminReadService,
+    AdminActionsService,
+  ],
+  exports: [AdminSessionsService, AdminAuditService],
+})
+export class AdminModule {}

@@ -385,3 +385,73 @@ model OrderItem {
   @@index([productId])
   @@map("ligne_commande")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Platform admin panel (step 40, T075; decisions `admin-panel`, `admin-accounts`, `admin-2fa`).
+// Admins are not clients: their own table, sessions and cookie. No route creates an admin.
+
+/// A platform administrator. The first one is created at backend start from ADMIN_EMAIL and
+/// ADMIN_PASSWORD when this table is empty (decision `admin-accounts`), never again afterwards.
+model Admin {
+  id                String    @id @default(uuid()) @db.Uuid
+  /// Stored lowercased, like `client.email`.
+  email             String    @unique
+  /// Argon2id hash (PHC string, salt included). Never the raw password.
+  passwordHash      String    @map("password_hash")
+  /// Null until the admin replaces the password that came from `backend/.env`.
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions AdminSession[]
+  actions  AdminAction[]
+
+  @@map("admin")
+}
+
+/// An admin session: the `sf_admin` cookie (Path=/api/admin) holds a random token, and only its
+/// SHA-256 is stored. Fixed 8-hour expiry from login, no sliding (decision `admin-2fa`).
+model AdminSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userAgent String?  @map("user_agent")
+  ip        String?
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@map("admin_session")
+}
+
+/// The admin log: every action and every client page opened. Append-only (no `updated_at`).
+/// `clientId` and `siteId` are plain columns with **no relation**, so the purge of a client or a
+/// site leaves the entry alone; the panel shows « Client purgé » when they no longer resolve.
+/// No email or name is copied here, so nothing personal outlives the purge but the ids.
+model AdminAction {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String   @map("admin_id") @db.Uuid
+  /// `ADMIN_ACTIONS` in `shared/src/admin.ts` (`client.view`, `site.unpublish`…).
+  action    String
+  clientId  String?  @map("client_id") @db.Uuid
+  siteId    String?  @map("site_id") @db.Uuid
+  /// What else the action needs to be understood: `{ reason }` (« Motif »), counts…
+  details   Json?
+  /// The admin's IP address.
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  /// Admins are never deleted by the app; Restrict keeps their entries from vanishing with them.
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([clientId, createdAt])
+  @@index([siteId])
+  @@index([adminId])
+  @@index([action])
+  @@map("admin_action")
+}

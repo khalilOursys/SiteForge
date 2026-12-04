@@ -1,0 +1,560 @@
+{
+  "info": {
+    "name": "SiteForge 12 - Admin",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 40 (T075): the platform admin panel’s API, under `/api/admin`. Admins are not clients: they live in the `admin` table, with their own `sf_admin` cookie (`Path=/api/admin`, 8 hours). There is no route that creates an admin: the first one is created when the backend starts with an empty `admin` table and `ADMIN_EMAIL` / `ADMIN_PASSWORD` (12 characters at least) in `backend/.env`. Put the same values in the environment’s `adminEmail` and `adminPassword` (Postman keeps environment values on your machine; never commit them), and a different one of 12 characters or more in `adminNewPassword`.\n\nOrder: Admin login (saves `adminId`), then List clients, which finds the client of 02 Auth by `{{email}}` and saves `clientId`. The site actions use `siteId` from 03 Sites: publish it (11 Publishing) before Unpublish site, delete it (03 Sites › Delete site) before Restore site, and delete the account (02 Auth › Delete account) before Restore account.\n\nEvery client page and orders page opened, and every action, is written to `admin_action` (shown by Action log), which stays after the client is purged. Every admin answer has `Cache-Control: no-store`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Admin login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.environment.set('adminId', pm.response.json().id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/auth/login",
+        "description": "200 `AdminAccount` `{ id, email, createdAt, passwordChangedAt, sessionExpiresAt }` and the `sf_admin` cookie (httpOnly, SameSite=Strict, `Path=/api/admin`, 8 hours, no sliding). Logged as `admin.login` with the IP. A previous admin session of this cookie jar ends. Saves `adminId` in the environment. 401 « Adresse e-mail ou mot de passe incorrect. » for an unknown email, a wrong password or a client account (see Error cases); 429 after 5 tries per 15 minutes per IP and email, or 10 per IP."
+      }
+    },
+    {
+      "name": "Admin me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/auth/me",
+        "description": "200 `AdminAccount` while the admin session is valid (with `sessionExpiresAt`), else 401 « Connectez-vous à l’espace administrateur… ». Every admin answer has `Cache-Control: no-store`."
+      }
+    },
+    {
+      "name": "Overview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/overview",
+        "description": "« Vue d’ensemble ». 200 `AdminOverview`: `figures` (clients total and new in 7 days, sites published / total / drafts, orders in 30 days and today, live shops, pending purges of sites and accounts), `purges` (the 5 soonest, sites and accounts), `actions` (the 5 newest log entries), `signups` (4 newest clients), `publications` (4 newest by last publication). Not logged."
+      }
+    },
+    {
+      "name": "List clients",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200 && pm.response.json().items.length > 0) {",
+              "  pm.environment.set('clientId', pm.response.json().items[0].id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/clients?q={{email}}&state=all&page=1",
+        "description": "« Clients ». `q` searches email or name, `state` is `all | active | deleted`, `page` from 1. 200 `{ items, total, page, pageSize: 25, counts: { all, active, deleted } }`, newest sign-up first; each row `{ id, name, email, createdAt, siteCount, deletedAt, purgeAt }`, never a password hash. Not logged. Saves the first row’s id as `clientId` (here the client of 02 Auth, found by `{{email}}`)."
+      }
+    },
+    {
+      "name": "Client page",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/clients/{{clientId}}",
+        "description": "« Fiche client ». Writes `client.view` in `admin_action` first, then 200 `AdminClientPage`: `client` (with deletion dates), `viewedAt` (that entry’s date), every site, deleted ones too (status, pack, subdomain, `publicUrl` only when online, dates, `orderCount`, `restorable`), `orders` (the 6 newest, `total`, `totalAmount` in euros) and `actions` (this client’s 20 newest log entries). 404 « Client introuvable. » (also for a malformed id; nothing logged)."
+      }
+    },
+    {
+      "name": "Client orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/clients/{{clientId}}/orders?page=1",
+        "description": "The client’s orders, newest first, 25 per page: 200 `{ items, total, page, pageSize }`, each `{ id, siteId, siteName, reference, createdAt, customerName, itemCount, total (euros), status }` (status `new`, « nouvelle », only until step 25). Each page is logged as `client.view` with `{ part: 'orders', page }`. 404 unknown client."
+      }
+    },
+    {
+      "name": "List sites",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/sites?q=&status=all&page=1",
+        "description": "« Sites ». `q` searches the site name or subdomain, `status` is `all | published | draft | deleted`. 200 `{ items, total, page, pageSize, counts }`, latest update first; each row `{ id, name, subdomain, pack, status, lastPublishedAt, deletedAt, purgeAt, clientId, ownerEmail, lastAdminAction }` (`lastAdminAction`: the newest `site.unpublish` or `site.restore`). Not logged."
+      }
+    },
+    {
+      "name": "Unpublish site",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Demande du client par e-mail du 4 décembre\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/sites/{{siteId}}/unpublish",
+        "description": "« Dépublier » `{ reason? }` (optional « Motif », trimmed, 500 characters at most). Publish the site first (11 Publishing › Publish site). Goes through the client’s own unpublish rule: 200 with the site card, status draft, offline at once, subdomain kept. Logged as `site.unpublish` with the reason. 409 « Ce site n’est pas publié. » for a draft or deleted site, 404 unknown."
+      }
+    },
+    {
+      "name": "Restore site",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Demande du client par e-mail du 4 décembre\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/sites/{{siteId}}/restore",
+        "description": "« Restaurer le site » `{ reason? }`. Delete the site first (03 Sites › Delete site). Through `SitesService.restore()`: 200 with the site card, back as a draft. Logged as `site.restore`. 409 « Ce site n’est pas supprimé. », 409 when the client’s account is deleted (restore the account first), 404 past the 30-day window or unknown."
+      }
+    },
+    {
+      "name": "Restore account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Demande du client par e-mail du 4 décembre\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/clients/{{clientId}}/restore",
+        "description": "« Restaurer le compte » `{ reason? }`. Delete the account first (02 Auth › Delete account). Same rule as the client’s « Restaurer mon compte », without opening a session: 200 with the client header; the client can log in again and the sites stay drafts. Logged as `client.restore`. 409 « Ce compte n’est pas supprimé. », 404 past the 30-day window or unknown."
+      }
+    },
+    {
+      "name": "Export client data (GDPR)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Demande du client par e-mail du 4 décembre\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/clients/{{clientId}}/export",
+        "description": "« Export RGPD » `{ reason? }`: 200 with the same document as the client’s own `GET /api/me/export` (account, sites with plan, catalogue, orders and contact messages; never a hash or a session), as a download `siteforge-export-<8 characters of the id>-<date>.json`. Logged as `client.export` with the reason and the number of sites, before the document is built. 404 unknown client."
+      }
+    },
+    {
+      "name": "Action log",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/actions?action=&adminId={{adminId}}&target={{email}}&page=1",
+        "description": "« Journal des actions », newest first, 25 per page. Filters: `action` (`admin.login`, `admin.password`, `client.view`, `client.export`, `client.restore`, `site.unpublish`, `site.restore`), `adminId`, and `target`: a client’s email or name, a site’s name or subdomain, a full id or its first characters (4 hex at least). 200 `{ items, total, page, pageSize, admins }`; each entry has the admin, action, date, details (reason…) and its `client` / `site` as they are now, null once purged (the panel shows « Client purgé »). The log has no relation to `client` or `site`: entries stay after the purge. Not logged."
+      }
+    },
+    {
+      "name": "Change admin password",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.environment.set('adminPassword', pm.environment.get('adminNewPassword'));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"{{adminNewPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/auth/password",
+        "description": "« Changer mon mot de passe » `{ currentPassword, newPassword }` (12 to 128 characters, different from the current one). 200 `AdminAccount` with `passwordChangedAt`; the admin’s other sessions end, this one stays. Logged as `admin.password`. On success the test script copies `adminNewPassword` into `adminPassword`, so Admin login keeps working. 403 wrong current password, 400 too short or unchanged, 429 after 5 tries per 15 minutes."
+      }
+    },
+    {
+      "name": "Admin logout",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/admin/auth/logout",
+        "description": "204: the admin session ends and `sf_admin` is cleared. Open without a session, so a stale cookie still gets cleared."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Admin login - wrong password (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"mauvais-mot-de-passe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/auth/login",
+            "description": "401 « Adresse e-mail ou mot de passe incorrect. », the same answer as for an unknown email. Counts toward the login limit (5 per 15 minutes per IP and email)."
+          }
+        },
+        {
+          "name": "Admin login - client account (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/auth/login",
+            "description": "A client account (02 Auth) can’t log in to the admin panel: admins are a separate `admin` table. 401 with the generic message."
+          }
+        },
+        {
+          "name": "Admin login - invalid (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pas-un-email\",\n  \"password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/auth/login",
+            "description": "400 with the French messages: « Veuillez saisir une adresse e-mail valide. » and « Le mot de passe est obligatoire. »."
+          }
+        },
+        {
+          "name": "Admin login - too many attempts (429)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"mauvais-mot-de-passe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/auth/login",
+            "description": "Send this 6 times within 15 minutes: the 6th answers 429 « Trop de tentatives… » with `Retry-After` (5 per IP and email; 10 per IP for any email). The counters are in memory: restarting the backend resets them."
+          }
+        },
+        {
+          "name": "Overview - no admin session (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/overview",
+            "description": "Sent without cookies: 401 « Connectez-vous à l’espace administrateur pour accéder à cette page. ». A client’s `sf_session` cookie alone gives the same 401 on every `/api/admin` route."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Client route - admin cookie only (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "sf_admin=paste-the-sf_admin-value-here"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "description": "An admin session opens no client route. A browser never sends `sf_admin` outside `/api/admin` (its Path), and even sent by hand the client routes ignore it: 401. Cookies are disabled here; to try a real token, paste the `sf_admin` value from Postman’s cookie manager into the Cookie header."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "List clients - invalid filter (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/clients?state=supprime",
+            "description": "400 « Filtre invalide. » (`state` is `all | active | deleted`). A bad `page` gives « Numéro de page invalide. »."
+          }
+        },
+        {
+          "name": "Action log - invalid admin id (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/actions?adminId=abc",
+            "description": "400 « Filtre invalide. »: `adminId` must be a uuid. An unknown `action` gives the same 400."
+          }
+        },
+        {
+          "name": "Client page - unknown id (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/clients/00000000-0000-0000-0000-000000000000",
+            "description": "404 « Client introuvable. ». Nothing is logged."
+          }
+        },
+        {
+          "name": "Unpublish site - not published (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/unpublish",
+            "description": "Send after Unpublish site (or on a draft or deleted site): 409 « Ce site n’est pas publié. ». Nothing is logged."
+          }
+        },
+        {
+          "name": "Unpublish site - reason too long (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('longReason', 'x'.repeat(501));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"{{longReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/unpublish",
+            "description": "A « Motif » over 500 characters: 400 « Le motif ne doit pas dépasser 500 caractères. ». The pre-request script builds the 501-character reason."
+          }
+        },
+        {
+          "name": "Restore site - not deleted (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/restore",
+            "description": "On a site that isn’t deleted: 409 « Ce site n’est pas supprimé. »."
+          }
+        },
+        {
+          "name": "Restore account - not deleted (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/clients/{{clientId}}/restore",
+            "description": "On an account that isn’t deleted: 409 « Ce compte n’est pas supprimé. »."
+          }
+        },
+        {
+          "name": "Change admin password - wrong current (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"mauvais-mot-de-passe\",\n  \"newPassword\": \"un-autre-mot-de-passe-long\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/auth/password",
+            "description": "403 « Mot de passe actuel incorrect. ». Counts toward the limit (5 per 15 minutes per admin)."
+          }
+        },
+        {
+          "name": "Change admin password - too short (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"court\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/auth/password",
+            "description": "400: the new password needs 12 characters at least."
+          }
+        }
+      ]
+    }
+  ]
+}
