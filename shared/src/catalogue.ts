@@ -22,8 +22,10 @@ export const CATALOGUE_LIMITS = {
   /** Euros. */
   priceMax: 1_000_000,
   stockMax: 1_000_000,
-  /** Safety cap per product; step 23 (`product-image-limits`) may lower it. */
-  productImagesMax: 10,
+  /** Decision `product-image-limits` (step 23): 6 images per product, 2 MB each. */
+  productImagesMax: 6,
+  /** Bytes, the same 2 MB as every other image upload. */
+  productImageMaxBytes: 2 * 1024 * 1024,
   orderLinesMax: 50,
   orderQuantityMax: 999,
   customerNameMax: 100,
@@ -63,6 +65,11 @@ export const CATALOGUE_MESSAGES = {
   invalidStock: 'Le stock doit être un nombre entier positif ou nul.',
   invalidStatus: 'Statut invalide : choisissez « actif » ou « brouillon ».',
   tooManyImages: `Un produit ne peut pas avoir plus de ${CATALOGUE_LIMITS.productImagesMax} images.`,
+  imageAltRequired: 'Le texte alternatif de l’image est obligatoire (décrivez ce qu’elle montre).',
+  productImageType: 'Format non pris en charge. Formats acceptés : PNG, JPG ou WebP.',
+  productImageTooLarge: 'Le fichier dépasse la taille maximale autorisée de 2 Mo.',
+  invalidImageOrder:
+    'Ordre invalide : envoyez une seule fois chaque image de ce produit, et uniquement celles-ci.',
   customerNameRequired: 'Indiquez votre nom.',
   customerEmailInvalid: 'Adresse e-mail invalide.',
   customerPhoneRequired: 'Indiquez votre numéro de téléphone.',
@@ -105,7 +112,7 @@ export function compareAtPriceError(price: number, compareAtPrice: number | null
 // ---------------------------------------------------------------------------------------------
 // Owner requests (session required)
 
-const uuid = (message: string) => z.string().regex(/^[0-9a-f-]{36}$/i, message);
+const uuid = (message: string) => z.string({ error: message }).regex(/^[0-9a-f-]{36}$/i, message);
 const euros = (message: string) => z.number({ error: message }).refine(isEuroAmount, { message });
 
 const categoryFields = {
@@ -214,6 +221,55 @@ export type ProductCreateInput = z.input<typeof productCreateSchema>;
  */
 export const productUpdateSchema = z.object(productFields).partial();
 export type ProductUpdateInput = z.input<typeof productUpdateSchema>;
+
+/**
+ * Product image formats (decision `product-image-limits`): no SVG, unlike logos and category
+ * images. The API checks the file's bytes; the MIME types are the browser's quick check.
+ */
+export const PRODUCT_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+/** `accept` attribute of the product image file input. */
+export const PRODUCT_IMAGE_ACCEPT = '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
+
+/** Required alt text of a product image (multipart `alt` on upload, JSON on update). */
+export const productImageAltSchema = z
+  .string({ error: CATALOGUE_MESSAGES.imageAltRequired })
+  .trim()
+  .min(1, CATALOGUE_MESSAGES.imageAltRequired)
+  .max(CATALOGUE_LIMITS.imageAltMax, CATALOGUE_MESSAGES.imageAltTooLong);
+
+/** `PATCH /api/sites/:id/products/:productId/images/:imageId` (step 23): the alt text. */
+export const productImageUpdateSchema = z.object({ alt: productImageAltSchema });
+export type ProductImageUpdateInput = z.input<typeof productImageUpdateSchema>;
+
+/** `PUT /api/sites/:id/products/:productId/images/order` (step 23): every image id once. */
+export const productImageOrderSchema = z.object({
+  ids: z
+    .array(uuid(CATALOGUE_MESSAGES.invalidImageOrder), {
+      error: CATALOGUE_MESSAGES.invalidImageOrder,
+    })
+    .min(1, CATALOGUE_MESSAGES.invalidImageOrder)
+    .max(CATALOGUE_LIMITS.productImagesMax, CATALOGUE_MESSAGES.invalidImageOrder)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: CATALOGUE_MESSAGES.invalidImageOrder,
+    }),
+});
+export type ProductImageOrderInput = z.input<typeof productImageOrderSchema>;
+
+/**
+ * A price typed in a form, French or English style (« 12,50 », « 12.5 », « 1 200 », « 12,50 € »)
+ * → euros, or null when it isn't an amount with at most two decimals (`isEuroAmount()`).
+ */
+export function parseEuroInput(value: string): number | null {
+  const compact = value.replace(/[\s\u00a0\u202f€]/g, '');
+  if (!/^\d+([.,]\d{1,2})?$/.test(compact)) return null;
+  const euros = Number(compact.replace(',', '.'));
+  return isEuroAmount(euros) ? euros : null;
+}
+
+/** Euros → the value a price field shows when editing (« 12,50 »). */
+export function formatEuroInput(euros: number): string {
+  return euros.toFixed(2).replace('.', ',');
+}
 
 // ---------------------------------------------------------------------------------------------
 // Public order (storefront visitors, no session)

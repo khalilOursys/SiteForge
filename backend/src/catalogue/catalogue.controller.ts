@@ -165,7 +165,10 @@ export class CatalogueController {
     await this.catalogue.deleteProduct(site.id, productId);
   }
 
-  /** Multipart `file` + optional `alt`, appended to the product's images. 201 with the product. */
+  /**
+   * Multipart `file` (PNG, JPG or WebP, ≤ 2 MB) + required `alt`, appended to the product's
+   * images (at most 6, decision `product-image-limits`). 201 with the product.
+   */
   @Post('products/:productId/images')
   @UseFilters(ImageUploadFilter)
   @UseInterceptors(FileInterceptor('file', { limits: IMAGE_UPLOAD_LIMITS }))
@@ -177,7 +180,35 @@ export class CatalogueController {
     @Body() dto: ImageUploadDto,
   ): Promise<ShopProduct> {
     const site = await this.sites.findOwned(client.id, id);
-    return this.catalogue.addProductImage(site.id, productId, file, dto.alt ?? undefined);
+    return this.catalogue.addProductImage(site.id, productId, file, dto.alt);
+  }
+
+  /**
+   * `{ ids }`: every image id of the product once, in the new order. 200 with the product; 400
+   * `invalidImageOrder`. Declared before `images/:imageId`, though only `PATCH` uses that path.
+   */
+  @Put('products/:productId/images/order')
+  async reorderProductImages(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Param('productId') productId: string,
+    @Body() body: unknown,
+  ): Promise<ShopProduct> {
+    const site = await this.sites.findOwned(client.id, id);
+    return this.catalogue.reorderProductImages(site.id, productId, body);
+  }
+
+  /** `{ alt }` (required, ≤ 200 characters). 200 with the product; 404 « Image introuvable. ». */
+  @Patch('products/:productId/images/:imageId')
+  async updateProductImage(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Param('productId') productId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ShopProduct> {
+    const site = await this.sites.findOwned(client.id, id);
+    return this.catalogue.updateProductImage(site.id, productId, imageId, body);
   }
 
   /** 200 with the product; 404 « Image introuvable. ». */

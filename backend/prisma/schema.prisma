@@ -322,7 +322,7 @@ model Product {
 model ProductImage {
   id        String   @id @default(uuid()) @db.Uuid
   productId String   @map("product_id") @db.Uuid
-  /// Path in file storage (`products/<siteId>/<uuid>.<png|jpg|svg>`).
+  /// Path in file storage (`products/<siteId>/<uuid>.<png|jpg|webp>`; SVG was accepted before step 23).
   path      String
   alt       String   @default("")
   position  Int

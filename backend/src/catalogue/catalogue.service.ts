@@ -13,6 +13,8 @@ import {
   compareAtPriceError,
   eurosToCents,
   productCreateSchema,
+  productImageOrderSchema,
+  productImageUpdateSchema,
   productUpdateSchema,
   visibleCatalogue,
   type ShopCatalogue,
@@ -21,7 +23,7 @@ import {
 } from '@siteforge/shared';
 import type { Category, Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
-import { checkUploadedImage } from '../files/uploaded-image';
+import { checkUploadedImage, PRODUCT_IMAGE_RULES } from '../files/uploaded-image';
 import { PrismaService } from '../prisma/prisma.service';
 import { isPubliclyReachable } from '../publishing/published-snapshot';
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
@@ -301,24 +303,28 @@ export class CatalogueService {
     await this.files.removeAll(current.images.map((image) => image.path));
   }
 
-  /** Adds an image at the end of the product's images. 400 past `productImagesMax`. */
+  /**
+   * Adds an image at the end of the product's images (decision `product-image-limits`): at most
+   * `productImagesMax` (400), alt text required (400), PNG, JPEG or WebP of at most 2 MB (415, 413).
+   */
   async addProductImage(
     siteId: string,
     productId: string,
     file: Express.Multer.File | undefined,
-    alt: string | undefined,
+    alt: string | null | undefined,
   ): Promise<ShopProduct> {
     const current = await this.findProduct(siteId, productId);
     if (current.images.length >= CATALOGUE_LIMITS.productImagesMax) {
       throw new BadRequestException([CATALOGUE_MESSAGES.tooManyImages]);
     }
-    const { kind, data } = checkUploadedImage(file);
+    const input = parseBody(productImageUpdateSchema, { alt: alt ?? undefined });
+    const { kind, data } = checkUploadedImage(file, PRODUCT_IMAGE_RULES);
     const path = await this.files.saveImage('products', siteId, kind, data);
     const position = current.images.reduce((max, image) => Math.max(max, image.position + 1), 0);
     try {
       await this.prisma.$transaction([
         this.prisma.productImage.create({
-          data: { productId: current.id, path, alt: alt || current.name, position },
+          data: { productId: current.id, path, alt: input.alt, position },
         }),
         this.touchSite(siteId),
       ]);
@@ -326,6 +332,48 @@ export class CatalogueService {
       await this.files.remove(path);
       throw error;
     }
+    return toShopProduct(await this.findProduct(siteId, current.id));
+  }
+
+  /** `{ alt }` (required); 404 « Image introuvable. » when it isn't this product's. */
+  async updateProductImage(
+    siteId: string,
+    productId: string,
+    imageId: string,
+    body: unknown,
+  ): Promise<ShopProduct> {
+    const input = parseBody(productImageUpdateSchema, body);
+    const current = await this.findProduct(siteId, productId);
+    const image = current.images.find((i) => i.id === imageId);
+    if (!image) throw new NotFoundException(IMAGE_NOT_FOUND_MESSAGE);
+    await this.prisma.$transaction([
+      this.prisma.productImage.update({ where: { id: image.id }, data: { alt: input.alt } }),
+      this.touchSite(siteId),
+    ]);
+    return toShopProduct(await this.findProduct(siteId, current.id));
+  }
+
+  /**
+   * `{ ids }`: every image of the product, each once, in the new order (the first one is the
+   * storefront's main image). 400 `invalidImageOrder` otherwise.
+   */
+  async reorderProductImages(
+    siteId: string,
+    productId: string,
+    body: unknown,
+  ): Promise<ShopProduct> {
+    const { ids } = parseBody(productImageOrderSchema, body);
+    const current = await this.findProduct(siteId, productId);
+    const imageIds = new Set(current.images.map((i) => i.id));
+    if (ids.length !== imageIds.size || ids.some((id) => !imageIds.has(id))) {
+      throw new BadRequestException([CATALOGUE_MESSAGES.invalidImageOrder]);
+    }
+    await this.prisma.$transaction([
+      ...ids.map((id, position) =>
+        this.prisma.productImage.update({ where: { id }, data: { position } }),
+      ),
+      this.touchSite(siteId),
+    ]);
     return toShopProduct(await this.findProduct(siteId, current.id));
   }
 

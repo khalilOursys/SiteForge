@@ -102,6 +102,7 @@ describe('Deletion with a recovery window (e2e)', () => {
     const withImage = await http()
       .post(`/api/sites/${siteId}/products/${product.body.id}/images`)
       .set('Cookie', cookie)
+      .field('alt', 'Monstera en pot')
       .attach('file', PNG, { filename: 'monstera.png', contentType: 'image/png' })
       .expect(201);
     const published = await http()

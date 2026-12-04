@@ -35,7 +35,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 20 | Beta: final legal pages, 3 customers, then fixes | T066, T041, T042 | MVP | 15, 18, 19 | None | todo |
 | 21 | Manage sections, more section types | T043, T044 | V1 | 06, 08, 35, 38 | None (hours exist only as text) | todo |
 | 22 | Dashboard, deletion with a recovery window | T046, T047 | V1 | 12, 13 (17 only for the backup wording) | Sites dashboard (local); deletion is immediate | done |
-| 23 | Categories and products (management, images) | T048, T049 | V1 | 12 | Catalogue UI (local); no category reorder | in progress |
+| 23 | Categories and products (management, images) | T048, T049 | V1 | 12 | Catalogue UI (local); no category reorder | done |
 | 24 | Storefront: pages, product, cart, order | T050, T051, T052, T053 | V1 | 13, 23, 38 | Full shop UI, local cart and orders | todo |
 | 25 | Orders in the dashboard, shop sections in the generator | T054, T055 | V1 | 22, 24 | Orders tab (status fixed at « nouvelle ») | todo |
 | 26 | Custom domains with verification and TLS | T045 | V1 | 15 | None | todo |

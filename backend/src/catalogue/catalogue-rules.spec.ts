@@ -1,8 +1,12 @@
 import {
+  CATALOGUE_MESSAGES,
   compareAtPriceError,
   eurosToCents,
+  formatEuroInput,
   isEuroAmount,
+  parseEuroInput,
   productCreateSchema,
+  productImageOrderSchema,
   visibleCatalogue,
   visibleCatalogueIds,
   type ShopCatalogue,
@@ -182,6 +186,29 @@ describe('money helpers (decision price-storage)', () => {
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].message).toMatch(/^Prix invalide/);
+  });
+
+  it('parseEuroInput reads French and English amounts typed in a form (step 23)', () => {
+    expect(parseEuroInput('12,50')).toBe(12.5);
+    expect(parseEuroInput('12.5')).toBe(12.5);
+    expect(parseEuroInput(' 1 200,00 € ')).toBe(1200);
+    expect(parseEuroInput('1 200,5')).toBe(1200.5);
+    expect(parseEuroInput('0')).toBe(0);
+    for (const bad of ['', '12,505', '-3', '12,5,0', 'douze', '1e3', '2000000']) {
+      expect(parseEuroInput(bad)).toBeNull();
+    }
+    expect(formatEuroInput(12.5)).toBe('12,50');
+    expect(formatEuroInput(39)).toBe('39,00');
+  });
+
+  it('productImageOrderSchema wants each id once, at most 6 (step 23)', () => {
+    const id = (n: number) => `11111111-1111-4111-8111-11111111111${n}`;
+    expect(productImageOrderSchema.safeParse({ ids: [id(1), id(2)] }).success).toBe(true);
+    for (const ids of [[], [id(1), id(1)], [1, 2, 3, 4, 5, 6, 7].map(id), ['x']]) {
+      const result = productImageOrderSchema.safeParse({ ids });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0].message).toBe(CATALOGUE_MESSAGES.invalidImageOrder);
+    }
   });
 });
 

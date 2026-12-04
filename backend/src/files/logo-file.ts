@@ -12,16 +12,28 @@ export const LOGO_MESSAGES = {
   invalidSvg: 'Le fichier SVG est invalide ou ne contient aucune image.',
 } as const;
 
-export type LogoKind = 'png' | 'jpg' | 'svg';
+/** Every stored image format; WebP only for product images (decision `product-image-limits`). */
+export type ImageKind = 'png' | 'jpg' | 'svg' | 'webp';
+export type LogoKind = Exclude<ImageKind, 'webp'>;
 
-export const LOGO_CONTENT_TYPES: Record<LogoKind, string> = {
+export const IMAGE_CONTENT_TYPES: Record<ImageKind, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
   svg: 'image/svg+xml',
+  webp: 'image/webp',
 };
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
+
+/** A WebP file is a RIFF container: « RIFF », 4 size bytes, then « WEBP ». */
+function isWebp(buffer: Buffer): boolean {
+  return (
+    buffer.length >= 12 &&
+    buffer.toString('latin1', 0, 4) === 'RIFF' &&
+    buffer.toString('latin1', 8, 12) === 'WEBP'
+  );
+}
 
 /**
  * The file's real type from its first bytes, never from its name or the client's MIME header.
@@ -29,8 +41,15 @@ const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
  * BOM, XML declaration and comments. A DOCTYPE is refused (entity tricks), and so is anything else.
  */
 export function detectLogoKind(buffer: Buffer): LogoKind | null {
+  const kind = detectImageKind(buffer);
+  return kind === 'webp' ? null : kind;
+}
+
+/** `detectLogoKind()` plus WebP (by its RIFF header). */
+export function detectImageKind(buffer: Buffer): ImageKind | null {
   if (buffer.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return 'png';
   if (buffer.subarray(0, JPEG_SIGNATURE.length).equals(JPEG_SIGNATURE)) return 'jpg';
+  if (isWebp(buffer)) return 'webp';
 
   // Only the head is needed to find the root element.
   const head = buffer.subarray(0, 4096).toString('utf8');

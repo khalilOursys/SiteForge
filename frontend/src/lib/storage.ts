@@ -1,3 +1,4 @@
+import { CATALOGUE_LIMITS, CATALOGUE_MESSAGES, PRODUCT_IMAGE_MIME_TYPES } from '@siteforge/shared';
 import type { CartItem, LogoInfo, SitePalette, StylePreset } from '../types/builder';
 
 /**
@@ -103,6 +104,20 @@ export function logoSrc(logo: LogoInfo | undefined): string {
  * Quick check before uploading (the API checks the real content again): the French message to show,
  * or null when the file can be sent.
  */
+/**
+ * `checkImageFile()` for product images (decision `product-image-limits`): PNG, JPG or WebP, no
+ * SVG, 2 MB.
+ */
+export function checkProductImageFile(file: File): string | null {
+  if (!(PRODUCT_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) {
+    return CATALOGUE_MESSAGES.productImageType;
+  }
+  if (file.size > CATALOGUE_LIMITS.productImageMaxBytes) {
+    return CATALOGUE_MESSAGES.productImageTooLarge;
+  }
+  return null;
+}
+
 export function checkImageFile(file: File): string | null {
   const allowed = ['image/png', 'image/jpeg', 'image/svg+xml'];
   if (!allowed.includes(file.type)) {

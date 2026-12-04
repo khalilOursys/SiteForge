@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 09 - Catalogue & orders",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.\n\nPack 2 (step 12). Run the requests in order: Switch site to Pack 2 first (the public shop routes answer 404 « Boutique introuvable. » for a showcase site). Saves `categoryId`, `subcategoryId`, `productId` and `productImageId`. Prices are euros with at most 2 decimals (the database stores cents). Owner routes: 404 « Site introuvable. » for another client's site. Public routes (no cookie needed): `/public/sites/:id/catalogue` and `/orders`, limited to 10 orders per 10 minutes per IP and 100 per hour per site (429).\n\nError cases: run « Delete category with products (409) » and « Order - more than the stock (409) » while the product exists, before the Cleanup folder.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.\n\nPack 2 (step 12). Run the requests in order: Switch site to Pack 2 first (the public shop routes answer 404 « Boutique introuvable. » for a showcase site). Saves `categoryId`, `subcategoryId`, `productId` and `productImageId`. Prices are euros with at most 2 decimals (the database stores cents). Owner routes: 404 « Site introuvable. » for another client's site. Public routes (no cookie needed): `/public/sites/:id/catalogue` and `/orders`, limited to 10 orders per 10 minutes per IP and 100 per hour per site (429).\n\nStep 23 adds Reorder categories, Update product image alt and Reorder product images. Error cases: run « Delete category with subcategories (409) », « Add product image - no alt (400) » and « Order - more than the stock (409) » while the product exists, before the Cleanup folder.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -124,6 +124,29 @@
       }
     },
     {
+      "name": "Reorder categories",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"parentId\": \"{{categoryId}}\",\n  \"ids\": [\"{{subcategoryId}}\"]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/categories/order",
+        "description": "Step 23. The new order of one level: `parentId: null` with every level-1 category id of the site, or a level-1 `parentId` with every one of its subcategory ids, each once. Positions become 0, 1, 2… in one transaction. 200 with all the site's categories in order. 400 « Ordre invalide : envoyez une seule fois chaque catégorie de ce niveau, et uniquement celles-ci. » when an id is missing, repeated, from another level or site; 400 « Une sous-catégorie ne peut être rattachée qu’à une catégorie de niveau 1. » for a bad parentId. Hide / show a category with Update category `{ \"visible\": false | true }`."
+      }
+    },
+    {
       "name": "Upload category image",
       "request": {
         "method": "POST",
@@ -239,17 +262,64 @@
               "key": "file",
               "type": "file",
               "src": [],
-              "description": "Choose a PNG, JPG or SVG (2 MB max)"
+              "description": "Choose a PNG, JPG or WebP (2 MB max; no SVG for product images)"
             },
             {
               "key": "alt",
               "type": "text",
-              "value": "Pain de campagne tranché"
+              "value": "Pain de campagne tranché",
+              "description": "Required: describe the image (200 characters max)"
             }
           ]
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/products/{{productId}}/images",
-        "description": "Pick a file in the `file` field of the Body tab. 201 with the product; the new image (last of `images`) is saved in {{productImageId}}. At most 10 images per product (400). alt defaults to the product name."
+        "description": "Pick a file in the `file` field of the Body tab. 201 with the product; the new image (last of `images`) is saved in {{productImageId}}. Decision `product-image-limits` (step 23): at most 6 images per product (400 « Un produit ne peut pas avoir plus de 6 images. »), `alt` required (400 « Le texte alternatif de l’image est obligatoire… »), PNG, JPG or WebP only (415 « Format non pris en charge. Formats acceptés : PNG, JPG ou WebP. »), 2 MB max (413)."
+      }
+    },
+    {
+      "name": "Update product image alt",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"alt\": \"Pain de campagne tranché sur une planche\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/products/{{productId}}/images/{{productImageId}}",
+        "description": "Step 23. 200 with the product. `alt` is required and trimmed, 200 characters max (400 in French). 404 « Image introuvable. » when the image isn't this product's."
+      }
+    },
+    {
+      "name": "Reorder product images",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ids\": [\"{{productImageId}}\"]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/products/{{productId}}/images/order",
+        "description": "Step 23. Every image id of the product once, in the new order; the first one is the shop's main image. 200 with the product. 400 « Ordre invalide : envoyez une seule fois chaque image de ce produit, et uniquement celles-ci. » when an id is missing, repeated or not this product's. With one image the order is just that id; add more images to see it change."
       }
     },
     {
@@ -319,11 +389,19 @@
           }
         },
         {
+          "name": "Delete subcategory",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/sites/{{siteId}}/categories/{{subcategoryId}}",
+            "description": "204 once its products are gone (Delete product). 409 « Cette catégorie contient encore des produits. Déplacez-les ou supprimez-les d’abord. » while it holds some."
+          }
+        },
+        {
           "name": "Delete category",
           "request": {
             "method": "DELETE",
             "url": "{{baseUrl}}/sites/{{siteId}}/categories/{{categoryId}}",
-            "description": "204. Also deletes its subcategories and their images. 409 while it or a subcategory still holds products."
+            "description": "204, with its image file. Run after Delete subcategory: since step 23 nothing cascades, so 409 while it still has subcategories or products."
           }
         }
       ]
@@ -424,11 +502,11 @@
           }
         },
         {
-          "name": "Delete category with products (409)",
+          "name": "Delete category with subcategories (409)",
           "request": {
             "method": "DELETE",
             "url": "{{baseUrl}}/sites/{{siteId}}/categories/{{categoryId}}",
-            "description": "Run while the product exists. 409 « Cette catégorie (ou l’une de ses sous-catégories) contient encore des produits… »."
+            "description": "Run before the Cleanup folder. 409 « Cette catégorie contient encore des sous-catégories. Déplacez-les ou supprimez-les d’abord. » while {{subcategoryId}} exists; a category with no subcategory but with products answers 409 « Cette catégorie contient encore des produits. Déplacez-les ou supprimez-les d’abord. » (step 23)."
           }
         },
         {
@@ -506,6 +584,71 @@
             "method": "GET",
             "url": "{{baseUrl}}/public/sites/00000000-0000-0000-0000-000000000000/catalogue",
             "description": "404 « Site introuvable. » (« Boutique introuvable. » for an existing showcase site). Same 404 for a draft sent without the owner’s cookie (step 13)."
+          }
+        },
+        {
+          "name": "Reorder categories - empty list (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parentId\": null,\n  \"ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/categories/order",
+            "description": "400 « Ordre invalide : envoyez une seule fois chaque catégorie de ce niveau, et uniquement celles-ci. »."
+          }
+        },
+        {
+          "name": "Add product image - no alt (400)",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Optional here: the alt check comes first"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/products/{{productId}}/images",
+            "description": "Run while the product exists. 400 « Le texte alternatif de l’image est obligatoire (décrivez ce qu’elle montre). » (decision `product-image-limits`)."
+          }
+        },
+        {
+          "name": "Update product image - blank alt (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"alt\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/products/{{productId}}/images/{{productImageId}}",
+            "description": "400 « Le texte alternatif de l’image est obligatoire (décrivez ce qu’elle montre). » (the body is checked before the image is looked up)."
           }
         }
       ]

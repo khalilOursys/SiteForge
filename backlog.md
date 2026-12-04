@@ -312,13 +312,13 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E07 Boutique pack 2
 
 ### T048 : Modèle et gestion des catégories et sous-catégories
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Créer, masquer et réordonner les catégories (niveau 1) et les sous-catégories (niveau 2, une seule catégorie parente).
 - **Critères d'acceptation :** Le client peut créer, masquer et réordonner catégories et sous-catégories ; une sous-catégorie ne peut pas avoir d'enfants.
 - **Dépendances :** T002
 
 ### T049 : Modèle et gestion des produits avec téléversement d'images
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** Terminé
 - **Description :** Nom, une seule catégorie ou sous-catégorie, prix en euros, stock, images.
 - **Critères d'acceptation :** Produit enregistré avec une catégorie ou sous-catégorie, un prix en EUR et un stock.
 - **Dépendances :** T048, T006

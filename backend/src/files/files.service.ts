@@ -4,7 +4,7 @@ import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { LOGO_CONTENT_TYPES, type LogoKind } from './logo-file';
+import { IMAGE_CONTENT_TYPES, type ImageKind } from './logo-file';
 
 export const FILE_NOT_FOUND_MESSAGE = 'Fichier introuvable.';
 
@@ -20,10 +20,12 @@ const SITE_ID = new RegExp(`^${UUID}$`);
 
 /**
  * The only paths this service ever writes, and the only ones it serves:
- * `<logos|products|images>/<siteId>/<uuid>.<png|jpg|svg>`. Anything else (`..`, backslashes,
+ * `<logos|products|images>/<siteId>/<uuid>.<png|jpg|svg|webp>`. Anything else (`..`, backslashes,
  * other folders) is refused before touching the disk.
  */
-const STORED_PATH = new RegExp(`^(${IMAGE_FOLDERS.join('|')})/${UUID}/${UUID}\\.(png|jpg|svg)$`);
+const STORED_PATH = new RegExp(
+  `^(${IMAGE_FOLDERS.join('|')})/${UUID}/${UUID}\\.(png|jpg|svg|webp)$`,
+);
 
 /** Prefix of the URLs files are served at (`FilesController`). */
 export const FILES_URL_PREFIX = '/api/files/';
@@ -50,7 +52,7 @@ export class FilesService {
   }
 
   /** Writes a new logo and returns its relative path. Each upload gets a fresh name. */
-  saveLogo(siteId: string, kind: LogoKind, data: Buffer): Promise<string> {
+  saveLogo(siteId: string, kind: ImageKind, data: Buffer): Promise<string> {
     return this.saveImage('logos', siteId, kind, data);
   }
 
@@ -58,7 +60,7 @@ export class FilesService {
   async saveImage(
     folder: ImageFolder,
     siteId: string,
-    kind: LogoKind,
+    kind: ImageKind,
     data: Buffer,
   ): Promise<string> {
     const path = `${folder}/${siteId.toLowerCase()}/${randomUUID()}.${kind}`;
@@ -151,11 +153,11 @@ export class FilesService {
     const absolute = this.absolute(path);
     const info = absolute ? await stat(absolute).catch(() => null) : null;
     if (!absolute || !info?.isFile()) throw new NotFoundException(FILE_NOT_FOUND_MESSAGE);
-    const kind = path.slice(path.lastIndexOf('.') + 1) as LogoKind;
+    const kind = path.slice(path.lastIndexOf('.') + 1) as ImageKind;
     return {
       stream: createReadStream(absolute),
       size: info.size,
-      contentType: LOGO_CONTENT_TYPES[kind],
+      contentType: IMAGE_CONTENT_TYPES[kind],
     };
   }
 
