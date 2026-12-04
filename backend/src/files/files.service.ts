@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream, type ReadStream } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -88,6 +88,36 @@ export class FilesService {
         this.logger.error(`Could not delete ${folder}/${id}: ${String(error)}`);
       }
     }
+  }
+
+  /**
+   * The stored files of one folder of a site, with their last change time (ms), or [] when the
+   * folder doesn't exist. Only names of the stored shape are listed.
+   */
+  async listSiteFolder(
+    folder: ImageFolder,
+    siteId: string,
+  ): Promise<{ path: string; modifiedAt: number }[]> {
+    const id = siteId.toLowerCase();
+    if (!SITE_ID.test(id)) return [];
+    let names: string[];
+    try {
+      names = await readdir(resolve(this.root, folder, id));
+    } catch {
+      return [];
+    }
+    const files: { path: string; modifiedAt: number }[] = [];
+    for (const name of names) {
+      const path = `${folder}/${id}/${name}`;
+      const absolute = this.absolute(path);
+      if (!absolute) continue;
+      try {
+        files.push({ path, modifiedAt: (await stat(absolute)).mtimeMs });
+      } catch {
+        // Deleted meanwhile.
+      }
+    }
+    return files;
   }
 
   /** The stored path behind a served URL (`/api/files/<path>`), or null for any other URL. */

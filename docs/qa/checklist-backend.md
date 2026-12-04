@@ -96,7 +96,7 @@ La vérification passe par le serveur (`GET /api/domains/check`) ; le navigateur
 | 5.4 | Titre de section vidé : « Erreur d’enregistrement » avec la raison, la saisie reste, l’enregistrement reprend une fois le titre corrigé. Backend arrêté : un seul toast « Modification non enregistrée : … », la modification reste à l’écran. | Échec (T068) | Échec (T068) | Erreur affichée avec sa raison ; hors ligne : 1 seul toast, saisie conservée, reprise ensuite. Mais retaper le titre enregistré laisse « Erreur d’enregistrement » → **T068**. |
 | 5.5 | Onglet **Textes** : chaque section de « Section à modifier » (Accueil, À propos, Services, Contact, Pied de page) se modifie, engagements, valeurs et prix indicatifs compris ; saisie fluide (pas de perte de focus), aperçu à jour en direct. | OK | OK | Accueil, À propos, Services, Contact, Pied de page : focus conservé, aperçu à jour. |
 | 5.6 | Le site vitrine est **une seule page** : À propos, Services, Contact (et « Nous contacter », « Demander un renseignement ») font défiler jusqu’à la section. Sur un Pack 2, « Boutique » ouvre les pages de la boutique et Contact depuis la boutique revient à la page et descend à la section. | OK | OK | Défilement sans changement d’URL ; Boutique puis Contact revient à la section. |
-| 5.7 | Onglet **Images** : une image pour l’accueil et pour « À propos » part sur le serveur (`POST /api/sites/:id/images`, fichier dans `backend/data/images/<id du site>/`), « Enregistré », l’image revient après rechargement ; la remplacer supprime l’ancien fichier. | Échec (T069) | Échec (T069) | Fichiers dans `images/<id>/`, image relue après rechargement, ancien fichier supprimé ; mais « Enregistré » pendant l’envoi, image perdue si l’on recharge trop tôt → **T069**. |
+| 5.7 | Onglet **Images** : une image pour l’accueil et pour « À propos » part sur le serveur (`POST /api/sites/:id/images`, fichier dans `backend/data/images/<id du site>/`), « Enregistré », l’image revient après rechargement ; la remplacer supprime l’ancien fichier. | OK | OK | Corrigé (T069, 2026-12-03) : « Enregistrement… » pendant l’envoi, adresse de l’image enregistrée aussitôt ; fichiers dans `images/<id>/`, image relue après rechargement, ancien fichier supprimé ; recharger pendant l’envoi fait demander confirmation. |
 | 5.8 | Formulaire de contact dans l’aperçu de l’étape 6 : « Aperçu : … aucun message n’est envoyé ». | OK | OK | Message « Aperçu : … aucun message n’est envoyé » ; rien en base. |
 | 5.9 | Bascule de l’aperçu **Ordinateur** / **Mobile** : la mise en page s’adapte. | OK | OK | Cadre ≤ 390 px en mode Mobile. |
 | 5.10 | Onglet **Design** (étape 35) : la tuile du thème du secteur tiré de l’activité porte « Recommandé » ; un autre thème change aussitôt polices, coins, fonds et illustrations de l’aperçu, « Enregistré », et revient après rechargement (`PATCH /api/sites/:id/theme`, colonne `site.theme`) ; revenir à « Recommandé » remet `site.theme` à null. | OK | OK | Étape 36 : tuile « Recommandé » sur « Alimentation et restauration » (boulangerie) ; « Mode et accessoires » change la police des titres de l’aperçu, `site.theme` = fashion, gardé après rechargement ; retour à « Recommandé » → `site.theme` null. |
@@ -190,6 +190,9 @@ sans faire échouer le point. Les premiers échecs de 4.4, 4.7, 5.6 et 10.2 vena
 eux-mêmes (attente trop courte, journal de l’API non écrit, vérification trop stricte pour la
 nouvelle section Contact) : corrigés, puis rejoués aux deux tailles.
 
+T069 a été corrigé juste après (branche `fix-t069`, décision `step36-bugs`) : le point 5.7 passe
+aux deux tailles.
+
 ## Résultat du passage du 2026-12-03 (étape 19)
 
 Passage automatisé (décision `test-driver`) : `npx playwright test -c playwright.checklist.config.ts`
@@ -211,6 +214,6 @@ automatisé.
 |---|---|---|---|
 | T067 | 4.9 | Apostrophe droite dans le message d’échec de génération IA | Mineure |
 | T068 | 5.4 | L’indicateur reste sur « Erreur d’enregistrement » quand on retape la valeur enregistrée | Mineure |
-| T069 | 5.7 | « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue | Majeure |
+| T069 | 5.7 | « Enregistré » s’affiche pendant l’envoi d’une image de section, qui peut être perdue (corrigé le 2026-12-03) | Majeure |
 | T073 | 5.11 | L’assistant reste parfois affiché sur l’étape 2 alors que la barre indique l’étape 6 (étape 36) | Mineure |
 | T074 | 7.6 | Bouton du nom de produit de moins de 44 px de large quand le nom est court (étape 36) | Mineure |

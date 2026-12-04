@@ -35,6 +35,15 @@ export interface AutosaveState {
   message: string;
 }
 
+/** What `usePlanAutosave` returns: the state, and a way to count an image upload as saving. */
+export interface PlanAutosave extends AutosaveState {
+  /**
+   * Shows « Enregistrement… » until `upload` ends and, when it succeeds, until the plan edit made
+   * right after it (the image URL in a section) is saved, sent at once without the delay (T069).
+   */
+  trackUpload: <T>(upload: Promise<T>) => Promise<T>;
+}
+
 export const NOT_ON_SERVER_MESSAGE =
   'Ce plan n’est pas encore enregistré en ligne : relancez la génération (étape 5) pour activer l’enregistrement automatique.';
 
@@ -84,13 +93,14 @@ async function sendChanges(
  * the saved plan; then every edit restarts an 800 ms timer, after which the differences are sent
  * (palette, name/tagline, each changed section). A failed save keeps the local edit, shows a
  * French toast (once per run of failures) and is retried on the next edit. Pending edits are sent
- * right away when the editor closes.
+ * right away when the editor closes. Image uploads count as saving (`trackUpload`), and leaving
+ * the page while something is still being saved asks the browser's confirmation (T069).
  */
 export function usePlanAutosave(
   siteId: string | undefined,
   plan: SitePlanV2 | null,
   onToast: (message: string, tone?: 'success' | 'error') => void,
-): AutosaveState {
+): PlanAutosave {
   const [state, setState] = useState<AutosaveState>({ status: 'loading', message: '' });
 
   const latestRef = useRef(plan);
@@ -100,6 +110,10 @@ export function usePlanAutosave(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightRef = useRef(false);
   const failingRef = useRef(false);
+  /** Image uploads in progress (`trackUpload`). */
+  const uploadsRef = useRef(0);
+  /** The next plan edit is an uploaded image's URL: save it without the delay. */
+  const saveNowRef = useRef(false);
 
   // Declared first, so the effects below see the current plan.
   useEffect(() => {
@@ -127,7 +141,8 @@ export function usePlanAutosave(
         const changes = diffPlans(saved, local);
         if (!hasChanges(changes)) {
           failingRef.current = false;
-          setState({ status: 'saved', message: '' });
+          // An image still uploading isn't saved yet: its URL comes with the next edit.
+          setState({ status: uploadsRef.current > 0 ? 'saving' : 'saved', message: '' });
           return;
         }
         const invalid = localValidationError(changes);
@@ -199,9 +214,55 @@ export function usePlanAutosave(
     if (!savedRef.current || !plan) return;
     if (!hasChanges(diffPlans(savedRef.current, plan))) return;
     if (timerRef.current) clearTimeout(timerRef.current);
+    if (saveNowRef.current) {
+      saveNowRef.current = false;
+      timerRef.current = null;
+      void flush();
+      return;
+    }
     timerRef.current = setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
     setState((s) => (s.status === 'saving' ? s : { status: 'saving', message: '' }));
   }, [plan, flush]);
+
+  const trackUpload = useCallback(
+    async <T>(upload: Promise<T>): Promise<T> => {
+      // Saving off (no saved plan yet): nothing to show or to send.
+      const tracked = savedRef.current !== null;
+      if (tracked) {
+        uploadsRef.current += 1;
+        setState({ status: 'saving', message: '' });
+      }
+      let ok = false;
+      try {
+        const result = await upload;
+        ok = true;
+        // The caller puts the URL in the plan right after this resolves.
+        if (tracked) saveNowRef.current = true;
+        return result;
+      } finally {
+        if (tracked) {
+          uploadsRef.current -= 1;
+          // A failed upload changes nothing: show the real state again.
+          if (!ok) void flush();
+        }
+      }
+    },
+    [flush],
+  );
+
+  // Leaving or reloading the page while a save is under way: send what waits, and ask first.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      const busy = timerRef.current !== null || inFlightRef.current || uploadsRef.current > 0;
+      if (!busy) return;
+      if (timerRef.current) void flush();
+      event.preventDefault();
+      // Older browsers show the prompt only when returnValue is set.
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [flush]);
 
   // Leaving Step 6: send what is still waiting instead of dropping it.
   useEffect(
@@ -211,6 +272,6 @@ export function usePlanAutosave(
     [flush],
   );
 
-  if (!siteId || !plan) return { status: 'off', message: NOT_ON_SERVER_MESSAGE };
-  return state;
+  if (!siteId || !plan) return { status: 'off', message: NOT_ON_SERVER_MESSAGE, trackUpload };
+  return { ...state, trackUpload };
 }
