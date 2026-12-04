@@ -132,7 +132,7 @@ export function SitesPage({ params }: { params: URLSearchParams }) {
                           href={href}
                           className="group flex min-h-11 min-w-0 flex-col justify-center text-inherit no-underline"
                         >
-                          <span className="font-semibold text-slate-900 group-hover:underline">
+                          <span className="font-semibold [overflow-wrap:anywhere] text-slate-900 group-hover:underline">
                             {site.name}
                           </span>
                           <span className="font-mono text-xs [overflow-wrap:anywhere] text-slate-600">

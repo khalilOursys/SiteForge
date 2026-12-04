@@ -100,7 +100,7 @@ export function ConfirmDialog({
             </span>
             <h2
               id={`${ids}-title`}
-              className="m-0 font-display text-[22px] leading-tight font-bold break-words text-slate-900"
+              className="m-0 min-w-0 font-display text-[22px] leading-tight font-bold [overflow-wrap:anywhere] text-slate-900"
             >
               {request.title}
             </h2>

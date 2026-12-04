@@ -114,7 +114,7 @@ export function ClientsPage({ params }: { params: URLSearchParams }) {
                             href={href}
                             className="group flex min-h-11 min-w-0 flex-col justify-center text-inherit no-underline"
                           >
-                            <span className="font-semibold text-slate-900 group-hover:underline">
+                            <span className="font-semibold [overflow-wrap:anywhere] text-slate-900 group-hover:underline">
                               {client.name}
                             </span>
                             <span className="text-[13px] [overflow-wrap:anywhere] text-slate-600">
