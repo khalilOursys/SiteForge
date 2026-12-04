@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
 import {
@@ -11,6 +12,7 @@ import {
   deleteProductImage,
   fetchCatalogue,
   fetchOrders,
+  reorderCategories,
   updateCategory,
   updateProduct,
   uploadCategoryImage,
@@ -77,7 +79,6 @@ export function Step7Catalogue({
   const [catName, setCatName] = useState('');
   const [catParentId, setCatParentId] = useState('');
   const [catDesc, setCatDesc] = useState('');
-  const [catOrder, setCatOrder] = useState(1);
   const [catVisible, setCatVisible] = useState(true);
   /** Preview: the saved image's URL or a local object URL for `catImageFile`. */
   const [catImage, setCatImage] = useState('');
@@ -199,7 +200,6 @@ export function Step7Catalogue({
     setCatName('');
     setCatParentId('');
     setCatDesc('');
-    setCatOrder(level1.length + 1);
     setCatVisible(true);
     setCatImage('');
     setCatImageFile(null);
@@ -211,7 +211,6 @@ export function Step7Catalogue({
     setCatName(c.name);
     setCatParentId(c.parentId || '');
     setCatDesc(c.description);
-    setCatOrder(c.position);
     setCatVisible(c.visible);
     setCatImage(c.imageUrl ?? '');
     setCatImageFile(null);
@@ -238,12 +237,56 @@ export function Step7Catalogue({
       putCategory(await updateCategory(site.id, category.id, { visible: !category.visible }));
     }, 'La catégorie n’a pas pu être modifiée.');
 
+  /** Moves a category one place up (-1) or down (+1) among its siblings (step 23, T048). */
+  const moveCategory = (category: ShopCategory, siblings: ShopCategory[], delta: -1 | 1) => {
+    const from = siblings.findIndex((c) => c.id === category.id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= siblings.length) return;
+    const ids = siblings.map((c) => c.id);
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    return run(async () => {
+      const categories = await reorderCategories(site.id, { parentId: category.parentId, ids });
+      onPatchSite((s) => ({ ...s, categories }));
+    }, 'L’ordre des catégories n’a pas pu être modifié.');
+  };
+
+  /** « Monter » / « Descendre » for one category row. */
+  const orderButtons = (category: ShopCategory, siblings: ShopCategory[]) => {
+    const index = siblings.findIndex((c) => c.id === category.id);
+    const button =
+      'flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
+    return (
+      <>
+        <button
+          type="button"
+          disabled={busy || index <= 0}
+          onClick={() => void moveCategory(category, siblings, -1)}
+          aria-label={`Monter « ${category.name} »`}
+          title="Monter"
+          className={button}
+        >
+          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          disabled={busy || index < 0 || index >= siblings.length - 1}
+          onClick={() => void moveCategory(category, siblings, 1)}
+          aria-label={`Descendre « ${category.name} »`}
+          title="Descendre"
+          className={button}
+        >
+          <ArrowDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </>
+    );
+  };
+
   const removeCategory = (category: ShopCategory) =>
     run(async () => {
       await deleteCategory(site.id, category.id);
       onPatchSite((s) => ({
         ...s,
-        categories: s.categories.filter((c) => c.id !== category.id && c.parentId !== category.id),
+        categories: s.categories.filter((c) => c.id !== category.id),
       }));
       onToast('Catégorie supprimée.', 'success');
     }, 'La catégorie n’a pas pu être supprimée.');
@@ -275,11 +318,12 @@ export function Step7Catalogue({
     }
 
     const editing = editingCatId ? site.categories.find((c) => c.id === editingCatId) : null;
+    // No position: a new category, or one moved to another parent, goes last (« Monter » /
+    // « Descendre » reorder it).
     const input = {
       name: trimmed,
       description: catDesc.trim(),
       imageAlt: catImageAlt.trim() || trimmed,
-      position: Math.max(0, Math.round(Number(catOrder) || 0)),
       visible: catVisible,
       parentId,
     };
@@ -565,30 +609,21 @@ export function Step7Catalogue({
                 />
               </div>
 
-              <div className="grid grid-cols-2 items-end gap-3">
-                <div className="space-y-1">
-                  <label htmlFor="rcat-order" className="text-xs font-semibold">
-                    Ordre d’affichage
-                  </label>
-                  <input
-                    id="rcat-order"
-                    type="number"
-                    min={0}
-                    value={catOrder}
-                    onChange={(e) => setCatOrder(parseInt(e.target.value, 10) || 0)}
-                    className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
-                  />
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 pb-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={catVisible}
-                    onChange={(e) => setCatVisible(e.target.checked)}
-                    className="h-4 w-4 accent-blue-700"
-                  />
-                  <span>Visible</span>
-                </label>
-              </div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={catVisible}
+                  onChange={(e) => setCatVisible(e.target.checked)}
+                  className="h-4 w-4 accent-blue-700"
+                />
+                <span>Visible sur la boutique</span>
+              </label>
+              {!editingCatId && (
+                <p className="text-xs text-slate-500">
+                  La nouvelle catégorie s’ajoute à la fin de son niveau ; utilisez les flèches de
+                  l’arborescence pour la déplacer.
+                </p>
+              )}
 
               <div className="space-y-1.5">
                 <label htmlFor="rcat-img" className="text-xs font-semibold">
@@ -683,8 +718,6 @@ export function Step7Catalogue({
                           <div>
                             <div className="font-semibold text-slate-950">{cat.name}</div>
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
-                              <span>Ordre {cat.position}</span>
-                              <span aria-hidden="true">·</span>
                               <span>
                                 {activeDirect} actif{activeDirect > 1 ? 's' : ''}
                               </span>
@@ -703,6 +736,7 @@ export function Step7Catalogue({
                         </div>
 
                         <div className="flex flex-wrap gap-2">
+                          {orderButtons(cat, level1)}
                           <button
                             type="button"
                             disabled={busy}
@@ -723,7 +757,7 @@ export function Step7Catalogue({
                             onClick={() =>
                               onConfirmAction({
                                 title: `Supprimer la catégorie « ${cat.name} » ?`,
-                                body: 'Les éventuelles sous-catégories rattachées seront également supprimées. Une catégorie qui contient encore des produits ne peut pas être supprimée : déplacez ou supprimez d’abord ces produits.',
+                                body: 'Une catégorie qui contient encore des sous-catégories ou des produits ne peut pas être supprimée : déplacez-les ou supprimez-les d’abord.',
                                 confirmLabel: 'Supprimer',
                                 onConfirm: () => void removeCategory(cat),
                               })
@@ -752,8 +786,6 @@ export function Step7Catalogue({
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums">
                                 <span>Niveau 2</span>
                                 <span aria-hidden="true">·</span>
-                                <span>Ordre {sub.position}</span>
-                                <span aria-hidden="true">·</span>
                                 <span>
                                   {subActive} actif{subActive > 1 ? 's' : ''}
                                 </span>
@@ -770,6 +802,7 @@ export function Step7Catalogue({
                               </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
+                              {orderButtons(sub, subs)}
                               <button
                                 type="button"
                                 disabled={busy}

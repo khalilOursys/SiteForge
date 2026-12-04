@@ -46,7 +46,11 @@ export const CATALOGUE_MESSAGES = {
   parentHasChildren:
     'Cette catégorie contient déjà des sous-catégories et ne peut pas devenir une sous-catégorie.',
   categoryHasProducts:
-    'Cette catégorie (ou l’une de ses sous-catégories) contient encore des produits. Déplacez-les ou supprimez-les d’abord.',
+    'Cette catégorie contient encore des produits. Déplacez-les ou supprimez-les d’abord.',
+  categoryHasChildren:
+    'Cette catégorie contient encore des sous-catégories. Déplacez-les ou supprimez-les d’abord.',
+  invalidCategoryOrder:
+    'Ordre invalide : envoyez une seule fois chaque catégorie de ce niveau, et uniquement celles-ci.',
   productNameRequired: 'Le nom du produit est obligatoire.',
   productNameTooLong: `Le nom du produit ne doit pas dépasser ${CATALOGUE_LIMITS.productNameMax} caractères.`,
   productDescriptionTooLong: `La description du produit ne doit pas dépasser ${CATALOGUE_LIMITS.productDescriptionMax} caractères.`,
@@ -125,20 +129,44 @@ const categoryFields = {
   parentId: uuid(CATALOGUE_MESSAGES.invalidParent).nullable(),
 };
 
-/** `POST /api/sites/:id/categories`. The image is uploaded separately (multipart). */
+/**
+ * `POST /api/sites/:id/categories`. The image is uploaded separately (multipart). Without
+ * `position`, the category goes after its siblings (step 23).
+ */
 export const categoryCreateSchema = z.object({
   name: categoryFields.name,
   description: categoryFields.description.default(''),
   imageAlt: categoryFields.imageAlt.default(''),
-  position: categoryFields.position.default(0),
+  position: categoryFields.position.optional(),
   visible: categoryFields.visible.default(true),
   parentId: categoryFields.parentId.default(null),
 });
 export type CategoryCreateInput = z.input<typeof categoryCreateSchema>;
 
-/** `PATCH /api/sites/:id/categories/:categoryId`: a field left out is unchanged. */
+/**
+ * `PATCH /api/sites/:id/categories/:categoryId`: a field left out is unchanged. `{ visible }`
+ * hides or shows it. A category moved under another parent without `position` goes last there.
+ */
 export const categoryUpdateSchema = z.object(categoryFields).partial();
 export type CategoryUpdateInput = z.input<typeof categoryUpdateSchema>;
+
+/**
+ * `PUT /api/sites/:id/categories/order` (step 23): the new order of one level, i.e. every
+ * level-1 category (`parentId: null`) or every subcategory of one parent, each id once.
+ */
+export const categoryOrderSchema = z.object({
+  parentId: uuid(CATALOGUE_MESSAGES.invalidParent).nullable(),
+  ids: z
+    .array(uuid(CATALOGUE_MESSAGES.invalidCategoryOrder), {
+      error: CATALOGUE_MESSAGES.invalidCategoryOrder,
+    })
+    .min(1, CATALOGUE_MESSAGES.invalidCategoryOrder)
+    .max(CATALOGUE_LIMITS.positionMax + 1, CATALOGUE_MESSAGES.invalidCategoryOrder)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: CATALOGUE_MESSAGES.invalidCategoryOrder,
+    }),
+});
+export type CategoryOrderInput = z.input<typeof categoryOrderSchema>;
 
 const productFields = {
   name: z

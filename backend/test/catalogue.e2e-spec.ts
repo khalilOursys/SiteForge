@@ -85,7 +85,12 @@ describe('Catalogue and orders (e2e)', () => {
         .set('Cookie', cookie)
         .send(body)
         .expect(201)
-    ).body as { id: string; imageUrl: string | null };
+    ).body as {
+      id: string;
+      imageUrl: string | null;
+      position: number;
+      parentId: string | null;
+    };
 
   const createProduct = async (siteId: string, body: Record<string, unknown>) =>
     (
@@ -210,7 +215,7 @@ describe('Catalogue and orders (e2e)', () => {
         .expect((res) => expect(res.body.parentId).toBeNull());
     });
 
-    it('deletes a category with its subcategories, but not while they hold products (409)', async () => {
+    it('refuses to delete a category that still has subcategories or products (409)', async () => {
       const siteId = await newSite(cookie);
       const top = await createCategory(siteId, { name: 'Accessoires' });
       const sub = await createCategory(siteId, { name: 'Sacs', parentId: top.id });
@@ -219,27 +224,122 @@ describe('Catalogue and orders (e2e)', () => {
         categoryId: sub.id,
         price: 89.5,
       });
+      const del = (id: string, status: number) =>
+        http().delete(`/api/sites/${siteId}/categories/${id}`).set('Cookie', cookie).expect(status);
 
-      const refused = await http()
-        .delete(`/api/sites/${siteId}/categories/${top.id}`)
-        .set('Cookie', cookie)
-        .expect(409);
-      expect(refused.body.message).toEqual([CATALOGUE_MESSAGES.categoryHasProducts]);
+      // Step 23: nothing cascades; children first, then products.
+      expect((await del(top.id, 409)).body.message).toEqual([
+        CATALOGUE_MESSAGES.categoryHasChildren,
+      ]);
+      expect((await del(sub.id, 409)).body.message).toEqual([
+        CATALOGUE_MESSAGES.categoryHasProducts,
+      ]);
+      expect(await prisma.category.count({ where: { siteId } })).toBe(2);
 
       await http()
         .delete(`/api/sites/${siteId}/products/${product.id}`)
         .set('Cookie', cookie)
         .expect(204);
-      await http()
-        .delete(`/api/sites/${siteId}/categories/${top.id}`)
-        .set('Cookie', cookie)
-        .expect(204);
+      await del(sub.id, 204);
+      await del(top.id, 204);
       expect(await prisma.category.count({ where: { siteId } })).toBe(0);
-      await http()
-        .delete(`/api/sites/${siteId}/categories/${top.id}`)
+      expect((await del(top.id, 404)).body.message).toBe(CATEGORY_NOT_FOUND_MESSAGE);
+    });
+
+    it('puts a new or moved category after its siblings', async () => {
+      const siteId = await newSite(cookie);
+      const a = await createCategory(siteId, { name: 'A' });
+      const b = await createCategory(siteId, { name: 'B' });
+      const a1 = await createCategory(siteId, { name: 'A1', parentId: a.id });
+      const a2 = await createCategory(siteId, { name: 'A2', parentId: a.id });
+      expect([a.position, b.position, a1.position, a2.position]).toEqual([0, 1, 0, 1]);
+
+      const moved = await http()
+        .patch(`/api/sites/${siteId}/categories/${b.id}`)
         .set('Cookie', cookie)
-        .expect(404)
-        .expect((res) => expect(res.body.message).toBe(CATEGORY_NOT_FOUND_MESSAGE));
+        .send({ parentId: a.id })
+        .expect(200);
+      expect(moved.body).toMatchObject({ parentId: a.id, position: 2 });
+      const back = await http()
+        .patch(`/api/sites/${siteId}/categories/${a2.id}`)
+        .set('Cookie', cookie)
+        .send({ parentId: null })
+        .expect(200);
+      expect(back.body).toMatchObject({ parentId: null, position: 1 });
+    });
+
+    it('hides and shows a category', async () => {
+      const siteId = await newSite(cookie);
+      const a = await createCategory(siteId, { name: 'A' });
+      const toggle = (visible: boolean) =>
+        http()
+          .patch(`/api/sites/${siteId}/categories/${a.id}`)
+          .set('Cookie', cookie)
+          .send({ visible })
+          .expect(200);
+      expect((await toggle(false)).body.visible).toBe(false);
+      expect((await toggle(true)).body.visible).toBe(true);
+      const bad = await http()
+        .patch(`/api/sites/${siteId}/categories/${a.id}`)
+        .set('Cookie', cookie)
+        .send({ visible: 'non' })
+        .expect(400);
+      expect(bad.body.message).toEqual([CATALOGUE_MESSAGES.invalidVisible]);
+    });
+
+    it('reorders one level at a time (PUT categories/order)', async () => {
+      const siteId = await newSite(cookie);
+      const a = await createCategory(siteId, { name: 'A' });
+      const b = await createCategory(siteId, { name: 'B' });
+      const c = await createCategory(siteId, { name: 'C' });
+      const b1 = await createCategory(siteId, { name: 'B1', parentId: b.id });
+      const b2 = await createCategory(siteId, { name: 'B2', parentId: b.id });
+      const put = (body: object) =>
+        http().put(`/api/sites/${siteId}/categories/order`).set('Cookie', cookie).send(body);
+
+      const top = await put({ parentId: null, ids: [c.id, a.id, b.id] }).expect(200);
+      const names = (list: { name: string; parentId: string | null }[], parentId: string | null) =>
+        list.filter((x) => x.parentId === parentId).map((x) => x.name);
+      expect(names(top.body, null)).toEqual(['C', 'A', 'B']);
+      const subs = await put({ parentId: b.id, ids: [b2.id, b1.id] }).expect(200);
+      expect(names(subs.body, b.id)).toEqual(['B2', 'B1']);
+      expect(names(subs.body, null)).toEqual(['C', 'A', 'B']);
+      const owner = await http()
+        .get(`/api/sites/${siteId}/catalogue`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(names(owner.body.categories, null)).toEqual(['C', 'A', 'B']);
+
+      // Missing, duplicated, foreign or wrong-level ids; an empty list.
+      const otherSite = await newSite(cookie);
+      const foreign = await createCategory(otherSite, { name: 'Ailleurs' });
+      for (const ids of [
+        [a.id, b.id],
+        [a.id, b.id, c.id, c.id],
+        [a.id, b.id, foreign.id],
+        [a.id, b.id, b1.id],
+        [],
+      ]) {
+        const res = await put({ parentId: null, ids }).expect(400);
+        expect(res.body.message).toEqual([CATALOGUE_MESSAGES.invalidCategoryOrder]);
+      }
+      // The parent must be a level-1 category of the site.
+      for (const parentId of [b1.id, foreign.id, randomUUID()]) {
+        const res = await put({ parentId, ids: [b1.id, b2.id] }).expect(400);
+        expect(res.body.message).toEqual([CATALOGUE_MESSAGES.invalidParent]);
+      }
+      // Nothing moved; another client's site answers 404.
+      const after = await prisma.category.findMany({
+        where: { siteId, parentId: null },
+        orderBy: { position: 'asc' },
+      });
+      expect(after.map((x) => x.name)).toEqual(['C', 'A', 'B']);
+      const stranger = await newClient();
+      await http()
+        .put(`/api/sites/${siteId}/categories/order`)
+        .set('Cookie', stranger)
+        .send({ parentId: null, ids: [a.id, b.id, c.id] })
+        .expect(404);
     });
   });
 

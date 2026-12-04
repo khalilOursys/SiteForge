@@ -1,6 +1,7 @@
 import {
   ACCOUNT_DELETED_CODE,
   type CategoryCreateInput,
+  type CategoryOrderInput,
   CategoryUpdateInput,
   type ContactMessageInput,
   type DomainCheckResult,
@@ -71,7 +72,7 @@ function messageOf(body: unknown): string | null {
 }
 
 async function apiRequest<T>(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -348,7 +349,15 @@ export function updateCategory(siteId: string, categoryId: string, input: Catego
   );
 }
 
-/** 409 while the category or one of its subcategories still holds products. */
+/**
+ * `PUT …/categories/order` (step 23): the new order of one level (every level-1 category, or every
+ * subcategory of `parentId`). Answers with all the site's categories, in order.
+ */
+export function reorderCategories(siteId: string, input: CategoryOrderInput) {
+  return apiRequest<ShopCategory[]>('PUT', `${sitePath(siteId)}/categories/order`, input);
+}
+
+/** 409 while the category still has subcategories or products. */
 export async function deleteCategory(siteId: string, categoryId: string): Promise<void> {
   await apiRequest<null>(
     'DELETE',

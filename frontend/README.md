@@ -134,7 +134,8 @@ Depuis l'étape 09, la vérification passe par le serveur (`GET /api/domains/che
 - [ ] Choisir le Pack 2 (étape 2) puis ouvrir l'étape 7. Sur un site vitrine, « Passer au Pack 2 » enregistre le pack sur le serveur.
 - [ ] « Ajouter des exemples » crée les catégories et produits d'exemple sur le serveur ; recharger la page : ils sont toujours là.
 - [ ] Créer, modifier et supprimer une catégorie et un produit, avec une image (PNG/JPG/SVG, ≤ 2 Mo) : chaque action est enregistrée (les formulaires sont désactivés pendant l'envoi) et survit au rechargement. Les images sont dans `backend/data/products/<id du site>/`.
-- [ ] Supprimer une catégorie qui contient encore des produits : refus avec un message en français (HTTP 409).
+- [ ] Supprimer une catégorie qui contient encore des produits, ou des sous-catégories : refus avec un message en français (HTTP 409).
+- [ ] Flèches « Monter » / « Descendre » d’une catégorie et d’une sous-catégorie : l’ordre change dans l’arborescence, reste après rechargement et se retrouve sur la boutique ; la première ne monte pas, la dernière ne descend pas.
 - [ ] Vérifier qu'une sous-catégorie (niveau 2) ne peut être rattachée qu'à une catégorie de niveau 1 (impossible de créer un niveau 3).
 - [ ] Créer une catégorie visible sans produit actif → vérifier qu'elle **n'apparaît pas** sur la boutique.
 - [ ] Ajouter un produit au statut **« Brouillon »** dans cette catégorie → vérifier que la catégorie reste absente de la boutique.

@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseFilters,
   UseInterceptors,
@@ -57,7 +58,25 @@ export class CatalogueController {
     return this.catalogue.createCategory(site.id, body);
   }
 
-  /** Partial update. 400 when the two-level rule would break; 404 unknown category. */
+  /**
+   * `{ parentId: null | uuid, ids: uuid[] }`: the new order of one level (every level-1 category,
+   * or every subcategory of one parent). 200 with all the site's categories in order; 400 when
+   * the ids aren't exactly that level's categories or the parent isn't a level-1 category.
+   */
+  @Put('categories/order')
+  async reorderCategories(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ShopCategory[]> {
+    const site = await this.sites.findOwned(client.id, id);
+    return this.catalogue.reorderCategories(site.id, body);
+  }
+
+  /**
+   * Partial update; `{ visible: false | true }` hides or shows it. 400 when the two-level rule
+   * would break; 404 unknown category.
+   */
   @Patch('categories/:categoryId')
   async updateCategory(
     @CurrentClient() client: AuthClient,
@@ -69,7 +88,7 @@ export class CatalogueController {
     return this.catalogue.updateCategory(site.id, categoryId, body);
   }
 
-  /** 204; its subcategories go too. 409 while it or a subcategory still holds products. */
+  /** 204. 409 while it still has subcategories or products (move or delete them first). */
   @Delete('categories/:categoryId')
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteCategory(
