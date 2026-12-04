@@ -1,7 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { domainPolicyError, parseDomain } from '@siteforge/shared';
+import {
+  DELETION_MESSAGES,
+  domainPolicyError,
+  isRestorable,
+  parseDomain,
+  purgeCutoff,
+} from '@siteforge/shared';
 import { DOMAIN_MESSAGES } from '../domains/dto';
-import type { Prisma, Site } from '../generated/prisma/client';
+import { Prisma, type Site } from '../generated/prisma/client';
 import { FILES_URL_PREFIX, FilesService } from '../files/files.service';
 import { LOGO_MESSAGES } from '../files/logo-file';
 import { checkUploadedImage } from '../files/uploaded-image';
@@ -18,6 +24,17 @@ import {
 } from './sites.types';
 
 export const SITE_NOT_FOUND_MESSAGE = 'Site introuvable.';
+
+/**
+ * A site taken offline by a deletion (step 22): like unpublishing (step 13), draft with no
+ * snapshot, the subdomain kept. The snapshot's files go with the purge.
+ */
+export const OFFLINE = {
+  status: 'draft',
+  publishedAt: null,
+  lastPublishedAt: null,
+  publishedSnapshot: Prisma.DbNull,
+} satisfies Prisma.SiteUpdateManyMutationInput;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -109,7 +126,7 @@ export class SitesService {
 
   async list(clientId: string): Promise<SiteResponse[]> {
     const sites = await this.prisma.site.findMany({
-      where: { clientId },
+      where: { clientId, deletedAt: null },
       orderBy: { updatedAt: 'desc' },
     });
     return sites.map((site) => this.toResponse(site));
@@ -249,14 +266,43 @@ export class SitesService {
   }
 
   /**
-   * Deletes the site (step 12): pages, sections, catalogue, orders and contact messages go with it
-   * (ON DELETE CASCADE), then every stored file of the site. Immediate for now; step 22 adds a
-   * recovery window.
+   * Deletes the site with a recovery window (step 22, T047): `deletedAt` is set and the site goes
+   * offline at once (back to draft, no snapshot, so its public site answers 404); its subdomain
+   * stays reserved. Every route then answers 404 for it, except `restore()`. The daily purge
+   * (`DeletionPurgeService`) erases its rows and files `RECOVERY_DAYS` later.
    */
   async remove(clientId: string, siteId: string): Promise<void> {
     const current = await this.findOwned(clientId, siteId);
-    await this.prisma.site.delete({ where: { id: current.id } });
-    await this.files.removeSiteFiles(current.id);
+    await this.prisma.site.update({
+      where: { id: current.id },
+      data: { deletedAt: new Date(), ...OFFLINE },
+    });
+  }
+
+  /**
+   * « Restaurer » (step 22): brings a deleted site back as a draft, within the recovery window.
+   * 404 for an unknown site, another client's, or one past the window; a site that isn't deleted
+   * is returned as it is.
+   */
+  async restore(clientId: string, siteId: string): Promise<SiteResponse> {
+    if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+    const site = await this.prisma.site.findFirst({ where: { id: siteId, clientId } });
+    if (!site) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
+    if (!site.deletedAt) return this.toResponse(site);
+    if (!isRestorable(site.deletedAt)) {
+      throw new NotFoundException(DELETION_MESSAGES.restoreExpired);
+    }
+    return this.toResponse(
+      await this.prisma.site.update({ where: { id: site.id }, data: { deletedAt: null } }),
+    );
+  }
+
+  /** The client's deleted sites that can still be restored, most recently deleted first. */
+  async listDeleted(clientId: string): Promise<Site[]> {
+    return this.prisma.site.findMany({
+      where: { clientId, deletedAt: { gt: purgeCutoff() } },
+      orderBy: { deletedAt: 'desc' },
+    });
   }
 
   /**
@@ -287,7 +333,9 @@ export class SitesService {
   /** The client's site, or 404 (also for another client's site and a malformed id). */
   async findOwned(clientId: string, siteId: string): Promise<Site> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
-    const site = await this.prisma.site.findFirst({ where: { id: siteId, clientId } });
+    const site = await this.prisma.site.findFirst({
+      where: { id: siteId, clientId, deletedAt: null },
+    });
     if (!site) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
     return site;
   }

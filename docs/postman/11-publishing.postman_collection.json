@@ -86,6 +86,15 @@
       }
     },
     {
+      "name": "Dashboard",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/dashboard",
+        "description": "Step 22 (« Mes sites »). 200 { sites, deletedSites }: `sites` are the client's sites (the site shape, latest update first) with `unpublishedChanges` (true when the site is published and its draft differs from what the public site shows: run « Republish site » to clear it; catalogue changes never count, they are live); `deletedSites` are the deleted sites still restorable, most recently deleted first, with `deletedAt` and `purgeAt` (deletedAt + 30 days). 401 logged out."
+      }
+    },
+    {
       "name": "Unpublish site",
       "request": {
         "method": "POST",
@@ -181,6 +190,18 @@
             "method": "POST",
             "header": [],
             "url": "{{baseUrl}}/sites/{{siteId}}/publish",
+            "description": "Without the session cookie (cookies are disabled on this request): 401."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Dashboard - logged out (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dashboard",
             "description": "Without the session cookie (cookies are disabled on this request): 401."
           },
           "protocolProfileBehavior": {

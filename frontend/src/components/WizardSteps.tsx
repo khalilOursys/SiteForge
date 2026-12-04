@@ -49,14 +49,20 @@ import { SECTION_LABELS } from './SectionContentEditor';
    Step 1: Account (Sign up, Log in, GDPR JSON Download)
    ========================================================================== */
 
+/** `restore`: « Restaurer mon compte » with the login's credentials (step 22). */
+export type AuthMode = 'signup' | 'login' | 'restore';
+
+/** A French message, or a deleted account that can be restored until `purgeAt` (step 22). */
+export type AuthSubmitError = string | { message: string; purgeAt: string };
+
 interface Step1AccountProps {
   user: AuthClient | null;
   userSitesCount: number;
   totalGenerations: number;
   onAuthSubmit: (
-    mode: 'signup' | 'login',
+    mode: AuthMode,
     data: { name: string; email: string; password: string; acceptTerms: boolean },
-  ) => Promise<string | null>;
+  ) => Promise<AuthSubmitError | null>;
   onLogout: () => void;
   onExportGdpr: () => void;
   onGoToStep: (step: number) => void;
@@ -79,6 +85,8 @@ export function Step1Account({
   const [password, setPassword] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState('');
+  /** Set when the login hit a deleted account (step 22): when it will be erased for good. */
+  const [deletedPurgeAt, setDeletedPurgeAt] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
@@ -179,13 +187,22 @@ export function Step1Account({
     );
   }
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (submitMode: AuthMode) => {
     setError('');
+    setDeletedPurgeAt(null);
     setSubmitting(true);
-    const err = await onAuthSubmit(mode, { name, email, password, acceptTerms });
+    const err = await onAuthSubmit(submitMode, { name, email, password, acceptTerms });
     setSubmitting(false);
-    if (err) setError(err);
+    if (typeof err === 'string') setError(err);
+    else if (err) {
+      setError(err.message);
+      setDeletedPurgeAt(err.purgeAt);
+    }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit(mode);
   };
 
   return (
@@ -218,6 +235,7 @@ export function Step1Account({
               onClick={() => {
                 setMode('signup');
                 setError('');
+                setDeletedPurgeAt(null);
               }}
               className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
                 mode === 'signup' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
@@ -232,6 +250,7 @@ export function Step1Account({
               onClick={() => {
                 setMode('login');
                 setError('');
+                setDeletedPurgeAt(null);
               }}
               className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all cursor-pointer ${
                 mode === 'login' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
@@ -342,10 +361,33 @@ export function Step1Account({
               </div>
             )}
 
-            {error && (
+            {error && !deletedPurgeAt && (
               <p role="alert" className="text-sm font-medium text-red-700">
                 {error}
               </p>
+            )}
+
+            {deletedPurgeAt && mode === 'login' && (
+              <div
+                role="alert"
+                className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+              >
+                <p className="font-medium">{error}</p>
+                <p>
+                  Sans restauration, le compte et ses sites seront supprimés définitivement le{' '}
+                  <strong className="tabular-nums">{formatDateTimeFr(deletedPurgeAt)}</strong>. Une
+                  fois restaurés, vos sites reviennent en brouillon : republiez-les pour les
+                  remettre en ligne.
+                </p>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void submit('restore')}
+                  className="min-h-11 rounded-lg bg-amber-800 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-900 disabled:opacity-50 cursor-pointer"
+                >
+                  Restaurer mon compte
+                </button>
+              </div>
             )}
 
             <button

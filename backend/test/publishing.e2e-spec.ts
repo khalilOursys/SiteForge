@@ -286,6 +286,46 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(after.plan.palette.primary).toBe('#123456');
   }, 30_000);
 
+  it('flags « modifications non publiées » on the dashboard until « Republier » (step 22)', async () => {
+    const cookie = await newClient();
+    const { siteId, hero } = await siteWithPlan(cookie, `Tableau ${run}`);
+    const draft = await siteWithPlan(cookie, `Brouillon tableau ${run}`);
+    const flags = async () => {
+      const res = await http().get('/api/dashboard').set('Cookie', cookie).expect(200);
+      const sites = res.body.sites as { id: string; status: string; unpublishedChanges: boolean }[];
+      return Object.fromEntries(sites.map((s) => [s.id, [s.status, s.unpublishedChanges]]));
+    };
+
+    await publish(cookie, siteId).expect(200);
+    expect(await flags()).toEqual({
+      [siteId]: ['published', false],
+      [draft.siteId]: ['draft', false],
+    });
+
+    await http()
+      .patch(`/api/sites/${siteId}/sections/${hero.id}`)
+      .set('Cookie', cookie)
+      .send({ content: { ...hero.content, title: 'Titre modifié' } })
+      .expect(200);
+    expect((await flags())[siteId]).toEqual(['published', true]);
+
+    await publish(cookie, siteId).expect(200);
+    expect((await flags())[siteId]).toEqual(['published', false]);
+
+    // Another client sees none of them; no session is a 401.
+    expect(
+      (
+        await http()
+          .get('/api/dashboard')
+          .set('Cookie', await newClient())
+      ).body,
+    ).toEqual({
+      sites: [],
+      deletedSites: [],
+    });
+    await http().get('/api/dashboard').expect(401);
+  }, 30_000);
+
   it('answers 404 once unpublished, keeps the subdomain reserved, and republishes on it (T022)', async () => {
     const cookie = await newClient();
     const { siteId } = await siteWithPlan(cookie, `Garage Central ${run}`);

@@ -5,6 +5,7 @@ import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient, Public } from '../auth/decorators';
 import { RateLimit } from '../rate-limit/rate-limit';
 import type { SiteResponse } from '../sites/sites.types';
+import type { DashboardResponse } from './dashboard.types';
 import { PublicSiteResolver } from './public-site.resolver';
 import { PublishingService } from './publishing.service';
 
@@ -31,6 +32,21 @@ export class PublishingController {
   @HttpCode(HttpStatus.OK)
   unpublish(@CurrentClient() client: AuthClient, @Param('id') id: string): Promise<SiteResponse> {
     return this.publishing.unpublish(client.id, id);
+  }
+}
+
+/** The client dashboard (step 22, T046). */
+@Controller('dashboard')
+export class DashboardController {
+  constructor(private readonly publishing: PublishingService) {}
+
+  /**
+   * `GET /api/dashboard`: the client's sites, most recently updated first, each with
+   * `unpublishedChanges` (published, and the draft differs from the public site). 200; 401.
+   */
+  @Get()
+  dashboard(@CurrentClient() client: AuthClient): Promise<DashboardResponse> {
+    return this.publishing.dashboard(client.id);
   }
 }
 

@@ -1,199 +1,6 @@
 import type { ReactNode } from 'react';
-import { ExternalLink } from 'lucide-react';
-import { TERMS_VERSION } from '@siteforge/shared';
-import type { AuthClient } from '../lib/api';
-import type { SiteProject } from '../types/builder';
-import { formatDateTimeFr, logoSrc } from '../lib/storage';
+import { RECOVERY_DAYS, TERMS_VERSION } from '@siteforge/shared';
 import { MotionBlock } from './MotionBlock';
-
-interface SitesDashboardProps {
-  user: AuthClient | null;
-  sites: SiteProject[];
-  activeSiteId: string | null;
-  onCreateSite: () => void;
-  onOpenSite: (siteId: string, step: number) => void;
-  onDeleteSite: (site: SiteProject) => void;
-  onExportGdpr: () => void;
-  onGoToLogin: () => void;
-}
-
-export function SitesDashboard({
-  user,
-  sites,
-  activeSiteId,
-  onCreateSite,
-  onOpenSite,
-  onDeleteSite,
-  onExportGdpr,
-  onGoToLogin,
-}: SitesDashboardProps) {
-  if (!user) {
-    return (
-      <MotionBlock className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-        <h1 className="text-2xl font-bold text-slate-950">Connexion requise</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-          Connectez-vous ou créez un compte pour consulter et gérer vos sites.
-        </p>
-        <button
-          type="button"
-          onClick={onGoToLogin}
-          className="mt-5 min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
-        >
-          Aller à la connexion
-        </button>
-      </MotionBlock>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      <MotionBlock variant="hero" className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="font-mono text-xs text-slate-500">Espace client · {user.name}</p>
-          <h1 className="text-3xl font-bold text-slate-950 sm:text-4xl tabular-nums">
-            Mes sites ({sites.length})
-          </h1>
-          <p className="max-w-2xl text-sm text-slate-600">
-            Un compte peut gérer plusieurs sites vitrines ou e-commerce indépendamment.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={onExportGdpr}
-            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer"
-          >
-            Télécharger mes données
-          </button>
-          <button
-            type="button"
-            onClick={onCreateSite}
-            className="min-h-11 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
-          >
-            Créer un nouveau site
-          </button>
-        </div>
-      </MotionBlock>
-
-      {sites.length === 0 ? (
-        <MotionBlock className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <h2 className="text-xl font-bold">Aucun site pour le moment</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Créez votre premier site vitrine ou boutique en ligne en quelques minutes.
-          </p>
-          <button
-            type="button"
-            onClick={onCreateSite}
-            className="mt-5 min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
-          >
-            Créer mon premier site
-          </button>
-        </MotionBlock>
-      ) : (
-        <div className="space-y-4">
-          {sites.map((site, idx) => (
-            <MotionBlock
-              key={site.id}
-              variant="card"
-              interactive
-              delay={idx * 0.06}
-              className="studio-surface flex flex-col gap-4 rounded-2xl p-5 transition-colors hover:border-blue-600/35"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-600">
-                    {logoSrc(site.logo) ? (
-                      <img
-                        src={logoSrc(site.logo)}
-                        alt={site.logo.alt || site.name}
-                        className="h-full w-full object-contain p-1"
-                      />
-                    ) : (
-                      (site.name || 'S').slice(0, 2).toUpperCase()
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-lg font-bold text-slate-950">
-                      {site.plan ? site.plan.businessName : site.name}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span>
-                        {site.pack === 'ecommerce'
-                          ? 'Pack 2 : Site e-commerce'
-                          : 'Pack 1 : Site vitrine'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono">
-                        {site.domain.fullDomain || 'Domaine non défini'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={`font-semibold ${site.status === 'published' ? 'text-emerald-700' : 'text-slate-600'}`}
-                      >
-                        {site.status === 'published' ? 'Publié' : 'Brouillon'}
-                      </span>
-                      {site.id === activeSiteId && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-medium text-blue-700">Actif</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  Mis à jour le {formatDateTimeFr(site.updatedAt)}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenSite(site.id, site.plan ? 6 : 2)}
-                    className="min-h-11 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
-                  >
-                    {site.plan ? 'Modifier dans l’aperçu' : 'Continuer l’assistant'}
-                  </button>
-                  {site.pack === 'ecommerce' && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenSite(site.id, 7)}
-                      className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer tabular-nums"
-                    >
-                      Catalogue ({site.products.length})
-                    </button>
-                  )}
-                  {site.status === 'published' && site.publicUrl && (
-                    <a
-                      href={site.publicUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
-                    >
-                      <span>Voir le site publié</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      <span className="sr-only">(nouvel onglet)</span>
-                    </a>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onDeleteSite(site)}
-                  className="min-h-11 rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
-                >
-                  Supprimer le site
-                </button>
-              </div>
-            </MotionBlock>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export type LegalPageType = 'mentions' | 'cgu' | 'confidentialite';
 
@@ -430,8 +237,9 @@ const CGU_SECTIONS: LegalSection[] = [
     title: '11. Suspension et fin du service',
     body: (
       <p>
-        Le client peut supprimer ses sites à tout moment depuis son espace, et demander la
-        suppression de son compte à <ToComplete what="adresse e-mail de contact" />. Nous pouvons
+        Le client peut supprimer ses sites et son compte à tout moment depuis son espace (« Mes
+        sites »). Un site ou un compte supprimé est mis hors ligne immédiatement ; il peut être
+        restauré pendant {RECOVERY_DAYS} jours, puis il est supprimé définitivement. Nous pouvons
         suspendre ou fermer un compte en cas de manquement grave aux présentes CGU, après
         notification au client sauf urgence ou obligation légale.
       </p>
@@ -554,12 +362,18 @@ const PRIVACY_SECTIONS: LegalSection[] = [
     body: (
       <ul className="list-disc space-y-1 pl-5">
         <li>
-          Compte et contenus des sites : tant que le compte existe, puis suppression ; un compte
-          inactif est supprimé après <ToComplete what="durée d’inactivité" />.
+          Compte et contenus des sites : tant que le compte existe ; un compte inactif est supprimé
+          après <ToComplete what="durée d’inactivité" />.
         </li>
         <li>
-          Un site supprimé par son propriétaire est effacé avec ses images, son catalogue, ses
-          commandes et ses messages.
+          Site supprimé par son propriétaire : mis hors ligne immédiatement, il reste restaurable
+          pendant {RECOVERY_DAYS} jours, puis il est effacé définitivement avec ses images, son
+          catalogue, ses commandes et ses messages.
+        </li>
+        <li>
+          Compte supprimé par son titulaire : ses sites sont mis hors ligne et la connexion est
+          bloquée immédiatement ; il peut être restauré en se reconnectant pendant {RECOVERY_DAYS}{' '}
+          jours, puis le compte et tous ses sites sont effacés définitivement de la même façon.
         </li>
         <li>
           Sessions : 30 jours au plus après la dernière utilisation, ou jusqu’à la déconnexion.
@@ -567,8 +381,11 @@ const PRIVACY_SECTIONS: LegalSection[] = [
         <li>Compteurs de tentatives : quelques minutes.</li>
         <li>Vérifications de noms de domaine : 10 minutes.</li>
         <li>
-          Sauvegardes : les données supprimées disparaissent des sauvegardes après{' '}
-          <ToComplete what="durée de conservation des sauvegardes" />.
+          Sauvegardes : les données effacées définitivement restent dans les sauvegardes de la base
+          de données et des fichiers jusqu’à leur renouvellement, soit au plus{' '}
+          <ToComplete what="durée de conservation des sauvegardes" /> après l’effacement ; elles ne
+          sont pas restaurées en dehors d’une reprise après incident, et ne sont pas utilisées à
+          d’autres fins.
         </li>
         <li>Pièces comptables (factures) : 10 ans (article L123-22 du Code de commerce).</li>
       </ul>

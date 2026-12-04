@@ -39,6 +39,7 @@ répondent en 404.
 | 1.9 | Compte de démonstration (après `npm run db:seed -w backend`) : connexion avec `demo@siteforge.local` / `demo-siteforge`. | OK | OK | Compte présent en base (seed déjà fait) ; 1 site. |
 | 1.10 | Dans « Mes sites », **« Télécharger mes données »** télécharge un fichier JSON (`GET /api/me/export`) avec le compte et chaque site (plan, catalogue, commandes, messages de contact), sans hachage de mot de passe ni session. | OK | OK | `siteforge-mes-donnees-AAAA-MM-JJ.json` : `account`, `sites`… ; ni hachage ni jeton. |
 | 1.11 | Le lien « Démo HTML/JS » de la barre supérieure (et « Démo hors ligne HTML / CSS / JS » du pied de page) ouvre la démo hors ligne avec son bandeau « Démo hors ligne » ; elle ne voit ni les comptes ni les sites de la version React. | OK | OK | Bandeau « Démo hors ligne » ; la démo ne voit pas les comptes React. |
+| 1.12 | **« Supprimer mon compte… »** (en bas de « Mes sites », étape 22) : un mauvais mot de passe est refusé (« Mot de passe incorrect. ») sans rien changer ; avec le bon, déconnexion, sites publiés hors ligne (HTTP 404), `client.deleted_at` rempli. À la reconnexion, un mauvais mot de passe donne le message générique ; le bon affiche « Ce compte a été supprimé… » avec la date de suppression définitive (30 jours) et **« Restaurer mon compte »**, qui reconnecte : les sites reviennent en brouillon, toujours hors ligne jusqu’à « Republier ». | OK | OK | Site public 200 → 404 ; « Ce compte a été supprimé… », suppression définitive le 03/01/2027 ; après restauration, `deleted_at` vide et site en brouillon. |
 
 ## 2. Deux navigateurs (vérification de l’étape 12 dans un vrai navigateur)
 
@@ -144,7 +145,7 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 | 8.8 | Site dépublié, site jamais publié et adresse inconnue : `curl -i http://<sous-domaine>.localhost:3000/` répond **HTTP 404** avec la page « Site introuvable » ; la même page s’affiche dans le navigateur. | OK | OK | Requête HTTP (en-tête Host) : 404 + « Site introuvable » pour le site dépublié et une adresse inconnue ; page affichée dans le navigateur. Un site jamais publié n’a pas d’adresse (8.1). |
 | 8.9 | Site dépublié : l’envoi d’une commande et d’un message de contact par un visiteur non connecté (`/api/public/sites/:id/…`) est refusé (404). | OK | s.o. | Contact 404, commande 404 pour un visiteur. |
 | 8.10 | « Mes sites » : créer un second site (multi-sites) ; il apparaît aussi dans un autre navigateur connecté au même compte. | OK | OK | Second site créé ; « Mes sites (2) » dans un autre navigateur. |
-| 8.11 | **« Supprimer le site »** : boîte de confirmation mentionnant le **délai de récupération de 30 jours prévu (à confirmer)** ; après confirmation, le site, ses données, ses fichiers (`backend/data/…/<id du site>/`) et son panier sont supprimés immédiatement (le délai arrive à l’étape 22). | OK | OK | Boîte avec « délai de récupération de 30 jours… (à confirmer) » ; ligne `site`, fichiers (logo, images, produits) et panier local supprimés. |
+| 8.11 | **« Supprimer »** (étape 22) : la boîte de confirmation indique que le site est mis hors ligne immédiatement et **restaurable pendant 30 jours** ; après confirmation, le site quitte la liste et apparaît sous **« Sites supprimés »** avec sa date de suppression définitive et **« Restaurer »** ; sa ligne `site` (`deleted_at` rempli, brouillon) et ses fichiers (`backend/data/…/<id du site>/`) restent jusqu’à la purge quotidienne, et son panier local est retiré. (La purge après 30 jours est vérifiée par `backend/test/deletion.e2e-spec.ts`.) | OK | OK | « Sites supprimés » avec « Restaurer » ; `deleted_at` posé, brouillon ; fichiers logos/images/products gardés jusqu’à la purge ; panier local retiré. |
 
 ## 9. Hors de la liste du README
 
@@ -166,6 +167,14 @@ mise en page sur le site publié.
 | 10.2 | Chacun des 10 thèmes, choisi à l’étape 6 puis republié : le site publié porte `data-site-theme` du thème, ses deux polices se chargent (servies par le site, aucune requête vers Google Fonts), pas de défilement horizontal, aucune violation axe grave ou critique, contraste suffisant même avec une couleur principale pâle. | OK | OK | Étape 36 : principale #facc15 ; pour chaque thème, les deux polices chargées depuis le site (aucune requête Google Fonts), pas de débordement, 0 violation axe grave ou critique. |
 | 10.3 | Chaque mise en page sur le site publié : accueil `split` / `centered`, à propos `split` / `stacked`, services `cards` / `list`, contact `split` / `stacked`, pied de page `simple` / `columns` ; titres, textes, coordonnées et liens de navigation présents dans les deux cas. | OK | OK | Étape 36 : les deux mises en page de chaque section ont une structure différente, avec tous les textes ; le pied de page `columns` reprend la navigation. |
 | 10.4 | Génération avec Gemini (`GEMINI_API_KEY`, sans `SITE_GENERATOR=stub`) : le plan reçu a un secteur parmi les 10, conforme à l’activité, et une mise en page valide pour chaque section ; aucun thème n’est imposé par l’IA (`site.theme` null). | OK | s.o. | Étape 36 : API sur :3202 avec Gemini (`gemini-3.5-flash-lite`), « Garage automobile » → auto, « Institut de beauté » → beauty ; mise en page valide pour chaque section ; `site.theme` null en base. |
+
+## Passage partiel du 2026-12-04 (étape 22)
+
+Après le tableau de bord et la suppression avec délai de récupération (étape 22, T046 et T047) :
+toute la liste a été rejouée aux deux tailles (20 tests Playwright sur 20). Le point 8.11 a été
+réécrit pour le délai de 30 jours, et le point 1.12 (suppression et restauration du compte) a été
+ajouté et passe aux deux tailles. Les résultats des autres points et les tickets des sections
+ci-dessous n’ont pas été recopiés ici ; le passage complet suivant est celui de l’étape 34.
 
 ## Résultat du passage du 2026-12-03 (étape 36)
 

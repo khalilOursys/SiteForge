@@ -413,7 +413,7 @@ export async function finishAndPublish(
 /** The « Mes sites » dashboard, from the header (mobile strip or desktop nav). */
 export async function openDashboard(page: Page, testInfo: TestInfo, screen: string): Promise<void> {
   await visible(page.getByRole('button', { name: /^Mes sites/ })).click();
-  await expect(page.getByRole('link', { name: /Voir le site publié/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Voir le site/ }).first()).toBeVisible();
   await auditScreen(page, testInfo, screen);
 }
 

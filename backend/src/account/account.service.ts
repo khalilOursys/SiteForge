@@ -77,8 +77,9 @@ export class AccountService {
         updatedAt: true,
       },
     });
+    // Deleted sites waiting for the purge are left out, like everywhere else (step 22).
     const sites = await this.prisma.site.findMany({
-      where: { clientId },
+      where: { clientId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
     });
 
