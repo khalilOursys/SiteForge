@@ -259,6 +259,15 @@
             "url": "{{baseUrl}}/sites/00000000-0000-0000-0000-000000000000",
             "description": "404 « Site introuvable. »."
           }
+        },
+        {
+          "name": "Restore site - unknown id (404)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/00000000-0000-0000-0000-000000000000/restore",
+            "description": "404 « Site introuvable. »."
+          }
         }
       ]
     },
@@ -267,7 +276,16 @@
       "request": {
         "method": "DELETE",
         "url": "{{baseUrl}}/sites/{{siteId}}",
-        "description": "204, no body. Deletes the site with its pages, sections, catalogue, orders and contact messages, and its files (logo, section and catalogue images). Immediate (a recovery window comes in step 22). Run it last: {{siteId}} no longer exists afterwards. 404 « Site introuvable. » for an unknown id or another client's site."
+        "description": "204, no body. Step 22: the site goes offline at once (draft, no snapshot: its public site answers 404), disappears from every route (404) and from GET /sites, and is listed in GET /dashboard → deletedSites. « Restore site » brings it back within 30 days (RECOVERY_DAYS); after that the daily purge erases its pages, sections, catalogue, orders, contact messages and files (logo, section and catalogue images). 404 « Site introuvable. » for an unknown id or another client's site."
+      }
+    },
+    {
+      "name": "Restore site",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/restore",
+        "description": "Step 22 (« Restaurer »), after « Delete site ». 200 with the site, back as a draft (republish it to put it online again; its subdomain was kept). A site that isn't deleted is returned as it is. 404 « Le délai de récupération de ce site est dépassé : il ne peut plus être restauré. » past the 30-day window; 404 « Site introuvable. » for an unknown id or another client's site."
       }
     }
   ]

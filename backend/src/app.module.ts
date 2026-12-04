@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AccountModule } from './account/account.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { ContactModule } from './contact/contact.module';
+import { DeletionModule } from './deletion/deletion.module';
 import { DomainsModule } from './domains/domains.module';
 import { FilesModule } from './files/files.module';
 import { GenerationModule } from './generation/generation.module';
@@ -21,6 +23,8 @@ import { SitesModule } from './sites/sites.module';
   imports: [
     // Reads backend/.env: every backend script (npm -w backend, Jest) runs with backend/ as cwd.
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+    // Cron jobs: the daily purge of deleted sites and accounts (step 22).
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
     RateLimitModule,
@@ -33,6 +37,7 @@ import { SitesModule } from './sites/sites.module';
     CatalogueModule,
     AccountModule,
     PublishingModule,
+    DeletionModule,
   ],
   controllers: [HealthController],
   providers: [

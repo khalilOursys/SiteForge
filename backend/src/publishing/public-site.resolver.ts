@@ -46,7 +46,10 @@ export class PublicSiteResolver {
     const subdomain = this.urls.subdomainOf(host);
     if (!subdomain) return null;
     const site = await this.prisma.site.findUnique({ where: { subdomain } });
-    if (!site || site.status !== 'published' || !site.publishedSnapshot) return null;
+    // A deleted site is also unpublished (step 22); `deletedAt` is checked too, to be safe.
+    if (!site || site.deletedAt || site.status !== 'published' || !site.publishedSnapshot) {
+      return null;
+    }
     const snapshot = readSnapshot(site.publishedSnapshot);
     if (!snapshot) {
       // Never written that way by the API: a manual edit or a bug. Logged, not shown.

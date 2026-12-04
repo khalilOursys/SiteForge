@@ -88,8 +88,8 @@ export class CatalogueService {
    */
   async findShop(siteId: string, viewerClientId: string | null): Promise<{ id: string }> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
-    const site = await this.prisma.site.findUnique({
-      where: { id: siteId },
+    const site = await this.prisma.site.findFirst({
+      where: { id: siteId, deletedAt: null },
       select: { id: true, pack: true, status: true, clientId: true },
     });
     if (!site || !isPubliclyReachable(site, viewerClientId)) {

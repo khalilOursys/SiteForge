@@ -6,7 +6,7 @@
  * texts are drafts until T066 fills in the company details (decision `lawyer-review`: a lawyer's
  * review is optional): bump this when the final texts replace them, or whenever their content changes.
  */
-export const TERMS_VERSION = '2026-12-03-projet';
+export const TERMS_VERSION = '2026-12-04-projet';
 
 export const TERMS_MESSAGES = {
   required: 'Vous devez accepter les CGU et la Politique de confidentialité pour créer un compte.',

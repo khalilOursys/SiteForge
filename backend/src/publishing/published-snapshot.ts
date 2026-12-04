@@ -97,3 +97,28 @@ export function isPubliclyReachable(
 ): boolean {
   return site.status === 'published' || (!!viewerClientId && site.clientId === viewerClientId);
 }
+
+/** `value` as JSON with object keys sorted, so key order (jsonb reorders keys) doesn't count. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, field: unknown) =>
+    field && typeof field === 'object' && !Array.isArray(field)
+      ? Object.fromEntries(
+          Object.entries(field as Record<string, unknown>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : field,
+  );
+}
+
+/**
+ * Whether the draft (`draft`, from `takeSnapshot` on the site as it is now) differs from what the
+ * public site shows (`published`), i.e. « modifications non publiées » on the dashboard (step 22).
+ */
+export function snapshotsDiffer(
+  published: PublishedSnapshot | null,
+  draft: PublishedSnapshot | null,
+): boolean {
+  if (!published || !draft) return published !== draft;
+  return canonicalJson(published) !== canonicalJson(draft);
+}

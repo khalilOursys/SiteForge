@@ -298,13 +298,13 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T039
 
 ### T046 : Tableau de bord client
-- **Phase :** V1 | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Liste des sites ; modifier et republier.
 - **Critères d'acceptation :** Le client voit tous ses sites et peut en republier un.
 - **Dépendances :** T021
 
 ### T047 : Suppression du compte et du site
-- **Phase :** V1 | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** La suppression efface les données en base et les fichiers après le délai de récupération.
 - **Critères d'acceptation :** Les données supprimées disparaissent après le délai de récupération.
 - **Dépendances :** T032
