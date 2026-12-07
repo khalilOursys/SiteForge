@@ -1,8 +1,17 @@
 // Platform library of the generated sites (step 38, T072, decisions `template-libs` and
 // `site-design-files`): the only script on a generated page. Templates never carry JavaScript; they
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
-// dependency. First cut (part B): `header`, `menu`, `slider`. Part C adds `reveal`, `accordion`,
-// `contact-form`; part E the cart.
+// dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
+// (part B), `reveal`, `accordion`, `contact-form` (part C); part E adds the cart. In the Step 6
+// preview (`<meta name="sf-mode" content="preview">`) nothing is sent and links don't leave the frame.
+import {
+  CONTACT_MESSAGES,
+  contactMessageErrors,
+  type ContactField,
+} from '@siteforge/shared/contact-rules';
+
+const isPreview = () =>
+  document.querySelector('meta[name="sf-mode"]')?.getAttribute('content') === 'preview';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -118,10 +127,155 @@ function initSlider(slider: HTMLElement): void {
   update();
 }
 
+/**
+ * `data-sf="reveal"`: the element fades and rises in the first time it scrolls into view. Only
+ * elements below the first screen are hidden, and only by this script, so a page without it (or
+ * with reduced motion) shows everything at once.
+ */
+function initReveal(el: HTMLElement): void {
+  if (reducedMotion() || !('IntersectionObserver' in window)) return;
+  if (el.getBoundingClientRect().top < window.innerHeight) return;
+  el.classList.add('sf-reveal');
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        el.classList.add('is-visible');
+        observer.disconnect();
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px' },
+  );
+  observer.observe(el);
+}
+
+/**
+ * `data-sf="accordion"`: a group of native `<details>` (keyboard and screen readers for free) where
+ * opening one closes the others.
+ */
+function initAccordion(group: HTMLElement): void {
+  const items = Array.from(group.querySelectorAll<HTMLDetailsElement>('details'));
+  for (const item of items) {
+    item.addEventListener('toggle', () => {
+      if (!item.open) return;
+      for (const other of items) if (other !== item) other.open = false;
+    });
+  }
+}
+
+/** The French message of a failed API call (Nest sends a string, or a list for validation). */
+async function apiErrorMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    if (typeof body.message === 'string' && body.message) return body.message;
+    if (Array.isArray(body.message) && typeof body.message[0] === 'string') return body.message[0];
+  } catch {
+    // Not JSON: the generic message.
+  }
+  return CONTACT_MESSAGES.sendFailed;
+}
+
+/**
+ * `data-sf="contact-form"` (platform markup from `contactFormHtml()`, with `data-site`): checks the
+ * fields with the shared rules, then posts to `POST /api/public/sites/<id>/contact`; the result goes
+ * in the form's `role="status"` box, errors as an alert list with `aria-invalid` on the fields.
+ */
+function initContactForm(form: HTMLElement): void {
+  if (!(form instanceof HTMLFormElement)) return;
+  const status = form.querySelector<HTMLElement>('.sf-form__status');
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const field = (name: string) =>
+    form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+  const fields: ContactField[] = ['name', 'email', 'message'];
+
+  const show = (kind: 'success' | 'error' | 'info', messages: string[]) => {
+    if (!status) return;
+    status.replaceChildren();
+    const box = document.createElement(kind === 'error' ? 'ul' : 'p');
+    box.className = `sf-alert sf-alert--${kind}`;
+    if (kind === 'error') {
+      box.setAttribute('role', 'alert');
+      for (const message of messages) {
+        const li = document.createElement('li');
+        li.textContent = message;
+        box.append(li);
+      }
+    } else {
+      box.textContent = messages[0];
+    }
+    status.append(box);
+  };
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = (name: string) => field(name)?.value ?? '';
+    const input = { name: value('name'), email: value('email'), message: value('message') };
+    const errors = contactMessageErrors(input);
+    for (const name of fields) {
+      const el = field(name);
+      if (!el) continue;
+      if (errors.some((e) => e.field === name)) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
+    }
+    if (errors.length) {
+      show(
+        'error',
+        errors.map((e) => e.message),
+      );
+      field(errors[0].field)?.focus();
+      return;
+    }
+    if (isPreview()) {
+      show('info', [CONTACT_MESSAGES.preview]);
+      return;
+    }
+    const siteId = form.dataset.site ?? '';
+    if (!siteId) {
+      show('error', [CONTACT_MESSAGES.sendFailed]);
+      return;
+    }
+    if (submit) submit.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    void (async () => {
+      try {
+        const response = await fetch(`/api/public/sites/${encodeURIComponent(siteId)}/contact`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...input, website: value('website') }),
+        });
+        if (response.ok) {
+          form.reset();
+          show('success', [CONTACT_MESSAGES.sent]);
+        } else {
+          show('error', [await apiErrorMessage(response)]);
+        }
+      } catch {
+        show('error', [CONTACT_MESSAGES.sendFailed]);
+      } finally {
+        if (submit) submit.disabled = false;
+        form.removeAttribute('aria-busy');
+      }
+    })();
+  });
+}
+
+/** Preview mode: links other than the page's own anchors don't navigate the frame. */
+function keepLinksInPreview(): void {
+  document.addEventListener('click', (event) => {
+    const link = (event.target as HTMLElement | null)?.closest?.('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href') ?? '';
+    if (!href.startsWith('#')) event.preventDefault();
+  });
+}
+
 const INITS: Record<string, (el: HTMLElement) => void> = {
   header: initHeader,
   menu: initMenu,
   slider: initSlider,
+  reveal: initReveal,
+  accordion: initAccordion,
+  'contact-form': initContactForm,
 };
 
 /** Runs every `data-sf` behaviour of the page once. */
@@ -136,8 +290,13 @@ export function initSiteRuntime(root: ParentNode = document): void {
   });
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => initSiteRuntime());
-} else {
+function start(): void {
+  if (isPreview()) keepLinksInPreview();
   initSiteRuntime();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', start);
+} else {
+  start();
 }

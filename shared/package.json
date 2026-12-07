@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./contact-rules": {
+      "types": "./dist/contact-rules.d.ts",
+      "default": "./dist/contact-rules.js"
     }
   },
   "scripts": {

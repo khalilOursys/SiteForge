@@ -1219,6 +1219,100 @@ textarea.sf-input {
   display: none;
 }
 
+.sf-form__status {
+  margin-top: 1.25rem;
+}
+
+/* Messages of the contact form (data-sf="contact-form"). */
+.sf-alert {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid;
+  border-radius: var(--sf-radius);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+ul.sf-alert {
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.sf-alert--success {
+  background: #ecfdf3;
+  border-color: #a6e4c0;
+  color: #0b5130;
+}
+
+.sf-alert--error {
+  background: #fef2f2;
+  border-color: #f5b5b5;
+  color: #8a1c1c;
+}
+
+.sf-alert--info {
+  background: var(--sf-surface-alt);
+  border-color: var(--sf-border);
+  color: var(--sf-ink);
+}
+
+.sf-input[aria-invalid='true'] {
+  border-color: #b42318;
+  box-shadow: 0 0 0 1px #b42318;
+}
+
+.sf-form[aria-busy='true'] button[type='submit'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* data-sf="reveal": the script adds .sf-reveal only below the first screen, never with reduced
+   motion, so nothing stays hidden without it. */
+.sf-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s var(--sf-ease),
+    transform 0.7s var(--sf-ease);
+}
+
+.sf-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* data-sf="accordion": native details, with a +/− marker. */
+.sf-accordion details {
+  border-bottom: 1px solid var(--sf-border);
+}
+
+.sf-accordion summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  padding: 0.75rem 0;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.sf-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.sf-accordion summary::after {
+  content: '+';
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.sf-accordion details[open] summary::after {
+  content: '−';
+}
+
 /* ---------------------------------------------------------------- Shop selection (data-sf="slider") */
 .sf-slider {
   position: relative;

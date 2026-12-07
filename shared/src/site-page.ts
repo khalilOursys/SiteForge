@@ -4,8 +4,9 @@
 // filled with the view of `planToTemplateView()`; the platform adds the `<head>` (title,
 // description, Open Graph, fonts, CSS, palette, runtime) and its parts (contact form, cart…).
 import { renderablePalette } from './palette.js';
+import type { SiteTheme } from './sector.js';
 import { sitePartials } from './site-parts.js';
-import { siteTemplate, themeContrastSurface } from './site-template.js';
+import { siteCss, siteTemplate, themeContrastSurface } from './site-template.js';
 import { planToTemplateView, type SiteViewInput } from './site-view.js';
 import { escapeHtml, renderTemplate, safeUrl } from './template.js';
 
@@ -17,10 +18,18 @@ export interface SitePageAssets {
    * `<style>` (the preview, and pages rendered without a server).
    */
   siteCssHref?: string;
-  /** The platform runtime (`frontend/src/site-runtime/`): a script URL. */
+  /** The platform runtime (`frontend/src/site-runtime/`, module `SITE_RUNTIME_ENTRY`): its URL. */
   runtimeSrc?: string;
   /** Or its code, inlined (pages opened from a file, tests). Ignored when `runtimeSrc` is set. */
   runtimeCode?: string;
+}
+
+/** The runtime's source, as Vite's manifest names it (`frontend/dist/.vite/manifest.json`). */
+export const SITE_RUNTIME_ENTRY = 'src/site-runtime/index.ts';
+
+/** A theme's font stylesheet (self-hosted `@fontsource`, decision `site-fonts`), as Vite names it. */
+export function siteFontsEntry(theme: SiteTheme): string {
+  return `src/site-runtime/fonts/${theme}.css`;
 }
 
 export interface SitePageInput extends SiteViewInput {
@@ -123,7 +132,7 @@ export function renderSitePage(input: SitePageInput): SitePage {
   if (assets.siteCssHref) {
     head.push(`<link rel="stylesheet" href="${escapeHtml(assets.siteCssHref)}">`);
   } else {
-    const css = rawText(`${template.baseCss}\n${template.themeCss[theme] ?? ''}`, 'style');
+    const css = rawText(siteCss(template, theme), 'style');
     inlineStyles.push(css);
     head.push(`<style>${css}</style>`);
   }
@@ -132,7 +141,8 @@ export function renderSitePage(input: SitePageInput): SitePage {
   inlineStyles.push(paletteCss);
   head.push(`<style>${paletteCss}</style>`);
   if (assets.runtimeSrc) {
-    head.push(`<script defer src="${escapeHtml(assets.runtimeSrc)}"></script>`);
+    // An ES module (Vite's build output): deferred by nature.
+    head.push(`<script type="module" src="${escapeHtml(assets.runtimeSrc)}"></script>`);
   } else if (assets.runtimeCode) {
     const code = rawText(assets.runtimeCode, 'script');
     inlineScripts.push(code);
@@ -149,4 +159,26 @@ export function renderSitePage(input: SitePageInput): SitePage {
     },
   });
   return { html, inlineStyles, inlineScripts };
+}
+
+/**
+ * The Content-Security-Policy of a generated site's page (decision `standard-templates-html`),
+ * given the base64 SHA-256 of each inline `<style>` and `<script>` (`SitePage.inlineStyles`,
+ * `inlineScripts`; the caller hashes them): scripts from our own origin only (the platform
+ * runtime), styles from our origin plus the page's own inline palette, pictures from our files
+ * and https addresses, fonts and requests to our origin, no framing, no `<base>`.
+ */
+export function sitePageCsp(hashes: { styleHashes: string[]; scriptHashes: string[] }): string {
+  const list = (items: string[]) => items.map((hash) => ` 'sha256-${hash}'`).join('');
+  return [
+    "default-src 'none'",
+    `script-src 'self'${list(hashes.scriptHashes)}`,
+    `style-src 'self'${list(hashes.styleHashes)}`,
+    "img-src 'self' https:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "form-action 'self'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ');
 }

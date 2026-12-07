@@ -167,3 +167,9 @@ export function themeContrastSurface(template: SiteTemplate, theme: SiteTheme): 
   };
   return darkestColor(Object.values(surfaces));
 }
+
+/** The CSS of a site in `theme`: the template's base, then the theme's file (when it has one). */
+export function siteCss(template: SiteTemplate, theme: SiteTheme): string {
+  return `${template.baseCss}
+${template.themeCss[theme] ?? ''}`;
+}

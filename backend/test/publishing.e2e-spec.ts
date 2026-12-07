@@ -7,6 +7,9 @@ import { Test } from '@nestjs/testing';
 import {
   PUBLISH_MESSAGES,
   SECTION_VARIANTS,
+  SITE_RUNTIME_ENTRY,
+  SITE_THEMES,
+  siteFontsEntry,
   type PlanSection,
   type PublicSite,
 } from '@siteforge/shared';
@@ -108,6 +111,20 @@ describe('Publishing on a subdomain (e2e)', () => {
     bundleDir = mkdtempSync(join(tmpdir(), 'siteforge-bundle-'));
     mkdirSync(join(bundleDir, 'assets'));
     writeFileSync(join(bundleDir, 'public-site.html'), BUNDLE_PAGE);
+    // Vite's manifest (step 38): the platform runtime and each theme's fonts.
+    mkdirSync(join(bundleDir, '.vite'));
+    writeFileSync(
+      join(bundleDir, '.vite', 'manifest.json'),
+      JSON.stringify({
+        [SITE_RUNTIME_ENTRY]: { file: 'assets/site-runtime-abc123.js', isEntry: true },
+        ...Object.fromEntries(
+          SITE_THEMES.map((theme) => [
+            siteFontsEntry(theme),
+            { file: `assets/site-fonts-${theme}-abc123.css`, isEntry: true },
+          ]),
+        ),
+      }),
+    );
     writeFileSync(join(bundleDir, 'assets', 'public-site-abc123.js'), 'console.log("site");');
     writeFileSync(join(bundleDir, '.env'), 'SECRET=1');
     process.env.PUBLIC_SITE_DIR = bundleDir;
@@ -377,7 +394,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     await http().get('/api/public/site').set('Host', `brouillon-${run}.example.com`).expect(404);
   }, 30_000);
 
-  it('serves the public bundle on a published site’s host, and the French 404 page otherwise', async () => {
+  it('serves a published site’s complete page from its host, and the French 404 page otherwise', async () => {
     const notFound = (res: request.Response) => {
       expect(res.headers['content-type']).toMatch(/^text\/html/);
       expect(res.headers['cache-control']).toBe('no-store');
@@ -385,7 +402,8 @@ describe('Publishing on a subdomain (e2e)', () => {
       expect(res.text).not.toContain('Bundle public');
     };
     const cookie = await newClient();
-    const { siteId } = await siteWithPlan(cookie, `Pages Publiques ${run}`);
+    const name = `Pages Publiques ${run}`;
+    const { siteId } = await siteWithPlan(cookie, name);
     const subdomain = `pages-publiques-${run}`;
     // Never published (T023), then a draft holding the subdomain.
     await page(subdomain).expect(404).expect(notFound);
@@ -395,10 +413,40 @@ describe('Publishing on a subdomain (e2e)', () => {
     await publish(cookie, siteId).expect(200);
     const res = await page(subdomain).expect(200).expect('Cache-Control', 'no-store');
     expect(res.headers['content-type']).toMatch(/^text\/html/);
-    expect(res.text).toBe(BUNDLE_PAGE);
+    // Step 38: the complete HTML, rendered by the server from the snapshot.
+    expect(res.text).toMatch(/^<!doctype html>/);
+    expect(res.text).toContain(`<title>${name}`);
+    expect(res.text).toContain('<meta property="og:title"');
+    expect(res.text).toContain(`<link rel="canonical" href="http://${subdomain}.localhost:3000/">`);
+    expect(res.text).toContain(`data-site="${siteId}"`);
+    expect(res.text).toContain('<script type="module" src="/assets/site-runtime-abc123.js">');
+    expect(res.text).toMatch(
+      /<link rel="stylesheet" href="\/assets\/site-fonts-[a-z]+-abc123.css">/,
+    );
+    expect(res.text).not.toContain('{{');
+    expect(res.text).not.toContain('Bundle public');
+    const csp = res.headers['content-security-policy'] as string;
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toMatch(/style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
     await page(subdomain, '/index.html').expect(200);
     await http().head('/').set('Host', `${subdomain}.localhost:3000`).expect(200);
-    // The bundle's assets, and nothing else from its folder.
+
+    // The template's CSS, linked by the page with its version.
+    const cssHref = /<link rel="stylesheet" href="(\/_sf\/[^"]+)">/.exec(res.text)?.[1] ?? '';
+    expect(cssHref).toMatch(/^\/_sf\/classic\/[a-z]+\.css\?v=[0-9a-f]{12}$/);
+    const css = await page(subdomain, cssHref.replace(/&amp;/g, '&')).expect(200);
+    expect(css.headers['content-type']).toMatch(/^text\/css/);
+    expect(css.headers['cache-control']).toContain('immutable');
+    expect(css.text).toContain('.sf-header');
+    const stale = await page(subdomain, '/_sf/classic/food.css?v=old').expect(200);
+    expect(stale.headers['cache-control']).toBe('no-cache');
+    await page(subdomain, '/_sf/classic/nope.css').expect(404).expect(notFound);
+    await page(subdomain, '/_sf/other/food.css').expect(404).expect(notFound);
+
+    // The build's assets, and nothing else from its folder.
     const asset = await page(subdomain, '/assets/public-site-abc123.js').expect(200);
     expect(asset.text).toContain('console.log');
     expect(asset.headers['cache-control']).toContain('immutable');
@@ -406,18 +454,19 @@ describe('Publishing on a subdomain (e2e)', () => {
     await page(subdomain, '/assets/../.env').expect(404);
     await page(subdomain, '/assets/%2e%2e/.env').expect(404);
     await page(subdomain, '/.env').expect(404).expect(notFound);
+    await page(subdomain, '/.vite/manifest.json').expect(404).expect(notFound);
     await page(subdomain, '/contact').expect(404).expect(notFound);
     await http().post('/').set('Host', `${subdomain}.localhost:3000`).expect(404);
     // The API keeps answering on the site's host.
     await visit(subdomain).expect(200);
 
-    // Without a build, a published site is « momentanément indisponible » (503).
-    renameSync(join(bundleDir, 'public-site.html'), join(bundleDir, 'public-site.off'));
+    // Without a build (no runtime), a published site is « momentanément indisponible » (503).
+    renameSync(join(bundleDir, '.vite'), join(bundleDir, '.vite-off'));
     try {
       const down = await page(subdomain).expect(503);
       expect(down.text).toContain('momentanément indisponible');
     } finally {
-      renameSync(join(bundleDir, 'public-site.off'), join(bundleDir, 'public-site.html'));
+      renameSync(join(bundleDir, '.vite-off'), join(bundleDir, '.vite'));
     }
 
     // Unpublished (T022): the same 404 page as an unknown or reserved subdomain.
@@ -425,9 +474,28 @@ describe('Publishing on a subdomain (e2e)', () => {
     await page(subdomain).expect(404).expect(notFound);
     await page(`inconnu-${run}`).expect(404).expect(notFound);
     await page('www', '/assets/public-site-abc123.js').expect(404);
+    await page('www', '/_sf/classic/food.css').expect(404);
     // Other hosts (the builder, the base domain) never get these pages.
     const builder = await http().get('/').set('Host', 'localhost:3000').expect(404);
     expect(builder.text).not.toContain('Site introuvable');
+  }, 30_000);
+
+  it('still serves the React public bundle to a Pack 2 shop until its pages are rebuilt (step 38)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Boutique Pages ${run}`, 'ecommerce');
+    await publish(cookie, siteId).expect(200);
+    const { subdomain } = (await prisma.site.findUniqueOrThrow({ where: { id: siteId } })) as {
+      subdomain: string;
+    };
+    const res = await page(subdomain).expect(200).expect('Cache-Control', 'no-store');
+    expect(res.text).toBe(BUNDLE_PAGE);
+    // Without the bundle's page: 503.
+    renameSync(join(bundleDir, 'public-site.html'), join(bundleDir, 'public-site.off'));
+    try {
+      await page(subdomain).expect(503);
+    } finally {
+      renameSync(join(bundleDir, 'public-site.off'), join(bundleDir, 'public-site.html'));
+    }
   }, 30_000);
 
   it('gives colliding names -2, -3… and prefers the chosen domain’s label', async () => {

@@ -242,7 +242,7 @@ describe('renderSitePage', () => {
     );
     assert.ok(html.includes('<link rel="stylesheet" href="/assets/fonts-food.css">'));
     assert.ok(html.includes('<link rel="stylesheet" href="/_sf/site.css">'));
-    assert.ok(html.includes('<script defer src="/assets/site-runtime.js"></script>'));
+    assert.ok(html.includes('<script type="module" src="/assets/site-runtime.js"></script>'));
     assert.ok(html.includes('data-site="site-1"'));
     assert.equal(inlineStyles.length, 1);
     assert.match(inlineStyles[0], /^:root\{--sf-primary:#[0-9a-f]{6};/);
