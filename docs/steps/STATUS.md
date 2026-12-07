@@ -39,7 +39,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 24 | Storefront: pages, product, cart, order | T050, T051, T052, T053 | V1 | 13, 23, 37 | Full shop UI, local cart and orders | todo |
 | 25 | Orders in the dashboard, shop sections in the generator | T054, T055 | V1 | 22, 24, 40 | Orders tab (status fixed at « nouvelle ») | todo |
 | 26 | Custom domains with verification and TLS | T045 | V1 | 15 | None | todo |
-| 27 | Choose the payment provider and VAT (deferred until the user decides between online payment and payment at pickup or delivery; at the latest after the beta) | T056 | Later | 10 | None | deferred |
+| 27 | Choose the payment provider and VAT (deferred until the user decides between online payment and payment at pickup or delivery; at the latest after the beta; also prices the custom designs past the 3 free ones, decision `custom-design-access`) | T056 | Later | 10 | None | deferred |
 | 28 | Hosted payment, webhooks, emails | T057, T058 | Later | 24, 25, 27, 40 | « Bientôt disponible » placeholder | todo |
 | 29 | Object storage for files | T059 | Later | 05, 17 | None | todo |
 | 30 | English interface | T060 | Later | none | None | todo |
@@ -49,7 +49,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 34 | Final browser test of the app on the API (after the non-Docker steps) | none (follow-up of T028) | MVP | 12, 13, 18, 19, 21, 22, 23, 24, 25, 30, 31, 33, 35, 36, 37, 40, 41 | README checklist rewritten in step 12; API-level two-browser check passed | todo |
 | 35 | Modern design of the generated sites: 10 sector themes (runs first among the unfinished steps) | T070 | MVP | 06, 08, 11, 13, 19 | Plain section components, placeholder images, one look for every site; 6 sectors only in the stub, not saved | done |
 | 36 | Full test after the new site design, before/after screenshots | none (follow-up test of T070) | MVP | 35 | Step 19 checklist and its Playwright run; before screens in `e2e/.baseline/before-step-35/` | done |
-| 37 | Per-client design files written by the AI (HTML + CSS with markers, platform JS library; one design per generation) (moved forward: after 40, before 31 and 21; the client can go back to the sector theme) | T071 | Later | 35, 36 | None | todo |
+| 37 | Per-client design files written by the AI on request (HTML + CSS with markers, platform JS library; 3 free per site, then a confirmation; standard template by default) (moved forward: after 40, before 31 and 21; the client can go back to the sector theme) | T071 | Later | 35, 36 | None | todo |
 | 38 | A new look for the generated sites, from reference sites (deferred until the user has reference sites; then runs after 37, and no other step waits for it) | T072 | MVP | 35, 36, 37 | Step 35 structure (10 themes, 2 layouts per section, Design tab); look rejected by the user | deferred |
 | 39 | Full test after the new look of the generated sites, before/after screenshots (right after step 38) | none (follow-up test of T072) | MVP | 38 | Checklist with step 35's items, `e2e:compare`; before screens in `e2e/.baseline/after-step-35/` | todo |
 | 40 | Platform admin panel: separate admin accounts, clients and sites, unpublish / restore / export, action log (moved forward: after 23, before 27; steps 25, 28 and 33 update it) | T075 | MVP | 04, 12, 13, 22, 23 | None (no admin role or screen) | done |
