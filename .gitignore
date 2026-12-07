@@ -169,3 +169,6 @@ backend/src/generated/
 /e2e/.api.log
 # Saved screenshot sets kept across runs, to compare old and new screens (e2e/.baseline/<name>/)
 /e2e/.baseline/
+
+# Site templates as strings, built by shared/scripts/build-templates.mjs (step 38).
+shared/src/generated/

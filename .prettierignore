@@ -15,3 +15,5 @@ backend/src/generated
 
 # Site templates with {{markers}} (step 38): not parsable as HTML by Prettier.
 shared/templates/**/*.html
+# Site templates as strings (step 38), generated.
+shared/src/generated

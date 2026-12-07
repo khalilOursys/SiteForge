@@ -1,13 +1,13 @@
 // Step 38 part B (T072, decision `redesign-review`): the prototype of the new look. Fills the
 // template « classic » with the two sample sites' stub plans, screenshots them at 375 and 1280 px
-// next to the reference site, and runs axe. Throwaway tooling for the approval: part C replaces the
-// inline page assembly with the real `renderSitePage()`.
+// next to the reference site, and runs axe. Throwaway tooling for the approval; since part C it
+// renders through the real `renderSitePage()` (inline CSS and runtime, fonts by file URL).
 //
 //   npx tsx e2e/prototype-38.ts        → e2e/.output/prototype-38/ (open index.html there)
 //
 // The « avec photos » screens use a few Unsplash pictures for the look with photos only; they are
 // never part of a template or a plan.
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -15,31 +15,24 @@ import { chromium } from '@playwright/test';
 import { buildSync } from 'esbuild';
 import {
   escapeHtml,
-  parseTemplate,
   planToTemplateView,
-  renderTemplate,
+  renderSitePage,
   siteIllustrationSvg,
-  sitePartials,
   type SitePlanV2,
   type SiteTheme,
 } from '@siteforge/shared';
 import { buildStubPlan } from '../backend/src/generation/stub/stub.generator';
-import { renderablePalette } from '../frontend/src/lib/palette';
 import { STYLE_PALETTES } from '../frontend/src/lib/storage';
 import { SAMPLES } from './flows';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'e2e', '.output', 'prototype-38');
-const TEMPLATE_DIR = path.join(ROOT, 'shared', 'templates', 'classic');
 const WIDTHS = [375, 1280] as const;
 
 const FONTS: Partial<Record<SiteTheme, string[]>> = {
   food: ['@fontsource-variable/fraunces', '@fontsource-variable/source-sans-3'],
   fashion: ['@fontsource-variable/bodoni-moda', '@fontsource-variable/jost'],
 };
-
-/** Darker surface of each theme, for the contrast rule (as `darkerSurface()` does today). */
-const DARKER_SURFACE: Partial<Record<SiteTheme, string>> = { food: '#f6ead9', fashion: '#f5f2eb' };
 
 const photo = (id: string, w = 1600) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70`;
@@ -141,32 +134,18 @@ function runtimeScript(): string {
 }
 
 function renderPrototype(p: Prototype, runtime: string): string {
-  const template = parseTemplate(readFileSync(path.join(TEMPLATE_DIR, 'site.html'), 'utf8'));
-  const view = planToTemplateView({ plan: p.plan, hasShop: p.shop, domain: p.domain, year: 2026 });
-  const theme = view.theme;
-  const palette = renderablePalette(p.plan.palette, undefined, DARKER_SURFACE[theme]);
-  const css =
-    readFileSync(path.join(TEMPLATE_DIR, 'base.css'), 'utf8') +
-    readFileSync(path.join(TEMPLATE_DIR, 'themes', `${theme}.css`), 'utf8');
-  const fonts = (FONTS[theme] ?? [])
-    .map((pkg) => {
-      const href = pathToFileURL(path.join(ROOT, 'node_modules', pkg, 'index.css')).href;
-      return `<link rel="stylesheet" href="${href}">`;
-    })
-    .join('\n');
-  const head = `<title>${escapeHtml(view.site.name)}</title>
-<meta name="description" content="${escapeHtml(view.site.tagline ?? '')}">
-${fonts}
-<style>${css}
-:root { --sf-primary: ${palette.primary}; --sf-secondary: ${palette.secondary}; --sf-accent: ${palette.accent}; --sf-on-primary: #ffffff; }</style>
-<script defer src="data:text/javascript;base64,${Buffer.from(runtime).toString('base64')}"></script>`;
-  return renderTemplate(template, view, {
-    partials: {
-      ...sitePartials(theme),
-      head: () => head,
-      'shop-selection': () => shopSelection(theme, p.photos?.products),
-    },
-  });
+  const theme = planToTemplateView({ plan: p.plan }).theme;
+  const fontStylesheets = (FONTS[theme] ?? []).map(
+    (pkg) => pathToFileURL(path.join(ROOT, 'node_modules', pkg, 'index.css')).href,
+  );
+  return renderSitePage({
+    plan: p.plan,
+    hasShop: p.shop,
+    domain: p.domain,
+    year: 2026,
+    assets: { fontStylesheets, runtimeCode: runtime },
+    shopSelectionHtml: () => shopSelection(theme, p.photos?.products),
+  }).html;
 }
 
 async function main() {
