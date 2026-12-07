@@ -8,3 +8,7 @@ export * from './publish.js';
 export * from './legal.js';
 export * from './deletion.js';
 export * from './admin.js';
+export * from './template.js';
+export * from './site-view.js';
+export * from './site-illustration.js';
+export * from './site-parts.js';

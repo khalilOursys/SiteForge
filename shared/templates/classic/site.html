@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{> head}}
+</head>
+<body class="sf">
+{{! Template « classic » (step 38, T072), from the reference site of decision `redesign-references`:
+    announcement bar, sticky header, sections, footer. One skeleton for the 10 sectors; each
+    sector's look is in themes/<theme>.css. Markers: shared/src/template.ts. }}
+<a class="sf-skip" href="#sf-main">Aller au contenu</a>
+
+{{#if announcement}}
+<aside class="sf-announce" aria-label="Informations pratiques">
+  <p class="sf-container sf-announce__text">
+    {{#if announcement.city}}<span>{{announcement.city}}</span>{{/if}}
+    {{#if announcement.phone}}<span>Appelez-nous au <a href="tel:{{announcement.phoneHref}}">{{announcement.phone}}</a></span>{{/if}}
+  </p>
+</aside>
+{{/if}}
+
+<header class="sf-header" data-sf="header">
+  <div class="sf-container sf-header__bar">
+    <button class="sf-header__toggle sf-icon-btn" type="button" aria-controls="sf-menu" aria-expanded="false" data-sf-open="sf-menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      <span class="sf-visually-hidden">Ouvrir le menu</span>
+    </button>
+    <a class="sf-logo" href="#sf-main">
+      {{#if site.logo}}<img class="sf-logo__img" src="{{url site.logo}}" alt="{{site.logoAlt}}">{{else}}<span class="sf-logo__name">{{site.name}}</span>{{/if}}
+    </a>
+    <nav class="sf-nav" aria-label="Navigation principale">
+      <ul class="sf-nav__list">
+        {{#each nav}}<li><a class="sf-nav__link" href="#{{this.anchor}}">{{this.label}}</a></li>{{/each}}
+      </ul>
+    </nav>
+    <div class="sf-header__actions">
+      {{#if contact.phone}}
+      <a class="sf-icon-btn sf-header__call" href="tel:{{contact.phoneHref}}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+        <span class="sf-visually-hidden">Appeler le {{contact.phone}}</span>
+      </a>
+      {{/if}}
+      {{#if site.shop}}{{> cart}}{{/if}}
+    </div>
+  </div>
+</header>
+
+<div class="sf-menu" id="sf-menu" data-sf="menu" hidden>
+  <div class="sf-menu__panel" role="dialog" aria-modal="true" aria-labelledby="sf-menu-title">
+    <div class="sf-menu__head">
+      <p class="sf-menu__title" id="sf-menu-title">Menu</p>
+      <button class="sf-icon-btn" type="button" data-sf-close>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <span class="sf-visually-hidden">Fermer le menu</span>
+      </button>
+    </div>
+    <ul class="sf-menu__list">
+      {{#each nav}}<li><a class="sf-menu__link" href="#{{this.anchor}}">{{this.label}}</a></li>{{/each}}
+    </ul>
+    {{#if contact}}
+    <div class="sf-menu__contact">
+      {{#if contact.phone}}<a href="tel:{{contact.phoneHref}}">{{contact.phone}}</a>{{/if}}
+      {{#if contact.email}}<a href="mailto:{{contact.email}}">{{contact.email}}</a>{{/if}}
+    </div>
+    {{/if}}
+  </div>
+</div>
+
+<main id="sf-main" tabindex="-1">
+{{> sections}}
+</main>
+
+{{> footer}}
+
+{{! ======================================================================================== }}
+{{! Sections: one define per section type; its variants are the #variant blocks.            }}
+{{! ======================================================================================== }}
+
+{{#define hero}}
+{{#variant split}}
+<section class="sf-hero sf-hero--split" id="{{section.anchor}}">
+  <div class="sf-hero__grid">
+    <div class="sf-hero__text">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      <h1 class="sf-hero__title">{{section.title}}</h1>
+      {{#if section.subtitle}}<p class="sf-hero__lead">{{section.subtitle}}</p>{{/if}}
+      <div class="sf-hero__actions">
+        {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="#{{section.ctaAnchor}}">{{section.ctaLabel}}</a>{{/if}}
+        {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="#{{section.moreAnchor}}">{{section.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+    <div class="sf-hero__media sf-media">
+      {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
+    </div>
+  </div>
+</section>
+{{/variant}}
+{{#variant centered}}
+<section class="sf-hero sf-hero--banner{{#if section.image}} sf-hero--photo{{/if}}" id="{{section.anchor}}">
+  <div class="sf-hero__bg">
+    {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
+  </div>
+  <div class="sf-container sf-hero__content">
+    {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+    <h1 class="sf-hero__title">{{section.title}}</h1>
+    {{#if section.subtitle}}<p class="sf-hero__lead">{{section.subtitle}}</p>{{/if}}
+    <div class="sf-hero__actions">
+      {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="#{{section.ctaAnchor}}">{{section.ctaLabel}}</a>{{/if}}
+      {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="#{{section.moreAnchor}}">{{section.moreLabel}}</a>{{/if}}
+    </div>
+  </div>
+</section>
+{{/variant}}
+{{#if section.highlights}}
+<div class="sf-features">
+  <h2 class="sf-visually-hidden">Nos points forts</h2>
+  <ul class="sf-container sf-features__list">
+    {{#each section.highlights}}
+    <li class="sf-feature">
+      <svg class="sf-feature__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>
+      <h3 class="sf-feature__title">{{this.title}}</h3>
+      {{#if this.text}}<p class="sf-feature__text">{{this.text}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+</div>
+{{/if}}
+{{/define}}
+
+{{#define shop}}
+<section class="sf-section sf-shop" id="{{section.anchor}}">
+  <div class="sf-container">
+    <div class="sf-heading sf-heading--row">
+      <div>
+        <p class="sf-eyebrow">{{section.eyebrow}}</p>
+        <h2 class="sf-title">{{section.title}}</h2>
+      </div>
+      <a class="sf-link-arrow" href="#{{section.anchor}}">Voir toute la boutique</a>
+    </div>
+    {{> shop-selection}}
+  </div>
+</section>
+{{/define}}
+
+{{#define about}}
+{{#variant split}}
+<section class="sf-section sf-about sf-about--split" id="{{section.anchor}}">
+  <div class="sf-container sf-about__grid">
+    <div class="sf-about__media sf-media">
+      {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
+    </div>
+    <div class="sf-about__text">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title">{{section.title}}</h2>
+      <div class="sf-prose">{{#each section.paragraphs}}<p>{{this}}</p>{{/each}}</div>
+      {{#if section.values}}
+      <ul class="sf-values">
+        {{#each section.values}}
+        <li class="sf-value{{#if @first}} sf-value--quote{{/if}}">
+          <h3 class="sf-value__title">{{this.title}}</h3>
+          {{#if this.text}}<p class="sf-value__text">{{this.text}}</p>{{/if}}
+        </li>
+        {{/each}}
+      </ul>
+      {{/if}}
+    </div>
+  </div>
+</section>
+{{/variant}}
+{{#variant stacked}}
+<section class="sf-section sf-about sf-about--stacked" id="{{section.anchor}}">
+  <div class="sf-container">
+    <div class="sf-heading sf-heading--center">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title">{{section.title}}</h2>
+    </div>
+    <div class="sf-prose sf-prose--center">{{#each section.paragraphs}}<p>{{this}}</p>{{/each}}</div>
+    <div class="sf-about__wide sf-media">
+      {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
+    </div>
+    {{#if section.values}}
+    <ul class="sf-tiles">
+      {{#each section.values}}
+      <li class="sf-tile">
+        <span class="sf-tile__number" aria-hidden="true">{{@number}}</span>
+        <h3 class="sf-tile__title">{{this.title}}</h3>
+        {{#if this.text}}<p class="sf-tile__text">{{this.text}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/if}}
+  </div>
+</section>
+{{/variant}}
+{{/define}}
+
+{{#define services}}
+<section class="sf-section sf-services sf-services--{{section.variant}}" id="{{section.anchor}}">
+  <div class="sf-container">
+    <div class="sf-heading sf-heading--center">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title">{{section.title}}</h2>
+      {{#if section.intro}}<p class="sf-heading__intro">{{section.intro}}</p>{{/if}}
+    </div>
+    {{#variant cards}}
+    <ul class="sf-cards">
+      {{#each section.items}}
+      <li class="sf-card">
+        <span class="sf-card__number" aria-hidden="true">{{@number}}</span>
+        <h3 class="sf-card__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-card__text">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant list}}
+    <ul class="sf-pricelist">
+      {{#each section.items}}
+      <li class="sf-pricelist__row">
+        <div class="sf-pricelist__text">
+          <h3 class="sf-pricelist__title">{{this.title}}</h3>
+          {{#if this.description}}<p class="sf-pricelist__desc">{{this.description}}</p>{{/if}}
+        </div>
+        {{#if this.price}}<p class="sf-pricelist__price">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+  </div>
+</section>
+{{/define}}
+
+{{#define contact}}
+<section class="sf-section sf-contact sf-contact--{{section.variant}}" id="{{section.anchor}}">
+  <div class="sf-container sf-contact__grid">
+    <div class="sf-contact__info">
+      <div class="sf-heading{{#variant stacked}} sf-heading--center{{/variant}}">
+        <p class="sf-eyebrow">{{section.eyebrow}}</p>
+        <h2 class="sf-title">{{section.title}}</h2>
+        {{#if section.intro}}<p class="sf-heading__intro">{{section.intro}}</p>{{/if}}
+      </div>
+      <ul class="sf-details">
+        {{#if section.address}}
+        <li class="sf-detail">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">Adresse</span><span class="sf-detail__value">{{section.address}}</span></span>
+        </li>
+        {{/if}}
+        {{#if section.phone}}
+        <li class="sf-detail">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">Téléphone</span><a class="sf-detail__value" href="tel:{{section.phoneHref}}">{{section.phone}}</a></span>
+        </li>
+        {{/if}}
+        {{#if section.email}}
+        <li class="sf-detail">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">E-mail</span><a class="sf-detail__value" href="mailto:{{section.email}}">{{section.email}}</a></span>
+        </li>
+        {{/if}}
+        {{#if section.hours}}
+        <li class="sf-detail">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">Horaires</span><span class="sf-detail__value">{{section.hours}}</span></span>
+        </li>
+        {{/if}}
+      </ul>
+    </div>
+    <div class="sf-contact__form">
+      {{> contact-form}}
+    </div>
+  </div>
+</section>
+{{/define}}
+
+{{#define footer}}
+<footer class="sf-footer sf-footer--{{section.variant}}">
+  <div class="sf-container">
+    {{#variant columns}}
+    <div class="sf-footer__grid">
+      <div class="sf-footer__brand">
+        {{#if site.logo}}<img class="sf-footer__logo" src="{{url site.logo}}" alt="{{site.logoAlt}}">{{/if}}
+        <p class="sf-footer__name">{{site.name}}</p>
+        {{#if section.text}}<p class="sf-footer__text">{{section.text}}</p>{{/if}}
+      </div>
+      <nav class="sf-footer__col" aria-label="Plan du site">
+        <h2 class="sf-footer__title">Navigation</h2>
+        <ul class="sf-footer__list">
+          {{#each nav}}<li><a class="sf-footer__link" href="#{{this.anchor}}">{{this.label}}</a></li>{{/each}}
+        </ul>
+      </nav>
+      {{#if contact}}
+      <div class="sf-footer__col">
+        <h2 class="sf-footer__title">Contact</h2>
+        <ul class="sf-footer__list">
+          {{#if contact.address}}<li class="sf-footer__link">{{contact.address}}</li>{{/if}}
+          {{#if contact.phone}}<li><a class="sf-footer__link" href="tel:{{contact.phoneHref}}">{{contact.phone}}</a></li>{{/if}}
+          {{#if contact.email}}<li><a class="sf-footer__link" href="mailto:{{contact.email}}">{{contact.email}}</a></li>{{/if}}
+        </ul>
+      </div>
+      {{/if}}
+      {{#if contact.hours}}
+      <div class="sf-footer__col">
+        <h2 class="sf-footer__title">Horaires</h2>
+        <p class="sf-footer__link">{{contact.hours}}</p>
+      </div>
+      {{/if}}
+    </div>
+    {{/variant}}
+    {{#variant simple}}
+    <div class="sf-footer__center">
+      {{#if site.logo}}<img class="sf-footer__logo" src="{{url site.logo}}" alt="{{site.logoAlt}}">{{/if}}
+      <p class="sf-footer__name">{{site.name}}</p>
+      {{#if section.text}}<p class="sf-footer__text">{{section.text}}</p>{{/if}}
+      <nav aria-label="Plan du site">
+        <ul class="sf-footer__inline">
+          {{#each nav}}<li><a class="sf-footer__link" href="#{{this.anchor}}">{{this.label}}</a></li>{{/each}}
+        </ul>
+      </nav>
+    </div>
+    {{/variant}}
+    <div class="sf-footer__bottom">
+      <p>© {{site.year}} {{site.name}}</p>
+      {{#if site.domain}}<p>{{site.domain}}</p>{{/if}}
+    </div>
+  </div>
+</footer>
+{{/define}}
+</body>
+</html>
