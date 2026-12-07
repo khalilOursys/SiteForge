@@ -22,6 +22,9 @@ export default tseslint.config(
       'e2e/.output/**',
       'e2e/.data/**',
       'e2e/.baseline/**',
+      // Reference site for step 38 (decision `standard-templates-html`): the user's HTML/CSS/JS
+      // template (jQuery, Bootstrap), kept as is, not linted.
+      'docs/reference-sites/**',
     ],
   },
   js.configs.recommended,

@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connexion & Inscription — Lina | Espace Client</title>
+  <meta name="description"
+    content="Connectez-vous à votre compte Lina Tunis pour suivre vos commandes, vos livraisons 24-48h et gérer vos adresses de livraison en Tunisie." />
+  <meta property="og:title" content="Connexion & Inscription — Lina | Espace Client" />
+  <meta property="og:description"
+    content="Accédez à votre espace client Lina : suivi de commande, adresses et avantages exclusifs." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Bootstrap 5.3 CSS (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    crossorigin="anonymous" />
+  <!-- Feuille de style personnalisée de la marque Lina -->
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+
+<body>
+  <!-- Barre d'annonce supérieure -->
+  <div class="announcement-bar d-flex justify-content-between align-items-center">
+    <div class="container d-flex justify-content-between align-items-center">
+      <span class="d-none d-md-inline">Marché Tunisien — Prix en <strong>TND</strong></span>
+      <span class="mx-auto text-center">
+        Livraison gratuite dès <strong>150 TND</strong> d'achats • Paiement à la livraison (Cash on Delivery)
+      </span>
+      <span class="d-none d-md-inline">
+        <a href="faq.html">Besoin d'aide ?</a>
+      </span>
+    </div>
+  </div>
+
+  <!-- En-tête principal (identique à index.html) -->
+  <header class="site-header">
+    <div class="site-header__container container">
+      <!-- Bouton Menu Mobile (Burger) -->
+      <button class="header-action-btn d-lg-none" type="button" data-bs-toggle="offcanvas"
+        data-bs-target="#mobileMenuOffcanvas" aria-controls="mobileMenuOffcanvas" aria-label="Ouvrir le menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Logo de la marque -->
+      <a href="index.html" class="site-logo text-center text-lg-start">
+        LINA
+        <span class="site-logo__sub">Tunis</span>
+      </a>
+
+      <!-- Menu Principal Bureau (Desktop Nav) -->
+      <nav class="d-none d-lg-block" aria-label="Menu principal">
+        <ul class="main-nav">
+          <li class="nav-item">
+            <a href="index.html" class="main-nav__link">Accueil</a>
+          </li>
+          <li class="nav-item">
+            <a href="about.html" class="main-nav__link">À propos</a>
+          </li>
+          <!-- Menu Déroulant Boutique -->
+          <li class="nav-item dropdown">
+            <a class="main-nav__link dropdown-toggle" href="category.html" id="boutiqueDropdown" role="button"
+              aria-haspopup="true" aria-expanded="false">
+              Boutique
+              <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="boutiqueDropdown" role="menu">
+              <!-- Sous-menu Femme imbriqué -->
+              <li class="dropdown-submenu">
+                <a class="dropdown-item dropdown-toggle d-flex justify-content-between align-items-center"
+                  href="category.html?gender=femme" id="femmeSubmenu" role="button">
+                  Femme
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="femmeSubmenu">
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=robe">Robes</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=tshirt">T-shirts</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=pantalon">Pantalons</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=accessoire">Accessoires</a></li>
+                </ul>
+              </li>
+              <li>
+                <hr class="dropdown-divider" />
+              </li>
+              <li><a class="dropdown-item" href="category.html">Voir toute la collection</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Actions Rapides (Recherche, Compte, Panier) -->
+      <div class="header-actions">
+        <!-- Recherche (Modal trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#searchModal"
+          aria-label="Rechercher un vêtement">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
+        <!-- Espace Client / Connexion -->
+        <a href="login.html" class="header-action-btn" aria-label="Mon compte client">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </a>
+
+        <!-- Icône Panier avec badge dynamique (Offcanvas Trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCartOffcanvas"
+          aria-controls="miniCartOffcanvas" aria-label="Voir le panier">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="cart-count-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Menu Mobile Offcanvas (identique à index.html) -->
+  <div class="offcanvas offcanvas-start offcanvas-lina" tabindex="-1" id="mobileMenuOffcanvas"
+    aria-labelledby="mobileMenuOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title site-logo fs-4" id="mobileMenuOffcanvasLabel">LINA</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le menu"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <ul class="mobile-nav-list">
+        <li class="mobile-nav-item">
+          <a href="index.html" class="mobile-nav-link">Accueil</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="about.html" class="mobile-nav-link">À propos</a>
+        </li>
+        <!-- Boutique Collapse Mobile -->
+        <li class="mobile-nav-item">
+          <div class="d-flex justify-content-between align-items-center w-100 py-1">
+            <a href="category.html" class="mobile-nav-link p-0 flex-grow-1">Boutique</a>
+            <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+              data-bs-target="#collapseBoutique" aria-expanded="false" aria-controls="collapseBoutique"
+              aria-label="Déplier le menu Boutique">
+              <svg class="chevron-mobile" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="collapse" id="collapseBoutique">
+            <ul class="mobile-subnav">
+              <!-- Femme Collapse Mobile -->
+              <li>
+                <div class="d-flex justify-content-between align-items-center w-100 py-1">
+                  <a href="category.html?gender=femme" class="mobile-subnav-link p-0 flex-grow-1 fw-bold">Femme</a>
+                  <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#collapseFemme" aria-expanded="true" aria-controls="collapseFemme"
+                    aria-label="Déplier le sous-menu Femme">
+                    <svg class="chevron-mobile" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                </div>
+                <div class="collapse show" id="collapseFemme">
+                  <ul class="list-unstyled ps-3 pb-2">
+                    <li><a href="category.html?gender=femme&type=robe" class="mobile-subnav-link">Robes</a></li>
+                    <li><a href="category.html?gender=femme&type=tshirt" class="mobile-subnav-link">T-shirts</a></li>
+                    <li><a href="category.html?gender=femme&type=pantalon" class="mobile-subnav-link">Pantalons</a></li>
+                    <li><a href="category.html?gender=femme&type=accessoire" class="mobile-subnav-link">Accessoires</a>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+              <li><a href="category.html" class="mobile-subnav-link">Toute la collection</a></li>
+            </ul>
+          </div>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="contact.html" class="mobile-nav-link">Contact</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="faq.html" class="mobile-nav-link">FAQ & Retours</a>
+        </li>
+      </ul>
+
+      <!-- Bas du menu mobile : compte & devise -->
+      <div class="p-4 border-top mt-3 bg-beige-lightest">
+        <a href="login.html" class="btn btn-dark w-100 mb-2">Connexion / S'inscrire</a>
+        <p class="text-muted small text-center mb-0">Livraison 24-48h partout en Tunisie</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini-Panier Offcanvas (identique à index.html) -->
+  <div class="offcanvas offcanvas-end offcanvas-lina mini-cart" tabindex="-1" id="miniCartOffcanvas"
+    aria-labelledby="miniCartOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title text-uppercase fs-6 fw-bold letter-spacing-1 mb-0" id="miniCartOffcanvasLabel">Mon
+        Panier</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le panier"></button>
+    </div>
+    <div class="mini-cart__shipping-bar">
+      <div id="miniCartShippingText">
+        Plus que <strong>150.00 TND</strong> pour profiter de la livraison gratuite !
+      </div>
+      <div class="progress mt-2" style="height: 4px;">
+        <div id="miniCartShippingProgress" class="progress-bar bg-dark" role="progressbar" style="width: 0%;"
+          aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+      </div>
+    </div>
+    <div class="offcanvas-body p-0 d-flex flex-column">
+      <div class="mini-cart__items flex-grow-1 overflow-auto p-3" id="miniCartItems">
+        <div class="mini-cart__empty text-center py-5">
+          <svg class="text-muted mb-3" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.5">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <p class="text-muted mb-3">Votre panier est vide.</p>
+          <a href="category.html" class="btn btn-outline-dark btn-sm rounded-0">Découvrir la collection</a>
+        </div>
+      </div>
+      <div class="mini-cart__footer border-top p-3 bg-white">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small">Sous-total</span>
+          <span class="fw-bold" id="miniCartSubtotal">0.00 TND</span>
+        </div>
+        <div class="d-grid gap-2">
+          <a href="cart.html" class="btn btn-outline-dark rounded-0 text-uppercase fw-semibold py-2">Voir le panier</a>
+          <a href="checkout.html" class="btn btn-dark rounded-0 text-uppercase fw-semibold py-2">Commander (Paiement à
+            la livraison)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fil d'Ariane -->
+  <nav class="breadcrumb-nav py-3 bg-light border-bottom" aria-label="Fil d'Ariane">
+    <div class="container">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item"><a href="index.html" class="text-muted text-decoration-none">Accueil</a></li>
+        <li class="breadcrumb-item"><a href="account.html" class="text-muted text-decoration-none">Mon Compte</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Connexion</li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- Section Principale : Formulaire Unique Centré avec bascule Connexion / Inscription -->
+  <main class="login-section py-5 bg-white">
+    <div class="container">
+
+      <!-- Conteneur Centré (Max-width 500px) -->
+      <div class="auth-container">
+
+        <!-- Alerte de feedback dynamique -->
+        <div id="loginFeedback" class="alert d-none rounded-0 mb-4" role="alert"></div>
+
+        <!-- BLOC 1 : FORMULAIRE DE CONNEXION (VISIBLE PAR DÉFAUT) -->
+        <div id="loginFormWrapper" class="auth-card">
+          <div class="text-center mb-4">
+            <span class="text-uppercase small tracking-wider text-muted d-block mb-1">Maison Lina Tunis</span>
+            <h1 class="h3 font-heading mb-2">Connexion</h1>
+            <p class="small text-muted mb-0">Accédez à votre espace pour suivre vos commandes et adresses de livraison.
+            </p>
+          </div>
+
+          <form id="customerLoginForm" class="woocommerce-form woocommerce-form-login login">
+            <div class="mb-3">
+              <label for="loginUsername" class="form-label small fw-semibold">Adresse e-mail ou Identifiant <span
+                  class="text-danger">*</span></label>
+              <input type="email" class="form-control rounded-0" id="loginUsername" name="username"
+                placeholder="sarra.bensalem@gmail.com" required autocomplete="username" />
+            </div>
+
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="loginPassword" class="form-label small fw-semibold mb-0">Mot de passe <span
+                    class="text-danger">*</span></label>
+                <a href="#lostPasswordModal" data-bs-toggle="modal"
+                  class="small text-muted text-decoration-underline">Mot de passe oublié ?</a>
+              </div>
+              <div class="input-group">
+                <input type="password" class="form-control rounded-0 border-end-0" id="loginPassword" name="password"
+                  placeholder="••••••••" required autocomplete="current-password" />
+                <button class="btn btn-outline-secondary rounded-0 border-start-0 toggle-password-btn" type="button"
+                  aria-label="Afficher/masquer le mot de passe" onclick="togglePasswordVisibility('loginPassword')">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-check mb-4">
+              <input class="form-check-input rounded-0" type="checkbox" name="rememberme" id="rememberMe" checked />
+              <label class="form-check-label small text-muted" for="rememberMe">
+                Se souvenir de moi sur cet appareil
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-dark rounded-0 w-100 py-3 text-uppercase fw-semibold tracking-wider">
+              Se connecter
+            </button>
+          </form>
+
+          <!-- Bouton de bascule vers Créer un compte -->
+          <div class="text-center mt-4 pt-3 border-top">
+            <button type="button" class="auth-toggle-link" id="switchToRegister">
+              Nouveau client ? Créez un compte
+            </button>
+          </div>
+        </div>
+
+        <!-- BLOC 2 : FORMULAIRE CRÉER UN COMPTE (MASQUÉ PAR DÉFAUT VIA D-NONE) -->
+        <div id="registerFormWrapper" class="auth-card d-none">
+          <div class="text-center mb-4">
+            <span class="text-uppercase small tracking-wider text-muted d-block mb-1">Rejoindre la Maison Lina</span>
+            <h2 class="h3 font-heading mb-2">Créer un compte</h2>
+            <p class="small text-muted mb-0">Créez votre compte en 1 minute pour commander avec paiement à la livraison.
+            </p>
+          </div>
+
+          <form id="customerRegisterForm" class="woocommerce-form woocommerce-form-register register">
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label for="regFirstName" class="form-label small fw-semibold">Prénom <span
+                    class="text-danger">*</span></label>
+                <input type="text" class="form-control rounded-0" id="regFirstName" placeholder="Sarra" required />
+              </div>
+              <div class="col-6">
+                <label for="regLastName" class="form-label small fw-semibold">Nom <span
+                    class="text-danger">*</span></label>
+                <input type="text" class="form-control rounded-0" id="regLastName" placeholder="Ben Salem" required />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="regEmail" class="form-label small fw-semibold">Adresse e-mail <span
+                  class="text-danger">*</span></label>
+              <input type="email" class="form-control rounded-0" id="regEmail" name="email"
+                placeholder="sarra.bensalem@gmail.com" required autocomplete="email" />
+            </div>
+
+            <div class="mb-3">
+              <label for="regPhone" class="form-label small fw-semibold">Téléphone mobile (+216) <span
+                  class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text rounded-0 bg-light border-end-0 text-muted small">+216</span>
+                <input type="tel" class="form-control rounded-0 border-start-0" id="regPhone" placeholder="98 123 456"
+                  pattern="[0-9]{8}" maxlength="8" required />
+              </div>
+              <div class="form-text small">Requis pour que le livreur vous contacte à votre adresse.</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="regPassword" class="form-label small fw-semibold">Mot de passe <span
+                  class="text-danger">*</span></label>
+              <div class="input-group">
+                <input type="password" class="form-control rounded-0 border-end-0" id="regPassword" name="password"
+                  placeholder="Au moins 6 caractères" minlength="6" required autocomplete="new-password" />
+                <button class="btn btn-outline-secondary rounded-0 border-start-0 toggle-password-btn" type="button"
+                  aria-label="Afficher/masquer le mot de passe" onclick="togglePasswordVisibility('regPassword')">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-check mb-4">
+              <input class="form-check-input rounded-0" type="checkbox" id="regTerms" required checked />
+              <label class="form-check-label small text-muted" for="regTerms">
+                J'accepte la politique de confidentialité et le traitement de mes données.
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-dark rounded-0 w-100 py-3 text-uppercase fw-semibold tracking-wider">
+              Créer mon compte
+            </button>
+          </form>
+
+          <!-- Bouton de bascule vers Connexion -->
+          <div class="text-center mt-4 pt-3 border-top">
+            <button type="button" class="auth-toggle-link" id="switchToLogin">
+              Déjà client ? Connectez-vous
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Modale Mot de passe oublié -->
+  <div class="modal fade" id="lostPasswordModal" tabindex="-1" aria-labelledby="lostPasswordModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-0 border-0 shadow">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title font-heading fs-5" id="lostPasswordModalLabel">Mot de passe oublié ?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">
+            Saisissez votre adresse e-mail ci-dessous pour recevoir les instructions de réinitialisation de votre mot de
+            passe.
+          </p>
+          <form id="lostPasswordForm" onsubmit="event.preventDefault(); handleLostPassword();">
+            <div class="mb-3">
+              <label for="lostEmail" class="form-label small fw-semibold">Adresse e-mail enregistrée *</label>
+              <input type="email" class="form-control rounded-0" id="lostEmail" placeholder="sarra.bensalem@gmail.com"
+                required />
+            </div>
+            <div class="d-grid gap-2">
+              <button type="submit" class="btn btn-dark rounded-0 py-2 text-uppercase fw-semibold">
+                Réinitialiser le mot de passe
+              </button>
+            </div>
+          </form>
+          <div id="lostPasswordAlert" class="alert alert-success rounded-0 mt-3 small d-none" role="alert">
+            Si cette adresse e-mail est enregistrée, un e-mail de réinitialisation vous a été envoyé.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pied de page (identique à index.html) -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="row g-4">
+        <!-- Colonne 1: Boutique -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Boutique</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="category.html?cat=femme" class="site-footer__link">Femme</a></li>
+            <li class="site-footer__item"><a href="category.html?cat=homme" class="site-footer__link">Homme</a></li>
+            <li class="site-footer__item"><a href="category.html?cat=enfant" class="site-footer__link">Enfant</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=nouveautes"
+                class="site-footer__link">Nouveautés</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=soldes" class="site-footer__link">Soldes</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 2: Aide -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Aide</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="contact.html" class="site-footer__link">Contact</a></li>
+            <li class="site-footer__item"><a href="faq.html" class="site-footer__link">FAQ</a></li>
+            <li class="site-footer__item"><a href="#" class="site-footer__link" data-bs-toggle="modal"
+                data-bs-target="#sizeGuideModal">Guide des tailles</a></li>
+            <li class="site-footer__item"><a href="legal.html#livraison" class="site-footer__link">Livraison et
+                retours</a></li>
+          </ul>
+        </div>
+
+        <!-- Colonne 3: Informations -->
+        <div class="col-6 col-md-3">
+          <h5 class="site-footer__title">Informations</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="about.html" class="site-footer__link">À propos</a></li>
+            <li class="site-footer__item"><a href="legal.html#cgv" class="site-footer__link">CGV</a></li>
+            <li class="site-footer__item"><a href="legal.html#confidentialite" class="site-footer__link">Politique de
+                confidentialité</a></li>
+            <li class="site-footer__item"><a href="legal.html#mentions" class="site-footer__link">Mentions légales</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 4: Suivez-nous -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Suivez-nous</h5>
+          <div class="social-links">
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur Instagram">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+              </svg>
+            </a>
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur Facebook">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+              </svg>
+            </a>
+            <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur TikTok">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Colonne 5: Newsletter -->
+        <div class="col-12 col-md-3">
+          <h5 class="site-footer__title">Newsletter</h5>
+          <p class="text-muted small">Recevez nos lancements exclusifs et -10% sur votre première commande en Tunisie.
+          </p>
+          <form class="footer-newsletter-form newsletter-form">
+            <input type="email" placeholder="Votre adresse email" required aria-label="Votre adresse email" />
+            <button type="submit">S'inscrire</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Barre inférieure Copyright -->
+      <div class="footer-bottom-bar">
+        <div>© 2026 Lina. Tous droits réservés. Paiement à la livraison disponible partout en Tunisie.</div>
+        <div class="d-flex gap-3 text-muted">
+          <span>TND (Dinar Tunisien)</span>
+          <span>•</span>
+          <span>Paiement Cash on Delivery</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modale Recherche Rapide (identique à index.html) -->
+  <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-content-lina p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="modal-title fs-6 fw-bold text-uppercase letter-spacing-1" id="searchModalLabel">Recherche</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <form action="category.html" method="GET">
+          <div class="input-group">
+            <input type="search" name="q" class="form-control" placeholder="Rechercher une robe, pantalon, veste..."
+              required autofocus />
+            <button class="btn btn-dark" type="submit">Chercher</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts jQuery 3.7 & Bootstrap 5.3 CDN -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"></script>
+  <!-- Script principal contenant initLoginToggle -->
+  <script src="./assets/js/main.js"></script>
+
+  <!-- Script de formulaire et d'affichage des mots de passe -->
+  <script>
+    function togglePasswordVisibility(inputId) {
+      const input = document.getElementById(inputId);
+      if (input) {
+        input.type = input.type === 'password' ? 'text' : 'password';
+      }
+    }
+
+    function handleLostPassword() {
+      const alertBox = document.getElementById('lostPasswordAlert');
+      if (alertBox) {
+        alertBox.classList.remove('d-none');
+        setTimeout(() => {
+          const modalEl = document.getElementById('lostPasswordModal');
+          const modal = bootstrap.Modal.getInstance(modalEl);
+          if (modal) modal.hide();
+        }, 2500);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      // Soumission formulaire Connexion
+      const loginForm = document.getElementById('customerLoginForm');
+      if (loginForm) {
+        loginForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const feedback = document.getElementById('loginFeedback');
+          feedback.className = 'alert alert-success rounded-0 mb-4';
+          feedback.innerHTML = `<strong>Connexion réussie !</strong> Redirection vers votre tableau de bord...`;
+          feedback.classList.remove('d-none');
+          setTimeout(() => {
+            window.location.href = 'account.html';
+          }, 900);
+        });
+      }
+
+      // Soumission formulaire Inscription
+      const registerForm = document.getElementById('customerRegisterForm');
+      if (registerForm) {
+        registerForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const firstName = document.getElementById('regFirstName').value;
+          const feedback = document.getElementById('loginFeedback');
+          feedback.className = 'alert alert-success rounded-0 mb-4';
+          feedback.innerHTML = `<strong>Bienvenue ${firstName} !</strong> Votre compte a été créé. Redirection vers votre espace...`;
+          feedback.classList.remove('d-none');
+          setTimeout(() => {
+            window.location.href = 'account.html';
+          }, 1000);
+        });
+      }
+    });
+  </script>
+</body>
+
+</html>

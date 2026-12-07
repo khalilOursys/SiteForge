@@ -1,0 +1,2686 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lina — Prêt-à-porter & Mode Minimaliste</title>
+  <meta name="description"
+    content="Boutique en ligne Lina. Vêtements pour femme raffinés, modernes et intemporels. Paiement à la livraison partout en Tunisie." />
+  <meta property="og:title" content="Lina — Prêt-à-porter & Mode Minimaliste" />
+  <meta property="og:description"
+    content="Découvrez nos collections minimalistes : robes, pantalons, vestes et accessoires. Paiement à la livraison en Tunisie." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Bootstrap 5.3 CSS (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    crossorigin="anonymous" />
+
+  <!-- Feuille de style personnalisée de la marque Lina -->
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+
+<body>
+
+  <!-- ==============================================================================
+       1. BARRE D'ANNONCE SUPÉRIEURE (ANNOUNCEMENT BAR)
+       ============================================================================== -->
+  <div class="announcement-bar d-flex justify-content-between align-items-center">
+    <div class="container d-flex justify-content-between align-items-center">
+      <span class="d-none d-md-inline">Marché Tunisien — Prix en <strong>TND</strong></span>
+      <span class="mx-auto text-center">
+        Livraison gratuite dès <strong>150 TND</strong> d'achats • Paiement à la livraison (Cash on Delivery)
+      </span>
+      <span class="d-none d-md-inline">
+        <a href="faq.html">Besoin d'aide ?</a>
+      </span>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       2. EN-TÊTE PRINCIPAL (SITE HEADER & NAVIGATION)
+       ============================================================================== -->
+  <header class="site-header">
+    <div class="site-header__container container">
+      <!-- Bouton Menu Mobile (Burger) -->
+      <button class="header-action-btn d-lg-none" type="button" data-bs-toggle="offcanvas"
+        data-bs-target="#mobileMenuOffcanvas" aria-controls="mobileMenuOffcanvas" aria-label="Ouvrir le menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Logo de la marque -->
+      <a href="index.html" class="site-logo text-center text-lg-start">
+        LINA
+        <span class="site-logo__sub">Tunis</span>
+      </a>
+
+      <!-- Menu Principal Bureau (Desktop Nav) -->
+      <nav class="d-none d-lg-block" aria-label="Menu principal">
+        <ul class="main-nav">
+          <li class="nav-item">
+            <a href="index.html" class="main-nav__link active">Accueil</a>
+          </li>
+          <li class="nav-item">
+            <a href="about.html" class="main-nav__link">À propos</a>
+          </li>
+          <!-- Menu Déroulant Boutique -->
+          <li class="nav-item dropdown">
+            <a class="main-nav__link dropdown-toggle" href="category.html" id="boutiqueDropdown" role="button"
+              aria-haspopup="true" aria-expanded="false">
+              Boutique
+              <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="boutiqueDropdown" role="menu">
+              <!-- Sous-menu Femme imbriqué -->
+              <li class="dropdown-submenu">
+                <a class="dropdown-item dropdown-toggle d-flex justify-content-between align-items-center"
+                  href="category.html?gender=femme" id="femmeSubmenu" role="button">
+                  Femme
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="femmeSubmenu">
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=robe">Robes</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=tshirt">T-shirts</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=pantalon">Pantalons</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=accessoire">Accessoires</a></li>
+                </ul>
+              </li>
+              <li>
+                <hr class="dropdown-divider" />
+              </li>
+              <li><a class="dropdown-item" href="category.html">Voir toute la collection</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Actions Rapides (Recherche, Compte, Panier) -->
+      <div class="header-actions">
+        <!-- Recherche (Modal trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#searchModal"
+          aria-label="Rechercher un vêtement">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
+        <!-- Espace Client / Connexion -->
+        <a href="login.html" class="header-action-btn" aria-label="Mon compte client">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </a>
+
+        <!-- Icône Panier avec badge dynamique (Offcanvas Trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCartOffcanvas"
+          aria-controls="miniCartOffcanvas" aria-label="Voir le panier">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="cart-count-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==============================================================================
+       3. MENU MOBILE OFFCANVAS (BOOTSTRAP OFFCANVAS)
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-start offcanvas-lina" tabindex="-1" id="mobileMenuOffcanvas"
+    aria-labelledby="mobileMenuOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title site-logo fs-4" id="mobileMenuOffcanvasLabel">LINA</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le menu"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <ul class="mobile-nav-list">
+        <li class="mobile-nav-item">
+          <a href="index.html" class="mobile-nav-link">Accueil</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="about.html" class="mobile-nav-link">À propos</a>
+        </li>
+        <!-- Boutique Collapse Mobile -->
+        <li class="mobile-nav-item">
+          <div class="d-flex justify-content-between align-items-center w-100 py-1">
+            <a href="category.html" class="mobile-nav-link p-0 flex-grow-1">Boutique</a>
+            <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+              data-bs-target="#collapseBoutique" aria-expanded="false" aria-controls="collapseBoutique"
+              aria-label="Déplier le menu Boutique">
+              <svg class="chevron-mobile" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="collapse" id="collapseBoutique">
+            <ul class="mobile-subnav">
+              <!-- Femme Collapse Mobile -->
+              <li>
+                <div class="d-flex justify-content-between align-items-center w-100 py-1">
+                  <a href="category.html?gender=femme" class="mobile-subnav-link p-0 flex-grow-1 fw-bold">Femme</a>
+                  <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#collapseFemme" aria-expanded="true" aria-controls="collapseFemme"
+                    aria-label="Déplier le sous-menu Femme">
+                    <svg class="chevron-mobile" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                </div>
+                <div class="collapse show" id="collapseFemme">
+                  <ul class="list-unstyled ps-3 pb-2">
+                    <li><a href="category.html?gender=femme&type=robe" class="mobile-subnav-link">Robes</a></li>
+                    <li><a href="category.html?gender=femme&type=tshirt" class="mobile-subnav-link">T-shirts</a></li>
+                    <li><a href="category.html?gender=femme&type=pantalon" class="mobile-subnav-link">Pantalons</a></li>
+                    <li><a href="category.html?gender=femme&type=accessoire" class="mobile-subnav-link">Accessoires</a>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+              <li><a href="category.html" class="mobile-subnav-link">Toute la collection</a></li>
+            </ul>
+          </div>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="contact.html" class="mobile-nav-link">Contact</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="faq.html" class="mobile-nav-link">FAQ & Retours</a>
+        </li>
+      </ul>
+
+      <!-- Bas du menu mobile : compte & devise -->
+      <div class="p-4 border-top mt-3 bg-beige-lightest">
+        <a href="login.html" class="btn btn-dark w-100 mb-2">Connexion / S'inscrire</a>
+        <p class="text-muted small text-center mb-0">Livraison 24-48h partout en Tunisie</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       4. MINI-PANIER TIROIR LATÉRAL (MINI-CART OFFCANVAS)
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-end offcanvas-lina mini-cart" tabindex="-1" id="miniCartOffcanvas"
+    aria-labelledby="miniCartOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title text-uppercase fs-6 fw-bold letter-spacing-1 mb-0" id="miniCartOffcanvasLabel">Mon
+        Panier</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le panier"></button>
+    </div>
+
+    <!-- Jauge de livraison gratuite -->
+    <div class="mini-cart__shipping-bar">
+      <div id="miniCartShippingText">
+        Plus que <strong>150.00 TND</strong> pour profiter de la livraison gratuite !
+      </div>
+      <div class="mini-cart__progress">
+        <div id="miniCartProgressBar" class="mini-cart__progress-bar" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Corps du mini-panier : Liste des articles -->
+    <div class="offcanvas-body p-0 d-flex flex-column">
+      <div id="miniCartItemsContainer" class="mini-cart__items">
+        <!-- Rempli dynamiquement par assets/js/main.js -->
+      </div>
+
+      <!-- Message panier vide -->
+      <div id="miniCartEmptyMessage" class="p-5 text-center my-auto">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" class="text-muted mb-3">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
+        <p class="fw-medium mb-1">Votre panier est actuellement vide.</p>
+        <p class="text-muted small mb-4">Découvrez nos dernières créations intemporelles.</p>
+        <a href="category.html" class="btn btn-dark btn-sm" data-bs-dismiss="offcanvas">Découvrir la collection</a>
+      </div>
+
+      <!-- Pied du mini-panier (Sous-total & Validation) -->
+      <div id="miniCartFooter" class="mini-cart__footer d-none">
+        <div class="mini-cart__subtotal-row">
+          <span>Sous-total</span>
+          <span id="miniCartSubtotal">0.00 TND</span>
+        </div>
+        <p class="text-muted small mb-3">Taxes incluses. Frais de livraison calculés lors de la commande.</p>
+        <a href="cart.html" class="btn btn-outline-dark w-100 mb-2">Voir le panier</a>
+        <a href="checkout.html" class="btn btn-dark w-100">Commander (Paiement livraison)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       5. SECTION HERO CAROUSEL (3 SLIDES)
+       ============================================================================== -->
+  <section class="position-relative">
+    <div id="heroCarousel" class="carousel slide carousel-fade hero-carousel" data-bs-ride="carousel"
+      data-bs-interval="5500" data-bs-pause="hover">
+      <!-- Indicateurs -->
+      <div class="carousel-indicators hero-carousel__indicators">
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="0" class="active" aria-current="true"
+          aria-label="Slide 1 - Collection 2026"></button>
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="1"
+          aria-label="Slide 2 - Matières Naturelles"></button>
+        <button type="button" data-bs-target="#heroCarousel" data-bs-slide-to="2"
+          aria-label="Slide 3 - Cash on Delivery & Livraison"></button>
+      </div>
+
+      <!-- Slides -->
+      <div class="carousel-inner">
+        <!-- Slide 1 : Collection 2026 -->
+        <div class="carousel-item active hero-banner">
+          <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=1920&q=80"
+            alt="Collection Femme Lina Tunisie" class="hero-banner__img" />
+          <div class="hero-banner__overlay"></div>
+          <div class="container hero-banner__content">
+            <div class="row">
+              <div class="col-lg-7 col-md-9">
+                <span
+                  class="badge bg-light text-dark text-uppercase letter-spacing-1 px-3 py-2 mb-3 fw-semibold shadow-sm">Vestiaire
+                  Intemporel</span>
+                <p class="hero-banner__subtitle">Nouvelle Collection 2026</p>
+                <h1 class="hero-banner__title">L'élégance minimaliste au quotidien.</h1>
+                <p class="fs-6 mb-4 text-light opacity-90" style="max-width: 540px;">
+                  Des matières nobles et des coupes impeccables pensées pour la femme contemporaine. Confection soignée
+                  et livraison express partout en Tunisie.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                  <a href="category.html?gender=femme" class="btn btn-light btn-lg px-4 fw-semibold text-dark">Explorer
+                    la collection</a>
+                  <a href="about.html" class="btn btn-outline-light btn-lg px-4">Notre univers</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 2 : Matières Nobles & Lin -->
+        <div class="carousel-item hero-banner">
+          <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1920&q=80"
+            alt="Matières Naturelles Lin Lina Tunisie" class="hero-banner__img" />
+          <div class="hero-banner__overlay"></div>
+          <div class="container hero-banner__content">
+            <div class="row">
+              <div class="col-lg-7 col-md-9">
+                <span
+                  class="badge bg-white text-dark text-uppercase letter-spacing-1 px-3 py-2 mb-3 fw-semibold shadow-sm">Fibres
+                  Méditerranéennes</span>
+                <p class="hero-banner__subtitle">L'Art du Lin & du Coton Pur</p>
+                <h2 class="hero-banner__title">La pureté des textures naturelles.</h2>
+                <p class="fs-6 mb-4 text-light opacity-90" style="max-width: 540px;">
+                  Tombé fluide, respirabilité d'exception et finitions soignées pour nos robes et ensembles
+                  confectionnés dans nos ateliers tunisois.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                  <a href="category.html?type=robe" class="btn btn-light btn-lg px-4 fw-semibold text-dark">Découvrir
+                    les robes</a>
+                  <a href="category.html?type=chemise" class="btn btn-outline-light btn-lg px-4">Chemises & Tops</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide 3 : Réassurance & Paiement à la livraison -->
+        <div class="carousel-item hero-banner">
+          <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1920&q=80"
+            alt="Livraison Rapide Tunisie Cash on Delivery" class="hero-banner__img" />
+          <div class="hero-banner__overlay"></div>
+          <div class="container hero-banner__content">
+            <div class="row">
+              <div class="col-lg-7 col-md-9">
+                <span
+                  class="badge bg-white text-dark text-uppercase letter-spacing-1 px-3 py-2 mb-3 fw-semibold shadow-sm">Paiement
+                  à la livraison (COD)</span>
+                <p class="hero-banner__subtitle">Service Premium 24/48h</p>
+                <h2 class="hero-banner__title">Expédition rapide & échange offert.</h2>
+                <p class="fs-6 mb-4 text-light opacity-90" style="max-width: 540px;">
+                  Commandez en toute sérénité : réglez en espèces à la livraison partout en Tunisie. Livraison offerte
+                  dès 150 TND et premier échange de taille gratuit.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                  <a href="category.html" class="btn btn-light btn-lg px-4 fw-semibold text-dark">Commander
+                    maintenant</a>
+                  <a href="account.html" class="btn btn-outline-light btn-lg px-4">Suivre ma commande</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contrôles Précédent / Suivant (Flèches dans cercle de navigation) -->
+      <button class="carousel-control-prev hero-carousel__control" type="button" data-bs-target="#heroCarousel"
+        data-bs-slide="prev" aria-label="Slide précédent">
+        <span class="hero-carousel__circle" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </span>
+        <span class="visually-hidden">Précédent</span>
+      </button>
+      <button class="carousel-control-next hero-carousel__control" type="button" data-bs-target="#heroCarousel"
+        data-bs-slide="next" aria-label="Slide suivant">
+        <span class="hero-carousel__circle" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </span>
+        <span class="visually-hidden">Suivant</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       6. SECTION CARROUSEL DES CATÉGORIES EN VEDETTE
+       ============================================================================== -->
+  <section class="py-5 bg-beige-lightest">
+    <div class="container py-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4">
+        <div>
+          <p class="text-uppercase text-muted letter-spacing-1 small mb-1">Nos Vestiaires</p>
+          <h2 class="fs-3 fw-bold mb-0">Explorez par catégorie</h2>
+        </div>
+        <div class="d-flex align-items-center gap-3 mt-3 mt-md-0">
+          <a href="category.html" class="btn btn-outline-dark btn-sm">Toutes les pièces</a>
+          <!-- Contrôles Carrousel Catégories -->
+          <div class="d-flex gap-2">
+            <button class="category-carousel-nav-btn" type="button" data-bs-target="#categoriesCarousel"
+              data-bs-slide="prev" aria-label="Catégories précédentes">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <button class="category-carousel-nav-btn" type="button" data-bs-target="#categoriesCarousel"
+              data-bs-slide="next" aria-label="Catégories suivantes">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Carrousel Catégories Bootstrap 5 -->
+      <div id="categoriesCarousel" class="carousel slide" data-bs-ride="carousel" data-bs-interval="6000"
+        data-bs-pause="hover">
+        <div class="carousel-inner">
+          <!-- Slide 1 : 4 Catégories -->
+          <div class="carousel-item active">
+            <div class="row g-3 g-md-4">
+              <!-- Catégorie 1: Robes -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=robe" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img
+                      src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80"
+                      alt="Robes Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">24
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Robes</h3>
+                  <p class="text-muted small text-center mb-0">Coupes fluides & lin</p>
+                </a>
+              </div>
+              <!-- Catégorie 2: Pantalons -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=pantalon" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img
+                      src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=600&q=80"
+                      alt="Pantalons Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">18
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Pantalons</h3>
+                  <p class="text-muted small text-center mb-0">Palazzos & tailleurs</p>
+                </a>
+              </div>
+              <!-- Catégorie 3: Chemises & Tops -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=chemise" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img src="https://images.unsplash.com/photo-1551803091-e20673f15770?auto=format&fit=crop&w=600&q=80"
+                      alt="Chemises & Tops Lina" class="w-100 h-100 object-fit-cover category-card__img"
+                      loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">20
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Chemises & Tops</h3>
+                  <p class="text-muted small text-center mb-0">Popelines & soies pures</p>
+                </a>
+              </div>
+              <!-- Catégorie 4: T-shirts & Basiques -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=tshirt" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img
+                      src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=600&q=80"
+                      alt="T-shirts Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">16
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">T-shirts & Basiques</h3>
+                  <p class="text-muted small text-center mb-0">Coton biologique peigné</p>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 2 : 4 Autres Catégories -->
+          <div class="carousel-item">
+            <div class="row g-3 g-md-4">
+              <!-- Catégorie 5: Vestes & Manteaux -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=veste" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img src="https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=600&q=80"
+                      alt="Vestes Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">14
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Vestes & Trenchs</h3>
+                  <p class="text-muted small text-center mb-0">Gabardines & sahariennes</p>
+                </a>
+              </div>
+              <!-- Catégorie 6: Mailles & Tricots -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=maille" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img
+                      src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=600&q=80"
+                      alt="Mailles Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">12
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Mailles & Tricots</h3>
+                  <p class="text-muted small text-center mb-0">Laine mérinos extrafine</p>
+                </a>
+              </div>
+              <!-- Catégorie 7: Jupes & Ensembles -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=jupe" class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img
+                      src="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=600&q=80"
+                      alt="Jupes Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">15
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Jupes & Ensembles</h3>
+                  <p class="text-muted small text-center mb-0">Tombés amples & plissés</p>
+                </a>
+              </div>
+              <!-- Catégorie 8: Accessoires & Maroquinerie -->
+              <div class="col-6 col-lg-3">
+                <a href="category.html?type=accessoire"
+                  class="d-block text-decoration-none category-card group-category">
+                  <div class="ratio ratio-3x4 rounded overflow-hidden mb-2 bg-beige-light position-relative">
+                    <img src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80"
+                      alt="Accessoires Lina" class="w-100 h-100 object-fit-cover category-card__img" loading="lazy" />
+                    <span class="category-card__badge badge position-absolute top-0 start-0 m-2 px-2 py-1">22
+                      pièces</span>
+                  </div>
+                  <h3 class="fs-6 fw-bold text-center text-dark mb-0">Accessoires & Cuir</h3>
+                  <p class="text-muted small text-center mb-0">Sacs & ceintures nobles</p>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Indicateurs Carrousel Catégories -->
+        <div class="carousel-indicators category-carousel__indicators mt-4 position-static">
+          <button type="button" data-bs-target="#categoriesCarousel" data-bs-slide-to="0" class="active"
+            aria-current="true" aria-label="Slide 1"></button>
+          <button type="button" data-bs-target="#categoriesCarousel" data-bs-slide-to="1" aria-label="Slide 2"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       7. SECTION PRODUITS : 12 PRODUITS AVEC QUICK VIEW & QUICK ADD
+       ============================================================================== -->
+  <section class="py-5">
+    <div class="container py-4">
+      <div class="text-center max-w-xl mx-auto mb-5">
+        <p class="text-uppercase text-muted letter-spacing-2 small mb-2">Sélection du moment</p>
+        <h2 class="fs-2 fw-bold mb-2">Nos Essentiels</h2>
+        <p class="text-muted">Des créations méticuleusement taillées pour durer, disponibles en paiement à la livraison.
+        </p>
+      </div>
+
+      <!-- Grille des 12 Produits -->
+      <div class="row g-3 g-md-4">
+
+        <!-- PRODUIT 1 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="1" data-product-title="Robe Chemise Lin Sable"
+            data-product-price="149.00" data-product-old-price="189.00"
+            data-product-image="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Robe chemise confectionnée en pur lin lavé. Ceinture à nouer amovible, boutons en nacre véritable."
+            data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":false}]'
+            data-product-colors='[{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":"https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80"},{"color":"Noir","hex":"#111111","in_stock":true,"image":"https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80"}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80"
+                alt="Robe Chemise Lin Sable" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80"
+                alt="Robe Chemise Lin Sable - Portée" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__badges">
+                <span class="badge badge-custom badge-sale">-20%</span>
+              </div>
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view" aria-label="Aperçu rapide">Aperçu</button>
+                <button type="button" class="btn btn-quick-add" aria-label="Ajout rapide">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Robes</span>
+              <h3 class="product-card__title"><a href="product.html?id=1">Robe Chemise Lin Sable</a></h3>
+              <div class="product-card__price">
+                <span class="product-card__price--sale">149.00 TND</span>
+                <span class="product-card__price--regular-struck">189.00 TND</span>
+              </div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 2 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="2" data-product-title="Pantalon Fluide Palazzo Beige"
+            data-product-price="119.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Pantalon large taille haute ultra fluide, tombé impeccable avec poches italiennes et taille élastiquée au dos."
+            data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+            data-product-colors='[{"color":"Beige Chaud","hex":"#eee9df","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=800&q=80"
+                alt="Pantalon Fluide Palazzo Beige" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1551803091-e20673f15770?auto=format&fit=crop&w=800&q=80"
+                alt="Pantalon Palazzo" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__badges">
+                <span class="badge badge-custom badge-new">Nouveau</span>
+              </div>
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Pantalons</span>
+              <h3 class="product-card__title"><a href="product.html?id=2">Pantalon Fluide Palazzo Beige</a></h3>
+              <div class="product-card__price">119.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 3 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="3" data-product-title="Blazer Oversize Laine Noir"
+            data-product-price="249.00" data-product-old-price="299.00"
+            data-product-image="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Veste blazer masculine revisitée, confectionnée en laine mélangée structurée. Doublure satinée ton sur ton."
+            data-product-sizes='[{"size":"XS","in_stock":false},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+            data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige Cacao","hex":"#8c7a6b","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80"
+                alt="Blazer Oversize Noir" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&w=800&q=80"
+                alt="Blazer Oversize" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__badges">
+                <span class="badge badge-custom badge-sale">-15%</span>
+              </div>
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Vestes</span>
+              <h3 class="product-card__title"><a href="product.html?id=3">Blazer Oversize Laine Noir</a></h3>
+              <div class="product-card__price">
+                <span class="product-card__price--sale">249.00 TND</span>
+                <span class="product-card__price--regular-struck">299.00 TND</span>
+              </div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #8c7a6b;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 4 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="4" data-product-title="T-Shirt Coton Bio Écru"
+            data-product-price="59.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80"
+            data-product-description="T-shirt intemporel en jersey lourd 220g de coton biologique. Col rond renforcé et coupe droite décontractée."
+            data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+            data-product-colors='[{"color":"Écru","hex":"#faf8f5","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige","hex":"#eee9df","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80"
+                alt="T-Shirt Coton Bio Écru" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=800&q=80"
+                alt="T-Shirt Coton Bio" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">T-shirts</span>
+              <h3 class="product-card__title"><a href="product.html?id=4">T-Shirt Coton Bio Écru</a></h3>
+              <div class="product-card__price">59.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #faf8f5;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 5 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="5" data-product-title="Robe Longue Soie Sauvage Noire"
+            data-product-price="219.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Robe longue au tombé majestueux. Décolleté en V subtil et fentes latérales pour un mouvement fluide."
+            data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":false}]'
+            data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige Chaud","hex":"#dfd7ca","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=800&q=80"
+                alt="Robe Longue Soie Sauvage" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1502716119720-b23a93e5fe1b?auto=format&fit=crop&w=800&q=80"
+                alt="Robe Longue" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__badges">
+                <span class="badge badge-custom badge-new">Coup de cœur</span>
+              </div>
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Robes</span>
+              <h3 class="product-card__title"><a href="product.html?id=5">Robe Longue Soie Sauvage Noire</a></h3>
+              <div class="product-card__price">219.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 6 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="6" data-product-title="Chemise Popeline Structurée Blanc"
+            data-product-price="129.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1598554747436-c9293d6a588f?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Chemise essentielle en popeline de coton haute densité. Poignets allongés et col classique structuré."
+            data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+            data-product-colors='[{"color":"Blanc Pur","hex":"#ffffff","in_stock":true,"image":""},{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1598554747436-c9293d6a588f?auto=format&fit=crop&w=800&q=80"
+                alt="Chemise Popeline Blanche" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1589310243389-96a5483213a8?auto=format&fit=crop&w=800&q=80"
+                alt="Chemise Popeline" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Chemises</span>
+              <h3 class="product-card__title"><a href="product.html?id=6">Chemise Popeline Structurée Blanc</a></h3>
+              <div class="product-card__price">129.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #ffffff;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 7 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="7" data-product-title="Pantalon Tailleur Coupe Droite Noir"
+            data-product-price="139.00" data-product-old-price="169.00"
+            data-product-image="https://images.unsplash.com/photo-1506630448388-4e683c67ddb0?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Ligne droite nette, plis marqués au fer, confectionné pour flatter toutes les silhouettes de jour comme de soir."
+            data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":false}]'
+            data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige","hex":"#eee9df","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1506630448388-4e683c67ddb0?auto=format&fit=crop&w=800&q=80"
+                alt="Pantalon Tailleur Noir" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1487222477894-8943e31ef7b2?auto=format&fit=crop&w=800&q=80"
+                alt="Pantalon Tailleur" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__badges">
+                <span class="badge badge-custom badge-sale">-18%</span>
+              </div>
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Pantalons</span>
+              <h3 class="product-card__title"><a href="product.html?id=7">Pantalon Tailleur Coupe Droite Noir</a></h3>
+              <div class="product-card__price">
+                <span class="product-card__price--sale">139.00 TND</span>
+                <span class="product-card__price--regular-struck">169.00 TND</span>
+              </div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 8 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="8" data-product-title="Manteau Ceinturé Cachemire Crème"
+            data-product-price="349.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Pièce maîtresse en drap de laine et cachemire. Silhouette peignoir à nouer, d'un confort et d'une chaleur exceptionnels."
+            data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+            data-product-colors='[{"color":"Crème","hex":"#faf8f5","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80"
+                alt="Manteau Ceinturé Crème" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1508427953056-b00b8d78ebf5?auto=format&fit=crop&w=800&q=80"
+                alt="Manteau Ceinturé" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__badges">
+                <span class="badge badge-custom badge-new">Prestige</span>
+              </div>
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Manteaux</span>
+              <h3 class="product-card__title"><a href="product.html?id=8">Manteau Ceinturé Cachemire Crème</a></h3>
+              <div class="product-card__price">349.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #faf8f5;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 9 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="9" data-product-title="Blouse Plissée Mousseline Ivoire"
+            data-product-price="109.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Blouse légère au plissé délicat. Manches bouffantes resserrées aux poignets pour une allure romantique contemporaine."
+            data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+            data-product-colors='[{"color":"Ivoire","hex":"#faf8f5","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=800&q=80"
+                alt="Blouse Plissée Ivoire" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1516762689617-e1cffcef479d?auto=format&fit=crop&w=800&q=80"
+                alt="Blouse Plissée" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Hauts</span>
+              <h3 class="product-card__title"><a href="product.html?id=9">Blouse Plissée Mousseline Ivoire</a></h3>
+              <div class="product-card__price">109.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #faf8f5;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 10 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="10" data-product-title="Jupe Midi Trapèze Lin Kaki Clair"
+            data-product-price="119.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Jupe midi en mélange lin et viscose. Poches plaquées esprit utilitaire chic et boutonnage avant en écaille."
+            data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+            data-product-colors='[{"color":"Kaki Beige","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=800&q=80"
+                alt="Jupe Midi Trapèze" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=800&q=80"
+                alt="Jupe Midi" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Jupes</span>
+              <h3 class="product-card__title"><a href="product.html?id=10">Jupe Midi Trapèze Lin Kaki Clair</a></h3>
+              <div class="product-card__price">119.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 11 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="11" data-product-title="Pull Col Roulé Maille Fine Beige"
+            data-product-price="139.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Pull seconde peau en maille fine mérinos. Col montant souple, finitions côtelées subtiles aux poignets."
+            data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+            data-product-colors='[{"color":"Beige Naturel","hex":"#eee9df","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80"
+                alt="Pull Col Roulé Beige" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&w=800&q=80"
+                alt="Pull Col Roulé" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Mailles</span>
+              <h3 class="product-card__title"><a href="product.html?id=11">Pull Col Roulé Maille Fine Beige</a></h3>
+              <div class="product-card__price">139.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- PRODUIT 12 -->
+        <div class="col-6 col-md-4 col-lg-3">
+          <article class="product-card" data-product-id="12" data-product-title="Sac Bandoulière Cuir Minimaliste Noir"
+            data-product-price="189.00" data-product-old-price="0"
+            data-product-image="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80"
+            data-product-description="Sac compact géométrique en cuir lisse véritable. Fermoir magnétique invisible et bandoulière réglable."
+            data-product-sizes='[{"size":"Unique","in_stock":true}]'
+            data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige Tan","hex":"#8c7a6b","in_stock":true,"image":""}]'>
+            <div class="product-card__image-wrapper">
+              <img src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80"
+                alt="Sac Cuir Minimaliste Noir" class="product-card__img-primary" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=800&q=80"
+                alt="Sac Cuir Minimaliste" class="product-card__img-hover" loading="lazy" />
+              <div class="product-card__actions">
+                <button type="button" class="btn btn-quick-view">Aperçu</button>
+                <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+              </div>
+            </div>
+            <div class="product-card__body">
+              <span class="product-card__category">Accessoires</span>
+              <h3 class="product-card__title"><a href="product.html?id=12">Sac Bandoulière Cuir Minimaliste Noir</a>
+              </h3>
+              <div class="product-card__price">189.00 TND</div>
+              <div class="product-card__swatches-preview">
+                <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                <span class="product-card__swatch-dot" style="background-color: #8c7a6b;"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       7.5 SECTION 10 DERNIERS PRODUITS PAR CATÉGORIE PARENTE (FEMME, HOMME, ACCESSOIRES)
+       ============================================================================== -->
+  <section class="py-5 bg-beige-lightest">
+    <div class="container py-4">
+      <div class="text-center max-w-xl mx-auto mb-4">
+        <p class="text-uppercase text-muted letter-spacing-2 small mb-1">Nouveautés Récentes</p>
+        <h2 class="fs-2 fw-bold mb-2">Les 10 Dernières Pièces par Rayon</h2>
+        <p class="text-muted small">Explorez les 10 dernières créations fraîchement confectionnées pour chaque
+          vestiaire.</p>
+
+        <!-- Onglets Catégories Parentes -->
+        <div class="d-flex justify-content-center mt-3">
+          <ul class="nav parent-category-nav" id="parentCategoryTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="tab-parent-femme" data-bs-toggle="pill"
+                data-bs-target="#pane-parent-femme" type="button" role="tab" aria-controls="pane-parent-femme"
+                aria-selected="true">
+                Femme <span class="badge bg-white text-dark">10</span>
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="tab-parent-homme" data-bs-toggle="pill" data-bs-target="#pane-parent-homme"
+                type="button" role="tab" aria-controls="pane-parent-homme" aria-selected="false">
+                Homme <span class="badge bg-white text-dark">10</span>
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="tab-parent-accessoires" data-bs-toggle="pill"
+                data-bs-target="#pane-parent-accessoires" type="button" role="tab"
+                aria-controls="pane-parent-accessoires" aria-selected="false">
+                Accessoires <span class="badge bg-white text-dark">10</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Contenu des Onglets -->
+      <div class="tab-content" id="parentCategoryTabContent">
+
+        <!-- ==================== RAYON PARENT 1 : FEMME (10 PRODUITS CARROUSEL) ==================== -->
+        <div class="tab-pane fade show active" id="pane-parent-femme" role="tabpanel"
+          aria-labelledby="tab-parent-femme">
+          <!-- Contrôles Carrousel Femme -->
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-dark text-white px-3 py-2 text-uppercase letter-spacing-1">10 Nouveautés Femme</span>
+            <div class="d-flex gap-2">
+              <button class="parent-cat-carousel-nav-btn" type="button" data-bs-target="#carouselFemme10"
+                data-bs-slide="prev" aria-label="Pièces précédentes">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button class="parent-cat-carousel-nav-btn" type="button" data-bs-target="#carouselFemme10"
+                data-bs-slide="next" aria-label="Pièces suivantes">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Carrousel Femme -->
+          <div id="carouselFemme10" class="carousel slide" data-bs-ride="carousel" data-bs-interval="7000"
+            data-bs-pause="hover">
+            <div class="carousel-inner">
+              <!-- Slide 1 : 5 Pièces Femme -->
+              <div class="carousel-item active">
+                <div class="row g-3 g-md-4 row-cols-2 row-cols-md-3 row-cols-lg-5">
+                  <!-- F1 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="101" data-product-title="Robe Trapèze en Lin Naturel"
+                      data-product-price="159.00" data-product-old-price="199.00"
+                      data-product-image="https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Coupe évasée trapèze en pur lin naturel lavé. Encolure ronde épurée et poches invisibles sur les côtés."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Terracotta","hex":"#b85d43","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=600&q=80"
+                          alt="Robe Trapèze en Lin" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Robes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=101">Robe Trapèze en Lin Naturel</a>
+                        </h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">159.00 TND</span> <span
+                            class="product-card__price--regular-struck">199.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #b85d43;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F2 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="102"
+                      data-product-title="Ensemble Tailleur Crème Lin & Soie" data-product-price="289.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Veste droite structurée et pantalon assorti en mélange noble lin et soie naturelle. Boutonnage discret."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Crème","hex":"#f4f1ea","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"
+                          alt="Tailleur Crème Lin" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Ensembles</span>
+                        <h3 class="product-card__title"><a href="product.html?id=102">Ensemble Tailleur Crème Lin &
+                            Soie</a></h3>
+                        <div class="product-card__price">289.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #f4f1ea;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F3 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="103"
+                      data-product-title="Chemisier Col Lavallière en Soie" data-product-price="149.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1551803091-e20673f15770?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Chemisier fluide en crêpe de soie. Nœud lavallière amovible, poignets boutonnés de nacre."
+                      data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true}]'
+                      data-product-colors='[{"color":"Blanc Pur","hex":"#ffffff","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1551803091-e20673f15770?auto=format&fit=crop&w=600&q=80"
+                          alt="Chemisier Soie" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Chemises</span>
+                        <h3 class="product-card__title"><a href="product.html?id=103">Chemisier Col Lavallière en
+                            Soie</a></h3>
+                        <div class="product-card__price">149.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #ffffff;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F4 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="104"
+                      data-product-title="Pantalon Large Taille Haute Noir" data-product-price="129.00"
+                      data-product-old-price="149.00"
+                      data-product-image="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Ligne palazzo ample, tombé lourd infroissable, taille ajustée flatteuse avec ceinture intégrée."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige","hex":"#dfd7ca","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=600&q=80"
+                          alt="Pantalon Taille Haute" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-13%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Pantalons</span>
+                        <h3 class="product-card__title"><a href="product.html?id=104">Pantalon Large Taille Haute
+                            Noir</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">129.00 TND</span> <span
+                            class="product-card__price--regular-struck">149.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F5 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="105"
+                      data-product-title="Trench Fluide Gabardine Beige" data-product-price="299.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Trench long déstructuré en gabardine de coton doux. Bavolet tempête au dos, ceinture à nouer."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Beige Mastic","hex":"#d5cec2","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=600&q=80"
+                          alt="Trench Fluide" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Manteaux</span>
+                        <h3 class="product-card__title"><a href="product.html?id=105">Trench Fluide Gabardine Beige</a>
+                        </h3>
+                        <div class="product-card__price">299.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #d5cec2;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+              <!-- Slide 2 : 5 Autres Pièces Femme -->
+              <div class="carousel-item">
+                <div class="row g-3 g-md-4 row-cols-2 row-cols-md-3 row-cols-lg-5">
+                  <!-- F6 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="106" data-product-title="Jupe Plissée Soleil Doré"
+                      data-product-price="139.00" data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Jupe midi plissé soleil permanent. Ceinture élastiquée recouverte de tissu ton sur ton."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Champagne","hex":"#e8dcc4","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=600&q=80"
+                          alt="Jupe Plissée" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Jupes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=106">Jupe Plissée Soleil Doré</a></h3>
+                        <div class="product-card__price">139.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #e8dcc4;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F7 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="107"
+                      data-product-title="Kimono Long en Lin Brodé Main" data-product-price="219.00"
+                      data-product-old-price="259.00"
+                      data-product-image="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Kimono vaporeux orné de délicates broderies artisanales aux bordures. Pièce d'atelier unique."
+                      data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                      data-product-colors='[{"color":"Indigo","hex":"#26435f","in_stock":true,"image":""},{"color":"Blanc","hex":"#ffffff","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=600&q=80"
+                          alt="Kimono Lin Brodé" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-15%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Kimonos</span>
+                        <h3 class="product-card__title"><a href="product.html?id=107">Kimono Long en Lin Brodé Main</a>
+                        </h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">219.00 TND</span> <span
+                            class="product-card__price--regular-struck">259.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #26435f;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #ffffff;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F8 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="108"
+                      data-product-title="Blouse Sans Manches Coton Pima" data-product-price="89.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Haut épuré en jersey de coton pima d'une extrême douceur. Fente goutte discrète au dos."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Bleu Ciel","hex":"#cbe0ea","in_stock":true,"image":""},{"color":"Blanc","hex":"#ffffff","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=600&q=80"
+                          alt="Blouse Coton Pima" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Tops</span>
+                        <h3 class="product-card__title"><a href="product.html?id=108">Blouse Sans Manches Coton Pima</a>
+                        </h3>
+                        <div class="product-card__price">89.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #cbe0ea;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #ffffff;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F9 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="109"
+                      data-product-title="Combinaison Ceinturée Lin Noir" data-product-price="199.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Combinaison pantalon chic et intemporelle. Décolleté croisé en V et ceinture nouée à la taille."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=600&q=80"
+                          alt="Combinaison Lin Noir" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Combinaisons</span>
+                        <h3 class="product-card__title"><a href="product.html?id=109">Combinaison Ceinturée Lin Noir</a>
+                        </h3>
+                        <div class="product-card__price">199.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- F10 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="110"
+                      data-product-title="Gilet en Maille Mérinos Fine Grège" data-product-price="119.00"
+                      data-product-old-price="139.00"
+                      data-product-image="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Cardigan court boutonné en pure laine mérinos extrafine. Boutons corne véritable."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                      data-product-colors='[{"color":"Grège","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=600&q=80"
+                          alt="Gilet Mérinos Grège" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-14%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Femme • Mailles</span>
+                        <h3 class="product-card__title"><a href="product.html?id=110">Gilet en Maille Mérinos Fine
+                            Grège</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">119.00 TND</span> <span
+                            class="product-card__price--regular-struck">139.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Indicateurs Carrousel Femme -->
+            <div class="carousel-indicators parent-cat-carousel__indicators mt-4 position-static">
+              <button type="button" data-bs-target="#carouselFemme10" data-bs-slide-to="0" class="active"
+                aria-current="true" aria-label="Femme Slide 1"></button>
+              <button type="button" data-bs-target="#carouselFemme10" data-bs-slide-to="1"
+                aria-label="Femme Slide 2"></button>
+            </div>
+          </div>
+          <div class="text-center mt-4">
+            <a href="category.html?gender=femme" class="btn btn-dark px-4 py-2">Explorer tout le vestiaire Femme</a>
+          </div>
+        </div>
+
+        <!-- ==================== RAYON PARENT 2 : HOMME (10 PRODUITS CARROUSEL) ==================== -->
+        <div class="tab-pane fade" id="pane-parent-homme" role="tabpanel" aria-labelledby="tab-parent-homme">
+          <!-- Contrôles Carrousel Homme -->
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-dark text-white px-3 py-2 text-uppercase letter-spacing-1">10 Nouveautés Homme</span>
+            <div class="d-flex gap-2">
+              <button class="parent-cat-carousel-nav-btn" type="button" data-bs-target="#carouselHomme10"
+                data-bs-slide="prev" aria-label="Pièces Homme précédentes">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button class="parent-cat-carousel-nav-btn" type="button" data-bs-target="#carouselHomme10"
+                data-bs-slide="next" aria-label="Pièces Homme suivantes">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Carrousel Homme -->
+          <div id="carouselHomme10" class="carousel slide" data-bs-ride="carousel" data-bs-interval="7000"
+            data-bs-pause="hover">
+            <div class="carousel-inner">
+              <!-- Slide 1 : 5 Pièces Homme -->
+              <div class="carousel-item active">
+                <div class="row g-3 g-md-4 row-cols-2 row-cols-md-3 row-cols-lg-5">
+                  <!-- H1 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="201"
+                      data-product-title="Chemise Col Officier Pur Lin Blanc" data-product-price="139.00"
+                      data-product-old-price="169.00"
+                      data-product-image="https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Coupe régulière moderne en pur lin lavé méditerranéen. Boutons nacre cousus en croix."
+                      data-product-sizes='[{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Blanc","hex":"#ffffff","in_stock":true,"image":""},{"color":"Bleu Pastel","hex":"#b8c9d9","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=600&q=80"
+                          alt="Chemise Lin Blanc Homme" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Chemises</span>
+                        <h3 class="product-card__title"><a href="product.html?id=201">Chemise Col Officier Pur Lin
+                            Blanc</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">139.00 TND</span> <span
+                            class="product-card__price--regular-struck">169.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #ffffff;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #b8c9d9;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H2 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="202"
+                      data-product-title="Pantalon Chino Coupe Droite Sable" data-product-price="119.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Chino confectionné en sergé de coton peigné et élasthanne pour un confort souple durable."
+                      data-product-sizes='[{"size":"40","in_stock":true},{"size":"42","in_stock":true},{"size":"44","in_stock":true}]'
+                      data-product-colors='[{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Marine","hex":"#182333","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=600&q=80"
+                          alt="Chino Homme Sable" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Pantalons</span>
+                        <h3 class="product-card__title"><a href="product.html?id=202">Pantalon Chino Coupe Droite
+                            Sable</a></h3>
+                        <div class="product-card__price">119.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #182333;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H3 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="203"
+                      data-product-title="Veste Saharienne Lin Lavé Kaki" data-product-price="249.00"
+                      data-product-old-price="299.00"
+                      data-product-image="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Incontournable du style explorateur chic. 4 poches plaquées à rabat, cordon de serrage intérieur."
+                      data-product-sizes='[{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Kaki","hex":"#5b6348","in_stock":true,"image":""},{"color":"Beige","hex":"#d5cec2","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=600&q=80"
+                          alt="Veste Saharienne Homme" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-17%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Vestes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=203">Veste Saharienne Lin Lavé Kaki</a>
+                        </h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">249.00 TND</span> <span
+                            class="product-card__price--regular-struck">299.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #5b6348;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #d5cec2;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H4 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="204"
+                      data-product-title="Polo Maille Piquée Coton Supima" data-product-price="99.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1586363104862-3a5e2ab60d99?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Polo classique intemporel en piqué de coton longues fibres. Col côtelé qui ne gondole pas."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Bleu Marine","hex":"#182333","in_stock":true,"image":""},{"color":"Blanc","hex":"#ffffff","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1586363104862-3a5e2ab60d99?auto=format&fit=crop&w=600&q=80"
+                          alt="Polo Coton Supima" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Polos</span>
+                        <h3 class="product-card__title"><a href="product.html?id=204">Polo Maille Piquée Coton
+                            Supima</a></h3>
+                        <div class="product-card__price">99.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #182333;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #ffffff;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H5 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="205"
+                      data-product-title="Blazer Déstructuré Lin & Coton" data-product-price="279.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Veste sans doublure pour une légèreté absolue lors des soirées d'été. Fente dos simple."
+                      data-product-sizes='[{"size":"48","in_stock":true},{"size":"50","in_stock":true},{"size":"52","in_stock":true}]'
+                      data-product-colors='[{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Gris Perle","hex":"#c8c8c8","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=600&q=80"
+                          alt="Blazer Déstructuré Homme" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Blazers</span>
+                        <h3 class="product-card__title"><a href="product.html?id=205">Blazer Déstructuré Lin & Coton</a>
+                        </h3>
+                        <div class="product-card__price">279.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #c8c8c8;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+              <!-- Slide 2 : 5 Autres Pièces Homme -->
+              <div class="carousel-item">
+                <div class="row g-3 g-md-4 row-cols-2 row-cols-md-3 row-cols-lg-5">
+                  <!-- H6 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="206" data-product-title="Chemisette Col Cubain Olive"
+                      data-product-price="109.00" data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Coupe décontractée rétro à col ouvert plat. Tissage popeline respirante."
+                      data-product-sizes='[{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Vert Olive","hex":"#556b2f","in_stock":true,"image":""},{"color":"Écru","hex":"#f4f1ea","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=600&q=80"
+                          alt="Chemisette Col Cubain" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Chemises</span>
+                        <h3 class="product-card__title"><a href="product.html?id=206">Chemisette Col Cubain Olive</a>
+                        </h3>
+                        <div class="product-card__price">109.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #556b2f;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #f4f1ea;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H7 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="207"
+                      data-product-title="T-shirt Col Rond Coton Bio Écru" data-product-price="69.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1529374255404-311a2a4f1fd9?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="L'essentiel par excellence. Coton 100% biologique certifié, grammage dense 220g/m²."
+                      data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Écru","hex":"#f4f1ea","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1529374255404-311a2a4f1fd9?auto=format&fit=crop&w=600&q=80"
+                          alt="T-shirt Coton Bio Homme" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • T-shirts</span>
+                        <h3 class="product-card__title"><a href="product.html?id=207">T-shirt Col Rond Coton Bio
+                            Écru</a></h3>
+                        <div class="product-card__price">69.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #f4f1ea;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H8 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="208" data-product-title="Bermuda Tailleur Lin Mastic"
+                      data-product-price="95.00" data-product-old-price="115.00"
+                      data-product-image="https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Longueur au-dessus du genou, pinces d'aisance et fermeture agrafe dissimulée."
+                      data-product-sizes='[{"size":"40","in_stock":true},{"size":"42","in_stock":true},{"size":"44","in_stock":true}]'
+                      data-product-colors='[{"color":"Mastic","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Marine","hex":"#182333","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=80"
+                          alt="Bermuda Lin Homme" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-17%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Bermudas</span>
+                        <h3 class="product-card__title"><a href="product.html?id=208">Bermuda Tailleur Lin Mastic</a>
+                        </h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">95.00 TND</span> <span
+                            class="product-card__price--regular-struck">115.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #182333;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H9 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="209"
+                      data-product-title="Pull Col Rond Maille Légère Gris" data-product-price="129.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Tricot fin en fil d'Écosse et coton égyptien. Coupe intemporelle à porter sur chemise ou à même la peau."
+                      data-product-sizes='[{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Gris Clair","hex":"#cccccc","in_stock":true,"image":""},{"color":"Bleu Nuit","hex":"#182333","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?auto=format&fit=crop&w=600&q=80"
+                          alt="Pull Léger Gris Homme" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Mailles</span>
+                        <h3 class="product-card__title"><a href="product.html?id=209">Pull Col Rond Maille Légère
+                            Gris</a></h3>
+                        <div class="product-card__price">129.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #cccccc;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #182333;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- H10 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="210"
+                      data-product-title="Surchemise Chambray Pur Coton" data-product-price="145.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Toile chambray bleu indigo robuste et douce. Deux poches poitrine à rabat, coupe droite structurée."
+                      data-product-sizes='[{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                      data-product-colors='[{"color":"Indigo","hex":"#385473","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&q=80"
+                          alt="Surchemise Chambray" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Homme • Vestes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=210">Surchemise Chambray Pur Coton</a>
+                        </h3>
+                        <div class="product-card__price">145.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #385473;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Indicateurs Carrousel Homme -->
+            <div class="carousel-indicators parent-cat-carousel__indicators mt-4 position-static">
+              <button type="button" data-bs-target="#carouselHomme10" data-bs-slide-to="0" class="active"
+                aria-current="true" aria-label="Homme Slide 1"></button>
+              <button type="button" data-bs-target="#carouselHomme10" data-bs-slide-to="1"
+                aria-label="Homme Slide 2"></button>
+            </div>
+          </div>
+          <div class="text-center mt-4">
+            <a href="category.html?gender=homme" class="btn btn-dark px-4 py-2">Explorer tout le vestiaire Homme</a>
+          </div>
+        </div>
+
+        <!-- ==================== RAYON PARENT 3 : ACCESSOIRES (10 PRODUITS CARROUSEL) ==================== -->
+        <div class="tab-pane fade" id="pane-parent-accessoires" role="tabpanel"
+          aria-labelledby="tab-parent-accessoires">
+          <!-- Contrôles Carrousel Accessoires -->
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-dark text-white px-3 py-2 text-uppercase letter-spacing-1">10 Nouveautés
+              Accessoires</span>
+            <div class="d-flex gap-2">
+              <button class="parent-cat-carousel-nav-btn" type="button" data-bs-target="#carouselAccessoires10"
+                data-bs-slide="prev" aria-label="Accessoires précédents">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button class="parent-cat-carousel-nav-btn" type="button" data-bs-target="#carouselAccessoires10"
+                data-bs-slide="next" aria-label="Accessoires suivants">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Carrousel Accessoires -->
+          <div id="carouselAccessoires10" class="carousel slide" data-bs-ride="carousel" data-bs-interval="7000"
+            data-bs-pause="hover">
+            <div class="carousel-inner">
+              <!-- Slide 1 : 5 Accessoires -->
+              <div class="carousel-item active">
+                <div class="row g-3 g-md-4 row-cols-2 row-cols-md-3 row-cols-lg-5">
+                  <!-- A1 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="301"
+                      data-product-title="Grand Cabas en Cuir Pleine Fleur Tan" data-product-price="249.00"
+                      data-product-old-price="289.00"
+                      data-product-image="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Cuir bovin tanné végétal avec patine noble au fil du temps. Anses renforcées et pochette zippée."
+                      data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                      data-product-colors='[{"color":"Tan","hex":"#a06535","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80"
+                          alt="Grand Cabas Cuir" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Sacs</span>
+                        <h3 class="product-card__title"><a href="product.html?id=301">Grand Cabas en Cuir Pleine Fleur
+                            Tan</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">249.00 TND</span> <span
+                            class="product-card__price--regular-struck">289.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #a06535;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A2 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="302"
+                      data-product-title="Ceinture Cuir Boucle Laiton Vieilli" data-product-price="79.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Ceinture en cuir épais de 3.5 cm à bords francs cirés à la cire d'abeille. Boucle laiton massif."
+                      data-product-sizes='[{"size":"85cm","in_stock":true},{"size":"95cm","in_stock":true},{"size":"105cm","in_stock":true}]'
+                      data-product-colors='[{"color":"Cognac","hex":"#8a4928","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=600&q=80"
+                          alt="Ceinture Cuir Laiton" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Ceintures</span>
+                        <h3 class="product-card__title"><a href="product.html?id=302">Ceinture Cuir Boucle Laiton
+                            Vieilli</a></h3>
+                        <div class="product-card__price">79.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #8a4928;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A3 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="303"
+                      data-product-title="Foulard Grand Format Soie Roulottée" data-product-price="99.00"
+                      data-product-old-price="120.00"
+                      data-product-image="https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Carré 90x90cm en twill de soie pure. Motif géométrique minimaliste et ourlet roulotté à la main."
+                      data-product-sizes='[{"size":"90x90cm","in_stock":true}]'
+                      data-product-colors='[{"color":"Terracotta","hex":"#b85d43","in_stock":true,"image":""},{"color":"Écru","hex":"#f4f1ea","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=600&q=80"
+                          alt="Foulard Soie" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-18%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Écharpes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=303">Foulard Grand Format Soie
+                            Roulottée</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">99.00 TND</span> <span
+                            class="product-card__price--regular-struck">120.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #b85d43;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #f4f1ea;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A4 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="304"
+                      data-product-title="Pochette Portefeuille Cuir Grainé" data-product-price="89.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Format compact pour cartes, passeport et monnaie. Zip métallique doré discret et dragonne amovible."
+                      data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                      data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Bordeaux","hex":"#681b2a","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=80"
+                          alt="Pochette Cuir Grainé" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Petite Maroquinerie</span>
+                        <h3 class="product-card__title"><a href="product.html?id=304">Pochette Portefeuille Cuir
+                            Grainé</a></h3>
+                        <div class="product-card__price">89.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #681b2a;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A5 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="305"
+                      data-product-title="Chapeau Panama Tressé Artisanal" data-product-price="119.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1514327605112-b887c0e61c0a?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Tressage serré en fibres de toquilla naturelle. Ruban gros-grain noir intemporel."
+                      data-product-sizes='[{"size":"56cm","in_stock":true},{"size":"58cm","in_stock":true}]'
+                      data-product-colors='[{"color":"Naturel","hex":"#f1e8d7","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1514327605112-b887c0e61c0a?auto=format&fit=crop&w=600&q=80"
+                          alt="Chapeau Panama" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Chapeaux</span>
+                        <h3 class="product-card__title"><a href="product.html?id=305">Chapeau Panama Tressé
+                            Artisanal</a></h3>
+                        <div class="product-card__price">119.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #f1e8d7;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+              <!-- Slide 2 : 5 Autres Accessoires -->
+              <div class="carousel-item">
+                <div class="row g-3 g-md-4 row-cols-2 row-cols-md-3 row-cols-lg-5">
+                  <!-- A6 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="306"
+                      data-product-title="Sac Banane Cuir Souple Minimaliste" data-product-price="149.00"
+                      data-product-old-price="179.00"
+                      data-product-image="https://images.unsplash.com/photo-1566150905458-1bf1fc113f0d?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="À porter en bandoulière sur le buste ou à la taille. Cuir d'agneau souple et fermeture double curseur."
+                      data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                      data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Taupe","hex":"#8a7b70","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1566150905458-1bf1fc113f0d?auto=format&fit=crop&w=600&q=80"
+                          alt="Sac Banane Cuir" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-17%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Sacs</span>
+                        <h3 class="product-card__title"><a href="product.html?id=306">Sac Banane Cuir Souple
+                            Minimaliste</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">149.00 TND</span> <span
+                            class="product-card__price--regular-struck">179.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #8a7b70;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A7 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="307"
+                      data-product-title="Fouta Jacquard Lin & Coton Djerba" data-product-price="59.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Tissage artisanal traditionnel djerbien. Franges torsadées à la main, séchage ultra rapide."
+                      data-product-sizes='[{"size":"100x200cm","in_stock":true}]'
+                      data-product-colors='[{"color":"Beige Rayé","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Indigo","hex":"#26435f","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&w=600&q=80"
+                          alt="Fouta Jacquard Lin" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Maison & Linge</span>
+                        <h3 class="product-card__title"><a href="product.html?id=307">Fouta Jacquard Lin & Coton
+                            Djerba</a></h3>
+                        <div class="product-card__price">59.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #dfd7ca;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #26435f;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A8 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="308"
+                      data-product-title="Porte-Cartes Slim Cuir Véritable" data-product-price="49.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="6 fentes pour cartes bancaires et compartiment central pour billets pliés. Extra plat."
+                      data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                      data-product-colors='[{"color":"Caramel","hex":"#ad6839","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80"
+                          alt="Porte-Cartes Slim" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Petite Maroquinerie</span>
+                        <h3 class="product-card__title"><a href="product.html?id=308">Porte-Cartes Slim Cuir
+                            Véritable</a></h3>
+                        <div class="product-card__price">49.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #ad6839;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A9 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="309"
+                      data-product-title="Écharpe Flanelle Laine & Cachemire" data-product-price="110.00"
+                      data-product-old-price="0"
+                      data-product-image="https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Étoffe d'une douceur enveloppante. Finitions frangées courtes, idéale mi-saison et hiver."
+                      data-product-sizes='[{"size":"45x180cm","in_stock":true}]'
+                      data-product-colors='[{"color":"Gris Chiné","hex":"#b3b3b3","in_stock":true,"image":""},{"color":"Moka","hex":"#684d3b","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80"
+                          alt="Écharpe Laine Cachemire" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-new">Nouveau</span>
+                        </div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Écharpes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=309">Écharpe Flanelle Laine &
+                            Cachemire</a></h3>
+                        <div class="product-card__price">110.00 TND</div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #b3b3b3;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #684d3b;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                  <!-- A10 -->
+                  <div class="col">
+                    <article class="product-card" data-product-id="310"
+                      data-product-title="Lunettes Solaires Écailles Ambrées" data-product-price="139.00"
+                      data-product-old-price="169.00"
+                      data-product-image="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=600&q=80"
+                      data-product-description="Monture en acétate italien faite à la main. Verres catégorie 3 protection 100% UV400."
+                      data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                      data-product-colors='[{"color":"Écaille","hex":"#694628","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                      <div class="product-card__image-wrapper">
+                        <img
+                          src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=600&q=80"
+                          alt="Lunettes Solaires Écailles" class="product-card__img-primary" loading="lazy" />
+                        <div class="product-card__badges"><span class="badge badge-custom badge-sale">-18%</span></div>
+                        <div class="product-card__actions"><button type="button"
+                            class="btn btn-quick-view">Aperçu</button><button type="button" class="btn btn-quick-add">+
+                            Ajouter</button></div>
+                      </div>
+                      <div class="product-card__body">
+                        <span class="product-card__category">Accessoires • Lunettes</span>
+                        <h3 class="product-card__title"><a href="product.html?id=310">Lunettes Solaires Écailles
+                            Ambrées</a></h3>
+                        <div class="product-card__price"><span class="product-card__price--sale">139.00 TND</span> <span
+                            class="product-card__price--regular-struck">169.00 TND</span></div>
+                        <div class="product-card__swatches-preview"><span class="product-card__swatch-dot"
+                            style="background-color: #694628;"></span><span class="product-card__swatch-dot"
+                            style="background-color: #111111;"></span></div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Indicateurs Carrousel Accessoires -->
+            <div class="carousel-indicators parent-cat-carousel__indicators mt-4 position-static">
+              <button type="button" data-bs-target="#carouselAccessoires10" data-bs-slide-to="0" class="active"
+                aria-current="true" aria-label="Accessoires Slide 1"></button>
+              <button type="button" data-bs-target="#carouselAccessoires10" data-bs-slide-to="1"
+                aria-label="Accessoires Slide 2"></button>
+            </div>
+          </div>
+          <div class="text-center mt-4">
+            <a href="category.html?gender=accessoire" class="btn btn-dark px-4 py-2">Explorer tous les Accessoires</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       7.8 SECTION CARROUSEL DES 10 MARQUES & MAISONS (AVEC IMAGES & NAVIGATION)
+       ============================================================================== -->
+  <section class="py-5 brand-carousel-section">
+    <div class="container py-3">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4">
+        <div>
+          <p class="text-uppercase text-muted letter-spacing-2 small mb-1">Nos Maisons Partenaires</p>
+          <h2 class="fs-2 fw-bold mb-1">10 Ateliers & Marques d'Exception</h2>
+          <p class="text-muted small mb-0">Découvrez les artisans et créateurs qui font l'excellence du vestiaire
+            méditerranéen.</p>
+        </div>
+        <!-- Contrôles Carrousel Bureau (Flèches circulaires) -->
+        <div class="d-none d-md-flex gap-2 mt-3 mt-md-0">
+          <button class="brand-carousel-nav-btn" type="button" data-bs-target="#brandsCarousel" data-bs-slide="prev"
+            aria-label="Marques précédentes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <button class="brand-carousel-nav-btn" type="button" data-bs-target="#brandsCarousel" data-bs-slide="next"
+            aria-label="Marques suivantes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Carrousel Bootstrap 5 avec Glissement Continu & 2 Vues de 5 Marques -->
+      <div id="brandsCarousel" class="carousel slide brand-carousel" data-bs-ride="carousel" data-bs-interval="6000"
+        data-bs-pause="hover">
+        <div class="carousel-inner">
+          <!-- Slide 1 : Marques 1 à 5 -->
+          <div class="carousel-item active">
+            <div class="row g-3 row-cols-2 row-cols-md-3 row-cols-lg-5">
+              <!-- Marque 1 -->
+              <div class="col">
+                <a href="category.html?brand=lina-atelier" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img src="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=600&q=80"
+                      alt="Lina Atelier" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">LA</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Lina Atelier</h3>
+                    <p class="brand-image-card__desc">Haute confection & lin lavé</p>
+                    <span class="brand-image-card__city">Tunis</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 2 -->
+              <div class="col">
+                <a href="category.html?brand=maison-carthage" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80"
+                      alt="Maison Carthage" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">MC</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Maison Carthage</h3>
+                    <p class="brand-image-card__desc">Maroquinerie cuir pleine fleur</p>
+                    <span class="brand-image-card__city">Carthage</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 3 -->
+              <div class="col">
+                <a href="category.html?brand=kelibia-lin" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80"
+                      alt="Kélibia Lin" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">KL</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Kélibia Lin</h3>
+                    <p class="brand-image-card__desc">Pur lin méditerranéen brut</p>
+                    <span class="brand-image-card__city">Cap Bon</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 4 -->
+              <div class="col">
+                <a href="category.html?brand=medina-studio" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=600&q=80"
+                      alt="Médina Studio" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">MS</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Médina Studio</h3>
+                    <p class="brand-image-card__desc">Coupes fluides & popeline</p>
+                    <span class="brand-image-card__city">Médina Tunis</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 5 -->
+              <div class="col">
+                <a href="category.html?brand=sahel-pure" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=600&q=80"
+                      alt="Sahel Pure" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">SP</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Sahel Pure</h3>
+                    <p class="brand-image-card__desc">Cotons biologiques peignés</p>
+                    <span class="brand-image-card__city">Sousse</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 2 : Marques 6 à 10 -->
+          <div class="carousel-item">
+            <div class="row g-3 row-cols-2 row-cols-md-3 row-cols-lg-5">
+              <!-- Marque 6 -->
+              <div class="col">
+                <a href="category.html?brand=zaghouan-cuir" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1624222247344-550fb60583dc?auto=format&fit=crop&w=600&q=80"
+                      alt="Zaghouan Cuir" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">ZC</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Zaghouan Cuir</h3>
+                    <p class="brand-image-card__desc">Ceintures & maroquinerie d'art</p>
+                    <span class="brand-image-card__city">Zaghouan</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 7 -->
+              <div class="col">
+                <a href="category.html?brand=atlas-cashmere" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=600&q=80"
+                      alt="Atlas Cashmere" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">AC</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Atlas Cashmere</h3>
+                    <p class="brand-image-card__desc">Laines mérinos & mailles fines</p>
+                    <span class="brand-image-card__city">Kasserine</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 8 -->
+              <div class="col">
+                <a href="category.html?brand=djerba-tissage" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&w=600&q=80"
+                      alt="Djerba Tissage" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">DT</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Djerba Tissage</h3>
+                    <p class="brand-image-card__desc">Foutas de prestige & linge</p>
+                    <span class="brand-image-card__city">Djerba</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 9 -->
+              <div class="col">
+                <a href="category.html?brand=sidi-bou-silk" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=600&q=80"
+                      alt="Sidi Bou Silk" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">SS</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">Sidi Bou Silk</h3>
+                    <p class="brand-image-card__desc">Mousselines & soies aériennes</p>
+                    <span class="brand-image-card__city">Sidi Bou Saïd</span>
+                  </div>
+                </a>
+              </div>
+              <!-- Marque 10 -->
+              <div class="col">
+                <a href="category.html?brand=la-goulette-tailoring" class="brand-image-card">
+                  <div class="brand-image-card__media">
+                    <img
+                      src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=600&q=80"
+                      alt="La Goulette Tailoring" class="brand-image-card__img" loading="lazy" />
+                    <span class="brand-image-card__badge">LG</span>
+                  </div>
+                  <div class="brand-image-card__content">
+                    <h3 class="brand-image-card__name">La Goulette Tailoring</h3>
+                    <p class="brand-image-card__desc">Tailleurs & blazers d'atelier</p>
+                    <span class="brand-image-card__city">La Goulette</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Indicateurs Carrousel -->
+        <div class="carousel-indicators brand-carousel__indicators mt-4 position-static">
+          <button type="button" data-bs-target="#brandsCarousel" data-bs-slide-to="0" class="active" aria-current="true"
+            aria-label="Page Marques 1"></button>
+          <button type="button" data-bs-target="#brandsCarousel" data-bs-slide-to="1"
+            aria-label="Page Marques 2"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       8. SECTION BANNIÈRE ÉDITORIALE & RÉASSURANCE TUNISIE
+       ============================================================================== -->
+  <section class="py-5 bg-beige-light">
+    <div class="container py-4">
+      <div class="row g-4">
+        <!-- Avantage 1 -->
+        <div class="col-md-4">
+          <div class="feature-badge-box">
+            <div class="feature-badge-box__icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1" y="3" width="15" height="13"></rect>
+                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                <circle cx="18.5" cy="18.5" r="2.5"></circle>
+              </svg>
+            </div>
+            <h4 class="feature-badge-box__title">Paiement à la livraison</h4>
+            <p class="feature-badge-box__desc">Commandez en toute confiance et réglez en espèces à la réception de votre
+              colis partout en Tunisie.</p>
+          </div>
+        </div>
+        <!-- Avantage 2 -->
+        <div class="col-md-4">
+          <div class="feature-badge-box">
+            <div class="feature-badge-box__icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+            <h4 class="feature-badge-box__title">Livraison Express 24-48h</h4>
+            <p class="feature-badge-box__desc">Expédition rapide sur le Grand Tunis, Sousse, Sfax, Nabeul et l'ensemble
+              des 24 gouvernorats.</p>
+          </div>
+        </div>
+        <!-- Avantage 3 -->
+        <div class="col-md-4">
+          <div class="feature-badge-box">
+            <div class="feature-badge-box__icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path
+                  d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                </path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+            </div>
+            <h4 class="feature-badge-box__title">Échange Facile sous 7 Jours</h4>
+            <p class="feature-badge-box__desc">Un souci de taille ? Notre service client organise l'échange directement
+              à votre porte.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       9. PIED DE PAGE (SITE FOOTER) — EXACTEMENT CONFORME AU MENU DEMANDÉ
+       ============================================================================== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="row g-4">
+        <!-- Colonne 1: Boutique -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Boutique</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="category.html?cat=femme" class="site-footer__link">Femme</a></li>
+            <li class="site-footer__item"><a href="category.html?cat=homme" class="site-footer__link">Homme</a></li>
+            <li class="site-footer__item"><a href="category.html?cat=enfant" class="site-footer__link">Enfant</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=nouveautes"
+                class="site-footer__link">Nouveautés</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=soldes" class="site-footer__link">Soldes</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 2: Aide -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Aide</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="contact.html" class="site-footer__link">Contact</a></li>
+            <li class="site-footer__item"><a href="faq.html" class="site-footer__link">FAQ</a></li>
+            <li class="site-footer__item"><a href="#" class="site-footer__link" data-bs-toggle="modal"
+                data-bs-target="#sizeGuideModal">Guide des tailles</a></li>
+            <li class="site-footer__item"><a href="legal.html#livraison" class="site-footer__link">Livraison et
+                retours</a></li>
+          </ul>
+        </div>
+
+        <!-- Colonne 3: Informations -->
+        <div class="col-6 col-md-3">
+          <h5 class="site-footer__title">Informations</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="about.html" class="site-footer__link">À propos</a></li>
+            <li class="site-footer__item"><a href="legal.html#cgv" class="site-footer__link">CGV</a></li>
+            <li class="site-footer__item"><a href="legal.html#confidentialite" class="site-footer__link">Politique de
+                confidentialité</a></li>
+            <li class="site-footer__item"><a href="legal.html#mentions" class="site-footer__link">Mentions légales</a>
+            </li>
+            <li class="site-footer__item mt-2"><a href="/lina-template.zip" download="lina-template.zip"
+                class="site-footer__link text-dark fw-bold text-decoration-underline">📥 Télécharger tout le code
+                (.zip)</a></li>
+          </ul>
+        </div>
+
+        <!-- Colonne 4: Suivez-nous -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Suivez-nous</h5>
+          <div class="social-links">
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur Instagram">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+              </svg>
+            </a>
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur Facebook">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+              </svg>
+            </a>
+            <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur TikTok">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Colonne 5: Newsletter -->
+        <div class="col-12 col-md-3">
+          <h5 class="site-footer__title">Newsletter</h5>
+          <p class="text-muted small">Recevez nos lancements exclusifs et -10% sur votre première commande en Tunisie.
+          </p>
+          <form class="footer-newsletter-form newsletter-form">
+            <input type="email" placeholder="Votre adresse email" required aria-label="Votre adresse email" />
+            <button type="submit">S'inscrire</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Barre inférieure Copyright -->
+      <div class="footer-bottom-bar">
+        <div>© 2026 Lina. Tous droits réservés. Paiement à la livraison disponible partout en Tunisie.</div>
+        <div class="d-flex gap-3 text-muted">
+          <span>TND (Dinar Tunisien)</span>
+          <span>•</span>
+          <span>Paiement Cash on Delivery</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==============================================================================
+       10. MODALES (QUICK VIEW, QUICK ADD, GUIDE DES TAILLES, NEWSLETTER, RECHERCHE)
+       ============================================================================== -->
+
+  <!-- MODAL QUICK VIEW -->
+  <div class="modal fade quick-view-modal" id="quickViewModal" tabindex="-1" aria-labelledby="quickViewModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content modal-content-lina position-relative">
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        <div class="modal-body">
+          <div class="row g-0">
+            <div class="col-md-6 quick-view-img-col">
+              <img src="" alt="" class="quick-view-img" />
+            </div>
+            <div class="col-md-6 quick-view-details-col">
+              <span class="text-muted text-uppercase letter-spacing-1 small quick-view-sku">SKU-0001</span>
+              <h3 class="fs-4 fw-bold mt-1 mb-2 quick-view-title" id="quickViewModalLabel">Titre du produit</h3>
+
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="fs-5 fw-bold quick-view-price-current">0.00 TND</span>
+                <span class="text-muted text-decoration-line-through small quick-view-price-old"
+                  style="display: none;">0.00 TND</span>
+                <span class="badge badge-custom badge-cod ms-2">Paiement à la livraison</span>
+              </div>
+
+              <p class="text-muted small mb-4 quick-view-description">Description du produit...</p>
+
+              <!-- Choix de la Taille -->
+              <div class="swatch-group">
+                <div class="swatch-label">
+                  <span>Taille : <strong class="quick-view-selected-size-label">M</strong></span>
+                  <a href="#" class="text-muted small text-decoration-underline" data-bs-toggle="modal"
+                    data-bs-target="#sizeGuideModal">Guide des tailles</a>
+                </div>
+                <div class="swatch-sizes-list quick-view-sizes" role="radiogroup" aria-label="Sélectionnez une taille">
+                  <!-- Injecté par assets/js/main.js -->
+                </div>
+              </div>
+
+              <!-- Choix de la Couleur -->
+              <div class="swatch-group">
+                <div class="swatch-label">
+                  <span>Couleur : <strong class="quick-view-selected-color-label">Noir</strong></span>
+                </div>
+                <div class="swatch-colors-list quick-view-colors" role="radiogroup"
+                  aria-label="Sélectionnez une couleur">
+                  <!-- Injecté par assets/js/main.js -->
+                </div>
+              </div>
+
+              <!-- Quantité et Ajout au Panier -->
+              <div class="d-flex gap-3 align-items-center mt-3">
+                <div class="qty-selector">
+                  <button type="button" class="qty-btn btn-qv-qty-decrease" aria-label="Diminuer">-</button>
+                  <input type="text" class="qty-input quick-view-qty-input" value="1" readonly aria-label="Quantite" />
+                  <button type="button" class="qty-btn btn-qv-qty-increase" aria-label="Augmenter">+</button>
+                </div>
+                <button type="button" class="btn btn-dark flex-grow-1 btn-quick-view-add-to-cart">
+                  Ajouter au panier
+                </button>
+              </div>
+
+              <div class="mt-4 pt-3 border-top text-center">
+                <a href="product.html" class="text-dark small text-decoration-underline quick-view-more-link">
+                  Voir tous les détails du produit &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL QUICK ADD -->
+  <div class="modal fade quick-add-modal" id="quickAddModal" tabindex="-1" aria-labelledby="quickAddModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content modal-content-lina">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold text-uppercase letter-spacing-1 mb-0" id="quickAddModalLabel">Choix des
+            options</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex gap-3 align-items-center mb-3 pb-3 border-bottom">
+            <img src="" alt="" class="quick-add-thumb rounded" style="width: 50px; height: 65px; object-fit: cover;" />
+            <div>
+              <h4 class="fs-6 fw-bold mb-1 quick-add-title">Titre</h4>
+              <div class="fw-semibold text-dark quick-add-price">0.00 TND</div>
+            </div>
+          </div>
+
+          <!-- Tailles -->
+          <div class="swatch-group mb-3">
+            <div class="swatch-label small">Taille : <strong class="quick-add-selected-size-label">M</strong></div>
+            <div class="swatch-sizes-list quick-add-sizes" role="radiogroup"></div>
+          </div>
+
+          <!-- Couleurs -->
+          <div class="swatch-group mb-4">
+            <div class="swatch-label small">Couleur : <strong class="quick-add-selected-color-label">Noir</strong></div>
+            <div class="swatch-colors-list quick-add-colors" role="radiogroup"></div>
+          </div>
+
+          <button type="button" class="btn btn-dark w-100 btn-quick-add-submit">Ajouter au panier</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GUIDE DES TAILLES -->
+  <div class="modal fade" id="sizeGuideModal" tabindex="-1" aria-labelledby="sizeGuideModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+      <div class="modal-content modal-content-lina p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fs-5 fw-bold mb-0" id="sizeGuideModalLabel">Guide des Tailles (Femme)</h4>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <p class="text-muted small mb-3">Mesures en centimètres prises sur le corps.</p>
+        <div class="table-responsive">
+          <table class="table table-bordered size-guide-table text-center mb-4">
+            <thead>
+              <tr>
+                <th>Taille</th>
+                <th>Tour de Poitrine</th>
+                <th>Tour de Taille</th>
+                <th>Tour de Hanches</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>XS (34)</strong></td>
+                <td>80 - 84 cm</td>
+                <td>62 - 66 cm</td>
+                <td>86 - 90 cm</td>
+              </tr>
+              <tr>
+                <td><strong>S (36)</strong></td>
+                <td>84 - 88 cm</td>
+                <td>66 - 70 cm</td>
+                <td>90 - 94 cm</td>
+              </tr>
+              <tr>
+                <td><strong>M (38)</strong></td>
+                <td>88 - 92 cm</td>
+                <td>70 - 74 cm</td>
+                <td>94 - 98 cm</td>
+              </tr>
+              <tr>
+                <td><strong>L (40)</strong></td>
+                <td>92 - 96 cm</td>
+                <td>74 - 78 cm</td>
+                <td>98 - 102 cm</td>
+              </tr>
+              <tr>
+                <td><strong>XL (42)</strong></td>
+                <td>96 - 102 cm</td>
+                <td>78 - 84 cm</td>
+                <td>102 - 108 cm</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="bg-beige-light p-3 rounded">
+          <h5 class="fs-6 fw-bold mb-1">Besoin d'un conseil ?</h5>
+          <p class="small text-muted mb-0">Nos conseillères sont disponibles sur WhatsApp au +216 71 000 000 pour vous
+            aider à choisir la coupe parfaite.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NEWSLETTER (APPARAÎT APRÈS 15 SECONDES - UNE FOIS PAR SESSION) -->
+  <div class="modal fade newsletter-modal" id="newsletterModal" tabindex="-1" aria-labelledby="newsletterModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content modal-content-lina position-relative">
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        <div class="modal-body">
+          <div class="row g-0">
+            <div class="col-md-5 d-none d-md-block newsletter-img-col">
+              <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=700&q=80"
+                alt="Lina Bienvenue" class="newsletter-img" />
+            </div>
+            <div class="col-md-7 newsletter-content-col text-center text-md-start">
+              <span class="text-uppercase text-muted letter-spacing-2 small mb-2 d-block">Bienvenue chez Lina</span>
+              <h3 class="fs-3 fw-bold mb-2" id="newsletterModalLabel">-10% sur votre commande</h3>
+              <p class="text-muted small mb-4">Inscrivez-vous à notre newsletter et recevez immédiatement votre code
+                privilège valable sur toute la collection.</p>
+
+              <form class="newsletter-form">
+                <div class="mb-3">
+                  <input type="email" class="form-control" placeholder="Entrez votre adresse email..." required
+                    aria-label="Email pour remise newsletter" />
+                </div>
+                <button type="submit" class="btn btn-dark w-100 mb-3">Recevoir mon code -10%</button>
+              </form>
+
+              <p class="text-muted" style="font-size: 0.75rem;">En vous inscrivant, vous acceptez de recevoir nos
+                communications. Désinscription possible en un clic.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RECHERCHE RAPIDE -->
+  <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-content-lina p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="modal-title fs-6 fw-bold text-uppercase letter-spacing-1" id="searchModalLabel">Recherche</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <form action="category.html" method="GET">
+          <div class="input-group">
+            <input type="search" name="q" class="form-control" placeholder="Rechercher une robe, pantalon, veste..."
+              required autofocus />
+            <button class="btn btn-dark" type="submit">Chercher</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       11. SCRIPTS : JQUERY 3.7.1 + BOOTSTRAP 5.3 BUNDLE + MAIN.JS
+       ============================================================================== -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"></script>
+  <script src="./assets/js/main.js"></script>
+</body>
+
+</html>

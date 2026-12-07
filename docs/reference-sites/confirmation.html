@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commande Confirmée — Lina | Merci pour votre confiance</title>
+  <meta name="description"
+    content="Votre commande a bien été enregistrée sur Lina. Expédition sous 24 à 48h et paiement en espèces à la livraison partout en Tunisie." />
+  <meta property="og:title" content="Commande Confirmée — Lina" />
+  <meta property="og:description"
+    content="Votre commande a bien été enregistrée. Paiement en espèces à la livraison partout en Tunisie." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- BOOTSTRAP 5.3 & STYLE CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    crossorigin="anonymous" />
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+
+<body class="bg-light text-dark">
+
+  <!-- ==============================================================================
+       1. BARRE D'ANNONCE & EN-TÊTE ÉPURÉ (HEADER)
+       ============================================================================== -->
+  <aside class="announcement-bar text-center py-2 px-3 no-print" aria-label="Annonce">
+    <div class="container d-flex justify-content-center align-items-center gap-2">
+      <span class="announcement-bar__text">
+        Paiement en espèces à la livraison • Vérification du colis autorisée à la réception en Tunisie
+      </span>
+    </div>
+  </aside>
+
+  <header class="site-header">
+    <div class="site-header__container container">
+      <!-- Bouton Menu Mobile (Burger) -->
+      <button class="header-action-btn d-lg-none" type="button" data-bs-toggle="offcanvas"
+        data-bs-target="#mobileMenuOffcanvas" aria-controls="mobileMenuOffcanvas" aria-label="Ouvrir le menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Logo de la marque -->
+      <a href="index.html" class="site-logo text-center text-lg-start">
+        LINA
+        <span class="site-logo__sub">Tunis</span>
+      </a>
+
+      <!-- Menu Principal Bureau (Desktop Nav) -->
+      <nav class="d-none d-lg-block" aria-label="Menu principal">
+        <ul class="main-nav">
+          <li class="nav-item">
+            <a href="index.html" class="main-nav__link">Accueil</a>
+          </li>
+          <li class="nav-item">
+            <a href="about.html" class="main-nav__link">À propos</a>
+          </li>
+          <!-- Menu Déroulant Boutique -->
+          <li class="nav-item dropdown">
+            <a class="main-nav__link dropdown-toggle" href="category.html" id="boutiqueDropdown" role="button"
+              aria-haspopup="true" aria-expanded="false">
+              Boutique
+              <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="boutiqueDropdown" role="menu">
+              <!-- Sous-menu Femme imbriqué -->
+              <li class="dropdown-submenu">
+                <a class="dropdown-item dropdown-toggle d-flex justify-content-between align-items-center"
+                  href="category.html?gender=femme" id="femmeSubmenu" role="button">
+                  Femme
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="femmeSubmenu">
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=robe">Robes</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=tshirt">T-shirts</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=pantalon">Pantalons</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=accessoire">Accessoires</a></li>
+                </ul>
+              </li>
+              <li>
+                <hr class="dropdown-divider" />
+              </li>
+              <li><a class="dropdown-item" href="category.html">Voir toute la collection</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Actions Rapides (Recherche, Compte, Panier) -->
+      <div class="header-actions">
+        <!-- Recherche (Modal trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#searchModal"
+          aria-label="Rechercher un vêtement">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
+        <!-- Espace Client / Connexion -->
+        <a href="login.html" class="header-action-btn" aria-label="Mon compte client">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </a>
+
+        <!-- Icône Panier avec badge dynamique (Offcanvas Trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCartOffcanvas"
+          aria-controls="miniCartOffcanvas" aria-label="Voir le panier">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="cart-count-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==============================================================================
+       2. CONTENU PRINCIPAL DE CONFIRMATION (WOOCOMMERCE CHECKOUT/THANKYOU.PHP MAPPING)
+       ============================================================================== -->
+  <main class="py-5">
+    <div class="container" style="max-width: 920px;">
+
+      <!-- SECTION HERO : CONFIRMATION & STATUT -->
+      <section class="text-center mb-5 bg-white p-4 p-md-5 rounded border shadow-sm">
+        <div class="confirmation-success-icon mx-auto">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <span
+          class="badge bg-success-subtle text-success border border-success-subtle mb-2 px-3 py-1 text-uppercase letter-spacing-1 small">
+          Paiement à la livraison confirmé
+        </span>
+        <h1 class="h2 fw-bold mb-2">Merci pour votre commande !</h1>
+        <p class="text-muted mx-auto mb-4" style="max-width: 600px;">
+          Votre commande a bien été enregistrée sous le numéro <strong class="text-dark"
+            id="displayOrderNumber">LNA-849201</strong>. Un email de confirmation vous a été envoyé. Notre atelier de
+          Tunis prépare soigneusement votre colis.
+        </p>
+
+        <!-- Alerte informative contact téléphonique -->
+        <div
+          class="alert alert-light border text-start d-flex gap-3 align-items-center p-3 mb-4 rounded bg-beige-lightest mx-auto"
+          style="max-width: 680px;">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" class="text-dark flex-shrink-0">
+            <path
+              d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+            </path>
+          </svg>
+          <div class="small">
+            <strong>Validation téléphonique avant expédition :</strong><br />
+            Un conseiller de notre service client va vous appeler ou vous envoyer un SMS afin de confirmer l'adresse
+            exacte et convenir du créneau de passage du livreur.
+          </div>
+        </div>
+
+        <!-- PIPELINE DE SUIVI DE COMMANDE (4 ÉTAPES) -->
+        <div class="tracking-pipeline my-4 px-2 px-md-4">
+          <div class="tracking-step active">
+            <div class="tracking-step__icon">✓</div>
+            <div class="tracking-step__label">Enregistrée</div>
+          </div>
+          <div class="tracking-step active">
+            <div class="tracking-step__icon">2</div>
+            <div class="tracking-step__label">Confirmation tél.</div>
+          </div>
+          <div class="tracking-step">
+            <div class="tracking-step__icon">3</div>
+            <div class="tracking-step__label">Expédition 24h</div>
+          </div>
+          <div class="tracking-step">
+            <div class="tracking-step__icon">4</div>
+            <div class="tracking-step__label">Livraison & COD</div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- GRILLE D'APERÇU DE LA COMMANDE (WOOCOMMERCE ORDER-OVERVIEW) -->
+      <section class="order-meta-grid">
+        <div class="order-meta-item">
+          <div class="order-meta-item__label">Numéro de commande</div>
+          <div class="order-meta-item__value" id="metaOrderNumber">LNA-849201</div>
+        </div>
+        <div class="order-meta-item">
+          <div class="order-meta-item__label">Date</div>
+          <div class="order-meta-item__value" id="metaOrderDate">6 novembre 2026</div>
+        </div>
+        <div class="order-meta-item">
+          <div class="order-meta-item__label">Total à payer</div>
+          <div class="order-meta-item__value text-dark" id="metaOrderTotal">149.00 TND</div>
+        </div>
+        <div class="order-meta-item">
+          <div class="order-meta-item__label">Mode de règlement</div>
+          <div class="order-meta-item__value">Espèces à la livraison (COD)</div>
+        </div>
+      </section>
+
+      <!-- DÉTAILS DES ARTICLES COMMANDÉS (WOOCOMMERCE ORDER-DETAILS) -->
+      <section class="bg-white p-4 p-md-5 rounded border shadow-sm mb-4">
+        <h2 class="h5 fw-bold mb-4 pb-2 border-bottom d-flex justify-content-between align-items-center">
+          <span>Détails des articles commandés</span>
+          <span class="text-muted small fw-normal">Prix en TND</span>
+        </h2>
+
+        <!-- Tableau des articles -->
+        <div class="table-responsive mb-4">
+          <table class="table align-middle">
+            <thead class="table-light small text-uppercase">
+              <tr>
+                <th scope="col" style="width: 80px;">Produit</th>
+                <th scope="col">Description</th>
+                <th scope="col" class="text-center" style="width: 100px;">Prix unitaire</th>
+                <th scope="col" class="text-center" style="width: 80px;">Quantité</th>
+                <th scope="col" class="text-end" style="width: 120px;">Total</th>
+              </tr>
+            </thead>
+            <tbody id="confirmationItemsTableBody">
+              <!-- Lignes injectées dynamiquement par JavaScript ou template PHP -->
+              <tr>
+                <td>
+                  <img
+                    src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=200&q=80"
+                    alt="Robe Chemise Lin Sable" class="rounded"
+                    style="width: 60px; height: 75px; object-fit: cover;" />
+                </td>
+                <td>
+                  <h3 class="fs-6 fw-bold mb-1">Robe Chemise Lin Sable</h3>
+                  <div class="small text-muted">
+                    <span>Taille : <strong>M</strong></span> • <span>Couleur : <strong>Sable</strong></span>
+                  </div>
+                </td>
+                <td class="text-center fw-semibold">149.00 TND</td>
+                <td class="text-center">1</td>
+                <td class="text-end fw-bold">149.00 TND</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colspan="4" class="text-end text-muted pt-3">Sous-total articles :</th>
+                <td class="text-end fw-semibold pt-3" id="confirmSubtotal">149.00 TND</td>
+              </tr>
+              <tr id="confirmDiscountRow" class="d-none text-success">
+                <th colspan="4" class="text-end">Remise code promo :</th>
+                <td class="text-end fw-semibold" id="confirmDiscount">-0.00 TND</td>
+              </tr>
+              <tr>
+                <th colspan="4" class="text-end text-muted">Frais de livraison (Tunisie) :</th>
+                <td class="text-end fw-semibold" id="confirmShipping">7.00 TND</td>
+              </tr>
+              <tr class="border-top border-dark">
+                <th colspan="4" class="text-end h5 fw-bold pt-3">Total à régler au livreur :</th>
+                <td class="text-end h4 fw-bold text-dark pt-3" id="confirmTotal">156.00 TND</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Encart informatif monnaie exacte -->
+        <div class="p-3 rounded bg-light border d-flex align-items-center gap-3">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" class="text-dark">
+            <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+            <circle cx="12" cy="12" r="2"></circle>
+            <path d="M6 12h.01M18 12h.01"></path>
+          </svg>
+          <div class="small">
+            <strong>Conseil pour la livraison :</strong> Merci de prévoir l'appoint ou le montant exact en espèces
+            (<span class="fw-bold" id="cashReminderAmount">156.00 TND</span>) pour faciliter la remise du colis par le
+            livreur.
+          </div>
+        </div>
+      </section>
+
+      <!-- ADRESSE DE LIVRAISON & COORDONNÉES DU CLIENT (WOOCOMMERCE CUSTOMER-DETAILS) -->
+      <section class="bg-white p-4 p-md-5 rounded border shadow-sm mb-4">
+        <h2 class="h5 fw-bold mb-4 pb-2 border-bottom">Adresse de livraison & Destinataire</h2>
+
+        <div class="row g-4">
+          <!-- Colonne Coordonnées -->
+          <div class="col-md-6">
+            <h3 class="h6 fw-bold text-uppercase letter-spacing-1 text-muted mb-3">Informations Client</h3>
+            <p class="mb-1 fw-bold fs-6" id="clientName">Myriam Ben Salem</p>
+            <p class="mb-1 text-muted small" id="clientPhone">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="me-1">
+                <path
+                  d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+                </path>
+              </svg>
+              +216 98 123 456
+            </p>
+            <p class="mb-0 text-muted small" id="clientEmail">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="me-1">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+              </svg>
+              myriam.bensalem@gmail.tn
+            </p>
+          </div>
+
+          <!-- Colonne Adresse en Tunisie -->
+          <div class="col-md-6 border-start-md">
+            <h3 class="h6 fw-bold text-uppercase letter-spacing-1 text-muted mb-3">Lieu de Réception</h3>
+            <p class="mb-1" id="clientAddress">Résidence les Jardins, Bloc B, Appartement 12</p>
+            <p class="mb-1 text-muted small" id="clientLandmark">Point de repère : Près du rond-point central</p>
+            <p class="mb-0 fw-semibold" id="clientCityState">La Marsa, Tunis (Code postal : 2070)</p>
+          </div>
+        </div>
+
+        <!-- Remarques de livraison -->
+        <div class="mt-4 pt-3 border-top" id="clientNotesContainer">
+          <span class="small fw-bold text-muted">Instructions de livraison :</span>
+          <p class="small text-muted mb-0 fst-italic" id="clientNotes">
+            « Merci d'appeler 15 minutes avant le passage du livreur. »
+          </p>
+        </div>
+      </section>
+
+      <!-- BOUTONS D'ACTIONS (CONTINUER, IMPRIMER, MON COMPTE) -->
+      <section class="d-flex flex-wrap justify-content-between align-items-center gap-3 no-print mb-5">
+        <a href="category.html" class="btn btn-dark px-4 py-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" class="me-1">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          Continuer mes achats
+        </a>
+
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-dark px-3 py-2" onclick="window.print()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" class="me-1">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            Imprimer le reçu
+          </button>
+          <a href="account.html" class="btn btn-outline-dark px-3 py-2">
+            Accéder à mon compte
+          </a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==============================================================================
+       3. PIED DE PAGE DU SITE (5 COLONNES)
+       ============================================================================== -->
+  <footer class="site-footer no-print">
+    <div class="container">
+      <div class="row g-4">
+        <!-- Colonne 1: Boutique -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Boutique</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="category.html?gender=femme" class="site-footer__link">Femme</a></li>
+            <li class="site-footer__item"><a href="category.html?gender=homme" class="site-footer__link">Homme</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=enfant" class="site-footer__link">Enfant</a>
+            </li>
+            <li class="site-footer__item"><a href="category.html?filter=nouveautes"
+                class="site-footer__link">Nouveautés</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=soldes" class="site-footer__link">Soldes</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 2: Aide -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Aide</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="contact.html" class="site-footer__link">Contact</a></li>
+            <li class="site-footer__item"><a href="faq.html" class="site-footer__link">FAQ</a></li>
+            <li class="site-footer__item"><a href="legal.html#livraison" class="site-footer__link">Livraison et
+                retours</a></li>
+          </ul>
+        </div>
+
+        <!-- Colonne 3: Informations -->
+        <div class="col-6 col-md-3">
+          <h5 class="site-footer__title">Informations</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="about.html" class="site-footer__link">À propos</a></li>
+            <li class="site-footer__item"><a href="legal.html#cgv" class="site-footer__link">CGV</a></li>
+            <li class="site-footer__item"><a href="legal.html#confidentialite" class="site-footer__link">Politique de
+                confidentialité</a></li>
+            <li class="site-footer__item"><a href="legal.html#mentions" class="site-footer__link">Mentions légales</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 4: Suivez-nous -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Suivez-nous</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="https://instagram.com" target="_blank" rel="noopener noreferrer"
+                class="site-footer__link">Instagram</a></li>
+            <li class="site-footer__item"><a href="https://facebook.com" target="_blank" rel="noopener noreferrer"
+                class="site-footer__link">Facebook</a></li>
+            <li class="site-footer__item"><a href="https://tiktok.com" target="_blank" rel="noopener noreferrer"
+                class="site-footer__link">TikTok</a></li>
+          </ul>
+        </div>
+
+        <!-- Colonne 5: Newsletter -->
+        <div class="col-12 col-md-3">
+          <h5 class="site-footer__title">Newsletter</h5>
+          <p class="site-footer__text small">
+            Inscrivez-vous pour recevoir nos capsules privées et -10% sur votre commande.
+          </p>
+          <form class="newsletter-form mt-2" action="#" method="POST">
+            <div class="input-group">
+              <input type="email" class="form-control" placeholder="Votre adresse email"
+                aria-label="Votre adresse email" required />
+              <button class="btn btn-dark" type="submit">S'inscrire</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Barre inférieure de réassurance & copyright -->
+      <div
+        class="site-footer__bottom pt-4 mt-5 border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+        <p class="mb-0 small text-muted">
+          &copy; 2026 Lina. Tous droits réservés. Paiement à la livraison disponible dans tous les gouvernorats de
+          Tunisie.
+        </p>
+        <div class="d-flex align-items-center gap-2 small text-muted">
+          <span class="badge bg-light text-dark border">Cash on Delivery</span>
+          <span class="badge bg-light text-dark border">Livraison 24-48h</span>
+          <span class="badge bg-light text-dark border">Échange 14j</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==============================================================================
+       4. COMPOSANTS PARTAGÉS (OFFCANVAS & MODALES)
+       ============================================================================== -->
+
+  <!-- OFFCANVAS MENU MOBILE -->
+  <div class="offcanvas offcanvas-start offcanvas-lina" tabindex="-1" id="mobileMenuOffcanvas"
+    aria-labelledby="mobileMenuOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title site-logo fs-4" id="mobileMenuOffcanvasLabel">LINA</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le menu"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <ul class="mobile-nav-list">
+        <li class="mobile-nav-item">
+          <a href="index.html" class="mobile-nav-link">Accueil</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="about.html" class="mobile-nav-link">À propos</a>
+        </li>
+        <!-- Boutique Collapse Mobile -->
+        <li class="mobile-nav-item">
+          <div class="d-flex justify-content-between align-items-center w-100 py-1">
+            <a href="category.html" class="mobile-nav-link p-0 flex-grow-1">Boutique</a>
+            <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+              data-bs-target="#collapseBoutique" aria-expanded="false" aria-controls="collapseBoutique"
+              aria-label="Déplier le menu Boutique">
+              <svg class="chevron-mobile" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="collapse" id="collapseBoutique">
+            <ul class="mobile-subnav">
+              <!-- Femme Collapse Mobile -->
+              <li>
+                <div class="d-flex justify-content-between align-items-center w-100 py-1">
+                  <a href="category.html?gender=femme" class="mobile-subnav-link p-0 flex-grow-1 fw-bold">Femme</a>
+                  <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#collapseFemme" aria-expanded="true" aria-controls="collapseFemme"
+                    aria-label="Déplier le sous-menu Femme">
+                    <svg class="chevron-mobile" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                </div>
+                <div class="collapse show" id="collapseFemme">
+                  <ul class="list-unstyled ps-3 pb-2">
+                    <li><a href="category.html?gender=femme&type=robe" class="mobile-subnav-link">Robes</a></li>
+                    <li><a href="category.html?gender=femme&type=tshirt" class="mobile-subnav-link">T-shirts</a></li>
+                    <li><a href="category.html?gender=femme&type=pantalon" class="mobile-subnav-link">Pantalons</a></li>
+                    <li><a href="category.html?gender=femme&type=accessoire" class="mobile-subnav-link">Accessoires</a>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+              <li><a href="category.html" class="mobile-subnav-link">Toute la collection</a></li>
+            </ul>
+          </div>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="contact.html" class="mobile-nav-link">Contact</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="faq.html" class="mobile-nav-link">FAQ & Retours</a>
+        </li>
+      </ul>
+
+      <!-- Bas du menu mobile : compte & devise -->
+      <div class="p-4 border-top mt-3 bg-beige-lightest">
+        <a href="login.html" class="btn btn-dark w-100 mb-2">Connexion / S'inscrire</a>
+        <p class="text-muted small text-center mb-0">Livraison 24-48h partout en Tunisie</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="offcanvas offcanvas-end offcanvas-lina mini-cart" tabindex="-1" id="miniCartOffcanvas"
+    aria-labelledby="miniCartOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title text-uppercase fs-6 fw-bold letter-spacing-1 mb-0" id="miniCartOffcanvasLabel">Mon
+        Panier</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le panier"></button>
+    </div>
+
+    <!-- Jauge de livraison gratuite -->
+    <div class="mini-cart__shipping-bar">
+      <div id="miniCartShippingText">
+        Plus que <strong>150.00 TND</strong> pour profiter de la livraison gratuite !
+      </div>
+      <div class="mini-cart__progress">
+        <div id="miniCartProgressBar" class="mini-cart__progress-bar" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Corps du mini-panier : Liste des articles -->
+    <div class="offcanvas-body p-0 d-flex flex-column">
+      <div id="miniCartItemsContainer" class="mini-cart__items">
+        <!-- Rempli dynamiquement par assets/js/main.js -->
+      </div>
+
+      <!-- Message panier vide -->
+      <div id="miniCartEmptyMessage" class="p-5 text-center my-auto">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" class="text-muted mb-3">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
+        <p class="fw-medium mb-1">Votre panier est actuellement vide.</p>
+        <p class="text-muted small mb-4">Découvrez nos dernières créations intemporelles.</p>
+        <a href="category.html" class="btn btn-dark btn-sm" data-bs-dismiss="offcanvas">Découvrir la collection</a>
+      </div>
+
+      <!-- Pied du mini-panier (Sous-total & Validation) -->
+      <div id="miniCartFooter" class="mini-cart__footer d-none">
+        <div class="mini-cart__subtotal-row">
+          <span>Sous-total</span>
+          <span id="miniCartSubtotal">0.00 TND</span>
+        </div>
+        <p class="text-muted small mb-3">Taxes incluses. Frais de livraison calculés lors de la commande.</p>
+        <a href="cart.html" class="btn btn-outline-dark w-100 mb-2">Voir le panier</a>
+        <a href="checkout.html" class="btn btn-dark w-100">Commander (Paiement livraison)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE RECHERCHE -->
+  <div class="modal fade no-print" id="searchModal" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold" id="searchModalLabel">Recherche</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body pt-3">
+          <form action="category.html" method="GET">
+            <div class="input-group">
+              <input type="search" name="q" class="form-control" placeholder="Rechercher une robe, pantalon, veste..."
+                required autofocus />
+              <button class="btn btn-dark" type="submit">Chercher</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS : JQUERY 3.7.1 + BOOTSTRAP 5.3 BUNDLE + MAIN.JS -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"></script>
+  <script src="./assets/js/main.js"></script>
+
+  <!-- SCRIPT SPÉCIFIQUE CONFIRMATION (CHARGEMENT DE LA DERNIÈRE COMMANDE ENREGISTRÉE) -->
+  <script>
+    $(document).ready(function () {
+      // 1. Réinitialiser le badge panier de l'en-tête
+      $('.cart-count, .cart-count-badge').text('0');
+
+      // 2. Tenter de charger les données réelles de la dernière commande passée sur checkout.html
+      let lastOrder = null;
+      try {
+        const stored = localStorage.getItem('lina_last_order');
+        if (stored) {
+          lastOrder = JSON.parse(stored);
+        }
+      } catch (e) {
+        console.warn('Impossible de charger lina_last_order', e);
+      }
+
+      // Si aucune commande dans localStorage, utiliser un jeu de données complet et cohérent
+      if (!lastOrder) {
+        lastOrder = {
+          orderNumber: 'LNA-' + Math.floor(100000 + Math.random() * 900000),
+          date: new Date().toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}),
+          customer: {
+            firstName: 'Myriam',
+            lastName: 'Ben Salem',
+            phone: '98 123 456',
+            email: 'myriam.bensalem@gmail.tn',
+            state: 'Tunis',
+            city: 'La Marsa',
+            address: 'Résidence les Jardins, Bloc B, Appartement 12',
+            landmark: 'Près du rond-point central',
+            postcode: '2070',
+            notes: 'Merci d\'appeler 15 minutes avant le passage du livreur.'
+          },
+          items: [
+            {
+              id: '1',
+              title: 'Robe Chemise Lin Sable',
+              price: 149.00,
+              image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=400&q=80',
+              size: 'M',
+              colorName: 'Sable',
+              quantity: 1
+            }
+          ],
+          totals: {
+            subtotal: 149.00,
+            discount: 0.00,
+            shipping: 7.00,
+            total: 156.00
+          }
+        };
+      }
+
+      // 3. Injecter les données dans l'interface
+      $('#displayOrderNumber, #metaOrderNumber').text(lastOrder.orderNumber);
+      $('#metaOrderDate').text(lastOrder.date || 'Aujourd\'hui');
+
+      if (lastOrder.totals) {
+        const totalFormatted = Number(lastOrder.totals.total).toFixed(2) + ' TND';
+        $('#metaOrderTotal').text(totalFormatted);
+        $('#confirmTotal').text(totalFormatted);
+        $('#cashReminderAmount').text(totalFormatted);
+
+        $('#confirmSubtotal').text(Number(lastOrder.totals.subtotal).toFixed(2) + ' TND');
+
+        if (lastOrder.totals.discount && lastOrder.totals.discount > 0) {
+          $('#confirmDiscountRow').removeClass('d-none');
+          $('#confirmDiscount').text('-' + Number(lastOrder.totals.discount).toFixed(2) + ' TND');
+        }
+
+        if (lastOrder.totals.shipping === 0) {
+          $('#confirmShipping').html('<span class="text-success fw-bold">Gratuite</span>');
+        } else {
+          $('#confirmShipping').text(Number(lastOrder.totals.shipping).toFixed(2) + ' TND');
+        }
+      }
+
+      // 4. Injecter les coordonnées du client
+      if (lastOrder.customer) {
+        const c = lastOrder.customer;
+        $('#clientName').text((c.firstName || '') + ' ' + (c.lastName || ''));
+        $('#clientPhone').html('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg> +216 ' + (c.phone || ''));
+        $('#clientEmail').html('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg> ' + (c.email || ''));
+        $('#clientAddress').text(c.address || '');
+
+        if (c.landmark) {
+          $('#clientLandmark').text('Point de repère : ' + c.landmark).removeClass('d-none');
+        } else {
+          $('#clientLandmark').addClass('d-none');
+        }
+
+        const cityState = (c.city || '') + ', ' + (c.state || 'Tunisie') + (c.postcode ? ' (' + c.postcode + ')' : '');
+        $('#clientCityState').text(cityState);
+
+        if (c.notes) {
+          $('#clientNotes').text('« ' + c.notes + ' »');
+          $('#clientNotesContainer').removeClass('d-none');
+        } else {
+          $('#clientNotesContainer').addClass('d-none');
+        }
+      }
+
+      // 5. Injecter les lignes d'articles commandés
+      if (lastOrder.items && lastOrder.items.length > 0) {
+        let itemsHtml = '';
+        lastOrder.items.forEach(function (item) {
+          const lineTotal = Number(item.price * item.quantity).toFixed(2);
+          itemsHtml += `
+            <tr>
+              <td>
+                <img src="${item.image}" alt="${item.title}" class="rounded" style="width: 60px; height: 75px; object-fit: cover;" />
+              </td>
+              <td>
+                <h3 class="fs-6 fw-bold mb-1">${item.title}</h3>
+                <div class="small text-muted">
+                  <span>Taille : <strong>${item.size || 'M'}</strong></span> • 
+                  <span>Couleur : <strong>${item.colorName || 'Défaut'}</strong></span>
+                </div>
+              </td>
+              <td class="text-center fw-semibold">${Number(item.price).toFixed(2)} TND</td>
+              <td class="text-center">${item.quantity}</td>
+              <td class="text-end fw-bold">${lineTotal} TND</td>
+            </tr>
+          `;
+        });
+        $('#confirmationItemsTableBody').html(itemsHtml);
+      }
+    });
+  </script>
+</body>
+
+</html>

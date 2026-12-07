@@ -1,0 +1,2417 @@
+/**
+ * ==============================================================================
+ * Lina — Mode & Vêtements (Static HTML/CSS/JS Template)
+ * Assets: assets/css/style.css
+ * 
+ * Palette: Black (#111111), White (#ffffff), Warm Beige (#f5f2eb / #ede7de / #8c7a6b)
+ * Typographie: System Fonts (-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto)
+ * Marché: Tunisie (Prix en TND, Paiement à la livraison)
+ * Compatible WooCommerce (Phase 1)
+ * ==============================================================================
+ */
+
+/* ------------------------------------------------------------------------------
+   1. VARIABLES CSS & DESIGN TOKENS
+   ------------------------------------------------------------------------------ */
+:root {
+  /* Palette de couleurs de la marque Lina */
+  --lina-black: #111111;
+  --lina-black-light: #1c1c1c;
+  --lina-dark-gray: #2d2d2d;
+  --lina-muted-gray: #6e6e6e;
+  --lina-border-gray: #e6e3dd;
+  --lina-border-light: #f0ede6;
+  --lina-white: #ffffff;
+  
+  /* Nuances de Beige */
+  --lina-beige-lightest: #faf8f5;
+  --lina-beige-light: #f5f2eb;
+  --lina-beige: #eee9df;
+  --lina-beige-medium: #dfd7ca;
+  --lina-beige-dark: #8c7a6b;
+  --lina-beige-deep: #5e5044;
+
+  /* Accentuation commerciale */
+  --lina-sale-red: #a93226;
+  --lina-success: #285430;
+
+  /* Typographie */
+  --lina-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --lina-font-serif: "Times New Roman", Times, serif;
+
+  /* Espacements & Rayons */
+  --lina-radius-sm: 2px;
+  --lina-radius-md: 4px;
+  --lina-radius-lg: 8px;
+  --lina-transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  --lina-transition-fast: all 0.15s ease-in-out;
+  --lina-shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.05);
+  --lina-shadow-medium: 0 8px 30px rgba(0, 0, 0, 0.08);
+
+  /* Surcharges Bootstrap 5 */
+  --bs-body-font-family: var(--lina-font-sans);
+  --bs-body-color: var(--lina-black);
+  --bs-body-bg: var(--lina-white);
+  --bs-primary: var(--lina-black);
+  --bs-primary-rgb: 17, 17, 17;
+  --bs-secondary: var(--lina-beige-dark);
+  --bs-secondary-rgb: 140, 122, 107;
+  --bs-light: var(--lina-beige-light);
+  --bs-light-rgb: 245, 242, 235;
+  --bs-dark: var(--lina-black);
+  --bs-dark-rgb: 17, 17, 17;
+  --bs-border-color: var(--lina-border-gray);
+  --bs-border-radius: var(--lina-radius-sm);
+  --bs-link-color: var(--lina-black);
+  --bs-link-hover-color: var(--lina-beige-dark);
+}
+
+/* ------------------------------------------------------------------------------
+   2. RESET & BASE
+   ------------------------------------------------------------------------------ */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--lina-font-sans);
+  color: var(--lina-black);
+  background-color: var(--lina-white);
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  overflow-x: hidden;
+}
+
+a {
+  color: var(--lina-black);
+  text-decoration: none;
+  transition: var(--lina-transition);
+}
+
+a:hover {
+  color: var(--lina-beige-dark);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--lina-black);
+  line-height: 1.25;
+}
+
+p {
+  margin-bottom: 1rem;
+}
+
+.text-muted {
+  color: var(--lina-muted-gray) !important;
+}
+
+.bg-beige-lightest {
+  background-color: var(--lina-beige-lightest) !important;
+}
+
+.bg-beige-light {
+  background-color: var(--lina-beige-light) !important;
+}
+
+.bg-beige {
+  background-color: var(--lina-beige) !important;
+}
+
+.border-subtle {
+  border-color: var(--lina-border-gray) !important;
+}
+
+.letter-spacing-1 {
+  letter-spacing: 0.08em;
+}
+
+.letter-spacing-2 {
+  letter-spacing: 0.15em;
+}
+
+/* ------------------------------------------------------------------------------
+   3. BOOTSTRAP OVERRIDES (BOUTONS, FORMULAIRES, BADGES)
+   ------------------------------------------------------------------------------ */
+/* Boutons épurés style maison de couture */
+.btn {
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.75rem 1.75rem;
+  border-radius: var(--lina-radius-sm);
+  transition: var(--lina-transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-sm {
+  font-size: 0.75rem;
+  padding: 0.5rem 1rem;
+  letter-spacing: 0.06em;
+}
+
+.btn-lg {
+  font-size: 0.95rem;
+  padding: 1rem 2.25rem;
+}
+
+.btn-dark {
+  background-color: var(--lina-black);
+  border-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+.btn-dark:hover, .btn-dark:focus {
+  background-color: #2b2b2b;
+  border-color: #2b2b2b;
+  color: var(--lina-white);
+}
+
+.btn-outline-dark {
+  background-color: transparent;
+  border-color: var(--lina-black);
+  color: var(--lina-black);
+}
+
+.btn-outline-dark:hover, .btn-outline-dark:focus {
+  background-color: var(--lina-black);
+  border-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+.btn-beige {
+  background-color: var(--lina-beige);
+  border-color: var(--lina-beige);
+  color: var(--lina-black);
+}
+
+.btn-beige:hover {
+  background-color: var(--lina-beige-medium);
+  border-color: var(--lina-beige-medium);
+  color: var(--lina-black);
+}
+
+.btn-icon {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--lina-white);
+  border: 1px solid var(--lina-border-gray);
+  color: var(--lina-black);
+}
+
+.btn-icon:hover {
+  background: var(--lina-black);
+  border-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+/* Champs de formulaires */
+.form-control, .form-select {
+  font-size: 0.9rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--lina-radius-sm);
+  border: 1px solid var(--lina-border-gray);
+  background-color: var(--lina-white);
+  color: var(--lina-black);
+  transition: var(--lina-transition);
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--lina-black);
+  box-shadow: 0 0 0 1px var(--lina-black);
+  outline: none;
+}
+
+.form-control-sm, .form-select-sm {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.form-check-input:checked {
+  background-color: var(--lina-black);
+  border-color: var(--lina-black);
+}
+
+/* Badges */
+.badge-custom {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.65rem;
+  border-radius: 2px;
+}
+
+.badge-sale {
+  background-color: var(--lina-sale-red);
+  color: var(--lina-white);
+}
+
+.badge-new {
+  background-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+.badge-cod {
+  background-color: var(--lina-beige);
+  color: var(--lina-black);
+}
+
+/* ------------------------------------------------------------------------------
+   4. EN-TÊTE DU SITE (SITE HEADER & NAV)
+   ------------------------------------------------------------------------------ */
+/* Barre d'annonces supérieure */
+.announcement-bar {
+  background-color: var(--lina-black);
+  color: var(--lina-white);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  padding: 0.45rem 1rem;
+  text-align: center;
+  position: relative;
+  z-index: 1040;
+}
+
+.announcement-bar a {
+  color: var(--lina-beige-light);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.announcement-bar a:hover {
+  color: var(--lina-white);
+}
+
+/* Header principal */
+.site-header {
+  background-color: var(--lina-white);
+  border-bottom: 1px solid var(--lina-border-gray);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  transition: var(--lina-transition);
+}
+
+.site-header.scrolled {
+  box-shadow: var(--lina-shadow-subtle);
+}
+
+.site-header__container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 72px;
+  padding: 0.5rem 1rem;
+}
+
+@media (min-width: 992px) {
+  .site-header__container {
+    min-height: 80px;
+    padding: 0.5rem 2rem;
+  }
+}
+
+/* Logo Lina */
+.site-logo {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--lina-black);
+  line-height: 1;
+}
+
+.site-logo:hover {
+  color: var(--lina-black);
+}
+
+.site-logo__sub {
+  display: block;
+  font-size: 0.5625rem;
+  letter-spacing: 0.25em;
+  font-weight: 400;
+  color: var(--lina-beige-dark);
+  margin-top: 2px;
+}
+
+/* Menu de navigation bureau */
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.main-nav__link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lina-black);
+  padding: 0.5rem 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.main-nav__link::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 1.5px;
+  background-color: var(--lina-black);
+  transition: var(--lina-transition);
+}
+
+.main-nav__link:hover::after,
+.main-nav__link.active::after {
+  width: 100%;
+}
+
+.main-nav__link .chevron-icon {
+  font-size: 0.65rem;
+  transition: transform 0.2s ease;
+}
+
+/* Correctif menu : Bootstrap ajoute sa propre flèche (::after) à tout .dropdown-toggle.
+   Sur « Boutique », ce ::after sert déjà au soulignement : on retire seulement la bordure
+   en triangle de Bootstrap (elle dessinait un bloc noir sous le mot). Dans les sous-menus
+   (« Femme »), le SVG suffit : on masque la flèche de Bootstrap (il y avait deux flèches). */
+.main-nav__link.dropdown-toggle::after {
+  border: 0;
+  margin-left: 0;
+  vertical-align: initial;
+}
+
+.dropdown-menu-lina .dropdown-toggle::after {
+  display: none;
+}
+
+/* Dropdown Bootstrap survol & clic */
+.dropdown-menu-lina {
+  border: 1px solid var(--lina-border-gray);
+  border-radius: var(--lina-radius-sm);
+  box-shadow: var(--lina-shadow-medium);
+  padding: 0.75rem 0;
+  background-color: var(--lina-white);
+  min-width: 220px;
+  margin-top: 0;
+}
+
+.dropdown-menu-lina .dropdown-item {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.6rem 1.25rem;
+  color: var(--lina-black);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: var(--lina-transition-fast);
+}
+
+.dropdown-menu-lina .dropdown-item:hover,
+.dropdown-menu-lina .dropdown-item:focus {
+  background-color: var(--lina-beige-light);
+  color: var(--lina-black);
+}
+
+/* ==============================================================================
+   HOVER BRIDGE POUR LE MENU DÉROULANT (DESKTOP >= 992px)
+   Comble l'espace vide entre le lien parent et le menu pour empêcher toute fermeture intempestive
+   ============================================================================== */
+@media (min-width: 992px) {
+  /* Englobe le lien et le sous-menu avec un padding de pontage */
+  .nav-item.dropdown,
+  .main-nav .nav-item.dropdown {
+    position: relative;
+    padding-bottom: 12px;
+    margin-bottom: -12px;
+  }
+
+  .nav-item.dropdown > .dropdown-menu {
+    top: 100%;
+    margin-top: 0 !important;
+  }
+
+  /* Pont invisible au-dessus du menu déroulant principal */
+  .nav-item.dropdown > .dropdown-menu::before {
+    content: '';
+    position: absolute;
+    top: -15px;
+    left: 0;
+    right: 0;
+    height: 15px;
+    display: block;
+    background: transparent;
+  }
+
+  /* Affichage automatique au survol du parent, et au clavier (Tab) avec :focus-within */
+  .nav-item.dropdown:hover > .dropdown-menu,
+  .main-nav .nav-item.dropdown:hover > .dropdown-menu,
+  .main-nav .nav-item.dropdown:focus-within > .dropdown-menu {
+    display: block !important;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* Le chevron de « Boutique » pivote quand le menu est ouvert */
+  .main-nav .nav-item.dropdown:hover > .main-nav__link .chevron-icon,
+  .main-nav .nav-item.dropdown:focus-within > .main-nav__link .chevron-icon {
+    transform: rotate(180deg);
+  }
+
+  /* Échap ferme le menu même si le focus y reste (classe posée par main.js) */
+  .main-nav .nav-item.dropdown.is-closed > .dropdown-menu,
+  .main-nav .dropdown-submenu.is-closed > .dropdown-menu {
+    display: none !important;
+  }
+
+  /* Sous-menu Dropdown imbriqué (Femme -> Robes, T-shirts, etc.) */
+  .dropdown-submenu {
+    position: relative;
+  }
+
+  .dropdown-submenu > .dropdown-menu {
+    top: 0;
+    left: 100%;
+    margin-top: -6px !important;
+    margin-left: 0 !important;
+    display: none;
+  }
+
+  /* Pont invisible latéral gauche pour le sous-menu Femme */
+  .dropdown-submenu > .dropdown-menu::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -15px;
+    width: 15px;
+    height: 100%;
+    display: block;
+    background: transparent;
+  }
+
+  /* Affichage automatique au survol du sous-menu, et au clavier */
+  .dropdown-submenu:hover > .dropdown-menu,
+  .dropdown-submenu:focus-within > .dropdown-menu {
+    display: block !important;
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+/* Actions Header (Recherche, Compte, Panier) */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.header-action-btn {
+  background: none;
+  border: none;
+  padding: 0.35rem;
+  color: var(--lina-black);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: var(--lina-transition);
+}
+
+.header-action-btn:hover {
+  color: var(--lina-beige-dark);
+}
+
+.cart-count-badge {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  background-color: var(--lina-black);
+  color: var(--lina-white);
+  font-size: 0.625rem;
+  font-weight: 600;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ------------------------------------------------------------------------------
+   5. MENU MOBILE & OFFCANVAS NAVIGATION
+   ------------------------------------------------------------------------------ */
+.offcanvas-lina {
+  background-color: var(--lina-white);
+  border-left: 1px solid var(--lina-border-gray);
+  max-width: 85vw;
+  width: 380px;
+}
+
+/* Le menu mobile s'ouvre à gauche : sa bordure va à droite (le mini-panier, à droite, garde la sienne). */
+.offcanvas-lina.offcanvas-start {
+  border-left: 0;
+  border-right: 1px solid var(--lina-border-gray);
+}
+
+.offcanvas-lina .offcanvas-header {
+  border-bottom: 1px solid var(--lina-border-gray);
+  padding: 1.25rem 1.5rem;
+}
+
+.mobile-nav-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mobile-nav-item {
+  border-bottom: 1px solid var(--lina-border-light);
+}
+
+.mobile-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lina-black);
+}
+
+.mobile-nav-link.has-collapse[aria-expanded="true"] .chevron-mobile {
+  transform: rotate(180deg);
+}
+
+/* Correctif menu mobile : selon la page, le bouton qui déplie « Boutique » / « Femme » est un
+   <button> à part (pas un lien .has-collapse) ; son chevron doit aussi pivoter une fois ouvert.
+   Ciblé par l'id du menu, commun à toutes les pages (cart.html n'a ni .offcanvas-lina ni .chevron-mobile). */
+#mobileMenuOffcanvas [data-bs-toggle="collapse"] > svg {
+  transition: transform 0.25s ease;
+}
+
+#mobileMenuOffcanvas [data-bs-toggle="collapse"][aria-expanded="true"] > svg,
+#mobileMenuOffcanvas [data-bs-toggle="collapse"][aria-expanded="true"] .chevron-mobile {
+  transform: rotate(180deg);
+}
+
+/* Correctif menu mobile : « Boutique » portait .p-0 (Bootstrap, !important) et collait au bord
+   gauche, alors que les autres liens sont en retrait de 1,5rem. Même chose pour « Femme ». */
+.mobile-nav-item > .d-flex > .mobile-nav-link {
+  padding: 1rem 0 1rem 1.5rem !important;
+}
+
+.mobile-subnav .d-flex > .mobile-subnav-link {
+  padding: 0.5rem 1rem !important;
+}
+
+/* Correctif menu mobile : boutons de dépliage trop petits (30-32 px) ; cible tactile de 44 px. */
+#mobileMenuOffcanvas button[data-bs-toggle="collapse"] {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chevron-mobile {
+  font-size: 0.75rem;
+  transition: transform 0.25s ease;
+}
+
+.mobile-subnav {
+  list-style: none;
+  padding: 0.5rem 0 0.75rem 2rem;
+  margin: 0;
+  background-color: var(--lina-beige-lightest);
+}
+
+.mobile-subnav-link {
+  display: block;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--lina-dark-gray);
+}
+
+.mobile-subnav-link:hover {
+  color: var(--lina-black);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------------------
+   6. MINI-PANIER (BOOTSTRAP OFFCANVAS MINI-CART)
+   ------------------------------------------------------------------------------ */
+.mini-cart {
+  width: 420px;
+  max-width: 90vw;
+}
+
+.mini-cart__shipping-bar {
+  background-color: var(--lina-beige-light);
+  padding: 0.85rem 1.25rem;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid var(--lina-border-gray);
+}
+
+.mini-cart__progress {
+  height: 4px;
+  background-color: var(--lina-border-gray);
+  border-radius: 2px;
+  margin-top: 0.5rem;
+  overflow: hidden;
+}
+
+.mini-cart__progress-bar {
+  height: 100%;
+  background-color: var(--lina-black);
+  transition: width 0.3s ease;
+}
+
+.mini-cart__items {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
+
+.mini-cart-item {
+  display: flex;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--lina-border-light);
+}
+
+.mini-cart-item__img {
+  width: 72px;
+  height: 96px;
+  object-fit: cover;
+  background-color: var(--lina-beige-light);
+  border-radius: var(--lina-radius-sm);
+  flex-shrink: 0;
+}
+
+.mini-cart-item__details {
+  flex: 1;
+}
+
+.mini-cart-item__title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+  line-height: 1.3;
+}
+
+.mini-cart-item__variant {
+  font-size: 0.75rem;
+  color: var(--lina-muted-gray);
+  margin-bottom: 0.5rem;
+}
+
+.mini-cart-item__price {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.mini-cart__footer {
+  border-top: 1px solid var(--lina-border-gray);
+  padding: 1.25rem;
+  background-color: var(--lina-white);
+}
+
+.mini-cart__subtotal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+/* ------------------------------------------------------------------------------
+   7. CARTE PRODUIT RÉUTILISABLE (.product-card)
+   ------------------------------------------------------------------------------ */
+.product-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--lina-white);
+  transition: var(--lina-transition);
+}
+
+/* Conteneur d'image avec ratio mode 3:4 */
+.product-card__image-wrapper {
+  position: relative;
+  width: 100%;
+  padding-top: 133.33%; /* 3:4 ratio */
+  overflow: hidden;
+  background-color: var(--lina-beige-lightest);
+  border-radius: var(--lina-radius-sm);
+}
+
+.product-card__img-primary,
+.product-card__img-hover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.4s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.product-card__img-hover {
+  opacity: 0;
+}
+
+.product-card:hover .product-card__img-hover {
+  opacity: 1;
+}
+
+.product-card:hover .product-card__img-primary {
+  transform: scale(1.03);
+}
+
+/* Badges sur l'image */
+.product-card__badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 2;
+}
+
+/* Boutons d'action : Quick View & Quick Add */
+.product-card__actions {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  z-index: 3;
+}
+
+.product-card__actions .btn-quick-view,
+.product-card__actions .btn-quick-add {
+  flex: 1;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.55rem 0.5rem;
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(4px);
+  color: var(--lina-black);
+  border: 1px solid var(--lina-border-gray);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.product-card__actions .btn-quick-add {
+  background: var(--lina-black);
+  color: var(--lina-white);
+  border-color: var(--lina-black);
+}
+
+.product-card__actions .btn-quick-view:hover {
+  background: var(--lina-white);
+  color: var(--lina-black);
+}
+
+.product-card__actions .btn-quick-add:hover {
+  background: #2b2b2b;
+  color: var(--lina-white);
+}
+
+/* RÈGLE CRUCIALE MOBILE VS DESKTOP POUR LES ACTIONS */
+@media (min-width: 992px) {
+  /* Sur grand écran : les boutons apparaissent au survol */
+  .product-card__actions {
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .product-card:hover .product-card__actions {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 991.98px) {
+  /* Sur mobile & tactile : TOUJOURS VISIBLES (les écrans tactiles n'ont pas de survol) */
+  .product-card__actions {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Informations texte sous la photo */
+.product-card__body {
+  padding-top: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.product-card__category {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lina-muted-gray);
+  margin-bottom: 0.2rem;
+}
+
+.product-card__title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+  color: var(--lina-black);
+}
+
+.product-card__title a {
+  color: inherit;
+}
+
+.product-card__title a:hover {
+  color: var(--lina-beige-dark);
+}
+
+.product-card__price {
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.product-card__price--sale {
+  color: var(--lina-sale-red);
+}
+
+.product-card__price--regular-struck {
+  font-weight: 400;
+  text-decoration: line-through;
+  color: var(--lina-muted-gray);
+  font-size: 0.8125rem;
+}
+
+/* Aperçu des pastilles de couleur sur la carte */
+.product-card__swatches-preview {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0.4rem;
+}
+
+.product-card__swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  display: inline-block;
+}
+
+/* ------------------------------------------------------------------------------
+   8. PASTILLES D'ATTRIBUTS (SIZE & COLOR SWATCHES)
+   ------------------------------------------------------------------------------ */
+/* Sélecteur de Taille */
+.swatch-group {
+  margin-bottom: 1.25rem;
+}
+
+.swatch-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.5rem;
+}
+
+.swatch-sizes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.swatch-size-btn {
+  min-width: 44px;
+  height: 40px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--lina-border-gray);
+  background-color: var(--lina-white);
+  color: var(--lina-black);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border-radius: var(--lina-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--lina-transition-fast);
+  position: relative;
+}
+
+.swatch-size-btn:hover {
+  border-color: var(--lina-black);
+}
+
+.swatch-size-btn.active,
+.swatch-size-btn[aria-checked="true"] {
+  background-color: var(--lina-black);
+  border-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+.swatch-size-btn.disabled,
+.swatch-size-btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  background-color: var(--lina-beige-lightest);
+}
+
+/* Sélecteur de Couleur */
+.swatch-colors-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.swatch-color-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid transparent;
+  outline: 1px solid var(--lina-border-gray);
+  outline-offset: 2px;
+  cursor: pointer;
+  transition: var(--lina-transition-fast);
+  position: relative;
+}
+
+.swatch-color-btn:hover {
+  outline-color: var(--lina-black);
+}
+
+.swatch-color-btn.active,
+.swatch-color-btn[aria-checked="true"] {
+  outline-color: var(--lina-black);
+  outline-width: 2px;
+}
+
+.swatch-color-btn.disabled,
+.swatch-color-btn[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.swatch-color-btn.disabled::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -2px;
+  right: -2px;
+  height: 1.5px;
+  background-color: #ff3b30;
+  transform: rotate(45deg);
+}
+
+/* ------------------------------------------------------------------------------
+   9. MODALES BOOTSTRAP (QUICK VIEW, QUICK ADD, SIZE GUIDE, NEWSLETTER)
+   ------------------------------------------------------------------------------ */
+.modal-content-lina {
+  border: 1px solid var(--lina-border-gray);
+  border-radius: var(--lina-radius-sm);
+  box-shadow: var(--lina-shadow-medium);
+}
+
+.modal-content-lina .btn-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10;
+  padding: 0.75rem;
+}
+
+/* Modal Quick View */
+.quick-view-modal .modal-body {
+  padding: 0;
+}
+
+.quick-view-img-col {
+  background-color: var(--lina-beige-lightest);
+  min-height: 400px;
+}
+
+.quick-view-img {
+  width: 100%;
+  height: 100%;
+  max-height: 520px;
+  object-fit: cover;
+}
+
+.quick-view-details-col {
+  padding: 2.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Modal Quick Add */
+.quick-add-modal .modal-header {
+  border-bottom: 1px solid var(--lina-border-gray);
+  padding: 1.25rem 1.5rem;
+}
+
+.quick-add-modal .modal-body {
+  padding: 1.5rem;
+}
+
+/* Modal Guide des Tailles */
+.size-guide-table {
+  font-size: 0.875rem;
+}
+
+.size-guide-table th {
+  background-color: var(--lina-beige-light);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  padding: 0.75rem;
+}
+
+.size-guide-table td {
+  padding: 0.75rem;
+}
+
+/* Modal Newsletter */
+.newsletter-modal .modal-body {
+  padding: 0;
+}
+
+.newsletter-img-col {
+  background-color: var(--lina-beige-light);
+  min-height: 380px;
+}
+
+.newsletter-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.newsletter-content-col {
+  padding: 3rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ------------------------------------------------------------------------------
+   10. PAGE PRODUIT UNIQUE (GALLERY ZOOM & STICKY CART)
+   ------------------------------------------------------------------------------ */
+/* Zoom sur l'image principale au survol */
+.product-gallery__main-wrap {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--lina-beige-lightest);
+  border-radius: var(--lina-radius-sm);
+  cursor: crosshair;
+}
+
+.product-gallery__main-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  transition: transform 0.2s ease-out;
+}
+
+/* Miniatures de galerie */
+.product-gallery__thumbs {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.product-gallery__thumb-item {
+  width: 72px;
+  height: 96px;
+  object-fit: cover;
+  cursor: pointer;
+  border: 1px solid var(--lina-border-gray);
+  border-radius: var(--lina-radius-sm);
+  opacity: 0.7;
+  transition: var(--lina-transition-fast);
+}
+
+.product-gallery__thumb-item:hover,
+.product-gallery__thumb-item.active {
+  opacity: 1;
+  border-color: var(--lina-black);
+}
+
+/* Sélecteur de quantité */
+.qty-selector {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--lina-border-gray);
+  border-radius: var(--lina-radius-sm);
+}
+
+.qty-btn {
+  width: 38px;
+  height: 42px;
+  background: none;
+  border: none;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--lina-black);
+}
+
+.qty-btn:hover {
+  background-color: var(--lina-beige-light);
+}
+
+.qty-input {
+  width: 44px;
+  height: 42px;
+  text-align: center;
+  border: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  -moz-appearance: textfield;
+}
+
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Accordéons d'informations produit */
+.accordion-lina .accordion-item {
+  border: none;
+  border-bottom: 1px solid var(--lina-border-gray);
+  background: transparent;
+}
+
+.accordion-lina .accordion-button {
+  background: transparent;
+  color: var(--lina-black);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1.25rem 0;
+  box-shadow: none;
+}
+
+.accordion-lina .accordion-button:not(.collapsed) {
+  color: var(--lina-black);
+}
+
+.accordion-lina .accordion-button::after {
+  background-size: 0.85rem;
+}
+
+.accordion-lina .accordion-body {
+  padding: 0 0 1.25rem 0;
+  font-size: 0.875rem;
+  color: var(--lina-dark-gray);
+  line-height: 1.7;
+}
+
+/* Sticky Add to Cart mobile (apparaît au scroll sur mobile) */
+.sticky-add-to-cart {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: var(--lina-white);
+  border-top: 1px solid var(--lina-border-gray);
+  padding: 0.75rem 1rem;
+  box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.08);
+  z-index: 1020;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  transition: transform 0.3s ease;
+}
+
+.sticky-add-to-cart.is-hidden {
+  transform: translateY(100%);
+}
+
+.sticky-add-to-cart__info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  overflow: hidden;
+}
+
+.sticky-add-to-cart__thumb {
+  width: 44px;
+  height: 55px;
+  object-fit: cover;
+  border-radius: var(--lina-radius-sm);
+  flex-shrink: 0;
+}
+
+.sticky-add-to-cart__title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+
+.sticky-add-to-cart__price {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--lina-black);
+}
+
+/* ------------------------------------------------------------------------------
+   11. BANNIÈRES, HERO & SECTIONS D'ACCUEIL
+   ------------------------------------------------------------------------------ */
+.hero-carousel {
+  position: relative;
+  background-color: var(--lina-black);
+  overflow: hidden;
+}
+
+.hero-banner {
+  position: relative;
+  min-height: 75vh;
+  display: flex;
+  align-items: center;
+  background-color: var(--lina-black);
+  overflow: hidden;
+}
+
+@media (max-width: 767.98px) {
+  .hero-banner {
+    min-height: 540px;
+    padding-top: 1.5rem;
+    padding-bottom: 3.5rem;
+  }
+}
+
+.hero-banner__img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.hero-banner__overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(18, 18, 18, 0.72) 0%, rgba(18, 18, 18, 0.45) 50%, rgba(18, 18, 18, 0.2) 100%);
+}
+
+@media (max-width: 767.98px) {
+  .hero-banner__overlay {
+    background: linear-gradient(180deg, rgba(18, 18, 18, 0.55) 0%, rgba(18, 18, 18, 0.78) 100%);
+  }
+}
+
+.hero-banner__content {
+  position: relative;
+  z-index: 2;
+  color: var(--lina-white);
+  padding: 3.5rem 1rem;
+}
+
+.hero-banner__subtitle {
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  margin-bottom: 0.75rem;
+  color: var(--lina-beige-light);
+  font-weight: 500;
+}
+
+.hero-banner__title {
+  font-size: 2.25rem;
+  font-weight: 400;
+  line-height: 1.15;
+  margin-bottom: 1.25rem;
+  color: var(--lina-white);
+  font-family: var(--lina-font-display);
+}
+
+@media (min-width: 768px) {
+  .hero-banner__title {
+    font-size: 3.5rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  .hero-banner__title {
+    font-size: 3.75rem;
+  }
+}
+
+/* Indicateurs Hero Carousel */
+.hero-carousel__indicators {
+  margin-bottom: 2rem;
+  gap: 0.5rem;
+  z-index: 4;
+}
+
+.hero-carousel__indicators [data-bs-target] {
+  width: 32px;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.45);
+  transition: all 0.35s ease;
+  margin: 0;
+  opacity: 1;
+}
+
+.hero-carousel__indicators .active {
+  width: 56px;
+  background-color: var(--lina-white);
+}
+
+/* Boutons Précédent / Suivant Hero Carousel (Flèches dans cercle de navigation) */
+.hero-carousel__control {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  opacity: 1 !important;
+  z-index: 10;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.carousel-control-prev.hero-carousel__control {
+  left: 2rem;
+  right: auto;
+}
+
+.carousel-control-next.hero-carousel__control {
+  right: 2rem;
+  left: auto;
+}
+
+.hero-carousel__circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #121212;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+}
+
+.hero-carousel__control:hover .hero-carousel__circle {
+  background: #121212;
+  color: #ffffff;
+  transform: scale(1.12);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.hero-carousel__circle svg {
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.hero-carousel__control:hover .hero-carousel__circle svg {
+  stroke-width: 3;
+}
+
+/* Version Tablette & Mobile : boutons circulaires toujours visibles et facilement cliquables */
+@media (max-width: 991.98px) {
+  .carousel-control-prev.hero-carousel__control {
+    left: 1rem;
+  }
+  .carousel-control-next.hero-carousel__control {
+    right: 1rem;
+  }
+  .hero-carousel__circle {
+    width: 44px;
+    height: 44px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  .hero-carousel__circle svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .carousel-control-prev.hero-carousel__control {
+    left: 0.5rem;
+  }
+  .carousel-control-next.hero-carousel__control {
+    right: 0.5rem;
+  }
+  .hero-carousel__circle {
+    width: 38px;
+    height: 38px;
+    background: rgba(255, 255, 255, 0.95);
+  }
+  .hero-carousel__circle svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Bloc Avantages Réassurance (Paiement livraison, Livraison rapide Tunisie, Échange facile) */
+.feature-badge-box {
+  border: 1px solid var(--lina-border-gray);
+  padding: 1.5rem 1rem;
+  background-color: var(--lina-beige-lightest);
+  border-radius: var(--lina-radius-sm);
+  text-align: center;
+  height: 100%;
+  transition: var(--lina-transition);
+}
+
+.feature-badge-box:hover {
+  border-color: var(--lina-black);
+  transform: translateY(-2px);
+}
+
+.feature-badge-box__icon {
+  font-size: 1.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--lina-black);
+}
+
+.feature-badge-box__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+
+.feature-badge-box__desc {
+  font-size: 0.8125rem;
+  color: var(--lina-muted-gray);
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------------------
+   12. PAGES BOUTIQUE & FILTRES (CATEGORY / ARCHIVE)
+   ------------------------------------------------------------------------------ */
+.filter-widget {
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--lina-border-gray);
+}
+
+.filter-widget__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.85rem;
+}
+
+/* ------------------------------------------------------------------------------
+   13. PAGES PANIER & COMMANDE (CART & CHECKOUT - CASH ON DELIVERY TUNISIE)
+   ------------------------------------------------------------------------------ */
+.order-summary-card {
+  border: 1px solid var(--lina-border-gray);
+  background-color: var(--lina-beige-lightest);
+  padding: 1.75rem;
+  border-radius: var(--lina-radius-sm);
+}
+
+.cod-badge-box {
+  border: 1px dashed var(--lina-black);
+  background-color: var(--lina-white);
+  padding: 1rem;
+  border-radius: var(--lina-radius-sm);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Tableau & Éléments du Panier */
+.cart-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.cart-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: var(--lina-gray-dark);
+  padding: 1rem 1.25rem;
+  border-bottom: 2px solid var(--lina-black);
+  background-color: var(--lina-beige-lightest);
+}
+
+.cart-table td {
+  padding: 1.5rem 1.25rem;
+  border-bottom: 1px solid var(--lina-border-gray);
+  vertical-align: middle;
+}
+
+.cart-table-img {
+  width: 80px;
+  height: 105px;
+  object-fit: cover;
+  background-color: var(--lina-beige-lightest);
+  border-radius: var(--lina-radius-sm);
+}
+
+.cart-item-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.cart-item-title a {
+  color: var(--lina-black);
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.cart-item-title a:hover {
+  opacity: 0.7;
+}
+
+.cart-item-variant {
+  font-size: 0.8125rem;
+  color: var(--lina-gray-dark);
+}
+
+.cart-remove-btn {
+  background: none;
+  border: none;
+  color: var(--lina-gray-dark);
+  cursor: pointer;
+  padding: 0.25rem;
+  transition: color 0.2s;
+}
+
+.cart-remove-btn:hover {
+  color: #dc3545;
+}
+
+.cart-item-mobile {
+  border: 1px solid var(--lina-border-gray);
+  background-color: var(--lina-white);
+  padding: 1rem;
+  border-radius: var(--lina-radius-sm);
+  margin-bottom: 1rem;
+}
+
+.cart-empty-box {
+  padding: 5rem 2rem;
+  text-align: center;
+  background-color: var(--lina-beige-lightest);
+  border-radius: var(--lina-radius-sm);
+  border: 1px dashed var(--lina-border-beige);
+}
+
+/* Styles Spécifiques Page Commande (Checkout) */
+.checkout-section-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--lina-border-gray);
+}
+
+.checkout-step-num {
+  width: 28px;
+  height: 28px;
+  background-color: var(--lina-black);
+  color: var(--lina-white);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.payment-method-card {
+  border: 1px solid var(--lina-border-gray);
+  border-radius: var(--lina-radius-sm);
+  padding: 1.25rem;
+  background-color: var(--lina-white);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+  margin-bottom: 0.75rem;
+}
+
+.payment-method-card.selected {
+  border-color: var(--lina-black);
+  background-color: var(--lina-beige-lightest);
+}
+
+.checkout-review-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--lina-border-gray);
+}
+
+.checkout-review-thumb {
+  width: 52px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: var(--lina-radius-sm);
+  background-color: var(--lina-beige-lightest);
+  flex-shrink: 0;
+}
+
+/* Styles Spécifiques Page Confirmation (Thank You) */
+.confirmation-success-icon {
+  width: 72px;
+  height: 72px;
+  background-color: var(--lina-black);
+  color: var(--lina-white);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+
+.order-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1.25rem;
+  background-color: var(--lina-beige-lightest);
+  border: 1px solid var(--lina-border-beige);
+  padding: 1.5rem;
+  border-radius: var(--lina-radius-sm);
+  margin-bottom: 2.5rem;
+}
+
+.order-meta-item__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lina-gray-dark);
+  margin-bottom: 0.35rem;
+}
+
+.order-meta-item__value {
+  font-weight: 700;
+  color: var(--lina-black);
+  font-size: 0.9375rem;
+}
+
+.tracking-pipeline {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  margin: 2rem 0;
+}
+
+.tracking-pipeline::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  right: 20px;
+  height: 2px;
+  background-color: var(--lina-border-gray);
+  z-index: 1;
+}
+
+.tracking-step {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  flex: 1;
+}
+
+.tracking-step__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--lina-white);
+  border: 2px solid var(--lina-border-gray);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--lina-gray-dark);
+  margin-bottom: 0.5rem;
+  transition: all 0.2s;
+}
+
+.tracking-step.active .tracking-step__icon {
+  background-color: var(--lina-black);
+  border-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+.tracking-step__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lina-black);
+}
+
+@media print {
+  .site-header, .site-footer, .announcement-bar, .no-print, .btn, #miniCartOffcanvas, #mobileMenuOffcanvas {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
+
+/* ------------------------------------------------------------------------------
+   14. PIED DE PAGE DU SITE (SITE FOOTER)
+   ------------------------------------------------------------------------------ */
+.site-footer {
+  background-color: var(--lina-beige-lightest);
+  border-top: 1px solid var(--lina-border-gray);
+  padding-top: 4rem;
+  padding-bottom: 2rem;
+  color: var(--lina-black);
+}
+
+.site-footer__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 1.25rem;
+  color: var(--lina-black);
+}
+
+.site-footer__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.site-footer__item {
+  margin-bottom: 0.65rem;
+}
+
+.site-footer__link {
+  font-size: 0.8125rem;
+  color: var(--lina-muted-gray);
+  transition: var(--lina-transition-fast);
+}
+
+.site-footer__link:hover {
+  color: var(--lina-black);
+  padding-left: 2px;
+}
+
+/* Formulaire Newsletter Footer */
+.footer-newsletter-form {
+  position: relative;
+  display: flex;
+  border-bottom: 1px solid var(--lina-black);
+  padding-bottom: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.footer-newsletter-form input {
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  color: var(--lina-black);
+  width: 100%;
+}
+
+.footer-newsletter-form input:focus {
+  outline: none;
+}
+
+.footer-newsletter-form button {
+  background: none;
+  border: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lina-black);
+  cursor: pointer;
+  padding: 0.5rem;
+}
+
+.footer-newsletter-form button:hover {
+  color: var(--lina-beige-dark);
+}
+
+/* Réseaux sociaux */
+.social-links {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.social-link {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--lina-border-gray);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lina-black);
+  background-color: var(--lina-white);
+  transition: var(--lina-transition-fast);
+}
+
+.social-link:hover {
+  background-color: var(--lina-black);
+  border-color: var(--lina-black);
+  color: var(--lina-white);
+}
+
+/* Barre de copyright inférieure */
+.footer-bottom-bar {
+  border-top: 1px solid var(--lina-border-gray);
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  font-size: 0.75rem;
+  color: var(--lina-muted-gray);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (min-width: 768px) {
+  .footer-bottom-bar {
+    flex-direction: row;
+  }
+}
+
+/* ------------------------------------------------------------------------------
+   15. ACCESSIBILITÉ & FOCUS ÉTATS
+   ------------------------------------------------------------------------------ */
+:focus-visible {
+  outline: 2px solid var(--lina-black);
+  outline-offset: 2px;
+}
+
+.visually-hidden-focusable:not(:focus):not(:focus-within) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ------------------------------------------------------------------------------
+   16. DASHBOARD MON COMPTE (LAYOUT 2 COLONNES & ONGLETS ACTIFS)
+   ------------------------------------------------------------------------------ */
+.account-sidebar {
+  background-color: #f8f9fa;
+  border: 1px solid var(--lina-border);
+}
+
+.account-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.account-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  text-align: left;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #333333;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+}
+
+.account-nav-btn:hover {
+  background-color: rgba(13, 110, 253, 0.08);
+  color: #0d6efd;
+}
+
+.account-nav-btn.active {
+  background-color: #0d6efd !important;
+  color: #ffffff !important;
+}
+
+.account-nav-btn.active svg {
+  stroke: #ffffff;
+}
+
+.account-nav-btn.active .badge {
+  background-color: #ffffff !important;
+  color: #0d6efd !important;
+}
+
+.account-tab-content {
+  animation: fadeIn 0.25s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 991.98px) {
+  .account-sidebar {
+    margin-bottom: 1.5rem;
+  }
+}
+
+/* ------------------------------------------------------------------------------
+   17. PAGE CONNEXION & INSCRIPTION (AUTH CONTAINER & TOGGLE)
+   ------------------------------------------------------------------------------ */
+.auth-container {
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.auth-card {
+  background-color: #ffffff;
+  border: 1px solid var(--lina-border);
+  padding: 2.5rem 2rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.auth-toggle-link {
+  color: var(--lina-black);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  transition: color 0.2s ease;
+}
+
+.auth-toggle-link:hover {
+  color: #0d6efd;
+}
+
+/* ------------------------------------------------------------------------------
+   18. CARROUSEL DES 10 MARQUES AVEC IMAGES (BOTTOM BRAND CAROUSEL)
+   ------------------------------------------------------------------------------ */
+.brand-carousel-section {
+  background-color: var(--lina-beige-lightest);
+  border-top: 1px solid var(--lina-border-gray);
+  border-bottom: 1px solid var(--lina-border-gray);
+}
+
+.brand-image-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #ffffff;
+  border: 1px solid var(--lina-border-gray);
+  border-radius: var(--lina-radius-sm);
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--lina-black);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.brand-image-card:hover {
+  border-color: var(--lina-black);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+  color: var(--lina-black);
+}
+
+.brand-image-card__media {
+  position: relative;
+  width: 100%;
+  height: 145px;
+  overflow: hidden;
+  background-color: var(--lina-beige-light);
+}
+
+.brand-image-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.brand-image-card:hover .brand-image-card__img {
+  transform: scale(1.08);
+}
+
+.brand-image-card__badge {
+  position: absolute;
+  bottom: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--lina-black);
+  border: 2px solid var(--lina-border-gray);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--lina-font-display);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.05em;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+  transition: all 0.25s ease;
+  z-index: 2;
+}
+
+.brand-image-card:hover .brand-image-card__badge {
+  background: var(--lina-black);
+  color: #ffffff;
+  border-color: var(--lina-black);
+  transform: translateX(-50%) scale(1.1);
+}
+
+.brand-image-card__content {
+  padding: 1.5rem 0.875rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.brand-image-card__name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-family: var(--lina-font-display);
+  margin-bottom: 0.25rem;
+  color: var(--lina-black);
+}
+
+.brand-image-card__desc {
+  font-size: 0.75rem;
+  color: var(--lina-text-muted);
+  line-height: 1.3;
+  margin-bottom: 0.6rem;
+  flex-grow: 1;
+}
+
+.brand-image-card__city {
+  display: inline-block;
+  align-self: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.6rem;
+  background: var(--lina-beige-light);
+  border-radius: 20px;
+  color: var(--lina-text-body);
+}
+
+/* Boutons de navigation du carrousel de marques */
+.brand-carousel-nav-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--lina-border-gray);
+  background: #ffffff;
+  color: var(--lina-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.brand-carousel-nav-btn:hover {
+  background: var(--lina-black);
+  color: #ffffff;
+  border-color: var(--lina-black);
+  transform: scale(1.05);
+}
+
+.brand-carousel__indicators button {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #bbbbbb;
+  border: none;
+  margin: 0 4px;
+  transition: all 0.25s ease;
+}
+
+.brand-carousel__indicators button.active {
+  width: 44px;
+  background-color: var(--lina-black);
+}
+
+.brand-card__specialty {
+  font-size: 0.75rem;
+  color: var(--lina-text-muted);
+  line-height: 1.3;
+  margin-bottom: 0.5rem;
+}
+
+.brand-card__tag {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.2rem 0.5rem;
+  background: var(--lina-beige-light);
+  border-radius: 20px;
+  color: var(--lina-text-body);
+}
+
+/* ------------------------------------------------------------------------------
+   19. DERNIERS PRODUITS PAR CATÉGORIE PARENTE (PARENT CATEGORY 10-PRODUCTS)
+   ------------------------------------------------------------------------------ */
+.parent-category-nav {
+  display: inline-flex;
+  background: var(--lina-beige-light);
+  padding: 0.35rem;
+  border-radius: 30px;
+  gap: 0.35rem;
+}
+
+.parent-category-nav .nav-link {
+  border-radius: 25px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--lina-text-body);
+  padding: 0.6rem 1.4rem;
+  border: none;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.parent-category-nav .nav-link.active {
+  background-color: var(--lina-black);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.parent-category-nav .nav-link .badge {
+  font-size: 0.6875rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 12px;
+}
+
+.parent-category-nav .nav-link.active .badge {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+@media (min-width: 992px) {
+  .row-cols-lg-5 > * {
+    flex: 0 0 auto;
+    width: 20%;
+  }
+}
+
+/* ------------------------------------------------------------------------------
+   20. CARROUSEL DES CATÉGORIES (CATEGORIES CAROUSEL)
+   ------------------------------------------------------------------------------ */
+.category-card {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.category-card:hover {
+  transform: translateY(-4px);
+}
+
+.category-card .category-card__img {
+  transition: transform 0.5s ease;
+}
+
+.category-card:hover .category-card__img {
+  transform: scale(1.06);
+}
+
+.category-card__badge {
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 600;
+  border-radius: 2px;
+  background-color: rgba(18, 18, 18, 0.75) !important;
+  backdrop-filter: blur(4px);
+}
+
+.category-carousel-nav-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--lina-border-gray);
+  background: #ffffff;
+  color: var(--lina-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.category-carousel-nav-btn:hover {
+  background: var(--lina-black);
+  color: #ffffff;
+  border-color: var(--lina-black);
+  transform: scale(1.05);
+}
+
+.category-carousel__indicators button {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #cccccc;
+  border: none;
+  margin: 0 4px;
+  transition: all 0.25s ease;
+}
+
+.category-carousel__indicators button.active {
+  width: 44px;
+  background-color: var(--lina-black);
+}
+
+/* ------------------------------------------------------------------------------
+   21. CARROUSELS DU BLOC 10 DERNIÈRES PIÈCES PAR RAYON
+   ------------------------------------------------------------------------------ */
+.parent-cat-carousel-nav-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--lina-border-gray);
+  background: #ffffff;
+  color: var(--lina-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.parent-cat-carousel-nav-btn:hover {
+  background: var(--lina-black);
+  color: #ffffff;
+  border-color: var(--lina-black);
+  transform: scale(1.06);
+}
+
+.parent-cat-carousel__indicators button {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #cccccc;
+  border: none;
+  margin: 0 4px;
+  transition: all 0.25s ease;
+}
+
+.parent-cat-carousel__indicators button.active {
+  width: 44px;
+  background-color: var(--lina-black);
+}
+
+
+
+/* Correctif mobile : une rangée Bootstrap .g-5 (gouttière de 3rem) déborde de 12 px de chaque
+   côté du .container (marges négatives de 1,5rem pour un padding de 0,75rem), ce qui faisait
+   défiler la page horizontalement à 375 px (about, contact, product). Sous 576 px, la gouttière
+   horizontale revient à 1,5rem ; l'espacement vertical entre les blocs empilés ne change pas. */
+@media (max-width: 575.98px) {
+  .row.g-5 {
+    --bs-gutter-x: 1.5rem;
+  }
+}
