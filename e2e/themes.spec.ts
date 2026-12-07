@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { SECTION_VARIANTS, SITE_THEMES, TERMS_VERSION, type SectionType } from '@siteforge/shared';
 import { E2E_PASSWORD, PALE_PRIMARY, SAMPLES, auditScreen, e2eEmail } from './flows';
 
-// Step 35 (T070): the sample vitrine site in each of the 10 themes, with both layouts of every
-// section (first variants, then second variants), published and audited like the sample sites:
+// Step 35 (T070), step 38 (T072): the sample vitrine site in each of the 10 themes of the template
+// « classic » (the server-rendered page), with both layouts of every section (first variants, then
+// second variants), published and audited like the sample sites, with the theme's own fonts loaded:
 // screenshot, overflow, tap targets, and no serious or critical axe violation (`t-…` screens).
 // Set up through the API (one generation, the stub), then the theme and variants change and the
 // site is republished for each render. A pale primary color checks the contrast rule (T025) on
@@ -74,9 +75,24 @@ test('every site theme, both layouts', async ({ page, context }, testInfo) => {
       };
 
       await page.goto(publicUrl);
-      await expect(page.locator(`[data-site-theme="${theme}"]`)).toBeVisible();
+      await expect(page.locator(`body[data-theme="${theme}"]`)).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
+      // The heading and body fonts are the theme's self-hosted ones, and they loaded.
+      const fonts = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const first = (el: Element | null) =>
+          el ? getComputedStyle(el).fontFamily.split(',')[0].trim() : '';
+        const heading = first(document.querySelector('h1'));
+        const body = first(document.body);
+        const loaded = (family: string) =>
+          [...document.fonts].some(
+            (f) =>
+              f.family.replace(/["']/g, '') === family.replace(/["']/g, '') &&
+              f.status === 'loaded',
+          );
+        return { heading, body, ok: loaded(heading) && loaded(body) };
+      });
+      expect(fonts.ok, `${theme}: ${JSON.stringify(fonts)}`).toBe(true);
       await auditScreen(page, testInfo, `t-${theme}-${set + 1}`);
     }
   }

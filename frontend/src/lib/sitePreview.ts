@@ -50,3 +50,20 @@ export function sitePreviewAssets(theme: SiteTheme): SitePageAssets {
   const font = fonts[theme] ?? (import.meta.env.DEV ? `/${siteFontsEntry(theme)}` : undefined);
   return { runtimeSrc: runtime, fontStylesheets: font ? [font] : [] };
 }
+
+const linkedFonts = new Set<string>();
+
+/**
+ * Links a theme's font stylesheet into the builder page once (the « Design » tab's tiles show each
+ * theme's heading font). The family names (`Fraunces Variable`…) don't clash with the builder's.
+ */
+export function linkSiteFonts(theme: SiteTheme): void {
+  for (const href of sitePreviewAssets(theme).fontStylesheets ?? []) {
+    if (linkedFonts.has(href)) continue;
+    linkedFonts.add(href);
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.append(link);
+  }
+}

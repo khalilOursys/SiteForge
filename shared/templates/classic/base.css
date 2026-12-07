@@ -1499,6 +1499,7 @@ ul.sf-alert {
 }
 
 a.sf-footer__link {
+  min-width: 44px;
   min-height: 44px;
 }
 

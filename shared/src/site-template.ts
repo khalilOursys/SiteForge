@@ -168,6 +168,74 @@ export function themeContrastSurface(template: SiteTemplate, theme: SiteTheme): 
   return darkestColor(Object.values(surfaces));
 }
 
+/** The `--sf-*` declarations of the first `:root { … }` block of a CSS text (name without `--sf-`). */
+export function rootVariables(css: string): Record<string, string> {
+  const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+  const vars: Record<string, string> = {};
+  for (const match of root.matchAll(/--sf-([a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    vars[match[1]] = match[2].replace(/\s+/g, ' ').trim();
+  }
+  return vars;
+}
+
+/**
+ * What the Step 6 « Design » tab shows of a theme: its name and font names from
+ * `themes/<theme>.json`, its look read from the CSS (so the tile never drifts from the site).
+ */
+export interface TemplateThemeCard {
+  theme: SiteTheme;
+  /** French mood word (« Chaleureux »…), or the empty string when the theme has no JSON. */
+  name: string;
+  /** Display names of the heading and body fonts. */
+  fonts: string[];
+  fontHeading: string;
+  headingWeight: string;
+  headingCase: string;
+  radius: string;
+  radiusButton: string;
+  surface: string;
+  surfaceAlt: string;
+  ink: string;
+  border: string;
+  band: string;
+}
+
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const SAFE_CSS = /^[\w\s'",.\-/%()]*$/;
+
+/** The « Design » tab's card of `theme` in `template` (only plain values pass: colors, font stacks). */
+export function templateThemeCard(template: SiteTemplate, theme: SiteTheme): TemplateThemeCard {
+  const vars = {
+    ...rootVariables(template.baseCss),
+    ...rootVariables(template.themeCss[theme] ?? ''),
+  };
+  const css = (name: string, fallback: string) =>
+    vars[name] && SAFE_CSS.test(vars[name]) ? vars[name] : fallback;
+  const color = (name: string, fallback: string) =>
+    vars[name] && COLOR.test(vars[name]) ? vars[name].toLowerCase() : fallback;
+  let info: { name?: unknown; fonts?: unknown } = {};
+  try {
+    info = JSON.parse(TEMPLATE_FILES[template.id]?.[`themes/${theme}.json`] ?? '{}') as typeof info;
+  } catch {
+    info = {};
+  }
+  return {
+    theme,
+    name: typeof info.name === 'string' ? info.name : '',
+    fonts: Array.isArray(info.fonts) ? info.fonts.filter((f) => typeof f === 'string') : [],
+    fontHeading: css('font-heading', 'system-ui, sans-serif'),
+    headingWeight: css('heading-weight', '600'),
+    headingCase: css('heading-case', 'none'),
+    radius: css('radius', '0px'),
+    radiusButton: css('radius-button', '0px'),
+    surface: color('surface', '#ffffff'),
+    surfaceAlt: color('surface-alt', '#f8fafc'),
+    ink: color('ink', '#111111'),
+    border: color('border', '#e5e7eb'),
+    band: color('band', '#111111'),
+  };
+}
+
 /** The CSS of a site in `theme`: the template's base, then the theme's file (when it has one). */
 export function siteCss(template: SiteTemplate, theme: SiteTheme): string {
   return `${template.baseCss}

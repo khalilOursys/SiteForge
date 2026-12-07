@@ -1,0 +1,60 @@
+/* Theme « advisory » (Conseil et services aux entreprises) of the template « classic »: serious and
+   clear. White and cool grey surfaces, 8 px corners, hairline borders, 16:10 pictures, navy ink.
+   Fonts: Manrope + Inter. */
+:root {
+  --sf-font-heading: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 700;
+  --sf-display-weight: 700;
+  --sf-heading-tracking: -0.025em;
+  --sf-heading-case: none;
+  --sf-ink: #0f172a;
+  --sf-ink-muted: #475569;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f5f7fa;
+  --sf-surface-deep: #e9edf3;
+  --sf-border: #dde3ea;
+  --sf-border-strong: #64748b;
+  --sf-band: #0f172a;
+  --sf-on-band: #f1f5f9;
+  --sf-radius: 8px;
+  --sf-radius-button: 8px;
+  --sf-radius-image: 8px;
+  --sf-button-case: none;
+  --sf-button-tracking: 0;
+  --sf-nav-case: none;
+  --sf-space: clamp(4rem, 7vw, 6rem);
+  --sf-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px -16px rgba(15, 23, 42, 0.18);
+  --sf-ratio-about: 16 / 10;
+  --sf-ratio-product: 4 / 3;
+}
+
+.sf-nav__link {
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.sf .sf-logo__name,
+.sf-footer__name {
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.sf-eyebrow {
+  letter-spacing: 0.12em;
+}
+
+/* A square split hero picture would crop too much at 16:10: frame it like a document. */
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    margin: 2.5rem 2.5rem 2.5rem 0;
+    border-radius: var(--sf-radius-image);
+    min-height: auto;
+  }
+}
+
+.sf-card:hover,
+.sf-feature:hover {
+  border-color: var(--sf-border-strong);
+  transform: none;
+}

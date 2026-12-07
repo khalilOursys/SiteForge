@@ -1,0 +1,96 @@
+/* Theme « auto » (Automobile et mécanique) of the template « classic »: technical and reliable.
+   Condensed uppercase headings, 4 px corners, square pictures with an angled accent corner, a
+   medium shadow and a dark footer. Fonts: Barlow Condensed (700) + Barlow (400 and 600). */
+:root {
+  --sf-font-heading:
+    'Barlow Condensed', 'Arial Narrow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 700;
+  --sf-display-weight: 700;
+  --sf-heading-tracking: 0.01em;
+  --sf-heading-case: uppercase;
+  --sf-ink: #0f172a;
+  --sf-ink-muted: #475569;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f3f5f7;
+  --sf-surface-deep: #e4e8ed;
+  --sf-border: #dde2e8;
+  --sf-border-strong: #64748b;
+  --sf-band: #0f172a;
+  --sf-on-band: #f1f5f9;
+  --sf-radius: 4px;
+  --sf-radius-button: 4px;
+  --sf-radius-image: 4px;
+  --sf-button-case: uppercase;
+  --sf-button-tracking: 0.08em;
+  --sf-nav-case: uppercase;
+  --sf-space: clamp(4rem, 7vw, 6rem);
+  --sf-shadow: 0 14px 30px -14px rgba(15, 23, 42, 0.3);
+  --sf-ratio-about: 1 / 1;
+  --sf-ratio-product: 4 / 3;
+}
+
+.sf-hero__title {
+  line-height: 1.02;
+}
+
+.sf-btn {
+  font-weight: 600;
+}
+
+/* The angled accent corner on the pictures (decoration only). */
+.sf-about--split .sf-about__media::after,
+.sf-about__wide::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 72px;
+  height: 72px;
+  background: var(--sf-accent);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.sf-card,
+.sf-tile {
+  box-shadow: var(--sf-shadow);
+  border-color: transparent;
+  border-left: 4px solid var(--sf-accent);
+}
+
+.sf-card__number,
+.sf-tile__number {
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+}
+
+/* The dark footer (palette colors never sit on it, only --sf-on-band). */
+.sf-footer {
+  background: var(--sf-band);
+  border-top: 0;
+  color: var(--sf-on-band);
+}
+
+.sf-footer__text,
+.sf-footer__link,
+.sf-footer__bottom {
+  color: rgba(241, 245, 249, 0.78);
+}
+
+.sf a.sf-footer__link:hover {
+  color: var(--sf-on-band);
+}
+
+.sf-footer__bottom {
+  border-top-color: rgba(241, 245, 249, 0.18);
+}
+
+.sf-footer__logo {
+  padding: 6px;
+  border-radius: var(--sf-radius);
+  background: #ffffff;
+}
+
+.sf-footer :focus-visible {
+  outline-color: var(--sf-on-band);
+}

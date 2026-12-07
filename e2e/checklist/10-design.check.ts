@@ -4,6 +4,7 @@ import {
   test,
   type APIRequestContext,
   type BrowserContext,
+  type FrameLocator,
   type Locator,
   type Page,
   type TestInfo,
@@ -34,6 +35,9 @@ import {
 // (8.4b), and section 10 (sectors, the 10 themes, each layout on the published site). Sites are
 // set up through the API (stub generator); the browser checks the builder and the public sites.
 // 10.4 (Gemini) needs the real generator: it is checked apart (see the checklist's note).
+// Step 38: a showcase site is the template « classic » (server-rendered page, Step 6 preview in a
+// frame): theme on `body[data-theme]`, sections `s-<id>`, placeholders `svg.sf-ph`. The shop (7.6)
+// is still the React rendering (`[data-site-theme]`, `.site-root`) until step 38 part E.
 
 test.afterAll(closeDb);
 
@@ -108,7 +112,22 @@ async function setVariants(
   }
 }
 
-const sectionEl = (page: Page, id: string): Locator => page.locator(`[id$="-${id}"]`).first();
+const sectionEl = (page: Page | FrameLocator, id: string): Locator =>
+  page.locator(`[id$="-${id}"]`).first();
+
+/** The theme of a showcase site's page (template « classic »). */
+const themedBody = (page: Page | FrameLocator, theme: string): Locator =>
+  page.locator(`body[data-theme="${theme}"]`);
+
+/** A section's text; the hero's highlights strip follows it (`.sf-features`). */
+const sectionText = async (loc: Locator): Promise<string> =>
+  (
+    await loc.evaluate((el) => {
+      const next = el.nextElementSibling;
+      const extra = next?.classList.contains('sf-features') ? (next.textContent ?? '') : '';
+      return `${el.textContent ?? ''} ${extra}`;
+    })
+  ).replace(/\s+/g, ' ');
 
 /** The element tree of a section (tags and classes, no text): differs between two layouts. */
 const structure = (loc: Locator): Promise<string> =>
@@ -167,7 +186,11 @@ async function expectNoOverflow(page: Page, where: string): Promise<void> {
 /** Visible buttons and links of the generated site under 44 × 44 px. */
 const smallTargets = (page: Page): Promise<string[]> =>
   page.evaluate(() =>
-    Array.from(document.querySelectorAll('.site-root button, .site-root a[href]'))
+    Array.from(
+      document.querySelectorAll(
+        '.site-root button, .site-root a[href], body.sf button, body.sf a[href]',
+      ),
+    )
       .filter((el) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
@@ -197,11 +220,11 @@ const siteFonts = (page: Page) =>
         .split(',')[0]
         .trim()
         .replace(/^["']|["']$/g, '');
-    const root = document.querySelector('.site-root');
-    const h1 = document.querySelector('.site-root h1');
+    const root = document.querySelector('.site-root') ?? document.body;
+    const h1 = root.querySelector('h1');
     const families = {
-      heading: first(getComputedStyle(h1 ?? root!).fontFamily),
-      body: first(getComputedStyle(root!).fontFamily),
+      heading: first(getComputedStyle(h1 ?? root).fontFamily),
+      body: first(getComputedStyle(root).fontFamily),
     };
     const loaded = (family: string) =>
       Array.from(document.fonts).some(
@@ -299,7 +322,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await page.getByRole('tab', { name: 'Design' }).click();
   };
   // Step 38: a showcase site's preview is the published page in a frame (`body[data-theme]`).
-  const preview = (theme: string) => sitePreview(page).locator(`body[data-theme="${theme}"]`);
+  const preview = (theme: string) => themedBody(sitePreview(page), theme);
   const saved = () =>
     expect(page.getByText('Enregistré', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
 
@@ -334,7 +357,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
 
   await item(page, testInfo, '5.11', async () => {
     await openDesignTab();
-    const heroEl = sectionEl(page, hero.id);
+    const heroEl = sectionEl(sitePreview(page), hero.id);
     const titleBefore = await textOf(heroEl.locator('h1'));
     const before = await structure(heroEl);
     const group = page.getByRole('group', { name: 'Accueil', exact: true });
@@ -350,7 +373,8 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(
       page.getByRole('group', { name: 'Accueil', exact: true }).locator('input[value="centered"]'),
     ).toBeChecked();
-    const illustrations = await page.locator('.site-root [data-shape] svg').count();
+    await expect(preview('food')).toBeVisible();
+    const illustrations = await sitePreview(page).locator('svg.sf-ph').count();
     expect(illustrations, 'illustrations des sections sans image').toBeGreaterThan(0);
     // Back to the default, for 10.3.
     await page
@@ -375,7 +399,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
       for (const section of sections) {
         const el = sectionEl(page, section.id);
         await expect(el, `section ${section.type}`).toBeAttached();
-        const text = await textOf(el);
+        const text = await sectionText(el);
         for (const expected of expectedTexts(section, plan)) {
           expect(text, `${section.type} (${set + 1}) : « ${expected} »`).toContain(expected);
         }
@@ -405,10 +429,10 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     const theme = await api.patch(`/api/sites/${siteId}/theme`, { data: { theme: 'sport' } });
     expect(theme.status(), await theme.text()).toBe(200);
     await page.goto(url);
-    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
+    await expect(themedBody(page, 'food')).toBeVisible();
     await publish(api, siteId);
     await page.goto(url);
-    await expect(page.locator('[data-site-theme="sport"]')).toBeVisible();
+    await expect(themedBody(page, 'sport')).toBeVisible();
 
     // A snapshot taken before step 35: no sector, theme nor variant.
     const [row] = await db<{ published_snapshot: { plan: Record<string, unknown> } }>(
@@ -426,7 +450,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
       [siteId, JSON.stringify(snapshot)],
     );
     await page.goto(url);
-    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
+    await expect(themedBody(page, 'food')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoOverflow(page, 'ancien instantané');
     return 'thème « sport » invisible avant « Republier », en ligne après ; ancien instantané (sans secteur, thème ni mise en page) → thème « food » tiré de l’activité, titre affiché';
@@ -462,7 +486,7 @@ test('10.2. Les 10 thèmes sur le site publié', async ({ page, context }, testI
       expect(res.status(), await res.text()).toBe(200);
       const url = await publish(api, siteId);
       await page.goto(url);
-      await expect(page.locator(`[data-site-theme="${theme}"]`)).toBeVisible();
+      await expect(themedBody(page, theme)).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       // The theme's fonts are imported on demand: `document.fonts.ready` can resolve first.
       await expect

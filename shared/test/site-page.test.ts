@@ -17,6 +17,7 @@ import {
   rootSurfaces,
   siteTemplate,
   siteTemplateIds,
+  templateThemeCard,
   themeContrastSurface,
 } from '../src/site-template.js';
 import { DEFAULT_TEMPLATE } from '../src/site-view.js';
@@ -192,6 +193,41 @@ describe('theme surfaces and contrast', () => {
     );
   });
 
+  it('has a CSS file and a Design tab card for every theme of the default template', () => {
+    const template = siteTemplate(DEFAULT_TEMPLATE);
+    for (const theme of SITE_THEMES) {
+      assert.ok(template.themeCss[theme], theme);
+      const card = templateThemeCard(template, theme);
+      assert.ok(card.name, `${theme} name`);
+      assert.equal(card.fonts.length, 2, `${theme} fonts`);
+      // The card's heading font is the one the CSS sets, with its fallback.
+      assert.ok(card.fontHeading.includes(card.fonts[0]), `${theme} heading font`);
+      assert.match(card.surfaceAlt, /^#[0-9a-f]{6}$/);
+    }
+    assert.equal(templateThemeCard(template, 'food').radiusButton, '999px');
+  });
+
+  it('keeps each theme’s text readable on its surfaces (AA, and AAA for the ink)', () => {
+    const template = siteTemplate(DEFAULT_TEMPLATE);
+    const rootVars = (css: string): Record<string, string> => {
+      const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+      return Object.fromEntries(
+        [...root.matchAll(/--sf-([a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [m[1], m[2]]),
+      );
+    };
+    for (const theme of SITE_THEMES) {
+      const vars = { ...rootVars(template.baseCss), ...rootVars(template.themeCss[theme] ?? '') };
+      for (const surface of ['surface', 'surface-alt', 'surface-deep']) {
+        assert.ok(contrastRatio(vars.ink, vars[surface]) >= 7, `${theme} ink on ${surface}`);
+        assert.ok(
+          contrastRatio(vars['ink-muted'], vars[surface]) >= 4.5,
+          `${theme} ink-muted on ${surface}`,
+        );
+      }
+      assert.ok(contrastRatio(vars['on-band'], vars.band) >= 7, `${theme} on-band`);
+    }
+  });
+
   it('checks the palette against the darkest surface of each theme', () => {
     const template = siteTemplate();
     for (const theme of SITE_THEMES) {
@@ -213,6 +249,10 @@ describe('renderSitePage', () => {
         // The centered hero is the reference's full-bleed banner.
         const modifier = type === 'hero' && variant === 'centered' ? 'banner' : variant;
         assert.ok(html.includes(`sf-${type}--${modifier}`), `${type} ${variant}`);
+      }
+      // Every section, the footer included, carries its anchor (navigation and the checklist).
+      for (const section of plan().pages[0].sections) {
+        assert.ok(html.includes(`id="s-${section.id}"`), `${section.type} anchor`);
       }
     }
   });

@@ -1,0 +1,89 @@
+/* Theme « sport » (Sport et loisirs) of the template « classic »: energetic. Condensed uppercase
+   headings, 6 px corners, a medium shadow, a diagonal cut on the hero picture and a dark footer.
+   Fonts: Oswald + Inter. */
+:root {
+  --sf-font-heading:
+    'Oswald Variable', 'Arial Narrow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 600;
+  --sf-display-weight: 600;
+  --sf-heading-tracking: 0.01em;
+  --sf-heading-case: uppercase;
+  --sf-ink: #111827;
+  --sf-ink-muted: #4b5563;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f3f4f6;
+  --sf-surface-deep: #e5e7eb;
+  --sf-border: #dfe2e6;
+  --sf-border-strong: #6b7280;
+  --sf-band: #111827;
+  --sf-on-band: #f9fafb;
+  --sf-radius: 6px;
+  --sf-radius-button: 6px;
+  --sf-radius-image: 6px;
+  --sf-button-case: uppercase;
+  --sf-button-tracking: 0.06em;
+  --sf-nav-case: uppercase;
+  --sf-space: clamp(4rem, 7vw, 6rem);
+  --sf-shadow: 0 14px 30px -14px rgba(17, 24, 39, 0.3);
+  --sf-ratio-about: 4 / 3;
+  --sf-ratio-product: 4 / 3;
+}
+
+.sf-hero__title {
+  line-height: 1.05;
+}
+
+.sf-btn {
+  font-weight: 700;
+}
+
+/* The diagonal cut on the hero picture. */
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+
+.sf-card,
+.sf-tile {
+  box-shadow: var(--sf-shadow);
+  border-color: transparent;
+}
+
+.sf-card__number,
+.sf-tile__number {
+  font-size: 1.5rem;
+  letter-spacing: 0.02em;
+}
+
+/* The dark footer (palette colors never sit on it, only --sf-on-band). */
+.sf-footer {
+  background: var(--sf-band);
+  border-top: 0;
+  color: var(--sf-on-band);
+}
+
+.sf-footer__text,
+.sf-footer__link,
+.sf-footer__bottom {
+  color: rgba(249, 250, 251, 0.78);
+}
+
+.sf a.sf-footer__link:hover {
+  color: var(--sf-on-band);
+}
+
+.sf-footer__bottom {
+  border-top-color: rgba(249, 250, 251, 0.18);
+}
+
+.sf-footer__logo {
+  padding: 6px;
+  border-radius: var(--sf-radius);
+  background: #ffffff;
+}
+
+.sf-footer :focus-visible {
+  outline-color: var(--sf-on-band);
+}
