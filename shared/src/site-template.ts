@@ -17,7 +17,9 @@ export const PLATFORM_PARTS = [
   'contact-form',
   'cart',
   'placeholder',
-  'shop-selection',
+  'add-to-cart',
+  'shop-filters',
+  'cart-page',
 ] as const;
 export type PlatformPart = (typeof PLATFORM_PARTS)[number];
 
@@ -32,10 +34,44 @@ export const REQUIRED_PARTS: readonly PlatformPart[] = [
   'contact-form',
 ];
 
-/** The blocks a site page defines: one per section type, plus the shop's selection (Pack 2). */
-export const TEMPLATE_DEFINES: readonly string[] = [...SECTION_TYPES, 'shop'];
+/**
+ * The blocks a site page defines: one per section type, plus the Pack 2 shop's (decision
+ * `shop-rendering`): `shop` (the home page's « Sélection boutique »), `catalogue`, `category`,
+ * `product` and `cart` (one page each, `shopPageView()`).
+ */
+export const TEMPLATE_DEFINES: readonly string[] = [
+  ...SECTION_TYPES,
+  'shop',
+  'catalogue',
+  'category',
+  'product',
+  'cart',
+];
+
+/** Parts a define must hold: without them a visitor couldn't order. */
+export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {
+  product: ['add-to-cart'],
+  cart: ['cart-page'],
+};
 
 type Node = ParsedTemplate['body'][number];
+
+/** The platform parts a define asks for, at any depth. */
+function partsIn(nodes: readonly Node[]): Set<string> {
+  const parts = new Set<string>();
+  const walk = (list: readonly Node[]) => {
+    for (const node of list) {
+      if (node.kind === 'partial') parts.add(node.name);
+      else if (node.kind === 'variant' || node.kind === 'each') walk(node.body);
+      else if (node.kind === 'if') {
+        walk(node.then);
+        walk(node.otherwise);
+      }
+    }
+  };
+  walk(nodes);
+  return parts;
+}
 
 /** The variant names a define's blocks name, and whether it reads `section.variant` itself. */
 function variantUse(nodes: readonly Node[]): { names: Set<string>; readsVariant: boolean } {
@@ -86,6 +122,10 @@ export function checkSiteTemplate(template: ParsedTemplate): string[] {
     if (!define) {
       problems.push(`Missing {{#define ${name}}}`);
       continue;
+    }
+    const parts = partsIn(define);
+    for (const part of DEFINE_PARTS[name] ?? []) {
+      if (!parts.has(part)) problems.push(`Missing {{> ${part}}} in "${name}"`);
     }
     const known: readonly string[] =
       name in SECTION_VARIANTS ? SECTION_VARIANTS[name as SectionType] : [];

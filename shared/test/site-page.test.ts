@@ -11,10 +11,13 @@ import {
   type SitePlanV2,
 } from '../src/plan.js';
 import { SITE_THEMES, type SiteTheme } from '../src/sector.js';
+import type { ShopCatalogue, ShopCategory, ShopProduct } from '../src/catalogue.js';
 import { renderSitePage } from '../src/site-page.js';
+import { parseShopFilters, type SiteRoute } from '../src/shop-view.js';
 import {
   checkSiteTemplate,
   rootSurfaces,
+  TEMPLATE_DEFINES,
   siteTemplate,
   siteTemplateIds,
   templateThemeCard,
@@ -134,10 +137,12 @@ describe('site templates', () => {
 
 describe('checkSiteTemplate', () => {
   const sections = SECTION_TYPES.filter((t) => t !== 'footer');
+  const body = (t: string) =>
+    t === 'product' ? '{{> add-to-cart}}' : t === 'cart' ? '{{> cart-page}}' : '';
   const defines = (extra = '') =>
-    [...SECTION_TYPES, 'shop']
-      .map((t) => `{{#define ${t}}}<section></section>{{/define}}`)
-      .join('') + extra;
+    TEMPLATE_DEFINES.map((t) => `{{#define ${t}}}<section>${body(t)}</section>{{/define}}`).join(
+      '',
+    ) + extra;
   const page = (body: string) =>
     `<head>{{> head}}</head><main>{{> sections}}</main>{{> footer}}<div>{{> contact-form}}</div>${body}`;
 
@@ -153,9 +158,16 @@ describe('checkSiteTemplate', () => {
         expected,
       );
     }
-    for (const type of [...sections, 'footer', 'shop']) {
+    for (const type of [...sections, 'footer', 'shop', 'catalogue', 'product', 'cart']) {
       assert.ok(problems.includes(`Missing {{#define ${type}}}`), type);
     }
+  });
+
+  it('requires the order parts inside the product and cart pages', () => {
+    const source = page(defines().replace('{{> add-to-cart}}', '').replace('{{> cart-page}}', ''));
+    const problems = checkSiteTemplate(parseTemplate(source));
+    assert.ok(problems.includes('Missing {{> add-to-cart}} in "product"'));
+    assert.ok(problems.includes('Missing {{> cart-page}} in "cart"'));
   });
 
   it('refuses unknown parts, defines and variants', () => {
@@ -346,6 +358,213 @@ describe('renderSitePage', () => {
       for (const i of [0, 1]) {
         const { html } = renderSitePage({ plan: withVariants(plan({ theme }), i), hasShop: true });
         assert.ok(html.includes('</html>'), theme);
+      }
+    }
+  });
+});
+
+describe('shop pages (Pack 2)', () => {
+  const P1 = '11111111-1111-4111-8111-111111111111';
+  const P2 = '22222222-2222-4222-8222-222222222222';
+  const DRAFT = '33333333-3333-4333-8333-333333333333';
+  const HIDDEN = '44444444-4444-4444-8444-444444444444';
+  const at = (day: number) => `2026-01-0${day}T00:00:00.000Z`;
+  const category = (id: string, name: string, extra: Partial<ShopCategory> = {}): ShopCategory => ({
+    id,
+    parentId: null,
+    name,
+    description: '',
+    imageUrl: null,
+    imageAlt: '',
+    position: 0,
+    visible: true,
+    createdAt: at(1),
+    updatedAt: at(1),
+    ...extra,
+  });
+  const product = (id: string, extra: Partial<ShopProduct>): ShopProduct => ({
+    id,
+    categoryId: 'vet',
+    name: id,
+    description: '',
+    price: 10,
+    compareAtPrice: null,
+    stock: 3,
+    status: 'active',
+    images: [],
+    createdAt: at(1),
+    updatedAt: at(1),
+    ...extra,
+  });
+  const catalogue: ShopCatalogue = {
+    categories: [
+      category('vet', 'Vêtements', { description: 'Coton bio.' }),
+      category('rob', 'Robes', { parentId: 'vet' }),
+      category('acc', 'Accessoires', { position: 1 }),
+      category('cache', 'Cachée', { visible: false, position: 2 }),
+    ],
+    products: [
+      product(P1, {
+        categoryId: 'rob',
+        name: 'Robe <lin>',
+        description: 'Lin lavé.\n\nCoupe droite.',
+        price: 115,
+        compareAtPrice: 129,
+        createdAt: at(3),
+        images: [
+          { id: 'i1', url: '/api/files/products/a.jpg', alt: 'Robe portée' },
+          { id: 'i2', url: '/api/files/products/b.jpg', alt: '' },
+        ],
+      }),
+      product(P2, {
+        categoryId: 'acc',
+        name: 'Sac cabas',
+        price: 89.5,
+        stock: 0,
+        createdAt: at(2),
+      }),
+      product(DRAFT, { status: 'draft', name: 'Brouillon' }),
+      product(HIDDEN, { categoryId: 'cache', name: 'Caché' }),
+    ],
+  };
+  const shopPage = (route: SiteRoute, extra: Partial<Parameters<typeof renderSitePage>[0]> = {}) =>
+    renderSitePage({
+      plan: plan({ theme: 'fashion' }),
+      hasShop: true,
+      siteId: 'site-1',
+      catalogue,
+      route,
+      origin: 'https://boutique.siteforge.fr',
+      ...extra,
+    });
+
+  it('shows the selection, the shop link and the cart on the home page', () => {
+    const { html, status } = shopPage({ page: 'home' });
+    assert.equal(status, 200);
+    assert.ok(html.includes('Sélection boutique'));
+    assert.ok(html.includes(`href="/produit/${P1}"`));
+    assert.ok(html.includes('Robe &lt;lin&gt;'));
+    assert.ok(!html.includes('Brouillon') && !html.includes('Caché'));
+    assert.ok(
+      html.includes('<a class="sf-nav__link" href="/boutique" aria-current="false">Boutique'),
+    );
+    assert.ok(html.includes('href="#s-about"'));
+    assert.ok(html.includes('href="/panier" data-sf="cart" data-site="site-1"'));
+    assert.ok(html.includes('<link rel="canonical" href="https://boutique.siteforge.fr/">'));
+  });
+
+  it('leaves the selection out when nothing is for sale', () => {
+    const { html } = shopPage({ page: 'home' }, { catalogue: { categories: [], products: [] } });
+    assert.ok(!html.includes('Sélection boutique'));
+    assert.ok(html.includes('href="/boutique"'));
+  });
+
+  it('lists the visible categories on /boutique, linking back to the home sections', () => {
+    const { html, status } = shopPage({ page: 'catalogue' });
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Boutique — Les Blés d’Or</title>'));
+    assert.ok(html.includes('href="/categorie/vetements"'));
+    assert.ok(html.includes('href="/categorie/accessoires"'));
+    assert.ok(!html.includes('cachee'));
+    assert.ok(html.includes('1 produit · 1 sous-catégorie'));
+    assert.ok(html.includes('href="/#s-about"'));
+    assert.ok(html.includes('aria-current="page">Boutique'));
+    assert.ok(
+      html.includes('<link rel="canonical" href="https://boutique.siteforge.fr/boutique">'),
+    );
+    assert.ok(!html.split('</head>')[1].includes('{{'));
+  });
+
+  it('shows a category with its subcategories, filters and products', () => {
+    const { html } = shopPage({ page: 'category', slug: 'vetements' });
+    assert.ok(html.includes('<h1 class="sf-pagehead__title">Vêtements</h1>'));
+    assert.ok(html.includes('href="/categorie/robes"'));
+    assert.ok(html.includes('action="/categorie/vetements"'));
+    assert.ok(html.includes(`href="/produit/${P1}"`));
+    assert.ok(html.includes('1 produit</h2>'));
+  });
+
+  it('filters a category from the query string, and keeps it out of search engines', () => {
+    const { html } = shopPage(
+      { page: 'category', slug: 'accessoires' },
+      { filters: parseShopFilters('stock=1') },
+    );
+    assert.ok(html.includes('Aucun produit ne correspond à vos filtres'));
+    assert.ok(html.includes('<input type="checkbox" name="stock" value="1" checked>'));
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+    assert.ok(!html.includes('rel="canonical"'));
+  });
+
+  it('shows a subcategory under its parent in the breadcrumbs', () => {
+    const { html } = shopPage({ page: 'category', slug: 'robes' });
+    assert.ok(html.includes('<li><a href="/categorie/vetements">Vêtements</a></li>'));
+    assert.ok(!html.split('</head>')[1].includes('sf-subcats'));
+  });
+
+  it('shows a product with its gallery, price, stock and add-to-cart form', () => {
+    const { html, status } = shopPage({ page: 'product', id: P1 });
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Robe &lt;lin&gt; — Les Blés d’Or</title>'));
+    assert.ok(html.includes('data-sf="add-to-cart" data-site="site-1"'));
+    assert.ok(html.includes(`data-product="${P1}" data-stock="3"`));
+    assert.ok(html.includes('Ajouter au panier'));
+    assert.ok(html.includes('En stock (3 disponibles)'));
+    assert.ok(/115,00\s€/u.test(html) && /129,00\s€/u.test(html));
+    assert.ok(html.includes('aria-label="Afficher l’image 2 sur 2"'));
+    assert.ok(html.includes('<p>Coupe droite.</p>'));
+    assert.ok(
+      html.includes(
+        '<meta property="og:image" content="https://boutique.siteforge.fr/api/files/products/a.jpg">',
+      ),
+    );
+    assert.ok(html.includes(`href="https://boutique.siteforge.fr/produit/${P1}"`));
+  });
+
+  it('offers nothing to add when a product is out of stock', () => {
+    const { html } = shopPage({ page: 'product', id: P2 });
+    assert.ok(html.includes('Rupture de stock'));
+    assert.ok(html.includes('type="submit" disabled>Indisponible</button>'));
+  });
+
+  it('answers 404 for a draft, hidden or unknown product or category', () => {
+    for (const route of [
+      { page: 'product', id: DRAFT },
+      { page: 'product', id: HIDDEN },
+      { page: 'category', slug: 'cachee' },
+      { page: 'category', slug: 'inconnue' },
+    ] as SiteRoute[]) {
+      const { html, status } = shopPage(route);
+      assert.equal(status, 404, JSON.stringify(route));
+      assert.ok(html.includes('<meta name="robots" content="noindex">'));
+      assert.ok(html.includes('href="/categorie/vetements"'), 'the catalogue below');
+    }
+  });
+
+  it('gives the cart page the platform’s cart and order form', () => {
+    const { html } = shopPage({ page: 'cart' });
+    assert.ok(html.includes('data-sf="cart-page" data-site="site-1"'));
+    assert.ok(html.includes('Valider la commande'));
+    assert.ok(html.includes('autocomplete="postal-code"'));
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+  });
+
+  it('renders the home page for a showcase site whatever the route', () => {
+    const { html, status } = renderSitePage({ plan: plan(), route: { page: 'cart' }, catalogue });
+    assert.equal(status, 200);
+    assert.ok(!html.split('</head>')[1].includes('data-sf="cart-page"'));
+    assert.ok(!html.includes('/boutique'));
+  });
+
+  it('renders every shop page in every theme', () => {
+    for (const theme of SITE_THEMES) {
+      for (const route of [
+        { page: 'catalogue' },
+        { page: 'category', slug: 'vetements' },
+        { page: 'product', id: P1 },
+        { page: 'cart' },
+      ] as SiteRoute[]) {
+        const { html } = shopPage(route, { plan: plan({ theme }) });
+        assert.ok(html.includes(`data-theme="${theme}"`) && html.includes('</html>'));
       }
     }
   });

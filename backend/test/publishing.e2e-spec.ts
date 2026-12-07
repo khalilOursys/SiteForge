@@ -55,7 +55,6 @@ describe('Publishing on a subdomain (e2e)', () => {
     PUBLIC_SITE_DIR: process.env.PUBLIC_SITE_DIR,
   };
   /** The fake public bundle's page, recognisable in answers. */
-  const BUNDLE_PAGE = '<!doctype html><title>Bundle public</title><div id="root"></div>';
   const emails: string[] = [];
   const run = randomUUID().slice(0, 8);
 
@@ -110,7 +109,6 @@ describe('Publishing on a subdomain (e2e)', () => {
     process.env.SITES_BASE_URL = 'http://localhost:3000';
     bundleDir = mkdtempSync(join(tmpdir(), 'siteforge-bundle-'));
     mkdirSync(join(bundleDir, 'assets'));
-    writeFileSync(join(bundleDir, 'public-site.html'), BUNDLE_PAGE);
     // Vite's manifest (step 38): the platform runtime and each theme's fonts.
     mkdirSync(join(bundleDir, '.vite'));
     writeFileSync(
@@ -399,7 +397,6 @@ describe('Publishing on a subdomain (e2e)', () => {
       expect(res.headers['content-type']).toMatch(/^text\/html/);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.text).toContain('Site introuvable');
-      expect(res.text).not.toContain('Bundle public');
     };
     const cookie = await newClient();
     const name = `Pages Publiques ${run}`;
@@ -424,7 +421,6 @@ describe('Publishing on a subdomain (e2e)', () => {
       /<link rel="stylesheet" href="\/assets\/site-fonts-[a-z]+-abc123.css">/,
     );
     expect(res.text).not.toContain('{{');
-    expect(res.text).not.toContain('Bundle public');
     const csp = res.headers['content-security-policy'] as string;
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("script-src 'self'");
@@ -456,6 +452,10 @@ describe('Publishing on a subdomain (e2e)', () => {
     await page(subdomain, '/.env').expect(404).expect(notFound);
     await page(subdomain, '/.vite/manifest.json').expect(404).expect(notFound);
     await page(subdomain, '/contact').expect(404).expect(notFound);
+    await page(subdomain, '/public-site.html').expect(404).expect(notFound);
+    // A showcase site has no shop pages.
+    await page(subdomain, '/boutique').expect(404).expect(notFound);
+    await page(subdomain, '/panier').expect(404).expect(notFound);
     await http().post('/').set('Host', `${subdomain}.localhost:3000`).expect(404);
     // The API keeps answering on the site's host.
     await visit(subdomain).expect(200);
@@ -480,23 +480,86 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(builder.text).not.toContain('Site introuvable');
   }, 30_000);
 
-  it('still serves the React public bundle to a Pack 2 shop until its pages are rebuilt (step 38)', async () => {
+  it('serves a shop’s pages from its host with live prices and stock (step 38, shop-rendering)', async () => {
     const cookie = await newClient();
     const { siteId } = await siteWithPlan(cookie, `Boutique Pages ${run}`, 'ecommerce');
-    await publish(cookie, siteId).expect(200);
-    const { subdomain } = (await prisma.site.findUniqueOrThrow({ where: { id: siteId } })) as {
-      subdomain: string;
-    };
-    const res = await page(subdomain).expect(200).expect('Cache-Control', 'no-store');
-    expect(res.text).toBe(BUNDLE_PAGE);
-    // Without the bundle's page: 503.
-    renameSync(join(bundleDir, 'public-site.html'), join(bundleDir, 'public-site.off'));
-    try {
-      await page(subdomain).expect(503);
-    } finally {
-      renameSync(join(bundleDir, 'public-site.off'), join(bundleDir, 'public-site.html'));
-    }
-  }, 30_000);
+    const category = await http()
+      .post(`/api/sites/${siteId}/categories`)
+      .set('Cookie', cookie)
+      .send({ name: 'Linge de table' })
+      .expect(201);
+    const hidden = await http()
+      .post(`/api/sites/${siteId}/categories`)
+      .set('Cookie', cookie)
+      .send({ name: 'Réserve', visible: false })
+      .expect(201);
+    const product = await http()
+      .post(`/api/sites/${siteId}/products`)
+      .set('Cookie', cookie)
+      .send({ name: 'Nappe <lin>', categoryId: category.body.id, price: 30, stock: 4 })
+      .expect(201);
+    const secret = await http()
+      .post(`/api/sites/${siteId}/products`)
+      .set('Cookie', cookie)
+      .send({ name: 'Pièce cachée', categoryId: hidden.body.id, price: 10, stock: 1 })
+      .expect(201);
+    const subdomain = (await publish(cookie, siteId).expect(200)).body.subdomain as string;
+    const productPath = `/produit/${product.body.id as string}`;
+
+    // Home: the « Sélection boutique », the shop link and the cart link.
+    const home = await page(subdomain).expect(200);
+    expect(home.text).toContain('Sélection boutique');
+    expect(home.text).toContain(`href="${productPath}"`);
+    expect(home.text).toContain('Nappe &lt;lin&gt;');
+    expect(home.text).toContain(`href="/panier" data-sf="cart" data-site="${siteId}"`);
+    expect(home.text).not.toContain('Pièce cachée');
+
+    const shop = await page(subdomain, '/boutique').expect(200).expect('Cache-Control', 'no-store');
+    expect(shop.text).toContain('<h1 class="sf-pagehead__title">Boutique</h1>');
+    expect(shop.text).toContain('href="/categorie/linge-de-table"');
+    expect(shop.text).not.toContain('/categorie/reserve');
+    expect(shop.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(shop.text).toContain(
+      `<link rel="canonical" href="http://${subdomain}.localhost:3000/boutique">`,
+    );
+
+    const cat = await page(subdomain, '/categorie/linge-de-table?tri=prix-croissant').expect(200);
+    expect(cat.text).toContain('<option value="prix-croissant" selected>');
+    expect(cat.text).toContain(`href="${productPath}"`);
+    const none = await page(subdomain, '/categorie/linge-de-table?q=zzz').expect(200);
+    expect(none.text).toContain('Aucun produit ne correspond à vos filtres');
+
+    const item = await page(subdomain, productPath).expect(200);
+    expect(item.text).toContain(`<title>Nappe &lt;lin&gt; — `);
+    expect(item.text).toContain(`data-product="${product.body.id as string}" data-stock="4"`);
+    expect(item.text).toMatch(/30,00\s€/u);
+
+    // Prices and stock are live: no republishing needed.
+    await http()
+      .patch(`/api/sites/${siteId}/products/${product.body.id as string}`)
+      .set('Cookie', cookie)
+      .send({ price: 25, stock: 0 })
+      .expect(200);
+    const live = await page(subdomain, productPath).expect(200);
+    expect(live.text).toMatch(/25,00\s€/u);
+    expect(live.text).toContain('type="submit" disabled>Indisponible</button>');
+
+    const cart = await page(subdomain, '/panier').expect(200);
+    expect(cart.text).toContain(`data-sf="cart-page" data-site="${siteId}"`);
+    expect(cart.text).toContain('<meta name="robots" content="noindex">');
+
+    // What doesn't show answers 404 with the shop's page; unknown paths the « Site introuvable ».
+    const gone = await page(subdomain, `/produit/${secret.body.id as string}`).expect(404);
+    expect(gone.text).toContain('Produit introuvable');
+    expect(gone.text).not.toContain('Pièce cachée');
+    await page(subdomain, '/categorie/reserve').expect(404);
+    const unknown = await page(subdomain, '/produit/12').expect(404);
+    expect(unknown.text).toContain('Site introuvable');
+
+    // Unpublished: every page is the 404 page.
+    await unpublish(cookie, siteId).expect(200);
+    expect((await page(subdomain, '/boutique').expect(404)).text).toContain('Site introuvable');
+  }, 60_000);
 
   it('gives colliding names -2, -3… and prefers the chosen domain’s label', async () => {
     const cookie = await newClient();

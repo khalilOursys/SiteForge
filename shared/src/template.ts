@@ -4,7 +4,8 @@
 //
 // - `{{a.b}}`: a value, always HTML-escaped (quotes too). There is no raw-HTML marker.
 // - `{{url a.b}}`: a URL, only at the start of a URL attribute; anything but our own files
-//   (`/api/…`) and `https:` addresses becomes an empty string.
+//   (`/api/…`) and `https:` addresses becomes an empty string. In a link (`href`, `action`) the
+//   site's own pages (`/boutique`, `/produit/…?q=…`, `/#s-about`) and anchors (`#s-about`) pass too.
 // - `{{#if a}}…{{else}}…{{/if}}`, `{{#each a}}…{{/each}}` (with `this`, `@index`, `@number`,
 //   `@first`, `@last`), `{{#define type}}…{{/define}}` (the block of a section type, top level
 //   only), `{{#variant a b}}…{{/variant}}` (inside a define: kept for those variants only),
@@ -25,7 +26,7 @@ export class TemplateError extends Error {
 
 type TemplateNode =
   | { kind: 'text'; value: string }
-  | { kind: 'value'; path: string[]; url: boolean }
+  | { kind: 'value'; path: string[]; url: boolean; link?: boolean }
   | { kind: 'if'; path: string[]; then: TemplateNode[]; otherwise: TemplateNode[] }
   | { kind: 'each'; path: string[]; body: TemplateNode[] }
   | { kind: 'variant'; names: string[]; body: TemplateNode[] }
@@ -84,6 +85,12 @@ const URL_ATTRIBUTES = new Set([
 const HTTPS_URL =
   // eslint-disable-next-line no-control-regex
   /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#][^\s\\\x00-\x1f]*)?$/;
+/** Attributes where `{{url}}` also takes the site's own pages and anchors (`safeLink`). */
+const LINK_ATTRIBUTES = new Set(['href', 'action']);
+/** A path of the site itself (never `//host`), with an optional query and anchor. */
+const SITE_PATH =
+  /^\/(?![/\\])[A-Za-z0-9\-._~/%]*(?:\?[A-Za-z0-9\-._~=&%+]*)?(?:#[A-Za-z0-9_-]+)?$/;
+const ANCHOR = /^#[A-Za-z0-9_-]+$/;
 /** Fixed starts that make a plain value safe in a URL attribute. */
 const SAFE_URL_PREFIXES = ['#', 'tel:', 'mailto:'];
 
@@ -106,6 +113,17 @@ export function safeUrl(value: unknown): string {
   const url = value.trim();
   if (/^\/api\/[^\s\\]*$/.test(url) && !url.startsWith('//')) return url;
   return HTTPS_URL.test(url) ? url : '';
+}
+
+/**
+ * A link as a template may write it in `href` or `action`: what `safeUrl()` lets through, the
+ * site's own pages (`/panier`, `/categorie/robes?tri=prix-croissant`, `/#s-about`) and anchors.
+ */
+export function safeLink(value: unknown): string {
+  const url = safeUrl(value);
+  if (url || typeof value !== 'string') return url;
+  const link = value.trim();
+  return SITE_PATH.test(link) || ANCHOR.test(link) ? link : '';
 }
 
 /** Where a marker stands in the HTML around it, to refuse the places escaping doesn't protect. */
@@ -162,11 +180,12 @@ function markerContext(source: string, index: number): { attr: string; prefix: s
   );
 }
 
-function checkPlacement(source: string, index: number, url: boolean): void {
+/** Checks a marker's place; returns the attribute it stands in ('' in text). */
+function checkPlacement(source: string, index: number, url: boolean): string {
   const context = markerContext(source, index);
   if (!context) {
     if (url) throw new TemplateError(`{{url}} outside an attribute at ${index}`);
-    return;
+    return '';
   }
   const { attr, prefix } = context;
   if (attr.startsWith('on') || attr === 'style') {
@@ -183,6 +202,7 @@ function checkPlacement(source: string, index: number, url: boolean): void {
   } else if (url) {
     throw new TemplateError(`{{url}} in the non-URL attribute "${attr}" at ${index}`);
   }
+  return attr;
 }
 
 function parsePath(text: string, index: number): string[] {
@@ -278,8 +298,8 @@ export function parseTemplate(source: string): ParsedTemplate {
     } else if (head === 'url') {
       if (rest.length !== 1) throw new TemplateError(`{{url}} takes one path at ${index}`);
       const path = parsePath(rest[0], index);
-      checkPlacement(source, index, true);
-      top().nodes.push({ kind: 'value', path, url: true });
+      const attr = checkPlacement(source, index, true);
+      top().nodes.push({ kind: 'value', path, url: true, link: LINK_ATTRIBUTES.has(attr) });
     } else {
       if (rest.length) throw new TemplateError(`Unknown marker {{${tag}}} at ${index}`);
       const path = parsePath(head, index);
@@ -358,7 +378,7 @@ function renderNodes(nodes: TemplateNode[], state: RenderState): string {
       case 'value': {
         const value = lookup(state, node.path);
         if (node.url) {
-          out += escapeHtml(safeUrl(value));
+          out += escapeHtml(node.link ? safeLink(value) : safeUrl(value));
         } else if (typeof value === 'string' || typeof value === 'number') {
           out += escapeHtml(String(value));
         } else if (value !== undefined && value !== null && typeof value !== 'boolean') {

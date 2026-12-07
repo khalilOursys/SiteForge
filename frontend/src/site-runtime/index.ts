@@ -2,18 +2,24 @@
 // `site-design-files`): the only script on a generated page. Templates never carry JavaScript; they
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
 // dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
-// (part B), `reveal`, `accordion`, `contact-form` (part C); part E adds the cart. In the Step 6
-// preview (`<meta name="sf-mode" content="preview">`) nothing is sent and links don't leave the frame.
+// (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `cart`,
+// `add-to-cart`, `gallery`, `shop-filters`, `cart-page` (part E, `shop.ts`). In the Step 6 preview
+// (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the builder to show
+// the page (`previewNavigate`) instead of leaving the frame.
 import {
   CONTACT_MESSAGES,
   contactMessageErrors,
   type ContactField,
 } from '@siteforge/shared/contact-rules';
-
-const isPreview = () =>
-  document.querySelector('meta[name="sf-mode"]')?.getAttribute('content') === 'preview';
-
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+import {
+  apiErrorMessage,
+  isPreview,
+  isSitePath,
+  previewNavigate,
+  reducedMotion,
+  showStatus,
+} from './common';
+import { initAddToCart, initCartButton, initCartPage, initGallery, initShopFilters } from './shop';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -164,18 +170,6 @@ function initAccordion(group: HTMLElement): void {
   }
 }
 
-/** The French message of a failed API call (Nest sends a string, or a list for validation). */
-async function apiErrorMessage(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { message?: unknown };
-    if (typeof body.message === 'string' && body.message) return body.message;
-    if (Array.isArray(body.message) && typeof body.message[0] === 'string') return body.message[0];
-  } catch {
-    // Not JSON: the generic message.
-  }
-  return CONTACT_MESSAGES.sendFailed;
-}
-
 /**
  * `data-sf="contact-form"` (platform markup from `contactFormHtml()`, with `data-site`): checks the
  * fields with the shared rules, then posts to `POST /api/public/sites/<id>/contact`; the result goes
@@ -189,23 +183,8 @@ function initContactForm(form: HTMLElement): void {
     form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
   const fields: ContactField[] = ['name', 'email', 'message'];
 
-  const show = (kind: 'success' | 'error' | 'info', messages: string[]) => {
-    if (!status) return;
-    status.replaceChildren();
-    const box = document.createElement(kind === 'error' ? 'ul' : 'p');
-    box.className = `sf-alert sf-alert--${kind}`;
-    if (kind === 'error') {
-      box.setAttribute('role', 'alert');
-      for (const message of messages) {
-        const li = document.createElement('li');
-        li.textContent = message;
-        box.append(li);
-      }
-    } else {
-      box.textContent = messages[0];
-    }
-    status.append(box);
-  };
+  const show = (kind: 'success' | 'error' | 'info', messages: string[]) =>
+    showStatus(status, kind, messages);
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -248,7 +227,7 @@ function initContactForm(form: HTMLElement): void {
           form.reset();
           show('success', [CONTACT_MESSAGES.sent]);
         } else {
-          show('error', [await apiErrorMessage(response)]);
+          show('error', [await apiErrorMessage(response, CONTACT_MESSAGES.sendFailed)]);
         }
       } catch {
         show('error', [CONTACT_MESSAGES.sendFailed]);
@@ -260,7 +239,10 @@ function initContactForm(form: HTMLElement): void {
   });
 }
 
-/** Preview mode: links other than the page's own anchors don't navigate the frame. */
+/**
+ * Preview mode: no link navigates the frame. The page's own anchors scroll; the site's other pages
+ * (`/boutique`, `/produit/…`, `/#s-about`) are shown by the builder, which renders them again.
+ */
 function keepLinksInPreview(): void {
   document.addEventListener('click', (event) => {
     const link = (event.target as HTMLElement | null)?.closest?.('a[href]');
@@ -269,6 +251,10 @@ function keepLinksInPreview(): void {
     // builder's own address, so following it would load the builder inside the frame.
     event.preventDefault();
     const href = link.getAttribute('href') ?? '';
+    if (isSitePath(href)) {
+      previewNavigate(href);
+      return;
+    }
     if (!href.startsWith('#') || href.length < 2) return;
     const target = document.getElementById(decodeURIComponent(href.slice(1)));
     target?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -282,6 +268,11 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   reveal: initReveal,
   accordion: initAccordion,
   'contact-form': initContactForm,
+  cart: initCartButton,
+  'add-to-cart': initAddToCart,
+  gallery: initGallery,
+  'shop-filters': initShopFilters,
+  'cart-page': initCartPage,
 };
 
 /** Runs every `data-sf` behaviour of the page once. */

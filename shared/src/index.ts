@@ -5,6 +5,8 @@ export * from './contact.js';
 export { contactMessageErrors, type ContactField } from './contact-rules.js';
 export * from './domain.js';
 export * from './catalogue.js';
+export * from './shop-rules.js';
+export * from './shop-view.js';
 export * from './publish.js';
 export * from './legal.js';
 export * from './deletion.js';

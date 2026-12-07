@@ -3,11 +3,24 @@
 // preview (an `<iframe srcdoc>` on the current plan), so both render the same. The template is
 // filled with the view of `planToTemplateView()`; the platform adds the `<head>` (title,
 // description, Open Graph, fonts, CSS, palette, runtime) and its parts (contact form, cart…).
+import type { ShopCatalogue } from './catalogue.js';
 import { renderablePalette } from './palette.js';
 import type { SiteTheme } from './sector.js';
 import { sitePartials } from './site-parts.js';
 import { siteCss, siteTemplate, themeContrastSurface } from './site-template.js';
 import { planToTemplateView, type SiteViewInput } from './site-view.js';
+import {
+  CART_PATH,
+  categoryPath,
+  DEFAULT_SHOP_FILTERS,
+  productPath,
+  SHOP_PATH,
+  shopPageView,
+  shopSelectionView,
+  type ShopFilters,
+  type ShopPageView,
+  type SiteRoute,
+} from './shop-view.js';
 import { escapeHtml, renderTemplate, safeUrl } from './template.js';
 
 export interface SitePageAssets {
@@ -32,8 +45,8 @@ export function siteFontsEntry(theme: SiteTheme): string {
   return `src/site-runtime/fonts/${theme}.css`;
 }
 
-export interface SitePageInput extends SiteViewInput {
-  /** The site's id, for the contact form's route (and the shop's, part E). */
+export interface SitePageInput extends Omit<SiteViewInput, 'shopSelection' | 'pageSection'> {
+  /** The site's id, for the contact form's and the shop's routes. */
   siteId?: string;
   /** The template id; the default one until step 42 adds a choice. */
   templateId?: string;
@@ -42,8 +55,12 @@ export interface SitePageInput extends SiteViewInput {
   assets?: SitePageAssets;
   /** The Step 6 preview: `noindex`, and the runtime sends nothing and doesn't navigate away. */
   preview?: boolean;
-  /** Pack 2: the shop's selection on the home page (part E), platform HTML. */
-  shopSelectionHtml?: () => string;
+  /** The page (`parseSitePath()`); the home page by default. Shop pages need `hasShop`. */
+  route?: SiteRoute;
+  /** A category page's filters (`parseShopFilters()` of the query string). */
+  filters?: ShopFilters;
+  /** Pack 2: the catalogue (the storefront's part is taken from it, `visibleCatalogue()`). */
+  catalogue?: ShopCatalogue | null;
 }
 
 export interface SitePage {
@@ -52,6 +69,24 @@ export interface SitePage {
   inlineStyles: string[];
   /** The text of every inline `<script>` (only with `runtimeCode`). */
   inlineScripts: string[];
+  /** 404 for a shop page whose category or product doesn't show; the page is still complete. */
+  status: 200 | 404;
+}
+
+/** The path of a route, as the site's links write it. */
+export function sitePath(route: SiteRoute): string {
+  switch (route.page) {
+    case 'home':
+      return '/';
+    case 'catalogue':
+      return SHOP_PATH;
+    case 'cart':
+      return CART_PATH;
+    case 'category':
+      return categoryPath(route.slug);
+    case 'product':
+      return productPath(route.id);
+  }
 }
 
 /** The page's `<title>`: the business name, and its tagline when it has one. */
@@ -82,13 +117,24 @@ function rawText(text: string, element: 'style' | 'script'): string {
 }
 
 /**
- * Renders a site's page (the first of the plan, its home) as a complete HTML document. Any plan
- * v2 renders, old snapshots included: `planToTemplateView()` resolves the sector, theme and
- * variants first. Throws only on a broken template, which the unit tests rule out.
+ * Renders a page of a site as a complete HTML document: the home page (the plan's first page,
+ * with the « Sélection boutique » on a Pack 2 site) or a shop page. Any plan v2 renders, old
+ * snapshots included: `planToTemplateView()` resolves the sector, theme and variants first.
+ * Throws only on a broken template, which the unit tests rule out.
  */
 export function renderSitePage(input: SitePageInput): SitePage {
   const template = siteTemplate(input.templateId);
-  const view = planToTemplateView(input);
+  const route: SiteRoute = input.hasShop && input.route ? input.route : { page: 'home' };
+  const catalogue = input.catalogue ?? { categories: [], products: [] };
+  const shopPage: ShopPageView | null =
+    route.page === 'home'
+      ? null
+      : shopPageView(catalogue, route, input.filters ?? DEFAULT_SHOP_FILTERS);
+  const view = planToTemplateView({
+    ...input,
+    shopSelection: input.hasShop && !shopPage ? shopSelectionView(catalogue) : undefined,
+    pageSection: shopPage?.section,
+  });
   const theme = view.theme;
   const origin = cleanOrigin(input.origin);
   const assets = input.assets ?? {};
@@ -99,13 +145,23 @@ export function renderSitePage(input: SitePageInput): SitePage {
   );
 
   const hero = view.sections.find((s) => s.type === 'hero');
-  const title = sitePageTitle(view.site.name, view.site.tagline);
-  const description =
-    view.site.tagline?.trim() ||
-    (typeof hero?.subtitle === 'string' ? hero.subtitle.trim() : '') ||
-    view.site.name;
-  const image = typeof hero?.image === 'string' ? absoluteUrl(hero.image, origin) : '';
-  const imageAlt = typeof hero?.imageAlt === 'string' ? hero.imageAlt : '';
+  const title = shopPage
+    ? `${shopPage.title} — ${view.site.name}`
+    : sitePageTitle(view.site.name, view.site.tagline);
+  const description = shopPage
+    ? shopPage.description
+    : view.site.tagline?.trim() ||
+      (typeof hero?.subtitle === 'string' ? hero.subtitle.trim() : '') ||
+      view.site.name;
+  const imageSource = shopPage
+    ? shopPage.image
+    : typeof hero?.image === 'string'
+      ? { url: hero.image, alt: typeof hero.imageAlt === 'string' ? hero.imageAlt : '' }
+      : null;
+  const image = imageSource ? absoluteUrl(imageSource.url, origin) : '';
+  const imageAlt = imageSource?.alt ?? '';
+  const pageUrl = origin ? `${origin}${sitePath(route)}` : '';
+  const indexable = !input.preview && (shopPage?.indexable ?? true);
 
   const inlineStyles: string[] = [];
   const inlineScripts: string[] = [];
@@ -115,14 +171,15 @@ export function renderSitePage(input: SitePageInput): SitePage {
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}">`,
     input.preview ? '<meta name="robots" content="noindex, nofollow">' : '',
+    !input.preview && !indexable ? '<meta name="robots" content="noindex">' : '',
     input.preview ? '<meta name="sf-mode" content="preview">' : '',
-    origin && !input.preview ? `<link rel="canonical" href="${escapeHtml(`${origin}/`)}">` : '',
+    pageUrl && indexable ? `<link rel="canonical" href="${escapeHtml(pageUrl)}">` : '',
     meta('og:type', 'website'),
     meta('og:locale', 'fr_FR'),
     meta('og:site_name', view.site.name),
     meta('og:title', title),
     meta('og:description', description),
-    origin ? meta('og:url', `${origin}/`) : '',
+    meta('og:url', pageUrl),
     meta('og:image', image),
     image ? meta('og:image:alt', imageAlt) : '',
     ...(assets.fontStylesheets ?? []).map(
@@ -155,10 +212,9 @@ export function renderSitePage(input: SitePageInput): SitePage {
     partials: {
       ...sitePartials(theme, input.siteId),
       head: () => headHtml,
-      'shop-selection': () => input.shopSelectionHtml?.() ?? '',
     },
   });
-  return { html, inlineStyles, inlineScripts };
+  return { html, inlineStyles, inlineScripts, status: shopPage?.status ?? 200 };
 }
 
 /**

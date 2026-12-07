@@ -1,8 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { HttpException, Logger } from '@nestjs/common';
 import {
   DEFAULT_TEMPLATE,
+  parseShopFilters,
+  parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
   publicSiteStatusPage,
   renderSitePage,
@@ -22,8 +23,6 @@ import {
 
 /** Default `PUBLIC_SITE_DIR`: the frontend's Vite build, from the backend workspace. */
 export const DEFAULT_PUBLIC_SITE_DIR = '../frontend/dist';
-/** The React public bundle's page in that folder (`frontend/public-site.html`): Pack 2 until part E. */
-export const PUBLIC_SITE_PAGE = 'public-site.html';
 /** Vite's hashed assets, the only other files served on a site's host. */
 const ASSETS_PREFIX = '/assets/';
 
@@ -53,14 +52,16 @@ function pageHeaders(res: Response): void {
  * Pages of the published sites (step 13, decision `public-render`; since step 38 rendered here,
  * decision `standard-templates-html`), as an Express middleware in front of the API: for a request
  * whose host is `<sub>.<base>` and whose path is outside `/api`,
- * - `/` (or `/index.html`): resolve the host first; a published site gets its **complete HTML
- *   page**, `renderSitePage()` (shared) on its snapshot, with a strict Content-Security-Policy, the
- *   template's CSS linked from `/_sf/…` and the platform runtime and the theme's fonts from the
- *   frontend build (found in Vite's manifest; 503 « momentanément indisponible » without a build).
- *   Until step 38 part E rebuilds the shop, a Pack 2 site still gets the React public bundle
- *   (`public-site.html`, which loads `GET /api/public/site`). Anything else gets the French
+ * - `/` (or `/index.html`) and, for a Pack 2 shop, `/boutique`, `/categorie/<slug>`,
+ *   `/produit/<id>` and `/panier` (`parseSitePath()`, decision `shop-rendering`): resolve the host
+ *   first; a published site gets the page's **complete HTML**, `renderSitePage()` (shared) on its
+ *   snapshot and, for a shop, its live catalogue (prices and stock of now; a category's filters from
+ *   the query string), with a strict Content-Security-Policy, the template's CSS linked from
+ *   `/_sf/…` and the platform runtime and the theme's fonts from the frontend build (found in
+ *   Vite's manifest; 503 « momentanément indisponible » without a build). A category or product
+ *   that doesn't show (any more) gets the shop's page with HTTP 404. Anything else gets the French
  *   « Site introuvable » page with HTTP 404 (drafts, unpublished sites, unknown subdomains: T022,
- *   T023);
+ *   T023; a showcase site's shop paths);
  * - `/_sf/<template>/<theme>.css`: a template's CSS (the same for every site, so no lookup);
  * - `/assets/…`: the build's files (the same for every site, so no lookup);
  * - any other path: the 404 page.
@@ -111,7 +112,8 @@ export function publicSitePages(
       );
       return;
     }
-    if (req.path !== '/' && req.path !== '/index.html') {
+    const route = parseSitePath(req.path);
+    if (!route) {
       sendStatusPage(res, 'not-found');
       return;
     }
@@ -122,8 +124,9 @@ export function publicSitePages(
           sendStatusPage(res, 'not-found');
           return;
         }
-        if (resolved.site.pack === 'ecommerce') {
-          await sendReactBundle(res, root);
+        const hasShop = resolved.site.pack === 'ecommerce';
+        if (route.page !== 'home' && !hasShop) {
+          sendStatusPage(res, 'not-found');
           return;
         }
         const build = await readSitePageBuild(root);
@@ -143,6 +146,10 @@ export function publicSitePages(
           siteId: content.id,
           origin: urls.publicUrl(content.subdomain),
           templateId: DEFAULT_TEMPLATE,
+          hasShop,
+          route,
+          filters: route.page === 'category' ? parseShopFilters(queryString(req)) : undefined,
+          catalogue: hasShop ? await resolver.catalogueOf(resolved.site) : null,
           assets: {
             fontStylesheets: font ? [font] : [],
             siteCssHref: siteStylesheet(DEFAULT_TEMPLATE, theme).href,
@@ -152,7 +159,7 @@ export function publicSitePages(
         // Never cached: unpublishing takes the site offline at once.
         pageHeaders(res);
         res
-          .status(200)
+          .status(page.status)
           .set('Content-Security-Policy', sitePageCspFor(page))
           .type('html')
           .send(page.html);
@@ -167,19 +174,8 @@ export function publicSitePages(
   };
 }
 
-/** The React public bundle's page (Pack 2 until step 38 part E), or 503 without a build. */
-async function sendReactBundle(res: Response, root: string): Promise<void> {
-  // Read on each visit, so a new frontend build needs no restart.
-  const page = await readFile(join(root, PUBLIC_SITE_PAGE), 'utf8').catch(
-    (error: NodeJS.ErrnoException) => {
-      logger.error(`Public site bundle not found (${error.code}): build the frontend`);
-      return null;
-    },
-  );
-  if (page === null) {
-    sendStatusPage(res, 'unavailable');
-    return;
-  }
-  // Never cached: unpublishing takes the site offline at once.
-  res.status(200).set('Cache-Control', 'no-store').type('html').send(page);
+/** The raw query string of a request (`q=lin&tri=prix-croissant`), without the `?`. */
+function queryString(req: Request): string {
+  const at = req.originalUrl.indexOf('?');
+  return at === -1 ? '' : req.originalUrl.slice(at + 1);
 }

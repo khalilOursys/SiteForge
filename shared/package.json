@@ -13,6 +13,10 @@
     "./contact-rules": {
       "types": "./dist/contact-rules.d.ts",
       "default": "./dist/contact-rules.js"
+    },
+    "./shop-rules": {
+      "types": "./dist/shop-rules.d.ts",
+      "default": "./dist/shop-rules.js"
     }
   },
   "scripts": {

@@ -2,12 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from 'motion/react';
 import { ArrowUpRight, Check, ExternalLink, Layers, LogOut, X } from 'lucide-react';
 import type {
-  CartItem,
   DomainSimMode,
-  GeneratedRoute,
-  OrderConfirmation,
   PackType,
-  ShopOrder,
   SiteProject,
   SiteStatus,
 } from './types/builder';
@@ -23,15 +19,12 @@ import {
   deletedAccountPurgeAt,
   deleteSite as apiDeleteSite,
   fetchAccountExport,
-  fetchCatalogue,
   fetchCurrentClient,
-  fetchOrders,
   generateSite as apiGenerateSite,
   type GenerationSimulation,
   login as apiLogin,
   logout as apiLogout,
   PASSWORD_MIN_LENGTH,
-  placeOrder as apiPlaceOrder,
   publishSite as apiPublishSite,
   register as apiRegister,
   restoreAccount as apiRestoreAccount,
@@ -45,14 +38,6 @@ import { RECOVERY_DAYS, TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared'
 import { businessInfoPatch } from './lib/businessInfo';
 import { loadClientSites, loadSiteDetails, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
-import {
-  cartWithAdded,
-  cartWithout,
-  cartWithQuantityChange,
-  createDefaultRoute,
-  getActiveProducts,
-  isDeliveryComplete,
-} from './lib/storefront';
 import {
   type AuthMode,
   type AuthSubmitError,
@@ -115,7 +100,6 @@ export default function App() {
   /** Bumped by « Réessayer » on the dashboard to load the sites again. */
   const [sitesLoadKey, setSitesLoadKey] = useState(0);
   const creatingFirstSite = useRef(false);
-  const [carts, setCarts] = useState<Record<string, CartItem[]>>(() => loadCarts());
 
   // `/#cgu`, `/#confidentialite` and `/#mentions` open a legal page directly: the sign-up
   // checkbox links there in a new tab, so the form keeps what was typed (step 18, T026).
@@ -126,10 +110,8 @@ export default function App() {
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
 
   const [domainSimMode, setDomainSimMode] = useState<DomainSimMode>('live');
-  const [previewRoute, setPreviewRoute] = useState<GeneratedRoute>(() => createDefaultRoute());
-  const [lastOrderConfirmation, setLastOrderConfirmation] = useState<OrderConfirmation | null>(
-    null,
-  );
+  /** The page of the site the Step 6 preview shows (`/`, a Pack 2 shop's `/boutique`…). */
+  const [previewPath, setPreviewPath] = useState('/');
 
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -243,22 +225,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmModal]);
 
-  /**
-   * Visitors' carts stay in the browser (decision `cart-storage`), one per site id. False (and a
-   * toast) when the browser refuses to store it.
-   */
-  const persistCarts = useCallback(
-    (nextCarts: Record<string, CartItem[]>) => {
-      if (!saveCarts(nextCarts).ok) {
-        showToast('Impossible de mettre à jour le panier dans ce navigateur.', 'error');
-        return false;
-      }
-      setCarts(nextCarts);
-      return true;
-    },
-    [showToast],
-  );
-
   /** Applies `change` to the latest in-memory copy of a site (safe after an `await`). */
   const patchSite = useCallback((siteId: string, change: (site: SiteProject) => SiteProject) => {
     setSites((prev) => prev.map((s) => (s.id === siteId ? change(s) : s)));
@@ -338,8 +304,7 @@ export default function App() {
       setCurrentUser(client);
       // The effects above load the client's sites and select the first one (or create it).
       setActiveSiteId(null);
-      setPreviewRoute(createDefaultRoute());
-      setLastOrderConfirmation(null);
+      setPreviewPath('/');
       setWizardStep(2);
       setView('wizard');
       showToast(
@@ -396,8 +361,7 @@ export default function App() {
       const created = await apiCreateSite({ pack: 'showcase' });
       setSites((prev) => [siteFromApi(created), ...prev]);
       setActiveSiteId(created.id);
-      setPreviewRoute(createDefaultRoute());
-      setLastOrderConfirmation(null);
+      setPreviewPath('/');
       setView('wizard');
       setWizardStep(2);
       showToast('Nouveau projet de site créé.', 'success');
@@ -422,10 +386,11 @@ export default function App() {
         }
       }
       setSites((prev) => prev.filter((s) => s.id !== target.id));
+      // Its visitors' cart in this browser goes too (decision `cart-storage`).
+      const carts = loadCarts();
       if (carts[target.id]) {
-        const nextCarts = { ...carts };
-        delete nextCarts[target.id];
-        persistCarts(nextCarts);
+        delete carts[target.id];
+        saveCarts(carts);
       }
       if (activeSiteId === target.id) setActiveSiteId(null);
       showToast(
@@ -434,7 +399,7 @@ export default function App() {
       );
       return true;
     },
-    [carts, persistCarts, activeSiteId, showToast],
+    [activeSiteId, showToast],
   );
 
   /** « Restaurer » a deleted site (step 22): back in the list as a draft. The French error, or null. */
@@ -669,88 +634,6 @@ export default function App() {
     [saveSiteToApi],
   );
 
-  // Cart & order handlers of the Step 6 preview's shop (published sites have their own, in
-  // src/public/, with the same rules from lib/storefront.ts).
-  const makeStoreHandlers = useCallback(
-    (targetSite: SiteProject | null) => {
-      const siteId = targetSite?.id || '';
-      const siteCart = siteId ? carts[siteId] || [] : [];
-
-      const onAddToCart = (productId: string, qty: number) => {
-        if (!targetSite) return;
-        const prod = getActiveProducts(targetSite).find((p) => p.id === productId);
-        if (!prod || prod.stock <= 0) {
-          showToast('Ce produit est en rupture de stock.', 'error');
-          return;
-        }
-        if (persistCarts({ ...carts, [siteId]: cartWithAdded(siteCart, prod, qty) })) {
-          showToast(`« ${prod.name} » ajouté au panier.`, 'success');
-        }
-      };
-
-      const onUpdateCartQty = (productId: string, delta: number) => {
-        if (!targetSite) return;
-        const prod = targetSite.products.find((p) => p.id === productId);
-        const maxStock = prod ? prod.stock : 99;
-        persistCarts({
-          ...carts,
-          [siteId]: cartWithQuantityChange(siteCart, productId, delta, maxStock),
-        });
-      };
-
-      const onRemoveFromCart = (productId: string) => {
-        if (!targetSite) return;
-        persistCarts({ ...carts, [siteId]: cartWithout(siteCart, productId) });
-        showToast('Article retiré du panier.', 'success');
-      };
-
-      /**
-       * The order goes to the shop's public route (step 12): the API recomputes the prices from
-       * its database, checks and decrements the stock, and saves the order. The cart is emptied
-       * and the site's catalogue and orders reloaded only when it succeeds.
-       */
-      const onPlaceOrder = async (customer: ShopOrder['customer']): Promise<ShopOrder | null> => {
-        if (!targetSite) return null;
-        if (!isDeliveryComplete(customer)) {
-          showToast('Veuillez remplir tous les champs obligatoires de livraison.', 'error');
-          return null;
-        }
-        if (siteCart.length === 0) {
-          showToast('Votre panier est vide.', 'error');
-          return null;
-        }
-
-        let order: ShopOrder;
-        try {
-          order = await apiPlaceOrder(targetSite.id, { customer, items: siteCart });
-        } catch (error) {
-          showToast(apiErrorMessage(error, 'La commande n’a pas pu être enregistrée.'), 'error');
-          return null;
-        }
-
-        persistCarts({ ...carts, [siteId]: [] });
-        setLastOrderConfirmation({ ...order, siteId: targetSite.id });
-        showToast(`Commande ${order.reference} enregistrée (statut : nouvelle).`, 'success');
-        // New stock levels and the order itself, as the owner will see them.
-        void Promise.all([fetchCatalogue(targetSite.id), fetchOrders(targetSite.id)])
-          .then(([catalogue, orders]) =>
-            patchSite(targetSite.id, (s) => ({
-              ...s,
-              categories: catalogue.categories,
-              products: catalogue.products,
-              orders,
-            })),
-          )
-          .catch(() => undefined);
-        return order;
-      };
-
-      return { siteCart, onAddToCart, onUpdateCartQty, onRemoveFromCart, onPlaceOrder };
-    },
-    [carts, persistCarts, patchSite, showToast],
-  );
-
-  const previewStore = makeStoreHandlers(activeSite);
 
   const totalUserGenerations = useMemo(
     () => userSites.reduce((sum, s) => sum + (s.generationCount || 0), 0),
@@ -1143,8 +1026,7 @@ export default function App() {
                 onCreateSite={handleCreateSite}
                 onOpenSite={(siteId, step) => {
                   setActiveSiteId(siteId);
-                  setPreviewRoute(createDefaultRoute());
-                  setLastOrderConfirmation(null);
+                  setPreviewPath('/');
                   setWizardStep(step);
                   setView('wizard');
                 }}
@@ -1227,17 +1109,11 @@ export default function App() {
             {view === 'wizard' && wizardStep === 6 && activeSite && (
               <Step6PreviewEditor
                 site={activeSite}
-                route={previewRoute}
-                onRouteChange={setPreviewRoute}
+                previewPath={previewPath}
+                onPreviewPathChange={setPreviewPath}
                 onUpdateSite={handleUpdateSite}
                 onGoToStep={handleGoToStep}
-                cart={previewStore.siteCart}
-                onAddToCart={previewStore.onAddToCart}
-                onUpdateCartQty={previewStore.onUpdateCartQty}
-                onRemoveFromCart={previewStore.onRemoveFromCart}
-                onPlaceOrder={previewStore.onPlaceOrder}
                 onToast={showToast}
-                lastOrderConfirmation={lastOrderConfirmation}
               />
             )}
 
@@ -1248,7 +1124,7 @@ export default function App() {
                 onSavePack={(site) => saveSiteToApi(site, { pack: toApiPack(site.pack) })}
                 onGoToStep={handleGoToStep}
                 onOpenStorePreview={() => {
-                  setPreviewRoute({ ...createDefaultRoute(), page: 'boutique' });
+                  setPreviewPath('/boutique');
                   handleGoToStep(6);
                 }}
                 onToast={showToast}

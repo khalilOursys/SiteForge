@@ -9,6 +9,7 @@ import {
   resolvePlanDesign,
   visibleCatalogue,
   type PublicSite,
+  type ShopCatalogue,
 } from '@siteforge/shared';
 import type { Site } from '../generated/prisma/client';
 import { CatalogueService } from '../catalogue/catalogue.service';
@@ -66,6 +67,11 @@ export class PublicSiteResolver {
     return resolved;
   }
 
+  /** What a Pack 2 site's storefront shows now (`visibleCatalogue()`): live prices and stock. */
+  async catalogueOf(site: Site): Promise<ShopCatalogue> {
+    return visibleCatalogue(await this.catalogue.getCatalogue(site.id));
+  }
+
   /**
    * `GET /api/public/site`: the snapshot (plan, logo, domain) and, for a Pack 2 shop, the live
    * public catalogue (`visibleCatalogue()`).
@@ -73,10 +79,7 @@ export class PublicSiteResolver {
   async publicSite(host: string | undefined): Promise<PublicSite> {
     const resolved = await this.resolve(host);
     const { site } = resolved;
-    const catalogue =
-      site.pack === 'ecommerce'
-        ? visibleCatalogue(await this.catalogue.getCatalogue(site.id))
-        : null;
+    const catalogue = site.pack === 'ecommerce' ? await this.catalogueOf(site) : null;
     return { ...publishedContent(resolved), catalogue };
   }
 }

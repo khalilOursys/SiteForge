@@ -399,8 +399,8 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
 }
 
 /**
- * The Step 6 preview of a showcase site (step 38): the published page's HTML in an
- * `<iframe srcdoc>`. Pack 2 keeps the React preview in the page until step 38 part E.
+ * The Step 6 preview (step 38): the published page's HTML in an `<iframe srcdoc>`, for both packs
+ * (a Pack 2 shop's pages too: its links ask the builder to show them in the frame).
  */
 export const sitePreview = (page: Page): FrameLocator =>
   page.frameLocator('iframe[title^="Aperçu du site"]');

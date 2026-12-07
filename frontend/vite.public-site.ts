@@ -1,19 +1,16 @@
 import { createHash } from 'crypto';
-import fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
-import path from 'path';
 import * as sharedAtStart from '@siteforge/shared';
 import {
+  parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
   publicSiteStatusPage,
   type PublicSite,
   type PublicSitePageKind,
+  type SiteRoute,
   type SiteTheme,
 } from '@siteforge/shared';
 import type { Plugin, ViteDevServer } from 'vite';
-
-/** The paths that show a published site; every other page of its host is a 404. */
-const SITE_PAGE_PATHS = new Set(['/', '/index.html', '/public-site.html']);
 
 /** The request's Host when it is `<something>.localhost[:port]`, else null. */
 function siteHost(req: IncomingMessage): string | null {
@@ -69,8 +66,14 @@ async function loadShared(server: ViteDevServer): Promise<typeof sharedAtStart> 
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('base64');
 
-/** The page `renderSitePage()` writes for a published showcase site, as in production. */
-async function renderPage(server: ViteDevServer, site: PublicSite, host: string) {
+/** The page `renderSitePage()` writes for a published site, as in production. */
+async function renderPage(
+  server: ViteDevServer,
+  site: PublicSite,
+  host: string,
+  route: SiteRoute,
+  search: string,
+) {
   const shared = await loadShared(server);
   const theme = (site.plan.theme ?? 'general') as SiteTheme;
   const page = shared.renderSitePage({
@@ -80,6 +83,10 @@ async function renderPage(server: ViteDevServer, site: PublicSite, host: string)
     domain: site.domain,
     siteId: site.id,
     origin: `http://${host}`,
+    hasShop: site.pack === 'ecommerce',
+    route,
+    filters: route.page === 'category' ? shared.parseShopFilters(search) : undefined,
+    catalogue: site.catalogue,
     assets: {
       // Vite serves the sources: the theme's font CSS and the runtime module. The template's CSS
       // is inlined (the server links it from /_sf/ in production).
@@ -91,33 +98,33 @@ async function renderPage(server: ViteDevServer, site: PublicSite, host: string)
     styleHashes: page.inlineStyles.map(sha256),
     scriptHashes: page.inlineScripts.map(sha256),
   });
-  return { html: page.html, csp };
+  return { html: page.html, csp, status: page.status };
 }
 
 /**
  * Dev only (step 13, decision `public-render`): Vite on :3000 also answers for published sites at
  * `http://<sub>.localhost:3000`, as the backend does in production (`backend/src/publishing/
- * public-site-pages.ts`). For a `*.localhost` host, `/` asks the backend for the site; a published
- * showcase site gets the complete page of `renderSitePage()` (step 38, with the same
- * Content-Security-Policy), a Pack 2 shop still gets `public-site.html` (with HMR) until step 38
- * part E, anything else the shared French 404 page with HTTP 404. Other HTML pages of that host get
- * the 404 page too (Vite would fall back to the builder's index.html); modules, `/api` and Vite's
- * own paths go on as usual.
+ * public-site-pages.ts`). For a `*.localhost` host, a page of the site (`/`, and a shop's
+ * `/boutique`, `/categorie/…`, `/produit/…`, `/panier`: `parseSitePath()`) asks the backend for the
+ * site (`GET /api/public/site`, with the live catalogue) and gets the complete page of
+ * `renderSitePage()` (step 38, with the same Content-Security-Policy and status), anything else the
+ * shared French 404 page with HTTP 404. Other HTML pages of that host get the 404 page too (Vite
+ * would fall back to the builder's index.html); modules, `/api` and Vite's own paths go on.
  */
 export function publicSitePagesDev(apiTarget: string): Plugin {
   return {
     name: 'public-site-pages-dev',
     apply: 'serve',
     configureServer(server) {
-      const pageFile = path.resolve(server.config.root, 'public-site.html');
       server.middlewares.use((req, res, next) => {
         const host = siteHost(req);
         if (!host || (req.method !== 'GET' && req.method !== 'HEAD')) {
           next();
           return;
         }
-        const pathname = (req.url ?? '/').split('?')[0];
-        if (!SITE_PAGE_PATHS.has(pathname)) {
+        const [pathname, ...query] = (req.url ?? '/').split('?');
+        const route = parseSitePath(pathname);
+        if (!route) {
           const isOtherPage =
             req.headers.accept?.includes('text/html') &&
             !pathname.startsWith('/api/') &&
@@ -132,23 +139,22 @@ export function publicSitePagesDev(apiTarget: string): Plugin {
             sendStatusPage(res, site);
             return;
           }
+          if (route.page !== 'home' && site.pack !== 'ecommerce') {
+            sendStatusPage(res, 'not-found');
+            return;
+          }
           try {
-            if (site.pack !== 'ecommerce') {
-              const { html, csp } = await renderPage(server, site, host);
-              res.statusCode = 200;
-              res.setHeader('Content-Type', 'text/html; charset=utf-8');
-              res.setHeader('Cache-Control', 'no-store');
-              res.setHeader('Content-Security-Policy', csp);
-              res.end(html);
-              return;
-            }
-            const html = await server.transformIndexHtml(
-              req.url ?? '/',
-              await fs.promises.readFile(pageFile, 'utf8'),
+            const { html, csp, status } = await renderPage(
+              server,
+              site,
+              host,
+              route,
+              query.join('?'),
             );
-            res.statusCode = 200;
+            res.statusCode = status;
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Content-Security-Policy', csp);
             res.end(html);
           } catch (error) {
             next(error);

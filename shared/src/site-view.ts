@@ -5,6 +5,7 @@
 // engine escapes it.
 import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
 import type { SiteTheme } from './sector.js';
+import { SHOP_PATH, type ProductCardView } from './shop-view.js';
 
 /** The template every site uses until step 42 adds a choice (decision `template-folders`). */
 export const DEFAULT_TEMPLATE = 'classic';
@@ -29,12 +30,12 @@ export const SECTION_EYEBROWS: Record<SectionType, string> = {
 
 /** The shop's block on the home page (Pack 2): a pseudo-section the template defines as `shop`. */
 const SHOP_SECTION = {
-  id: 'boutique',
+  id: 'selection',
   type: 'shop',
-  anchor: 's-boutique',
+  anchor: 's-selection',
   eyebrow: 'La boutique',
-  title: 'Nos produits du moment',
-  navLabel: 'Boutique',
+  title: 'Sélection boutique',
+  href: SHOP_PATH,
 };
 
 export interface SiteViewInput {
@@ -44,8 +45,15 @@ export interface SiteViewInput {
   logoAlt?: string | null;
   /** Shown at the bottom of the footer, e.g. `les-bles-dor.fr`. */
   domain?: string | null;
-  /** Pack 2: the header shows the cart and « Boutique » (part E). */
+  /** Pack 2: the header shows the cart and « Boutique ». */
   hasShop?: boolean;
+  /** Pack 2, home page: the products of the « Sélection boutique » (none: no block). */
+  shopSelection?: readonly ProductCardView[];
+  /**
+   * A shop page's section (`shopPageView()`): the page shows it instead of the plan's sections,
+   * and the navigation links back to the home page's sections (`/#s-…`).
+   */
+  pageSection?: Record<string, unknown>;
   /** The copyright year (the current one by default; fixed in tests). */
   year?: number;
 }
@@ -147,12 +155,29 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   const anchors: Partial<Record<SectionType, string>> = {};
   for (const section of page.sections) anchors[section.type] ??= `s-${section.id}`;
   const content = page.sections.filter((s) => s.type !== 'footer');
-  const sections: Record<string, unknown>[] = content.map((s) => sectionView(s, anchors));
+  const home = !input.pageSection;
+  const homeSections: Record<string, unknown>[] = content.map((s) => sectionView(s, anchors));
+  // The navigation: one entry per section of the home page, « Boutique » second on a Pack 2 site
+  // (its own page). On a shop page the home page's entries lead back to it.
+  const nav: { label: string; href: string; current: string }[] = homeSections
+    .filter((s) => typeof s.navLabel === 'string' && s.navLabel)
+    .map((s) => ({
+      label: s.navLabel as string,
+      href: `${home ? '' : '/'}#${s.anchor as string}`,
+      current: 'false',
+    }));
+  const afterHero = content[0]?.type === 'hero' ? 1 : 0;
   if (input.hasShop) {
-    // Pack 2: the shop's selection after the hero (its products come from the platform, part E).
-    const at = content[0]?.type === 'hero' ? 1 : 0;
-    sections.splice(at, 0, { ...SHOP_SECTION });
+    nav.splice(Math.min(afterHero, nav.length), 0, {
+      label: 'Boutique',
+      href: SHOP_PATH,
+      current: home ? 'false' : 'page',
+    });
   }
+  if (home && input.hasShop && input.shopSelection?.length) {
+    homeSections.splice(afterHero, 0, { ...SHOP_SECTION, products: input.shopSelection });
+  }
+  const sections = input.pageSection ? [input.pageSection] : homeSections;
   const contact = page.sections.find((s) => s.type === 'contact')?.content;
   const city = contact ? cityOf(contact.address) : '';
   const phone = contact?.phone.trim() ?? '';
@@ -171,9 +196,8 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     },
     palette: plan.palette,
     announcement: phone || city ? { city, phone, phoneHref: phoneHref(phone) } : null,
-    nav: sections
-      .filter((s) => typeof s.navLabel === 'string' && s.navLabel)
-      .map((s) => ({ label: s.navLabel as string, anchor: s.anchor as string })),
+    page: { home },
+    nav,
     contact: contact
       ? {
           address: contact.address,

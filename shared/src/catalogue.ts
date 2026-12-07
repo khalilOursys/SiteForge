@@ -4,6 +4,7 @@
 // visitors see them. Enum values are English (decision `enum-values`): the UI shows « actif »,
 // « brouillon », « nouvelle ».
 import { z } from 'zod';
+import { CATALOGUE_LIMITS, CATALOGUE_MESSAGES } from './shop-rules.js';
 
 export const PRODUCT_STATUSES = ['active', 'draft'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
@@ -11,77 +12,6 @@ export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 /** Step 25 adds the rest of the workflow (`order-statuses`). */
 export const ORDER_STATUSES = ['new'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
-
-export const CATALOGUE_LIMITS = {
-  categoryNameMax: 80,
-  categoryDescriptionMax: 500,
-  imageAltMax: 200,
-  positionMax: 9999,
-  productNameMax: 120,
-  productDescriptionMax: 2000,
-  /** Euros. */
-  priceMax: 1_000_000,
-  stockMax: 1_000_000,
-  /** Decision `product-image-limits` (step 23): 6 images per product, 2 MB each. */
-  productImagesMax: 6,
-  /** Bytes, the same 2 MB as every other image upload. */
-  productImageMaxBytes: 2 * 1024 * 1024,
-  orderLinesMax: 50,
-  orderQuantityMax: 999,
-  customerNameMax: 100,
-  customerEmailMax: 254,
-  customerPhoneMax: 30,
-  customerAddressMax: 200,
-  customerPostalCodeMax: 10,
-  customerCityMax: 100,
-  customerNotesMax: 1000,
-} as const;
-
-export const CATALOGUE_MESSAGES = {
-  categoryNameRequired: 'Le nom de la catégorie est obligatoire.',
-  categoryNameTooLong: `Le nom de la catégorie ne doit pas dépasser ${CATALOGUE_LIMITS.categoryNameMax} caractères.`,
-  categoryDescriptionTooLong: `La description de la catégorie ne doit pas dépasser ${CATALOGUE_LIMITS.categoryDescriptionMax} caractères.`,
-  imageAltTooLong: `Le texte alternatif ne doit pas dépasser ${CATALOGUE_LIMITS.imageAltMax} caractères.`,
-  invalidPosition: `L’ordre d’affichage doit être un nombre entier entre 0 et ${CATALOGUE_LIMITS.positionMax}.`,
-  invalidVisible: 'La visibilité doit être vraie ou fausse.',
-  invalidParent: 'Une sous-catégorie ne peut être rattachée qu’à une catégorie de niveau 1.',
-  parentHasChildren:
-    'Cette catégorie contient déjà des sous-catégories et ne peut pas devenir une sous-catégorie.',
-  categoryHasProducts:
-    'Cette catégorie contient encore des produits. Déplacez-les ou supprimez-les d’abord.',
-  categoryHasChildren:
-    'Cette catégorie contient encore des sous-catégories. Déplacez-les ou supprimez-les d’abord.',
-  invalidCategoryOrder:
-    'Ordre invalide : envoyez une seule fois chaque catégorie de ce niveau, et uniquement celles-ci.',
-  productNameRequired: 'Le nom du produit est obligatoire.',
-  productNameTooLong: `Le nom du produit ne doit pas dépasser ${CATALOGUE_LIMITS.productNameMax} caractères.`,
-  productDescriptionTooLong: `La description du produit ne doit pas dépasser ${CATALOGUE_LIMITS.productDescriptionMax} caractères.`,
-  categoryRequired: 'Choisissez une catégorie pour ce produit.',
-  invalidPrice:
-    'Prix invalide : indiquez un montant en euros, positif ou nul, avec au plus 2 décimales.',
-  invalidCompareAtPrice:
-    'Prix barré invalide : indiquez un montant en euros avec au plus 2 décimales, ou laissez-le vide.',
-  compareAtNotHigher: 'Le prix barré doit être strictement supérieur au prix de vente.',
-  invalidStock: 'Le stock doit être un nombre entier positif ou nul.',
-  invalidStatus: 'Statut invalide : choisissez « actif » ou « brouillon ».',
-  tooManyImages: `Un produit ne peut pas avoir plus de ${CATALOGUE_LIMITS.productImagesMax} images.`,
-  imageAltRequired: 'Le texte alternatif de l’image est obligatoire (décrivez ce qu’elle montre).',
-  productImageType: 'Format non pris en charge. Formats acceptés : PNG, JPG ou WebP.',
-  productImageTooLarge: 'Le fichier dépasse la taille maximale autorisée de 2 Mo.',
-  invalidImageOrder:
-    'Ordre invalide : envoyez une seule fois chaque image de ce produit, et uniquement celles-ci.',
-  customerNameRequired: 'Indiquez votre nom.',
-  customerEmailInvalid: 'Adresse e-mail invalide.',
-  customerPhoneRequired: 'Indiquez votre numéro de téléphone.',
-  customerAddressRequired: 'Indiquez votre adresse de livraison.',
-  customerPostalCodeRequired: 'Indiquez votre code postal.',
-  customerCityRequired: 'Indiquez votre ville.',
-  fieldTooLong: 'Un des champs est trop long.',
-  cartEmpty: 'Votre panier est vide.',
-  tooManyLines: `Une commande ne peut pas contenir plus de ${CATALOGUE_LIMITS.orderLinesMax} articles différents.`,
-  invalidQuantity: `Quantité invalide : entre 1 et ${CATALOGUE_LIMITS.orderQuantityMax} par article.`,
-  invalidProduct: 'Un article du panier est invalide.',
-} as const;
 
 // ---------------------------------------------------------------------------------------------
 // Money

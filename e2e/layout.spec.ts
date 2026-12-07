@@ -54,34 +54,40 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await auditScreen(page, testInfo, 'e10-site-public');
 
-  const siteNav = page.getByRole('navigation', { name: 'Navigation du site généré' });
-  await siteNav.getByRole('button', { name: 'Boutique', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Ouvrir la catégorie/ }).first()).toBeVisible();
+  // Step 38 (decision `shop-rendering`): the shop's pages are server HTML with real URLs.
+  await expect(page.getByRole('heading', { name: 'Sélection boutique' })).toBeVisible();
+  await visible(page.getByRole('link', { name: 'Boutique', exact: true })).click();
+  await expect(page).toHaveURL(/\/boutique$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();
   await auditScreen(page, testInfo, 'e11-boutique');
 
-  await page.getByRole('button', { name: 'Ouvrir la catégorie Vêtements' }).click();
-  await expect(page.getByRole('button', { name: /^Voir le produit/ }).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Vêtements', exact: true }).click();
+  await expect(page).toHaveURL(/\/categorie\/vetements$/);
+  await expect(page.locator('.sf-product__name a').first()).toBeVisible();
   await auditScreen(page, testInfo, 'e11-categorie');
 
-  await page
-    .getByRole('button', { name: /^Voir le produit/ })
-    .first()
-    .click();
+  await page.locator('.sf-product__name a').first().click();
+  await expect(page).toHaveURL(/\/produit\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Ajouter au panier' })).toBeVisible();
   await auditScreen(page, testInfo, 'e12-produit');
 
   await page.getByRole('button', { name: 'Ajouter au panier' }).click();
-  await visible(page.getByRole('button', { name: /^Panier \(1\)/ })).click();
-  await expect(page.locator('#ord-name')).toBeVisible();
+  await expect(page.getByText('Article ajouté au panier.')).toBeVisible();
+  await visible(page.getByRole('link', { name: /^Panier \(1\)/ })).click();
+  await expect(page).toHaveURL(/\/panier$/);
+  await expect(page.locator('#sf-order-name')).toBeVisible();
   await auditScreen(page, testInfo, 'e13-panier');
 
-  await page.locator('#ord-name').fill('Camille Durand');
-  await page.locator('#ord-email').fill('camille@example.fr');
-  await page.locator('#ord-phone').fill('06 12 34 56 78');
-  await page.locator('#ord-address').fill('12 rue des Lilas');
-  await page.locator('#ord-postal').fill('44000');
-  await page.locator('#ord-city').fill('Nantes');
-  await page.getByRole('button', { name: /Valider la commande/ }).click();
-  await expect(page.getByText(/votre commande a bien été/)).toBeVisible();
+  await page.locator('#sf-order-name').fill('Camille Durand');
+  await page.locator('#sf-order-email').fill('camille@example.fr');
+  await page.locator('#sf-order-phone').fill('06 12 34 56 78');
+  await page.locator('#sf-order-address').fill('12 rue des Lilas');
+  await page.locator('#sf-order-postalCode').fill('44000');
+  await page.locator('#sf-order-city').fill('Nantes');
+  await page.getByRole('button', { name: 'Valider la commande' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Merci, votre commande est enregistrée' }),
+  ).toBeVisible();
+  await expect(visible(page.getByRole('link', { name: 'Panier', exact: true }))).toBeVisible();
   await auditScreen(page, testInfo, 'e14-commande-confirmee');
 });

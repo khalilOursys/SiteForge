@@ -2,6 +2,8 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   DEFAULT_TEMPLATE,
   findSection,
+  parseShopFilters,
+  parseSitePath,
   renderSitePage,
   resolvePlanDesign,
   siteTemplate,
@@ -9,15 +11,7 @@ import {
   type PlanSection,
 } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
-import type {
-  CartItem,
-  GeneratedRoute,
-  SitePalette,
-  SiteProject,
-  OrderConfirmation,
-  ShopOrder,
-  StylePreset,
-} from '../types/builder';
+import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
 import { apiErrorMessage, uploadSectionImage } from '../lib/api';
 import { sitePreviewAssets } from '../lib/sitePreview';
 import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
@@ -29,12 +23,10 @@ import {
   samePalette,
   type PaletteProposal,
 } from '../lib/palette';
-import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
 import { SitePreviewFrame } from './SitePreviewFrame';
-import { darkerSurface, themeTokens } from './sections/themes';
 
 const TAB_LABELS = {
   design: 'Design',
@@ -167,32 +159,21 @@ function SaveStatus({ state }: { state: AutosaveState }) {
 
 interface Step6PreviewEditorProps {
   site: SiteProject;
-  route: GeneratedRoute;
-  onRouteChange: (route: GeneratedRoute) => void;
+  /** The page of the site the preview shows (`/`, a Pack 2 shop's `/boutique`, `/produit/…`). */
+  previewPath: string;
+  onPreviewPathChange: (path: string) => void;
   onUpdateSite: (next: SiteProject) => void;
   onGoToStep: (step: number) => void;
-  cart: CartItem[];
-  onAddToCart: (productId: string, qty: number) => void;
-  onUpdateCartQty: (productId: string, delta: number) => void;
-  onRemoveFromCart: (productId: string) => void;
-  onPlaceOrder: (customer: ShopOrder['customer']) => Promise<ShopOrder | null>;
   onToast: (message: string, tone?: 'success' | 'error') => void;
-  lastOrderConfirmation: OrderConfirmation | null;
 }
 
 export function Step6PreviewEditor({
   site,
-  route,
-  onRouteChange,
+  previewPath,
+  onPreviewPathChange,
   onUpdateSite,
   onGoToStep,
-  cart,
-  onAddToCart,
-  onUpdateCartQty,
-  onRemoveFromCart,
-  onPlaceOrder,
   onToast,
-  lastOrderConfirmation,
 }: Step6PreviewEditorProps) {
   const [editorTab, setEditorTab] = useState<'design' | 'couleurs' | 'textes' | 'images'>(
     'couleurs',
@@ -257,30 +238,31 @@ export function Step6PreviewEditor({
     });
   };
 
-  // A showcase site is previewed as the page the server publishes (step 38): the template's HTML
-  // in a frame. Pack 2 keeps the React rendering until its shop is rebuilt (step 38 part E).
-  const templatePreview = site.pack === 'vitrine';
+  // The site is previewed as the pages the server publishes (step 38): the template's HTML in a
+  // frame, a Pack 2 shop's pages with the owner's catalogue (what the storefront may show of it).
+  const hasShop = site.pack === 'ecommerce';
   const theme = resolvePlanDesign(plan).theme;
-  // Palette text colors are checked against the darkest surface the site draws them on, like the
-  // site itself: the template's for a showcase site, step 35's theme tokens for Pack 2.
-  const siteSurface = templatePreview
-    ? themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme)
-    : darkerSurface(themeTokens(plan.theme ?? plan.sector));
+  // Palette text colors are checked against the darkest surface the site draws them on.
+  const siteSurface = themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme);
+  const [pathname, ...query] = previewPath.split('#')[0].split('?');
+  const route = (hasShop && parseSitePath(pathname)) || { page: 'home' as const };
   let previewHtml = '';
-  if (templatePreview) {
-    try {
-      previewHtml = renderSitePage({
-        plan,
-        logoUrl: logoUrl || null,
-        logoAlt: site.logo?.alt,
-        domain: site.domain?.fullDomain || null,
-        siteId: site.id,
-        preview: true,
-        assets: sitePreviewAssets(theme),
-      }).html;
-    } catch (err) {
-      console.error('Step 6 preview: the page could not be rendered', err);
-    }
+  try {
+    previewHtml = renderSitePage({
+      plan,
+      logoUrl: logoUrl || null,
+      logoAlt: site.logo?.alt,
+      domain: site.domain?.fullDomain || null,
+      siteId: site.id,
+      preview: true,
+      assets: sitePreviewAssets(theme),
+      hasShop,
+      route,
+      filters: route.page === 'category' ? parseShopFilters(query.join('?')) : undefined,
+      catalogue: hasShop ? { categories: site.categories, products: site.products } : null,
+    }).html;
+  } catch (err) {
+    console.error('Step 6 preview: the page could not be rendered', err);
   }
   const sections = plan.pages.flatMap((page) => page.sections);
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
@@ -708,30 +690,17 @@ export function Step6PreviewEditor({
                 device === 'mobile' ? 'max-w-[390px]' : 'max-w-full'
               }`}
             >
-              {templatePreview ? (
-                previewHtml ? (
-                  <SitePreviewFrame
-                    html={previewHtml}
-                    title={`Aperçu du site ${plan.businessName}`}
-                  />
-                ) : (
-                  <p role="alert" className="p-8 text-center text-sm text-red-700">
-                    L’aperçu n’a pas pu être affiché. Vos modifications restent enregistrées.
-                  </p>
-                )
-              ) : (
-                <GeneratedSiteView
-                  site={site}
-                  route={route}
-                  onRouteChange={onRouteChange}
-                  cart={cart}
-                  onAddToCart={onAddToCart}
-                  onUpdateCartQty={onUpdateCartQty}
-                  onRemoveFromCart={onRemoveFromCart}
-                  onPlaceOrder={onPlaceOrder}
-                  onToast={onToast}
-                  lastOrderConfirmation={lastOrderConfirmation}
+              {previewHtml ? (
+                <SitePreviewFrame
+                  html={previewHtml}
+                  path={previewPath}
+                  onNavigate={onPreviewPathChange}
+                  title={`Aperçu du site ${plan.businessName}`}
                 />
+              ) : (
+                <p role="alert" className="p-8 text-center text-sm text-red-700">
+                  L’aperçu n’a pas pu être affiché. Vos modifications restent enregistrées.
+                </p>
               )}
             </div>
           </div>
