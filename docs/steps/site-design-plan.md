@@ -134,7 +134,8 @@ Screens taken with Playwright at 375 and 1280 px (home, about, contact, category
 ## Files and format
 
 ```
-shared/templates/standard/
+shared/templates/classic/   one folder per template (decision `template-folders`); `classic` is the first,
+                            from the reference; step 42 adds others next to it
   site.html          the skeleton: <head> slots, announcement bar, header, {{> sections}}, footer, and one
                      {{#define <type>}}…{{/define}} block per section type, with its variants inside
   base.css           layout, components and states, all through the --sf-* variables (from the reference's CSS)
@@ -143,7 +144,7 @@ shared/templates/standard/
   shop-*.html        the shop pages (part E)
 ```
 
-A build script turns these files into a generated TypeScript module of `shared` (strings), so the server, the Vite preview and Jest import them the same way; the files stay plain HTML and CSS for editing. Step 37's custom designs use **the same format** (one `index.html` with its `define` blocks + one `style.css`), stored per site under `DATA_DIR` instead of in the repo.
+Code reaches a template through its id (`DEFAULT_TEMPLATE = 'classic'` until step 42 adds a `template` field to the plan and the « Modèle » choice), never through a fixed path. A build script turns these files into a generated TypeScript module of `shared` (strings), so the server, the Vite preview and Jest import them the same way; the files stay plain HTML and CSS for editing. Step 37's custom designs use **the same format** (one `index.html` with its `define` blocks + one `style.css`), stored per site under `DATA_DIR` instead of in the repo.
 
 ### Markers (`shared/src/template.ts`)
 

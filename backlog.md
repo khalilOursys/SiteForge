@@ -7,7 +7,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 |---|---|---|
 | MVP | 50 | 61.85 |
 | V1 | 14 | 26.1 |
-| Plus tard | 11 | 31.5 |
+| Plus tard | 12 | 33.0 |
 
 ## E01 Fondations
 
@@ -473,6 +473,12 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Description :** Le rendu des sites générés livré par T070 ne convient pas au client. Refaire l'apparence générale des sites générés, vitrine et e-commerce (sections, pages publiques et boutique), en s'inspirant des sites de référence fournis par le client (un pour commencer, en HTML/CSS/JS ; d'autres pourront s'ajouter) : mise en page, typographie, espacements, images, composants et animations. Le texte, les images, les logos et la marque de ces sites ne sont jamais copiés, et leur code n'est repris que si sa licence le permet. **Les 10 modèles standard deviennent des fichiers HTML + CSS avec marqueurs** (décision `standard-templates-html`), rangés dans le dépôt et livrés avec l'application, rendus par le même système que les designs sur mesure de T071 : remplissage des marqueurs (fonction dans `shared/`, utilisée par l'aperçu de l'étape 6 et par le serveur), bibliothèque JS de la plateforme (`data-sf`), formulaire de contact et boutique insérés par la plateforme, page HTML complète envoyée par le serveur. Les thèmes React de T070 sont remplacés ; le secteur, le plan JSON, l'onglet « Design » de l'étape 6 et l'instantané publié restent.
 - **Critères d'acceptation :** Le client valide le nouveau rendu sur les sites d'exemple, en regard des sites de référence ; chaque thème et les sites d'exemple passent à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA ; les points 5.10, 5.11, 7.6, 8.4b et 10.1 à 10.4 de `docs/qa/checklist-backend.md` passent ; le site publié est servi en HTML complet par le serveur ; l'aperçu de l'étape 6 et le site publié donnent le même rendu ; les sites déjà publiés s'affichent toujours.
 - **Dépendances :** T070, T071
+
+### T079 : Nouveau modèle d'après un nouveau site de référence
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Description :** Quand le client envoie un nouveau site de référence, en faire un nouveau modèle des sites générés, dans son propre dossier `shared/templates/<id>/` (décisions `template-folders` et `new-templates`), au même format et avec les mêmes marqueurs que le modèle `classic` de T072 : HTML et CSS seulement, rendus par le système partagé (moteur de marqueurs, bibliothèque JS `data-sf`, page HTML complète du serveur, aperçu de l'étape 6). Le premier de ces tickets ajoute aussi le champ facultatif `template` au plan (`classic` par défaut) et le choix « Modèle » dans l'onglet « Design » de l'étape 6. Chaque nouvelle référence suivante a son propre ticket (T080…), copié de celui-ci. Le texte, les images, les logos et la marque de la référence ne sont jamais copiés, et son code seulement s'il appartient au client ou si sa licence le permet.
+- **Critères d'acceptation :** Le client valide le modèle sur les sites d'exemple, en regard de la référence ; chaque type de section et ses deux mises en page existent dans le modèle ; il passe à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA, dans chaque secteur où il est proposé ; les points 5.10, 5.11, 7.6, 8.4b et 10.1 à 10.3 de `docs/qa/checklist-backend.md` passent avec lui ; les sites et instantanés publiés sans champ `template` s'affichent toujours avec `classic`.
+- **Dépendances :** T072
 
 ## E12 Bogues du test complet (étape 36)
 
