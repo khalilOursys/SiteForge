@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boutique Femme — Lina | Prêt-à-porter Minimaliste</title>
+  <meta name="description"
+    content="Découvrez toute la collection Femme Lina : robes en lin, pantalons palazzo fluides, vestes d'atelier et t-shirts en coton bio. Paiement à la livraison en Tunisie." />
+  <meta property="og:title" content="Boutique Femme — Lina | Prêt-à-porter Minimaliste" />
+  <meta property="og:description"
+    content="Découvrez toute la collection Femme Lina : robes, pantalons et mailles intemporelles." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Bootstrap 5.3 CSS (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    crossorigin="anonymous" />
+
+  <!-- Feuille de style personnalisée Lina -->
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+
+<body>
+
+  <!-- ==============================================================================
+       1. BARRE D'ANNONCE SUPÉRIEURE (ANNOUNCEMENT BAR)
+       ============================================================================== -->
+  <div class="announcement-bar d-flex justify-content-between align-items-center">
+    <div class="container d-flex justify-content-between align-items-center">
+      <span class="d-none d-md-inline">Marché Tunisien — Prix en <strong>TND</strong></span>
+      <span class="mx-auto text-center">
+        Livraison gratuite dès <strong>150 TND</strong> d'achats • Paiement à la livraison (Cash on Delivery)
+      </span>
+      <span class="d-none d-md-inline">
+        <a href="faq.html">Besoin d'aide ?</a>
+      </span>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       2. EN-TÊTE PRINCIPAL (SITE HEADER & NAVIGATION)
+       ============================================================================== -->
+  <header class="site-header">
+    <div class="site-header__container container">
+      <!-- Bouton Menu Mobile (Burger) -->
+      <button class="header-action-btn d-lg-none" type="button" data-bs-toggle="offcanvas"
+        data-bs-target="#mobileMenuOffcanvas" aria-controls="mobileMenuOffcanvas" aria-label="Ouvrir le menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Logo de la marque -->
+      <a href="index.html" class="site-logo text-center text-lg-start">
+        LINA
+        <span class="site-logo__sub">Tunis</span>
+      </a>
+
+      <!-- Menu Principal Bureau (Desktop Nav) -->
+      <nav class="d-none d-lg-block" aria-label="Menu principal">
+        <ul class="main-nav">
+          <li class="nav-item">
+            <a href="index.html" class="main-nav__link">Accueil</a>
+          </li>
+          <li class="nav-item">
+            <a href="about.html" class="main-nav__link">À propos</a>
+          </li>
+          <!-- Menu Déroulant Boutique -->
+          <li class="nav-item dropdown">
+            <a class="main-nav__link dropdown-toggle active" href="category.html" id="boutiqueDropdown" role="button"
+              aria-haspopup="true" aria-expanded="false">
+              Boutique
+              <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="boutiqueDropdown" role="menu">
+              <!-- Sous-menu Femme imbriqué -->
+              <li class="dropdown-submenu">
+                <a class="dropdown-item dropdown-toggle d-flex justify-content-between align-items-center"
+                  href="category.html?gender=femme" id="femmeSubmenu" role="button">
+                  Femme
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="femmeSubmenu">
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=robe">Robes</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=tshirt">T-shirts</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=pantalon">Pantalons</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=accessoire">Accessoires</a></li>
+                </ul>
+              </li>
+              <li>
+                <hr class="dropdown-divider" />
+              </li>
+              <li><a class="dropdown-item" href="category.html">Voir toute la collection</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Actions Rapides (Recherche, Compte, Panier) -->
+      <div class="header-actions">
+        <!-- Recherche (Modal trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#searchModal"
+          aria-label="Rechercher un vêtement">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
+        <!-- Espace Client / Connexion -->
+        <a href="login.html" class="header-action-btn" aria-label="Mon compte client">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </a>
+
+        <!-- Icône Panier avec badge dynamique (Offcanvas Trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCartOffcanvas"
+          aria-controls="miniCartOffcanvas" aria-label="Voir le panier">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="cart-count-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==============================================================================
+       3. MENU MOBILE OFFCANVAS
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-start offcanvas-lina" tabindex="-1" id="mobileMenuOffcanvas"
+    aria-labelledby="mobileMenuOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title site-logo fs-4" id="mobileMenuOffcanvasLabel">LINA</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le menu"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <ul class="mobile-nav-list">
+        <li class="mobile-nav-item">
+          <a href="index.html" class="mobile-nav-link">Accueil</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="about.html" class="mobile-nav-link">À propos</a>
+        </li>
+        <!-- Boutique Collapse Mobile -->
+        <li class="mobile-nav-item">
+          <div class="d-flex justify-content-between align-items-center w-100 py-1">
+            <a href="category.html" class="mobile-nav-link p-0 flex-grow-1">Boutique</a>
+            <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+              data-bs-target="#collapseBoutique" aria-expanded="false" aria-controls="collapseBoutique"
+              aria-label="Déplier le menu Boutique">
+              <svg class="chevron-mobile" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="collapse" id="collapseBoutique">
+            <ul class="mobile-subnav">
+              <!-- Femme Collapse Mobile -->
+              <li>
+                <div class="d-flex justify-content-between align-items-center w-100 py-1">
+                  <a href="category.html?gender=femme" class="mobile-subnav-link p-0 flex-grow-1 fw-bold">Femme</a>
+                  <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#collapseFemme" aria-expanded="true" aria-controls="collapseFemme"
+                    aria-label="Déplier le sous-menu Femme">
+                    <svg class="chevron-mobile" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                </div>
+                <div class="collapse show" id="collapseFemme">
+                  <ul class="list-unstyled ps-3 pb-2">
+                    <li><a href="category.html?gender=femme&type=robe" class="mobile-subnav-link">Robes</a></li>
+                    <li><a href="category.html?gender=femme&type=tshirt" class="mobile-subnav-link">T-shirts</a></li>
+                    <li><a href="category.html?gender=femme&type=pantalon" class="mobile-subnav-link">Pantalons</a></li>
+                    <li><a href="category.html?gender=femme&type=accessoire" class="mobile-subnav-link">Accessoires</a>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+              <li><a href="category.html" class="mobile-subnav-link">Toute la collection</a></li>
+            </ul>
+          </div>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="contact.html" class="mobile-nav-link">Contact</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="faq.html" class="mobile-nav-link">FAQ & Retours</a>
+        </li>
+      </ul>
+
+      <!-- Bas du menu mobile : compte & devise -->
+      <div class="p-4 border-top mt-3 bg-beige-lightest">
+        <a href="login.html" class="btn btn-dark w-100 mb-2">Connexion / S'inscrire</a>
+        <p class="text-muted small text-center mb-0">Livraison 24-48h partout en Tunisie</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       4. MINI-PANIER TIROIR LATÉRAL (MINI-CART OFFCANVAS)
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-end offcanvas-lina mini-cart" tabindex="-1" id="miniCartOffcanvas"
+    aria-labelledby="miniCartOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title text-uppercase fs-6 fw-bold letter-spacing-1 mb-0" id="miniCartOffcanvasLabel">Mon
+        Panier</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le panier"></button>
+    </div>
+
+    <div class="mini-cart__shipping-bar">
+      <div id="miniCartShippingText">
+        Plus que <strong>150.00 TND</strong> pour profiter de la livraison gratuite !
+      </div>
+      <div class="mini-cart__progress">
+        <div id="miniCartProgressBar" class="mini-cart__progress-bar" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <div class="offcanvas-body p-0 d-flex flex-column">
+      <div id="miniCartItemsContainer" class="mini-cart__items"></div>
+
+      <div id="miniCartEmptyMessage" class="p-5 text-center my-auto">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" class="text-muted mb-3">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
+        <p class="fw-medium mb-1">Votre panier est actuellement vide.</p>
+        <p class="text-muted small mb-4">Découvrez nos dernières créations intemporelles.</p>
+        <a href="category.html" class="btn btn-dark btn-sm" data-bs-dismiss="offcanvas">Découvrir la collection</a>
+      </div>
+
+      <div id="miniCartFooter" class="mini-cart__footer d-none">
+        <div class="mini-cart__subtotal-row">
+          <span>Sous-total</span>
+          <span id="miniCartSubtotal">0.00 TND</span>
+        </div>
+        <p class="text-muted small mb-3">Taxes incluses. Frais de livraison calculés lors de la commande.</p>
+        <a href="cart.html" class="btn btn-outline-dark w-100 mb-2">Voir le panier</a>
+        <a href="checkout.html" class="btn btn-dark w-100">Commander (Paiement livraison)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       5. EN-TÊTE DE CATÉGORIE & FIL D'ARIANE (WOOCOMMERCE ARCHIVE HEADER)
+       ============================================================================== -->
+  <section class="py-4 bg-beige-lightest border-bottom border-subtle">
+    <div class="container">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-2 small text-uppercase letter-spacing-1">
+          <li class="breadcrumb-item"><a href="index.html" class="text-muted">Accueil</a></li>
+          <li class="breadcrumb-item"><a href="category.html" class="text-muted">Boutique</a></li>
+          <li class="breadcrumb-item active text-dark" aria-current="page">Femme</li>
+        </ol>
+      </nav>
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+        <div>
+          <h1 class="fs-2 fw-bold mb-1">Vestiaire Femme</h1>
+          <p class="text-muted small mb-0">Des pièces aux lignes épurées et matières naturelles. Confectionnées pour le
+            climat tunisien.</p>
+        </div>
+        <div class="text-muted small">
+          Affichage de <strong>12</strong> produits
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       6. BARRE D'OUTILS FILTRES & TRI (TOOLBAR)
+       ============================================================================== -->
+  <section class="py-3 border-bottom border-subtle bg-white sticky-top" style="top: 72px; z-index: 1010;">
+    <div class="container d-flex justify-content-between align-items-center">
+      <!-- Bouton Filtres Mobile (ouvre l'Offcanvas de filtrage) -->
+      <button class="btn btn-outline-dark btn-sm d-lg-none d-inline-flex align-items-center gap-2" type="button"
+        data-bs-toggle="offcanvas" data-bs-target="#filterOffcanvas" aria-controls="filterOffcanvas">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14"></line>
+          <line x1="4" y1="10" x2="4" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12" y2="3"></line>
+          <line x1="20" y1="21" x2="20" y2="16"></line>
+          <line x1="20" y1="12" x2="20" y2="3"></line>
+          <line x1="1" y1="14" x2="7" y2="14"></line>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        Filtres
+      </button>
+
+      <!-- Indicateur bureau -->
+      <span class="d-none d-lg-inline-block text-uppercase small letter-spacing-1 fw-bold text-muted">
+        Filtrer par critères
+      </span>
+
+      <!-- Sélecteur de Tri (Tri par défaut, prix, nouveautés) -->
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <label for="sortSelect" class="small text-muted d-none d-sm-inline text-nowrap">Trier par :</label>
+        <select id="sortSelect" class="form-select form-select-sm" style="width: auto; min-width: 170px;">
+          <option value="popularity">Popularité</option>
+          <option value="newest" selected>Nouveautés</option>
+          <option value="price-asc">Prix : croissant (TND)</option>
+          <option value="price-desc">Prix : décroissant (TND)</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       7. CONTENU PRINCIPAL : SIDEBAR BUREAU + GRILLE DE PRODUITS
+       ============================================================================== -->
+  <main class="py-5">
+    <div class="container">
+      <div class="row g-4">
+
+        <!-- SIDEBAR FILTRES (DESKTOP: col-lg-3, MOBILE: masqué ici, géré via l'offcanvas ci-dessous) -->
+        <aside class="col-lg-3 d-none d-lg-block">
+          <div class="p-3 bg-beige-lightest rounded border border-subtle">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h4 class="fs-6 fw-bold text-uppercase letter-spacing-1 mb-0">Filtres</h4>
+              <a href="category.html" class="small text-muted text-decoration-underline">Réinitialiser</a>
+            </div>
+
+            <!-- Filtre Catégories -->
+            <div class="filter-widget">
+              <div class="filter-widget__title">Catégories</div>
+              <ul class="list-unstyled mb-0 small">
+                <li class="mb-2">
+                  <a href="category.html?cat=robes"
+                    class="d-flex justify-content-between align-items-center text-dark text-decoration-none">
+                    <span>Robes</span>
+                    <span class="text-muted">(4)</span>
+                  </a>
+                </li>
+                <li class="mb-2">
+                  <a href="category.html?cat=pantalons"
+                    class="d-flex justify-content-between align-items-center text-dark text-decoration-none">
+                    <span>Pantalons</span>
+                    <span class="text-muted">(3)</span>
+                  </a>
+                </li>
+                <li class="mb-2">
+                  <a href="category.html?cat=tshirts"
+                    class="d-flex justify-content-between align-items-center text-dark text-decoration-none">
+                    <span>T-shirts & Hauts</span>
+                    <span class="text-muted">(2)</span>
+                  </a>
+                </li>
+                <li class="mb-2">
+                  <a href="category.html?cat=vestes"
+                    class="d-flex justify-content-between align-items-center text-dark text-decoration-none">
+                    <span>Vestes & Manteaux</span>
+                    <span class="text-muted">(2)</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="category.html?cat=accessoires"
+                    class="d-flex justify-content-between align-items-center text-dark text-decoration-none">
+                    <span>Accessoires</span>
+                    <span class="text-muted">(1)</span>
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Filtre Tailles (XS .. XXL) -->
+            <div class="filter-widget">
+              <div class="filter-widget__title">Tailles</div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="swatch-size-btn active">XS</button>
+                <button type="button" class="swatch-size-btn">S</button>
+                <button type="button" class="swatch-size-btn">M</button>
+                <button type="button" class="swatch-size-btn">L</button>
+                <button type="button" class="swatch-size-btn">XL</button>
+                <button type="button" class="swatch-size-btn">XXL</button>
+              </div>
+            </div>
+
+            <!-- Filtre Couleurs (Pastilles hexadécimales) -->
+            <div class="filter-widget">
+              <div class="filter-widget__title">Couleurs</div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="swatch-color-btn active" style="background-color: #111111;"
+                  title="Noir"></button>
+                <button type="button" class="swatch-color-btn" style="background-color: #ffffff;"
+                  title="Blanc"></button>
+                <button type="button" class="swatch-color-btn" style="background-color: #eee9df;"
+                  title="Beige"></button>
+                <button type="button" class="swatch-color-btn" style="background-color: #dfd7ca;"
+                  title="Sable"></button>
+                <button type="button" class="swatch-color-btn" style="background-color: #8c7a6b;"
+                  title="Cacao"></button>
+              </div>
+            </div>
+
+            <!-- Filtre Tranches de Prix (TND) -->
+            <div class="filter-widget">
+              <div class="filter-widget__title">Prix (TND)</div>
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="priceRange1" />
+                <label class="form-check-label small" for="priceRange1">Moins de 100 TND</label>
+              </div>
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="priceRange2" checked />
+                <label class="form-check-label small" for="priceRange2">100 TND - 200 TND</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="priceRange3" />
+                <label class="form-check-label small" for="priceRange3">Plus de 200 TND</label>
+              </div>
+            </div>
+
+            <!-- Filtre Disponibilité -->
+            <div class="filter-widget mb-0 pb-0 border-0">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="inStockOnly" checked />
+                <label class="form-check-label small" for="inStockOnly">En stock uniquement</label>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- GRILLE DE PRODUITS (COL-LG-9) -->
+        <div class="col-lg-9">
+          <!-- Pilules de filtres actifs -->
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-4">
+            <span class="small text-muted me-1">Filtres actifs :</span>
+            <span class="badge bg-white text-dark border p-2 small d-inline-flex align-items-center gap-1">
+              Taille: XS
+              <a href="#" class="text-muted text-decoration-none ms-1">&times;</a>
+            </span>
+            <span class="badge bg-white text-dark border p-2 small d-inline-flex align-items-center gap-1">
+              Couleur: Noir
+              <a href="#" class="text-muted text-decoration-none ms-1">&times;</a>
+            </span>
+            <span class="badge bg-white text-dark border p-2 small d-inline-flex align-items-center gap-1">
+              100 - 200 TND
+              <a href="#" class="text-muted text-decoration-none ms-1">&times;</a>
+            </span>
+            <a href="category.html" class="small text-muted text-decoration-underline ms-2">Effacer tout</a>
+          </div>
+
+          <!-- Les 12 Produits de la Boutique -->
+          <div class="row g-3 g-md-4">
+
+            <!-- PRODUIT 1 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="1" data-gender="femme" data-type="robe"
+                data-product-title="Robe Chemise Lin Sable" data-product-price="149.00" data-product-old-price="189.00"
+                data-product-image="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Robe chemise confectionnée en pur lin lavé. Ceinture à nouer amovible, boutons en nacre véritable."
+                data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":false}]'
+                data-product-colors='[{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":"https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80"},{"color":"Noir","hex":"#111111","in_stock":true,"image":"https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80"}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80"
+                    alt="Robe Chemise Lin Sable" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=800&q=80"
+                    alt="Robe Chemise Lin Sable" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__badges">
+                    <span class="badge badge-custom badge-sale">-20%</span>
+                  </div>
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view" aria-label="Aperçu rapide">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add" aria-label="Ajout rapide">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Robes</span>
+                  <h3 class="product-card__title"><a href="product.html?id=1">Robe Chemise Lin Sable</a></h3>
+                  <div class="product-card__price">
+                    <span class="product-card__price--sale">149.00 TND</span>
+                    <span class="product-card__price--regular-struck">189.00 TND</span>
+                  </div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 2 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="2" data-gender="femme" data-type="pantalon"
+                data-product-title="Pantalon Fluide Palazzo Beige" data-product-price="119.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Pantalon large taille haute ultra fluide, tombé impeccable avec poches italiennes et taille élastiquée au dos."
+                data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                data-product-colors='[{"color":"Beige Chaud","hex":"#eee9df","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=800&q=80"
+                    alt="Pantalon Fluide Palazzo Beige" class="product-card__img-primary" loading="lazy" />
+                  <img src="https://images.unsplash.com/photo-1551803091-e20673f15770?auto=format&fit=crop&w=800&q=80"
+                    alt="Pantalon Palazzo" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__badges">
+                    <span class="badge badge-custom badge-new">Nouveau</span>
+                  </div>
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Pantalons</span>
+                  <h3 class="product-card__title"><a href="product.html?id=2">Pantalon Fluide Palazzo Beige</a></h3>
+                  <div class="product-card__price">119.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 3 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="3" data-gender="femme" data-type="veste"
+                data-product-title="Blazer Oversize Laine Noir" data-product-price="249.00"
+                data-product-old-price="299.00"
+                data-product-image="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Veste blazer masculine revisitée, confectionnée en laine mélangée structurée. Doublure satinée ton sur ton."
+                data-product-sizes='[{"size":"XS","in_stock":false},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige Cacao","hex":"#8c7a6b","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80"
+                    alt="Blazer Oversize Noir" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?auto=format&fit=crop&w=800&q=80"
+                    alt="Blazer Oversize" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__badges">
+                    <span class="badge badge-custom badge-sale">-15%</span>
+                  </div>
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Vestes</span>
+                  <h3 class="product-card__title"><a href="product.html?id=3">Blazer Oversize Laine Noir</a></h3>
+                  <div class="product-card__price">
+                    <span class="product-card__price--sale">249.00 TND</span>
+                    <span class="product-card__price--regular-struck">299.00 TND</span>
+                  </div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #8c7a6b;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 4 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="4" data-gender="femme" data-type="tshirt"
+                data-product-title="T-Shirt Coton Bio Écru" data-product-price="59.00" data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80"
+                data-product-description="T-shirt intemporel en jersey lourd 220g de coton biologique. Col rond renforcé et coupe droite décontractée."
+                data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":true}]'
+                data-product-colors='[{"color":"Écru","hex":"#faf8f5","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige","hex":"#eee9df","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=800&q=80"
+                    alt="T-Shirt Coton Bio Écru" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=800&q=80"
+                    alt="T-Shirt Coton Bio" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">T-shirts</span>
+                  <h3 class="product-card__title"><a href="product.html?id=4">T-Shirt Coton Bio Écru</a></h3>
+                  <div class="product-card__price">59.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #faf8f5;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 5 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="5" data-gender="femme" data-type="robe"
+                data-product-title="Robe Longue Soie Sauvage Noire" data-product-price="219.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Robe longue au tombé majestueux. Décolleté en V subtil et fentes latérales pour un mouvement fluide."
+                data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":false}]'
+                data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige Chaud","hex":"#dfd7ca","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=800&q=80"
+                    alt="Robe Longue Soie Sauvage" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1502716119720-b23a93e5fe1b?auto=format&fit=crop&w=800&q=80"
+                    alt="Robe Longue" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__badges">
+                    <span class="badge badge-custom badge-new">Coup de cœur</span>
+                  </div>
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Robes</span>
+                  <h3 class="product-card__title"><a href="product.html?id=5">Robe Longue Soie Sauvage Noire</a></h3>
+                  <div class="product-card__price">219.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 6 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="6" data-gender="femme" data-type="chemise"
+                data-product-title="Chemise Popeline Structurée Blanc" data-product-price="129.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1598554747436-c9293d6a588f?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Chemise essentielle en popeline de coton haute densité. Poignets allongés et col classique structuré."
+                data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                data-product-colors='[{"color":"Blanc Pur","hex":"#ffffff","in_stock":true,"image":""},{"color":"Sable","hex":"#dfd7ca","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1598554747436-c9293d6a588f?auto=format&fit=crop&w=800&q=80"
+                    alt="Chemise Popeline Blanche" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1589310243389-96a5483213a8?auto=format&fit=crop&w=800&q=80"
+                    alt="Chemise Popeline" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Chemises</span>
+                  <h3 class="product-card__title"><a href="product.html?id=6">Chemise Popeline Structurée Blanc</a></h3>
+                  <div class="product-card__price">129.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #ffffff;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 7 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="7" data-gender="femme" data-type="pantalon"
+                data-product-title="Pantalon Tailleur Coupe Droite Noir" data-product-price="139.00"
+                data-product-old-price="169.00"
+                data-product-image="https://images.unsplash.com/photo-1506630448388-4e683c67ddb0?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Ligne droite nette, plis marqués au fer, confectionné pour flatter toutes les silhouettes de jour comme de soir."
+                data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true},{"size":"XL","in_stock":false}]'
+                data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige","hex":"#eee9df","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1506630448388-4e683c67ddb0?auto=format&fit=crop&w=800&q=80"
+                    alt="Pantalon Tailleur Noir" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1487222477894-8943e31ef7b2?auto=format&fit=crop&w=800&q=80"
+                    alt="Pantalon Tailleur" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__badges">
+                    <span class="badge badge-custom badge-sale">-18%</span>
+                  </div>
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Pantalons</span>
+                  <h3 class="product-card__title"><a href="product.html?id=7">Pantalon Tailleur Coupe Droite Noir</a>
+                  </h3>
+                  <div class="product-card__price">
+                    <span class="product-card__price--sale">139.00 TND</span>
+                    <span class="product-card__price--regular-struck">169.00 TND</span>
+                  </div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 8 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="8" data-gender="femme" data-type="manteau"
+                data-product-title="Manteau Ceinturé Cachemire Crème" data-product-price="349.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Pièce maîtresse en drap de laine et cachemire. Silhouette peignoir à nouer, d'un confort et d'une chaleur exceptionnels."
+                data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                data-product-colors='[{"color":"Crème","hex":"#faf8f5","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=800&q=80"
+                    alt="Manteau Ceinturé Crème" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1508427953056-b00b8d78ebf5?auto=format&fit=crop&w=800&q=80"
+                    alt="Manteau Ceinturé" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__badges">
+                    <span class="badge badge-custom badge-new">Prestige</span>
+                  </div>
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Manteaux</span>
+                  <h3 class="product-card__title"><a href="product.html?id=8">Manteau Ceinturé Cachemire Crème</a></h3>
+                  <div class="product-card__price">349.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #faf8f5;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 9 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="9" data-gender="femme" data-type="chemise"
+                data-product-title="Blouse Plissée Mousseline Ivoire" data-product-price="109.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Blouse légère au plissé délicat. Manches bouffantes resserrées aux poignets pour une allure romantique contemporaine."
+                data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                data-product-colors='[{"color":"Ivoire","hex":"#faf8f5","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img src="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=800&q=80"
+                    alt="Blouse Plissée Ivoire" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1516762689617-e1cffcef479d?auto=format&fit=crop&w=800&q=80"
+                    alt="Blouse Plissée" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Hauts</span>
+                  <h3 class="product-card__title"><a href="product.html?id=9">Blouse Plissée Mousseline Ivoire</a></h3>
+                  <div class="product-card__price">109.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #faf8f5;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 10 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="10" data-gender="femme" data-type="robe"
+                data-product-title="Jupe Midi Trapèze Lin Kaki Clair" data-product-price="119.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Jupe midi en mélange lin et viscose. Poches plaquées esprit utilitaire chic et boutonnage avant en écaille."
+                data-product-sizes='[{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                data-product-colors='[{"color":"Kaki Beige","hex":"#dfd7ca","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=800&q=80"
+                    alt="Jupe Midi Trapèze" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=800&q=80"
+                    alt="Jupe Midi" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Jupes</span>
+                  <h3 class="product-card__title"><a href="product.html?id=10">Jupe Midi Trapèze Lin Kaki Clair</a></h3>
+                  <div class="product-card__price">119.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #dfd7ca;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 11 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="11" data-gender="femme" data-type="maille"
+                data-product-title="Pull Col Roulé Maille Fine Beige" data-product-price="139.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Pull seconde peau en maille fine mérinos. Col montant souple, finitions côtelées subtiles aux poignets."
+                data-product-sizes='[{"size":"XS","in_stock":true},{"size":"S","in_stock":true},{"size":"M","in_stock":true},{"size":"L","in_stock":true}]'
+                data-product-colors='[{"color":"Beige Naturel","hex":"#eee9df","in_stock":true,"image":""},{"color":"Noir","hex":"#111111","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img
+                    src="https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80"
+                    alt="Pull Col Roulé Beige" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1581044777550-4cfa60707c03?auto=format&fit=crop&w=800&q=80"
+                    alt="Pull Col Roulé" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Mailles</span>
+                  <h3 class="product-card__title"><a href="product.html?id=11">Pull Col Roulé Maille Fine Beige</a></h3>
+                  <div class="product-card__price">139.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #eee9df;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- PRODUIT 12 -->
+            <div class="col-6 col-md-4">
+              <article class="product-card" data-product-id="12" data-gender="femme" data-type="accessoire"
+                data-product-title="Sac Bandoulière Cuir Minimaliste Noir" data-product-price="189.00"
+                data-product-old-price="0"
+                data-product-image="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80"
+                data-product-description="Sac compact géométrique en cuir lisse véritable. Fermoir magnétique invisible et bandoulière réglable."
+                data-product-sizes='[{"size":"Unique","in_stock":true}]'
+                data-product-colors='[{"color":"Noir","hex":"#111111","in_stock":true,"image":""},{"color":"Beige Tan","hex":"#8c7a6b","in_stock":true,"image":""}]'>
+                <div class="product-card__image-wrapper">
+                  <img src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=800&q=80"
+                    alt="Sac Cuir Minimaliste Noir" class="product-card__img-primary" loading="lazy" />
+                  <img
+                    src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=800&q=80"
+                    alt="Sac Cuir Minimaliste" class="product-card__img-hover" loading="lazy" />
+                  <div class="product-card__actions">
+                    <button type="button" class="btn btn-quick-view">Aperçu</button>
+                    <button type="button" class="btn btn-quick-add">+ Ajouter</button>
+                  </div>
+                </div>
+                <div class="product-card__body">
+                  <span class="product-card__category">Accessoires</span>
+                  <h3 class="product-card__title"><a href="product.html?id=12">Sac Bandoulière Cuir Minimaliste Noir</a>
+                  </h3>
+                  <div class="product-card__price">189.00 TND</div>
+                  <div class="product-card__swatches-preview">
+                    <span class="product-card__swatch-dot" style="background-color: #111111;"></span>
+                    <span class="product-card__swatch-dot" style="background-color: #8c7a6b;"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+          </div>
+
+          <!-- PAGINATION BOOTSTRAP 5 -->
+          <nav class="mt-5" aria-label="Pagination des produits">
+            <ul class="pagination justify-content-center">
+              <li class="page-item disabled">
+                <a class="page-link text-dark" href="#" tabindex="-1" aria-disabled="true">&laquo;</a>
+              </li>
+              <li class="page-item active" aria-current="page">
+                <a class="page-link bg-dark border-dark text-white" href="#">1</a>
+              </li>
+              <li class="page-item"><a class="page-link text-dark" href="#">2</a></li>
+              <li class="page-item"><a class="page-link text-dark" href="#">3</a></li>
+              <li class="page-item">
+                <a class="page-link text-dark" href="#">&raquo;</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ==============================================================================
+       8. OFFCANVAS DE FILTRES MOBILE (BOOTSTRAP OFFCANVAS)
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-start offcanvas-lina" tabindex="-1" id="filterOffcanvas"
+    aria-labelledby="filterOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title fs-6 fw-bold text-uppercase letter-spacing-1" id="filterOffcanvasLabel">Filtrer la
+        collection</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer"></button>
+    </div>
+    <div class="offcanvas-body p-4">
+      <!-- Catégories Mobile -->
+      <div class="filter-widget">
+        <div class="filter-widget__title">Catégories</div>
+        <ul class="list-unstyled mb-0 small">
+          <li class="mb-2"><a href="category.html?cat=robes"
+              class="text-dark text-decoration-none d-flex justify-content-between"><span>Robes</span><span
+                class="text-muted">(4)</span></a></li>
+          <li class="mb-2"><a href="category.html?cat=pantalons"
+              class="text-dark text-decoration-none d-flex justify-content-between"><span>Pantalons</span><span
+                class="text-muted">(3)</span></a></li>
+          <li class="mb-2"><a href="category.html?cat=tshirts"
+              class="text-dark text-decoration-none d-flex justify-content-between"><span>T-shirts</span><span
+                class="text-muted">(2)</span></a></li>
+          <li class="mb-2"><a href="category.html?cat=vestes"
+              class="text-dark text-decoration-none d-flex justify-content-between"><span>Vestes</span><span
+                class="text-muted">(2)</span></a></li>
+          <li><a href="category.html?cat=accessoires"
+              class="text-dark text-decoration-none d-flex justify-content-between"><span>Accessoires</span><span
+                class="text-muted">(1)</span></a></li>
+        </ul>
+      </div>
+
+      <!-- Tailles Mobile -->
+      <div class="filter-widget">
+        <div class="filter-widget__title">Tailles</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="swatch-size-btn active">XS</button>
+          <button type="button" class="swatch-size-btn">S</button>
+          <button type="button" class="swatch-size-btn">M</button>
+          <button type="button" class="swatch-size-btn">L</button>
+          <button type="button" class="swatch-size-btn">XL</button>
+          <button type="button" class="swatch-size-btn">XXL</button>
+        </div>
+      </div>
+
+      <!-- Couleurs Mobile -->
+      <div class="filter-widget">
+        <div class="filter-widget__title">Couleurs</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="swatch-color-btn active" style="background-color: #111111;"></button>
+          <button type="button" class="swatch-color-btn" style="background-color: #ffffff;"></button>
+          <button type="button" class="swatch-color-btn" style="background-color: #eee9df;"></button>
+          <button type="button" class="swatch-color-btn" style="background-color: #dfd7ca;"></button>
+          <button type="button" class="swatch-color-btn" style="background-color: #8c7a6b;"></button>
+        </div>
+      </div>
+
+      <!-- Prix Mobile -->
+      <div class="filter-widget">
+        <div class="filter-widget__title">Tranche de Prix (TND)</div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="mPrice1" />
+          <label class="form-check-label small" for="mPrice1">Moins de 100 TND</label>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="mPrice2" checked />
+          <label class="form-check-label small" for="mPrice2">100 - 200 TND</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="mPrice3" />
+          <label class="form-check-label small" for="mPrice3">Plus de 200 TND</label>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-dark w-100 mt-3" data-bs-dismiss="offcanvas">Appliquer les filtres</button>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       9. PIED DE PAGE (SITE FOOTER) — CONFORME ARCHITECTURE WOOCOMMERCE
+       ============================================================================== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="row g-4">
+        <!-- Colonne 1: Boutique -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Boutique</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="category.html?cat=femme" class="site-footer__link">Femme</a></li>
+            <li class="site-footer__item"><a href="category.html?cat=homme" class="site-footer__link">Homme</a></li>
+            <li class="site-footer__item"><a href="category.html?cat=enfant" class="site-footer__link">Enfant</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=nouveautes"
+                class="site-footer__link">Nouveautés</a></li>
+            <li class="site-footer__item"><a href="category.html?filter=soldes" class="site-footer__link">Soldes</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 2: Aide -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Aide</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="contact.html" class="site-footer__link">Contact</a></li>
+            <li class="site-footer__item"><a href="faq.html" class="site-footer__link">FAQ</a></li>
+            <li class="site-footer__item"><a href="#" class="site-footer__link" data-bs-toggle="modal"
+                data-bs-target="#sizeGuideModal">Guide des tailles</a></li>
+            <li class="site-footer__item"><a href="legal.html#livraison" class="site-footer__link">Livraison et
+                retours</a></li>
+          </ul>
+        </div>
+
+        <!-- Colonne 3: Informations -->
+        <div class="col-6 col-md-3">
+          <h5 class="site-footer__title">Informations</h5>
+          <ul class="site-footer__list">
+            <li class="site-footer__item"><a href="about.html" class="site-footer__link">À propos</a></li>
+            <li class="site-footer__item"><a href="legal.html#cgv" class="site-footer__link">CGV</a></li>
+            <li class="site-footer__item"><a href="legal.html#confidentialite" class="site-footer__link">Politique de
+                confidentialité</a></li>
+            <li class="site-footer__item"><a href="legal.html#mentions" class="site-footer__link">Mentions légales</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Colonne 4: Suivez-nous -->
+        <div class="col-6 col-md-2">
+          <h5 class="site-footer__title">Suivez-nous</h5>
+          <div class="social-links">
+            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur Instagram">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+              </svg>
+            </a>
+            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur Facebook">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+              </svg>
+            </a>
+            <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" class="social-link"
+              aria-label="Lina sur TikTok">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Colonne 5: Newsletter -->
+        <div class="col-12 col-md-3">
+          <h5 class="site-footer__title">Newsletter</h5>
+          <p class="text-muted small">Recevez nos lancements exclusifs et -10% sur votre première commande en Tunisie.
+          </p>
+          <form class="footer-newsletter-form newsletter-form">
+            <input type="email" placeholder="Votre adresse email" required aria-label="Votre adresse email" />
+            <button type="submit">S'inscrire</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="footer-bottom-bar">
+        <div>© 2026 Lina. Tous droits réservés. Paiement à la livraison disponible partout en Tunisie.</div>
+        <div class="d-flex gap-3 text-muted">
+          <span>TND (Dinar Tunisien)</span>
+          <span>•</span>
+          <span>Paiement Cash on Delivery</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==============================================================================
+       10. MODALES (QUICK VIEW, QUICK ADD, GUIDE DES TAILLES, RECHERCHE)
+       ============================================================================== -->
+
+  <!-- MODAL QUICK VIEW -->
+  <div class="modal fade quick-view-modal" id="quickViewModal" tabindex="-1" aria-labelledby="quickViewModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content modal-content-lina position-relative">
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        <div class="modal-body">
+          <div class="row g-0">
+            <div class="col-md-6 quick-view-img-col">
+              <img src="" alt="" class="quick-view-img" />
+            </div>
+            <div class="col-md-6 quick-view-details-col">
+              <span class="text-muted text-uppercase letter-spacing-1 small quick-view-sku">SKU-0001</span>
+              <h3 class="fs-4 fw-bold mt-1 mb-2 quick-view-title" id="quickViewModalLabel">Titre du produit</h3>
+
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="fs-5 fw-bold quick-view-price-current">0.00 TND</span>
+                <span class="text-muted text-decoration-line-through small quick-view-price-old"
+                  style="display: none;">0.00 TND</span>
+                <span class="badge badge-custom badge-cod ms-2">Paiement à la livraison</span>
+              </div>
+
+              <p class="text-muted small mb-4 quick-view-description">Description du produit...</p>
+
+              <!-- Choix de la Taille -->
+              <div class="swatch-group">
+                <div class="swatch-label">
+                  <span>Taille : <strong class="quick-view-selected-size-label">M</strong></span>
+                  <a href="#" class="text-muted small text-decoration-underline" data-bs-toggle="modal"
+                    data-bs-target="#sizeGuideModal">Guide des tailles</a>
+                </div>
+                <div class="swatch-sizes-list quick-view-sizes" role="radiogroup" aria-label="Sélectionnez une taille">
+                </div>
+              </div>
+
+              <!-- Choix de la Couleur -->
+              <div class="swatch-group">
+                <div class="swatch-label">
+                  <span>Couleur : <strong class="quick-view-selected-color-label">Noir</strong></span>
+                </div>
+                <div class="swatch-colors-list quick-view-colors" role="radiogroup"
+                  aria-label="Sélectionnez une couleur"></div>
+              </div>
+
+              <!-- Quantité et Ajout au Panier -->
+              <div class="d-flex gap-3 align-items-center mt-3">
+                <div class="qty-selector">
+                  <button type="button" class="qty-btn btn-qv-qty-decrease" aria-label="Diminuer">-</button>
+                  <input type="text" class="qty-input quick-view-qty-input" value="1" readonly aria-label="Quantite" />
+                  <button type="button" class="qty-btn btn-qv-qty-increase" aria-label="Augmenter">+</button>
+                </div>
+                <button type="button" class="btn btn-dark flex-grow-1 btn-quick-view-add-to-cart">
+                  Ajouter au panier
+                </button>
+              </div>
+
+              <div class="mt-4 pt-3 border-top text-center">
+                <a href="product.html" class="text-dark small text-decoration-underline quick-view-more-link">
+                  Voir tous les détails du produit &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL QUICK ADD -->
+  <div class="modal fade quick-add-modal" id="quickAddModal" tabindex="-1" aria-labelledby="quickAddModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content modal-content-lina">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold text-uppercase letter-spacing-1 mb-0" id="quickAddModalLabel">Choix des
+            options</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex gap-3 align-items-center mb-3 pb-3 border-bottom">
+            <img src="" alt="" class="quick-add-thumb rounded" style="width: 50px; height: 65px; object-fit: cover;" />
+            <div>
+              <h4 class="fs-6 fw-bold mb-1 quick-add-title">Titre</h4>
+              <div class="fw-semibold text-dark quick-add-price">0.00 TND</div>
+            </div>
+          </div>
+
+          <div class="swatch-group mb-3">
+            <div class="swatch-label small">Taille : <strong class="quick-add-selected-size-label">M</strong></div>
+            <div class="swatch-sizes-list quick-add-sizes" role="radiogroup"></div>
+          </div>
+
+          <div class="swatch-group mb-4">
+            <div class="swatch-label small">Couleur : <strong class="quick-add-selected-color-label">Noir</strong></div>
+            <div class="swatch-colors-list quick-add-colors" role="radiogroup"></div>
+          </div>
+
+          <button type="button" class="btn btn-dark w-100 btn-quick-add-submit">Ajouter au panier</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GUIDE DES TAILLES -->
+  <div class="modal fade" id="sizeGuideModal" tabindex="-1" aria-labelledby="sizeGuideModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+      <div class="modal-content modal-content-lina p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fs-5 fw-bold mb-0" id="sizeGuideModalLabel">Guide des Tailles (Femme)</h4>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <p class="text-muted small mb-3">Mesures en centimètres prises sur le corps.</p>
+        <div class="table-responsive">
+          <table class="table table-bordered size-guide-table text-center mb-4">
+            <thead>
+              <tr>
+                <th>Taille</th>
+                <th>Tour de Poitrine</th>
+                <th>Tour de Taille</th>
+                <th>Tour de Hanches</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>XS (34)</strong></td>
+                <td>80 - 84 cm</td>
+                <td>62 - 66 cm</td>
+                <td>86 - 90 cm</td>
+              </tr>
+              <tr>
+                <td><strong>S (36)</strong></td>
+                <td>84 - 88 cm</td>
+                <td>66 - 70 cm</td>
+                <td>90 - 94 cm</td>
+              </tr>
+              <tr>
+                <td><strong>M (38)</strong></td>
+                <td>88 - 92 cm</td>
+                <td>70 - 74 cm</td>
+                <td>94 - 98 cm</td>
+              </tr>
+              <tr>
+                <td><strong>L (40)</strong></td>
+                <td>92 - 96 cm</td>
+                <td>74 - 78 cm</td>
+                <td>98 - 102 cm</td>
+              </tr>
+              <tr>
+                <td><strong>XL (42)</strong></td>
+                <td>96 - 102 cm</td>
+                <td>78 - 84 cm</td>
+                <td>102 - 108 cm</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RECHERCHE RAPIDE -->
+  <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-content-lina p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="modal-title fs-6 fw-bold text-uppercase letter-spacing-1" id="searchModalLabel">Recherche</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <form action="category.html" method="GET">
+          <div class="input-group">
+            <input type="search" name="q" class="form-control" placeholder="Rechercher une robe, pantalon, veste..."
+              required autofocus />
+            <button class="btn btn-dark" type="submit">Chercher</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"></script>
+  <script src="./assets/js/main.js"></script>
+</body>
+
+</html>

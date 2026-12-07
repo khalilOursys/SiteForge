@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contactez-nous — Lina | Service Client Tunis & Atelier</title>
+  <meta name="description"
+    content="Contactez la Maison Lina à Tunis. Notre service clientèle vous accompagne pour le suivi de votre commande en Tunisie, conseils de taille et retours." />
+  <meta property="og:title" content="Contactez-nous — Lina | Service Client Tunis & Atelier" />
+  <meta property="og:description"
+    content="Une question sur votre commande, une taille ou la livraison en Tunisie ? Notre atelier vous répond du Lundi au Samedi." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Bootstrap 5.3 CSS (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    crossorigin="anonymous" />
+  <!-- Feuille de style personnalisée de la marque Lina -->
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+
+<body>
+  <!-- ==============================================================================
+       1. BARRE D'ANNONCE SUPÉRIEURE (ANNOUNCEMENT BAR)
+       ============================================================================== -->
+  <div class="announcement-bar d-flex justify-content-between align-items-center">
+    <div class="container d-flex justify-content-between align-items-center">
+      <span class="d-none d-md-inline">Marché Tunisien — Prix en <strong>TND</strong></span>
+      <span class="mx-auto text-center">
+        Livraison gratuite dès <strong>150 TND</strong> d'achats • Paiement à la livraison (Cash on Delivery)
+      </span>
+      <span class="d-none d-md-inline">
+        <a href="faq.html">Besoin d'aide ?</a>
+      </span>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       2. EN-TÊTE PRINCIPAL (SITE HEADER & NAVIGATION)
+       ============================================================================== -->
+  <header class="site-header">
+    <div class="site-header__container container">
+      <!-- Bouton Menu Mobile (Burger) -->
+      <button class="header-action-btn d-lg-none" type="button" data-bs-toggle="offcanvas"
+        data-bs-target="#mobileMenuOffcanvas" aria-controls="mobileMenuOffcanvas" aria-label="Ouvrir le menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <!-- Logo de la marque -->
+      <a href="index.html" class="site-logo text-center text-lg-start">
+        LINA
+        <span class="site-logo__sub">Tunis</span>
+      </a>
+
+      <!-- Menu Principal Bureau (Desktop Nav) -->
+      <nav class="d-none d-lg-block" aria-label="Menu principal">
+        <ul class="main-nav">
+          <li class="nav-item">
+            <a href="index.html" class="main-nav__link">Accueil</a>
+          </li>
+          <li class="nav-item">
+            <a href="about.html" class="main-nav__link">À propos</a>
+          </li>
+          <!-- Menu Déroulant Boutique -->
+          <li class="nav-item dropdown">
+            <a class="main-nav__link dropdown-toggle" href="category.html" id="boutiqueDropdown" role="button"
+              aria-haspopup="true" aria-expanded="false">
+              Boutique
+              <svg class="chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="boutiqueDropdown" role="menu">
+              <!-- Sous-menu Femme imbriqué -->
+              <li class="dropdown-submenu">
+                <a class="dropdown-item dropdown-toggle d-flex justify-content-between align-items-center"
+                  href="category.html?gender=femme" id="femmeSubmenu" role="button">
+                  Femme
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-lina" aria-labelledby="femmeSubmenu">
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=robe">Robes</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=tshirt">T-shirts</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=pantalon">Pantalons</a></li>
+                  <li><a class="dropdown-item" href="category.html?gender=femme&type=accessoire">Accessoires</a></li>
+                </ul>
+              </li>
+              <li>
+                <hr class="dropdown-divider" />
+              </li>
+              <li><a class="dropdown-item" href="category.html">Voir toute la collection</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- Actions Rapides (Recherche, Compte, Panier) -->
+      <div class="header-actions">
+        <!-- Recherche (Modal trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="modal" data-bs-target="#searchModal"
+          aria-label="Rechercher un vêtement">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
+        <!-- Espace Client / Connexion -->
+        <a href="login.html" class="header-action-btn" aria-label="Mon compte client">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </a>
+
+        <!-- Icône Panier avec badge dynamique (Offcanvas Trigger) -->
+        <button class="header-action-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCartOffcanvas"
+          aria-controls="miniCartOffcanvas" aria-label="Voir le panier">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="cart-count-badge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==============================================================================
+       3. MENU MOBILE OFFCANVAS
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-start offcanvas-lina" tabindex="-1" id="mobileMenuOffcanvas"
+    aria-labelledby="mobileMenuOffcanvasLabel">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title site-logo fs-4" id="mobileMenuOffcanvasLabel">LINA</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer le menu"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <ul class="mobile-nav-list">
+        <li class="mobile-nav-item">
+          <a href="index.html" class="mobile-nav-link">Accueil</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="about.html" class="mobile-nav-link">À propos</a>
+        </li>
+        <!-- Boutique Collapse Mobile -->
+        <li class="mobile-nav-item">
+          <div class="d-flex justify-content-between align-items-center w-100 py-1">
+            <a href="category.html" class="mobile-nav-link p-0 flex-grow-1">Boutique</a>
+            <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+              data-bs-target="#collapseBoutique" aria-expanded="false" aria-controls="collapseBoutique"
+              aria-label="Déplier le menu Boutique">
+              <svg class="chevron-mobile" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="collapse" id="collapseBoutique">
+            <ul class="mobile-subnav">
+              <!-- Femme Collapse Mobile -->
+              <li>
+                <div class="d-flex justify-content-between align-items-center w-100 py-1">
+                  <a href="category.html?gender=femme" class="mobile-subnav-link p-0 flex-grow-1 fw-bold">Femme</a>
+                  <button class="btn btn-link text-dark p-2" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#collapseFemme" aria-expanded="true" aria-controls="collapseFemme"
+                    aria-label="Déplier le sous-menu Femme">
+                    <svg class="chevron-mobile" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                </div>
+                <div class="collapse show" id="collapseFemme">
+                  <ul class="list-unstyled ps-3 pb-2">
+                    <li><a href="category.html?gender=femme&type=robe" class="mobile-subnav-link">Robes</a></li>
+                    <li><a href="category.html?gender=femme&type=tshirt" class="mobile-subnav-link">T-shirts</a></li>
+                    <li><a href="category.html?gender=femme&type=pantalon" class="mobile-subnav-link">Pantalons</a></li>
+                    <li><a href="category.html?gender=femme&type=accessoire" class="mobile-subnav-link">Accessoires</a>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+              <li><a href="category.html" class="mobile-subnav-link">Toute la collection</a></li>
+            </ul>
+          </div>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="contact.html" class="mobile-nav-link">Contact</a>
+        </li>
+        <li class="mobile-nav-item">
+          <a href="faq.html" class="mobile-nav-link">FAQ & Retours</a>
+        </li>
+      </ul>
+
+      <!-- Bas du menu mobile : compte & devise -->
+      <div class="p-4 border-top mt-3 bg-beige-lightest">
+        <a href="login.html" class="btn btn-dark w-100 mb-2">Connexion / S'inscrire</a>
+        <p class="text-muted small text-center mb-0">Livraison 24-48h partout en Tunisie</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="searchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-content-lina p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="modal-title fs-6 fw-bold text-uppercase letter-spacing-1" id="searchModalLabel">Recherche</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <form action="category.html" method="GET">
+          <div class="input-group">
+            <input type="search" name="q" class="form-control" placeholder="Rechercher une robe, pantalon, veste..."
+              required autofocus />
+            <button class="btn btn-dark" type="submit">Chercher</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       4. MINI-PANIER OFFCANVAS
+       ============================================================================== -->
+  <div class="offcanvas offcanvas-end offcanvas-lina" tabindex="-1" id="miniCartOffcanvas"
+    aria-labelledby="miniCartLabel">
+    <div class="offcanvas-header border-bottom">
+      <h5 class="offcanvas-title fs-6 fw-bold text-uppercase tracking-wider" id="miniCartLabel">Votre Panier (<span
+          class="mini-cart-header-count">0</span>)</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer"></button>
+    </div>
+    <div class="offcanvas-body p-0 d-flex flex-column">
+      <div class="free-shipping-bar p-3 bg-light border-bottom">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="small fw-semibold free-shipping-text">Plus que 150,000 TND pour la livraison gratuite !</span>
+          <span class="small text-muted free-shipping-percent">0%</span>
+        </div>
+        <div class="progress" style="height: 5px;">
+          <div class="progress-bar bg-dark free-shipping-progress" role="progressbar" style="width: 0%;"
+            aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+      </div>
+      <div class="mini-cart-items-wrapper flex-grow-1 overflow-auto p-3">
+        <div class="mini-cart-empty text-center py-5">
+          <p class="text-muted mb-3">Votre panier est actuellement vide.</p>
+          <a href="category.html" class="btn btn-outline-dark btn-sm rounded-0">Découvrir la collection</a>
+        </div>
+        <div class="mini-cart-list d-none"></div>
+      </div>
+      <div class="mini-cart-footer border-top p-3 bg-white">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small">Sous-total</span>
+          <span class="fw-bold mini-cart-subtotal">0,000 TND</span>
+        </div>
+        <div class="d-grid gap-2">
+          <a href="cart.html" class="btn btn-outline-dark rounded-0 text-uppercase fw-semibold py-2">Voir le panier</a>
+          <a href="checkout.html" class="btn btn-dark rounded-0 text-uppercase fw-semibold py-2">Commander (Paiement à
+            la livraison)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==============================================================================
+       5. FIL D'ARIANE
+       ============================================================================== -->
+  <nav class="breadcrumb-nav py-3 bg-light border-bottom" aria-label="Fil d'Ariane">
+    <div class="container">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item"><a href="index.html" class="text-muted text-decoration-none">Accueil</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Contact</li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- ==============================================================================
+       6. CORPS PRINCIPAL DE LA PAGE CONTACT
+       ============================================================================== -->
+  <main class="contact-section py-5 bg-white">
+    <div class="container">
+
+      <!-- En-tête de la page -->
+      <div class="text-center max-w-700 mx-auto mb-5">
+        <span class="text-uppercase small tracking-wider text-muted d-block mb-1">Atelier & Service Clientèle</span>
+        <h1 class="display-6 font-heading mb-3">Nous sommes à votre écoute</h1>
+        <p class="text-muted">
+          Une question sur une coupe, une taille, le suivi de votre colis en Tunisie ou un échange à domicile ? Notre
+          équipe basée à Tunis vous répond avec attention.
+        </p>
+      </div>
+
+      <div class="row g-5">
+        <!-- ----------------------------------------------------------------------
+             COLONNE GAUCHE : COORDONNÉES, HORAIRES & ATELIER DE TUNIS
+             ---------------------------------------------------------------------- -->
+        <div class="col-lg-5">
+          <div class="pe-lg-4">
+
+            <div class="mb-4">
+              <span class="badge bg-beige text-dark border px-3 py-2 fw-normal mb-3">Atelier Principal Tunis</span>
+              <h2 class="h4 font-heading mb-3">Showroom & Service Concierge</h2>
+              <p class="text-muted small mb-0">
+                Nos créations sont imaginées et finalisées dans notre atelier des Berges du Lac à Tunis. Vous pouvez
+                également nous contacter directement via nos canaux dédiés :
+              </p>
+            </div>
+
+            <!-- Liste des canaux de contact avec icônes -->
+            <div class="d-flex flex-column gap-3 mb-4">
+
+              <!-- Téléphone Service Client -->
+              <div class="d-flex align-items-start gap-3 p-3 bg-light border">
+                <div class="p-2 bg-white border rounded-0 text-dark">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path
+                      d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+                    </path>
+                  </svg>
+                </div>
+                <div>
+                  <strong class="d-block text-uppercase small tracking-wider mb-1">Téléphone Direct</strong>
+                  <a href="tel:+21671000000" class="fs-6 fw-bold text-dark text-decoration-none">+216 71 000 000</a>
+                  <span class="d-block small text-muted">Lundi – Samedi : 09h00 – 19h00</span>
+                </div>
+              </div>
+
+              <!-- Assistance WhatsApp Direct (très utilisé en Tunisie) -->
+              <div class="d-flex align-items-start gap-3 p-3 bg-light border">
+                <div class="p-2 bg-white border rounded-0 text-success">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path
+                      d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z">
+                    </path>
+                  </svg>
+                </div>
+                <div>
+                  <strong class="d-block text-uppercase small tracking-wider mb-1">Conseil Style & WhatsApp</strong>
+                  <a href="https://wa.me/21698000000" target="_blank"
+                    class="fs-6 fw-bold text-success text-decoration-none">+216 98 000 000</a>
+                  <span class="d-block small text-muted">Réponse rapide par notre styliste sous 30 min</span>
+                </div>
+              </div>
+
+              <!-- Adresse E-mail -->
+              <div class="d-flex align-items-start gap-3 p-3 bg-light border">
+                <div class="p-2 bg-white border rounded-0 text-dark">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                    <polyline points="22,6 12,13 2,6"></polyline>
+                  </svg>
+                </div>
+                <div>
+                  <strong class="d-block text-uppercase small tracking-wider mb-1">Courrier Électronique</strong>
+                  <a href="mailto:contact@lina-tunis.com"
+                    class="fs-6 fw-bold text-dark text-decoration-none">contact@lina-tunis.com</a>
+                  <span class="d-block small text-muted">Nous répondons à chaque message sous 24 heures</span>
+                </div>
+              </div>
+
+              <!-- Adresse Physique de l'Atelier -->
+              <div class="d-flex align-items-start gap-3 p-3 bg-light border">
+                <div class="p-2 bg-white border rounded-0 text-dark">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                </div>
+                <div>
+                  <strong class="d-block text-uppercase small tracking-wider mb-1">Atelier & Showroom</strong>
+                  <address class="mb-0 small text-muted">
+                    Résidence Les Berges, Rue du Lac de Côme<br />
+                    Les Berges du Lac 2, <strong>1053 Tunis</strong>, Tunisie
+                  </address>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Délais de livraison express Tunisie -->
+            <div class="p-3 border rounded-0 bg-beige text-dark small">
+              <h6 class="fw-bold mb-1">Délais moyens d'expédition en Tunisie :</h6>
+              <ul class="mb-0 ps-3">
+                <li><strong>Grand Tunis :</strong> 24 heures ouvrées</li>
+                <li><strong>Sousse, Monastir, Sfax, Bizerte, Nabeul :</strong> 24 à 48 heures</li>
+                <li><strong>Autres gouvernorats :</strong> 48 à 72 heures maximum</li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ----------------------------------------------------------------------
+             COLONNE DROITE : FORMULAIRE DE CONTACT INTERACTIF
+             ---------------------------------------------------------------------- -->
+        <div class="col-lg-7">
+          <div class="card border rounded-0 p-4 p-md-5 shadow-sm bg-white">
+            <h2 class="h4 font-heading mb-2">Envoyez-nous un message</h2>
+            <p class="small text-muted mb-4">Remplissez les champs ci-dessous, notre conseiller client prendra contact
+              avec vous rapidement.</p>
+
+            <!-- Alerte de confirmation d'envoi -->
+            <div id="contactFormAlert" class="alert alert-success rounded-0 small d-none" role="alert">
+              <strong>Merci pour votre message !</strong> Notre équipe à Tunis a bien reçu votre demande et vous
+              contactera dans les plus brefs délais par téléphone ou e-mail.
+            </div>
+
+            <form id="contactForm" onsubmit="event.preventDefault(); submitContactForm();">
+              <div class="row g-3">
+
+                <!-- Choix du sujet -->
+                <div class="col-12">
+                  <label for="contactSubject" class="form-label small fw-semibold">Objet de votre demande <span
+                      class="text-danger">*</span></label>
+                  <select class="form-select rounded-0" id="contactSubject" required>
+                    <option value="" selected disabled>Sélectionnez le sujet...</option>
+                    <option value="suivi">Suivi de ma commande en cours (Paiement à la livraison)</option>
+                    <option value="echange">Demande d'échange de taille ou retour (sous 14 jours)</option>
+                    <option value="conseil">Conseil sur les tailles et matières (Lin, Coton Pima)</option>
+                    <option value="atelier">Rendez-vous showroom à Tunis</option>
+                    <option value="autre">Autre question ou suggestion</option>
+                  </select>
+                </div>
+
+                <!-- Prénom & Nom -->
+                <div class="col-sm-6">
+                  <label for="contactFirstName" class="form-label small fw-semibold">Prénom <span
+                      class="text-danger">*</span></label>
+                  <input type="text" class="form-control rounded-0" id="contactFirstName" placeholder="Sarra"
+                    required />
+                </div>
+                <div class="col-sm-6">
+                  <label for="contactLastName" class="form-label small fw-semibold">Nom <span
+                      class="text-danger">*</span></label>
+                  <input type="text" class="form-control rounded-0" id="contactLastName" placeholder="Ben Salem"
+                    required />
+                </div>
+
+                <!-- E-mail & Téléphone -->
+                <div class="col-sm-6">
+                  <label for="contactEmail" class="form-label small fw-semibold">Adresse e-mail <span
+                      class="text-danger">*</span></label>
+                  <input type="email" class="form-control rounded-0" id="contactEmail"
+                    placeholder="sarra.bensalem@gmail.com" required />
+                </div>
+                <div class="col-sm-6">
+                  <label for="contactPhone" class="form-label small fw-semibold">Téléphone mobile (+216) <span
+                      class="text-danger">*</span></label>
+                  <div class="input-group">
+                    <span class="input-group-text rounded-0 bg-light border-end-0 text-muted small">+216</span>
+                    <input type="tel" class="form-control rounded-0 border-start-0" id="contactPhone"
+                      placeholder="98 123 456" pattern="[0-9]{8}" maxlength="8" required />
+                  </div>
+                </div>
+
+                <!-- Numéro de commande (optionnel) -->
+                <div class="col-12">
+                  <label for="contactOrderNum" class="form-label small fw-semibold">Numéro de commande (le cas
+                    échéant)</label>
+                  <input type="text" class="form-control rounded-0" id="contactOrderNum" placeholder="Ex: #TN-84920" />
+                  <div class="form-text small">Indiquez ce numéro si votre demande concerne un colis en cours de
+                    livraison.</div>
+                </div>
+
+                <!-- Message -->
+                <div class="col-12">
+                  <label for="contactMessage" class="form-label small fw-semibold">Votre message détaillé <span
+                      class="text-danger">*</span></label>
+                  <textarea class="form-control rounded-0" id="contactMessage" rows="5"
+                    placeholder="Décrivez votre besoin en quelques lignes..." required></textarea>
+                </div>
+
+                <!-- Consentement -->
+                <div class="col-12">
+                  <div class="form-check">
+                    <input class="form-check-input rounded-0" type="checkbox" id="contactConsent" required checked />
+                    <label class="form-check-label small text-muted" for="contactConsent">
+                      J'accepte d'être recontacté(e) par l'équipe Lina pour le traitement de ma demande.
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Bouton d'envoi -->
+                <div class="col-12 mt-4">
+                  <button type="submit" id="contactSubmitBtn"
+                    class="btn btn-dark rounded-0 px-5 py-3 text-uppercase fw-semibold tracking-wider">
+                    Envoyer le message
+                  </button>
+                </div>
+
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==============================================================================
+           SECTION 7 : ACCORDÉON FAQ EXPRESS (3 QUESTIONS FRÉQUENTES)
+           ============================================================================== -->
+      <div class="mt-5 pt-5 border-top">
+        <div class="text-center max-w-600 mx-auto mb-4">
+          <span class="text-uppercase small tracking-wider text-muted d-block mb-1">Aide Rapide</span>
+          <h3 class="h4 font-heading mb-2">Questions fréquentes</h3>
+          <p class="text-muted small">Retrouvez les réponses immédiates à vos interrogations les plus courantes.</p>
+        </div>
+
+        <div class="accordion accordion-lina max-w-800 mx-auto" id="contactFaqAccordion">
+          <!-- Question 1 -->
+          <div class="accordion-item border rounded-0 mb-3">
+            <h2 class="accordion-header" id="headingOne">
+              <button class="accordion-button collapsed rounded-0 fw-semibold" type="button" data-bs-toggle="collapse"
+                data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
+                Comment s'effectue le paiement en espèces à la livraison (Cash on Delivery) ?
+              </button>
+            </h2>
+            <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne"
+              data-bs-parent="#contactFaqAccordion">
+              <div class="accordion-body text-muted small">
+                Vous réglez le montant exact de votre commande en dinars tunisiens (TND) directement au livreur lors de
+                la remise en main propre de votre colis à votre porte. Aucun prépaiement en ligne n'est exigé.
+              </div>
+            </div>
+          </div>
+
+          <!-- Question 2 -->
+          <div class="accordion-item border rounded-0 mb-3">
+            <h2 class="accordion-header" id="headingTwo">
+              <button class="accordion-button collapsed rounded-0 fw-semibold" type="button" data-bs-toggle="collapse"
+                data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                Que faire si la taille commandée ne me convient pas ?
+              </button>
+            </h2>
+            <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo"
+              data-bs-parent="#contactFaqAccordion">
+              <div class="accordion-body text-muted small">
+                Le premier échange de taille est totalement gratuit en Tunisie sous 14 jours. Contactez simplement notre
+                service par téléphone, WhatsApp ou via ce formulaire : notre coursier partenaire repassera à votre
+                domicile pour effectuer l'échange en main propre.
+              </div>
+            </div>
+          </div>
+
+          <!-- Question 3 -->
+          <div class="accordion-item border rounded-0 mb-3">
+            <h2 class="accordion-header" id="headingThree">
+              <button class="accordion-button collapsed rounded-0 fw-semibold" type="button" data-bs-toggle="collapse"
+                data-bs-target="#collapseThree" aria-expanded="false" aria-controls="collapseThree">
+                Quels sont les délais d'expédition pour les régions hors Tunis ?
+              </button>
+            </h2>
+            <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree"
+              data-bs-parent="#contactFaqAccordion">
+              <div class="accordion-body text-muted small">
+                Les colis à destination des régions de Sousse, Sfax, Monastir, Nabeul et Bizerte sont livrés sous 24 à
+                48 heures. Pour le reste des gouvernorats tunisiens, le délai moyen constaté est de 48 à 72 heures. Le
+                transporteur vous contacte systématiquement par téléphone avant le passage.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center mt-4">
+          <a href="faq.html" class="btn btn-outline-dark rounded-0 px-4 py-2 small text-uppercase fw-semibold">Consulter
+            la FAQ complète →</a>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ==============================================================================
+       8. SECTION RÉASSURANCE
+       ============================================================================== -->
+  <section class="reassurance-bar py-4 bg-light border-top">
+    <div class="container">
+      <div class="row g-4 text-center text-md-start">
+        <div class="col-6 col-md-3 d-flex align-items-center gap-3">
+          <svg class="text-dark flex-shrink-0" width="32" height="32" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.5">
+            <rect x="1" y="3" width="15" height="13"></rect>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+          </svg>
+          <div>
+            <h6 class="mb-0 fw-bold small text-uppercase">Livraison 24-48h</h6>
+            <span class="text-muted small">Sur toute la Tunisie</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 d-flex align-items-center gap-3">
+          <svg class="text-dark flex-shrink-0" width="32" height="32" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+            <line x1="2" y1="10" x2="22" y2="10"></line>
+          </svg>
+          <div>
+            <h6 class="mb-0 fw-bold small text-uppercase">Paiement à la livraison</h6>
+            <span class="text-muted small">En espèces (Cash on Delivery)</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 d-flex align-items-center gap-3">
+          <svg class="text-dark flex-shrink-0" width="32" height="32" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+            </path>
+          </svg>
+          <div>
+            <h6 class="mb-0 fw-bold small text-uppercase">Échanges sous 14 jours</h6>
+            <span class="text-muted small">Premier échange gratuit</span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3 d-flex align-items-center gap-3">
+          <svg class="text-dark flex-shrink-0" width="32" height="32" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+            </path>
+          </svg>
+          <div>
+            <h6 class="mb-0 fw-bold small text-uppercase">Service Clientèle</h6>
+            <span class="text-muted small">+216 71 000 000 (Tunis)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==============================================================================
+       9. PIED DE PAGE (FOOTER)
+       ============================================================================== -->
+  <footer class="site-footer bg-dark text-white pt-5 pb-4">
+    <div class="container">
+      <div class="row g-4 mb-5">
+        <div class="col-lg-4 col-md-6">
+          <h5 class="site-logo text-white fs-3 mb-3">LINA</h5>
+          <p class="text-white-50 small mb-4">
+            Maison de prêt-à-porter minimaliste inspirée par la lumière méditerranéenne et l'artisanat tunisien.
+            Matières nobles, coupes épurées et finitions soignées.
+          </p>
+          <div class="d-flex gap-3">
+            <a href="#" class="text-white-50 hover-white" aria-label="Instagram">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+              </svg>
+            </a>
+            <a href="#" class="text-white-50 hover-white" aria-label="Facebook">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="col-lg-2 col-md-3 col-6">
+          <h6 class="text-uppercase tracking-wider fw-bold small mb-3">Navigation</h6>
+          <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+            <li><a href="index.html" class="text-white-50 text-decoration-none">Accueil</a></li>
+            <li><a href="about.html" class="text-white-50 text-decoration-none">À Propos</a></li>
+            <li><a href="category.html" class="text-white-50 text-decoration-none">La Boutique</a></li>
+            <li><a href="category.html?gender=femme" class="text-white-50 text-decoration-none">Femme</a></li>
+            <li><a href="category.html?gender=homme" class="text-white-50 text-decoration-none">Homme</a></li>
+          </ul>
+        </div>
+
+        <div class="col-lg-2 col-md-3 col-6">
+          <h6 class="text-uppercase tracking-wider fw-bold small mb-3">Aide & Conseils</h6>
+          <ul class="list-unstyled small mb-0 d-flex flex-column gap-2">
+            <li><a href="faq.html" class="text-white-50 text-decoration-none">FAQ & Guide</a></li>
+            <li><a href="contact.html" class="text-white-50 text-decoration-none active text-white">Contactez-nous</a>
+            </li>
+            <li><a href="account.html" class="text-white-50 text-decoration-none">Suivre ma commande</a></li>
+            <li><a href="legal.html" class="text-white-50 text-decoration-none">Retours & Échanges</a></li>
+            <li><a href="legal.html" class="text-white-50 text-decoration-none">Conditions Générales (CGV)</a></li>
+          </ul>
+        </div>
+
+        <div class="col-lg-4 col-md-6">
+          <h6 class="text-uppercase tracking-wider fw-bold small mb-3">Service Client Tunisie</h6>
+          <p class="text-white-50 small mb-2">Notre équipe basée à Tunis vous répond du Lundi au Samedi de 9h à 19h.</p>
+          <p class="text-white fw-bold mb-1"><a href="tel:+21671000000" class="text-white text-decoration-none">+216 71
+              000 000</a></p>
+          <p class="text-white-50 small mb-3">contact@lina-tunis.com</p>
+          <span class="badge bg-secondary text-white fw-normal px-2 py-1">Paiement à la livraison 100% garanti</span>
+        </div>
+      </div>
+
+      <div class="border-top border-secondary pt-4 text-center text-white-50 small">
+        <p class="mb-0">© 2026 Lina Tunis. Tous droits réservés. Prêt-à-porter minimaliste conçu pour le marché
+          tunisien.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts jQuery 3.7 & Bootstrap 5.3 CDN -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"></script>
+  <script src="./assets/js/main.js"></script>
+
+  <!-- Script de gestion du formulaire de contact -->
+  <script>
+    function submitContactForm() {
+      const btn = document.getElementById('contactSubmitBtn');
+      const alertBox = document.getElementById('contactFormAlert');
+      const form = document.getElementById('contactForm');
+
+      btn.disabled = true;
+      btn.textContent = 'Envoi en cours...';
+
+      setTimeout(() => {
+        alertBox.classList.remove('d-none');
+        alertBox.scrollIntoView({behavior: 'smooth', block: 'center'});
+        btn.disabled = false;
+        btn.textContent = 'Envoyer le message';
+        form.reset();
+      }, 700);
+    }
+  </script>
+</body>
+
+</html>
