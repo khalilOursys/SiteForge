@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { publicSitePagesDev } from './vite.public-site.ts';
+import { siteAssetsMeta } from './vite.site-assets.ts';
 
 /**
  * The NestJS backend in dev (backend/.env PORT). The Playwright checks (`e2e/`) run their own
@@ -18,6 +19,8 @@ export default defineConfig(() => {
       tailwindcss(),
       // Dev only: published sites on http://<sub>.localhost:3000 (step 13).
       publicSitePagesDev(API_TARGET),
+      // The runtime and font URLs for the Step 6 preview frame, in index.html (step 38).
+      ...siteAssetsMeta(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

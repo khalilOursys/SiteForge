@@ -1,7 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+  type Request,
+  type TestInfo,
+} from '@playwright/test';
 
 /** Every account of a run ends with this domain; the global teardown deletes them. */
 export const E2E_EMAIL_DOMAIN = 'siteforge.test';
@@ -115,13 +122,51 @@ export async function runAxe(page: Page): Promise<AxeViolation[]> {
   }));
 }
 
+const pendingRequests = new WeakMap<Page, Set<Request>>();
+
+/** The page's requests still in flight, tracked from the first call on that page. */
+function trackRequests(page: Page): Set<Request> {
+  let pending = pendingRequests.get(page);
+  if (!pending) {
+    const set = new Set<Request>();
+    page.on('request', (request) => set.add(request));
+    page.on('requestfinished', (request) => set.delete(request));
+    page.on('requestfailed', (request) => set.delete(request));
+    pendingRequests.set(page, set);
+    pending = set;
+  }
+  return pending;
+}
+
+/**
+ * Waits for the network to be idle: Playwright's `networkidle`, or 500 ms without a request in
+ * flight, whichever comes first (at most 15 s). Since step 38 the Step 6 preview is an
+ * `<iframe srcdoc>` rewritten on each edit; once that frame is gone (the next wizard step),
+ * Playwright's `networkidle` can stay unresolved with no request at all until the next navigation.
+ */
+export async function networkSettled(page: Page): Promise<void> {
+  const pending = trackRequests(page);
+  let done = false;
+  const quiet = (async () => {
+    const start = Date.now();
+    let quietSince = Date.now();
+    while (!done && Date.now() - start < 15_000) {
+      if (pending.size > 0) quietSince = Date.now();
+      else if (Date.now() - quietSince >= 500) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  })();
+  await Promise.race([page.waitForLoadState('networkidle').catch(() => undefined), quiet]);
+  done = true;
+}
+
 /**
  * Screenshots the full page into e2e/.output/screens/<project>/<screen>.png and records the
  * mobile layout checks (overflow, tap targets, tiny text) in <screen>.json next to it. A page wider
  * than the viewport fails the test (soft, so every screen of the flow is still captured).
  */
 export async function auditScreen(page: Page, testInfo: TestInfo, screen: string): Promise<void> {
-  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await networkSettled(page);
   // Scroll the whole page once so the « whileInView » animations run, then settle at the top.
   await page.evaluate(async () => {
     const step = Math.max(200, Math.round(window.innerHeight * 0.6));
@@ -353,6 +398,13 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await page.getByRole('button', { name: 'Ouvrir l’aperçu en direct →' }).click();
 }
 
+/**
+ * The Step 6 preview of a showcase site (step 38): the published page's HTML in an
+ * `<iframe srcdoc>`. Pack 2 keeps the React preview in the page until step 38 part E.
+ */
+export const sitePreview = (page: Page): FrameLocator =>
+  page.frameLocator('iframe[title^="Aperçu du site"]');
+
 /** A primary color too pale for white text (1.5:1), typed in the vitrine's Step 6. */
 export const PALE_PRIMARY = '#facc15';
 
@@ -381,11 +433,11 @@ export async function finishAndPublish(
     // site keeps its look, for the before/after comparison of step 36).
     await page.getByRole('tab', { name: 'Design' }).click();
     await page.locator('label', { hasText: 'Beauté et bien-être' }).click();
-    await expect(page.locator('[data-site-theme="beauty"]')).toBeVisible();
+    await expect(sitePreview(page).locator('body[data-theme="beauty"]')).toBeVisible();
     await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
     await auditScreen(page, testInfo, `${prefix}06-design`);
     await page.locator('label', { hasText: 'Recommandé' }).click();
-    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
+    await expect(sitePreview(page).locator('body[data-theme="food"]')).toBeVisible();
     await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
   }
   await auditScreen(page, testInfo, `${prefix}06-apercu`);

@@ -1,5 +1,13 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { findSection, type PlanSection } from '@siteforge/shared';
+import {
+  DEFAULT_TEMPLATE,
+  findSection,
+  renderSitePage,
+  resolvePlanDesign,
+  siteTemplate,
+  themeContrastSurface,
+  type PlanSection,
+} from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type {
   CartItem,
@@ -11,6 +19,7 @@ import type {
   StylePreset,
 } from '../types/builder';
 import { apiErrorMessage, uploadSectionImage } from '../lib/api';
+import { sitePreviewAssets } from '../lib/sitePreview';
 import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
 import {
   contrastRatio,
@@ -24,6 +33,7 @@ import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
+import { SitePreviewFrame } from './SitePreviewFrame';
 import { darkerSurface, themeTokens } from './sections/themes';
 
 const TAB_LABELS = {
@@ -247,8 +257,31 @@ export function Step6PreviewEditor({
     });
   };
 
-  // Palette text colors are checked against the theme's darker surface (step 35), like the site.
-  const siteSurface = darkerSurface(themeTokens(plan.theme ?? plan.sector));
+  // A showcase site is previewed as the page the server publishes (step 38): the template's HTML
+  // in a frame. Pack 2 keeps the React rendering until its shop is rebuilt (step 38 part E).
+  const templatePreview = site.pack === 'vitrine';
+  const theme = resolvePlanDesign(plan).theme;
+  // Palette text colors are checked against the darkest surface the site draws them on, like the
+  // site itself: the template's for a showcase site, step 35's theme tokens for Pack 2.
+  const siteSurface = templatePreview
+    ? themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme)
+    : darkerSurface(themeTokens(plan.theme ?? plan.sector));
+  let previewHtml = '';
+  if (templatePreview) {
+    try {
+      previewHtml = renderSitePage({
+        plan,
+        logoUrl: logoUrl || null,
+        logoAlt: site.logo?.alt,
+        domain: site.domain?.fullDomain || null,
+        siteId: site.id,
+        preview: true,
+        assets: sitePreviewAssets(theme),
+      }).html;
+    } catch (err) {
+      console.error('Step 6 preview: the page could not be rendered', err);
+    }
+  }
   const sections = plan.pages.flatMap((page) => page.sections);
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
@@ -675,18 +708,31 @@ export function Step6PreviewEditor({
                 device === 'mobile' ? 'max-w-[390px]' : 'max-w-full'
               }`}
             >
-              <GeneratedSiteView
-                site={site}
-                route={route}
-                onRouteChange={onRouteChange}
-                cart={cart}
-                onAddToCart={onAddToCart}
-                onUpdateCartQty={onUpdateCartQty}
-                onRemoveFromCart={onRemoveFromCart}
-                onPlaceOrder={onPlaceOrder}
-                onToast={onToast}
-                lastOrderConfirmation={lastOrderConfirmation}
-              />
+              {templatePreview ? (
+                previewHtml ? (
+                  <SitePreviewFrame
+                    html={previewHtml}
+                    title={`Aperçu du site ${plan.businessName}`}
+                  />
+                ) : (
+                  <p role="alert" className="p-8 text-center text-sm text-red-700">
+                    L’aperçu n’a pas pu être affiché. Vos modifications restent enregistrées.
+                  </p>
+                )
+              ) : (
+                <GeneratedSiteView
+                  site={site}
+                  route={route}
+                  onRouteChange={onRouteChange}
+                  cart={cart}
+                  onAddToCart={onAddToCart}
+                  onUpdateCartQty={onUpdateCartQty}
+                  onRemoveFromCart={onRemoveFromCart}
+                  onPlaceOrder={onPlaceOrder}
+                  onToast={onToast}
+                  lastOrderConfirmation={lastOrderConfirmation}
+                />
+              )}
             </div>
           </div>
         </MotionBlock>

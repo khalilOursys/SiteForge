@@ -16,7 +16,7 @@ import {
   type SectionType,
   type Sector,
 } from '@siteforge/shared';
-import { PALE_PRIMARY } from '../flows';
+import { PALE_PRIMARY, sitePreview } from '../flows';
 import {
   closeDb,
   db,
@@ -298,7 +298,8 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(page.getByText(/^Étape 6 sur 8/).first()).toBeVisible({ timeout: 8_000 });
     await page.getByRole('tab', { name: 'Design' }).click();
   };
-  const preview = (theme: string) => page.locator(`[data-site-theme="${theme}"]`).first();
+  // Step 38: a showcase site's preview is the published page in a frame (`body[data-theme]`).
+  const preview = (theme: string) => sitePreview(page).locator(`body[data-theme="${theme}"]`);
   const saved = () =>
     expect(page.getByText('Enregistré', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
 
@@ -308,7 +309,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(recommended).toHaveCount(1);
     await expect(recommended).toContainText(SECTOR_LABELS.food);
     await expect(preview('food')).toBeVisible();
-    const h1 = page.locator('.site-root h1').first();
+    const h1 = sitePreview(page).locator('h1').first();
     const foodFont = await h1.evaluate((el) => getComputedStyle(el).fontFamily);
 
     await page.locator('label', { hasText: SECTOR_LABELS.fashion }).click();

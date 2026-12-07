@@ -133,7 +133,8 @@ function initSlider(slider: HTMLElement): void {
  * with reduced motion) shows everything at once.
  */
 function initReveal(el: HTMLElement): void {
-  if (reducedMotion() || !('IntersectionObserver' in window)) return;
+  // Not in the Step 6 preview: it reloads on every edit, which would replay the entrance each time.
+  if (isPreview() || reducedMotion() || !('IntersectionObserver' in window)) return;
   if (el.getBoundingClientRect().top < window.innerHeight) return;
   el.classList.add('sf-reveal');
   const observer = new IntersectionObserver(
@@ -264,8 +265,13 @@ function keepLinksInPreview(): void {
   document.addEventListener('click', (event) => {
     const link = (event.target as HTMLElement | null)?.closest?.('a[href]');
     if (!link) return;
+    // Every link is handled here: in an `<iframe srcdoc>` even `#section` resolves against the
+    // builder's own address, so following it would load the builder inside the frame.
+    event.preventDefault();
     const href = link.getAttribute('href') ?? '';
-    if (!href.startsWith('#')) event.preventDefault();
+    if (!href.startsWith('#') || href.length < 2) return;
+    const target = document.getElementById(decodeURIComponent(href.slice(1)));
+    target?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
   });
 }
 
