@@ -3,17 +3,14 @@ import {
   type CategoryCreateInput,
   type CategoryOrderInput,
   CategoryUpdateInput,
-  type ContactMessageInput,
   type DomainCheckResult,
   type DomainCheckStatus,
   type DomainSimulation,
-  type OrderRequestInput,
   type PlanSection,
   type ProductCreateInput,
   type ProductImageOrderInput,
   type ProductImageUpdateInput,
   type ProductUpdateInput,
-  type PublicSite,
   type ShopCatalogue,
   type ShopCategory,
   type ShopOrder,
@@ -455,15 +452,6 @@ export function fetchOrders(siteId: string) {
   return apiRequest<ShopOrder[]>('GET', `${sitePath(siteId)}/orders`);
 }
 
-/**
- * A storefront visitor's order (public route). The API reads names, prices and stock from the
- * database; rejects with an `ApiError`: 400 invalid details, 404 not a shop, 409 product
- * unavailable or short of stock, 429 too many orders.
- */
-export function placeOrder(siteId: string, order: OrderRequestInput) {
-  return apiRequest<ShopOrder>('POST', `/public/sites/${encodeURIComponent(siteId)}/orders`, order);
-}
-
 /* Plan editing (step 08): the Step 6 editor autosaves through these. */
 
 /** The saved plan, or null when the site was never generated on the API. */
@@ -502,28 +490,6 @@ export function updateSiteTheme(siteId: string, theme: SiteTheme | null) {
   return apiRequest<{ theme: SiteTheme }>('PATCH', `/sites/${encodeURIComponent(siteId)}/theme`, {
     theme,
   });
-}
-
-/**
- * The published site of the page's own host (`<sub>.<base>`, step 13): its snapshot and, for a
- * shop, the public catalogue. 404 « Site introuvable. » once it is no longer published.
- */
-export function fetchPublicSite() {
-  return apiRequest<PublicSite>('GET', '/public/site');
-}
-
-/**
- * A visitor's message from a generated site's contact form (public route, no session needed;
- * decision `contact-form-action`). Rejects with an `ApiError` carrying the API's French message:
- * 400 invalid fields, 404 unknown site, 429 too many messages, 404 too for a site that isn't
- * published (unless the owner sends it from the builder's preview, step 13).
- */
-export function sendContactMessage(siteId: string, message: ContactMessageInput) {
-  return apiRequest<{ status: 'received' }>(
-    'POST',
-    `/public/sites/${encodeURIComponent(siteId)}/contact`,
-    message,
-  );
 }
 
 /** Dev-only simulation of invalid AI output (decision `generation-sim`); production ignores it. */

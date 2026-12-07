@@ -5,7 +5,7 @@ import {
   test,
   type Browser,
   type BrowserContext,
-  type Locator,
+  type FrameLocator,
   type Page,
   type TestInfo,
 } from '@playwright/test';
@@ -26,6 +26,7 @@ import {
   useFreshIp,
   visible,
 } from './harness';
+import { sitePreview } from '../flows';
 
 // Checklist sections 5 (édition), 6 (catalogue), 7 (panier), 8 (publication) and 2 (deux
 // navigateurs), on one Pack 2 site, plus a second site for multi-sites and deletion.
@@ -86,17 +87,38 @@ const eur = (text: string): number =>
 const saveState = (page: Page) =>
   page.getByText(/^(Enregistré|Enregistrement…|Erreur d’enregistrement)$/).first();
 
-/** A link or button of the generated site's menu (opens the mobile menu when needed). */
-async function siteMenu(scope: Page, root: Locator, name: string | RegExp): Promise<void> {
-  const nav = root.getByRole('navigation', { name: 'Navigation du site généré' });
-  const target = nav.getByRole('button', { name }).or(nav.getByRole('link', { name }));
-  if (!(await target.filter({ visible: true }).count())) {
-    const toggle = nav.getByRole('button', { name: /menu/i }).filter({ visible: true }).first();
-    if (await toggle.count()) await toggle.click();
+/** A link of the generated site's menu (opens the mobile menu panel when the nav is hidden). */
+async function siteMenu(root: Page | FrameLocator, name: string | RegExp): Promise<void> {
+  const link = root
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name });
+  if (await link.filter({ visible: true }).count()) {
+    await visible(link).click();
+    return;
   }
-  await visible(target).click();
-  void scope;
+  // An off-screen frame gets no animation frames in Chromium, and the menu opens in one: bring
+  // the Step 6 frame into view first (at 375 px the editor tabs sit above it).
+  if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();
+  // The Step 6 frame is rewritten after a navigation or an edit: retry if the panel went away.
+  await expect(async () => {
+    const menu = root.getByRole('dialog', { name: 'Menu' });
+    if (!(await menu.isVisible())) {
+      await visible(root.getByRole('button', { name: 'Ouvrir le menu' })).click({ timeout: 5000 });
+    }
+    await menu.getByRole('link', { name }).click({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
 }
+
+/** The contact section of the generated site (found by its form's « Nom » field). */
+const contactSection = (root: Page | FrameLocator) =>
+  root.locator('section', { has: root.getByLabel('Nom', { exact: true }) });
+
+/** The header's cart link, « Panier » or « Panier (n) ». */
+const cartLink = (root: Page, name: RegExp = /^Panier/) =>
+  visible(root.getByRole('link', { name }));
+
+/** The product cards' name links of a shop page. */
+const productLinks = (root: Page) => root.locator('.sf-product__name a');
 
 async function newVisitor(
   browser: Browser,
@@ -146,7 +168,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   });
   await page.getByRole('button', { name: 'Ouvrir l’aperçu en direct →' }).click();
   const siteId = String((await apiSites(page))[0].id);
-  const preview = page.locator('main');
+  // Step 6 renders the site page in a frame (step 38).
+  const preview = sitePreview(page);
 
   // --- 5. Édition en direct ---
   await item(page, testInfo, '5.1', async () => {
@@ -263,21 +286,18 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '5.6', async () => {
     const urlBefore = page.url();
-    await siteMenu(page, preview, /^Contact$/);
-    // The section, not the form: at 375 px the contact details come first (step 35 layouts).
-    await expect(
-      preview.locator('section', { has: page.getByLabel('Votre nom') }),
-    ).toBeInViewport();
+    await siteMenu(preview, /^Contact$/);
+    // The section, not the form: at 375 px the contact details may come first.
+    await expect(contactSection(preview)).toBeInViewport();
     expect(page.url().split('#')[0]).toBe(urlBefore.split('#')[0]);
-    await siteMenu(page, preview, /^Boutique$/);
+    // « Boutique » is a real page (/boutique): the frame shows it, the builder stays put.
+    await siteMenu(preview, /^Boutique$/);
     await expect(
-      preview.getByRole('heading', { name: /Boutique|Nos produits|Catalogue/ }).first(),
+      preview.getByRole('heading', { level: 1, name: /Boutique|Nos produits|Catalogue/ }).first(),
     ).toBeVisible();
-    await siteMenu(page, preview, /^Contact$/);
-    // The section, not the form: at 375 px the contact details come first (step 35 layouts).
-    await expect(
-      preview.locator('section', { has: page.getByLabel('Votre nom') }),
-    ).toBeInViewport();
+    expect(page.url().split('#')[0]).toBe(urlBefore.split('#')[0]);
+    await siteMenu(preview, /^Contact$/);
+    await expect(contactSection(preview)).toBeInViewport();
   });
 
   await item(page, testInfo, '5.7', async () => {
@@ -333,21 +353,20 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   });
 
   await item(page, testInfo, '5.8', async () => {
-    await siteMenu(page, preview, /^Contact$/);
-    await preview.getByLabel('Votre nom').fill('Camille Durand');
-    await preview.getByLabel('Votre e-mail').fill('camille@exemple.fr');
-    await preview.getByLabel('Message').fill('Bonjour, avez-vous ce modèle en taille M ?');
-    await preview.getByRole('button', { name: 'Envoyer la demande' }).click();
+    await siteMenu(preview, /^Contact$/);
+    await preview.getByLabel('Nom', { exact: true }).fill('Camille Durand');
+    await preview.getByLabel('E-mail', { exact: true }).fill('camille@exemple.fr');
+    await preview
+      .getByLabel('Message', { exact: true })
+      .fill('Bonjour, avez-vous ce modèle en taille M ?');
+    await preview.getByRole('button', { name: 'Envoyer le message' }).click();
     await expect(preview.getByText(/Aperçu : .*aucun message n’est envoyé/)).toBeVisible();
     const rows = await db('SELECT 1 FROM contact_message WHERE site_id = $1', [siteId]);
     expect(rows.length).toBe(0);
   });
 
   await item(page, testInfo, '5.9', async () => {
-    const frame = preview
-      .locator('div.max-w-\\[390px\\], div.max-w-full')
-      .filter({ has: page.getByRole('navigation', { name: 'Navigation du site généré' }) })
-      .first();
+    const frame = page.locator('iframe[title^="Aperçu du site"]');
     await page.getByRole('button', { name: 'Mobile', exact: true }).click();
     await expect
       .poll(async () => (await frame.boundingBox())?.width ?? 9999)
@@ -495,6 +514,51 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     return `niveau 2 absent des parents possibles ; API niveau 3 → ${res.status()}`;
   });
 
+  // --- 5.6b: the shop pages in the Step 6 preview (step 38: real pages in the frame) ---
+  await item(page, testInfo, '5.6b', async () => {
+    await goToStep(page, /Aperçu/);
+    const urlBefore = page.url();
+    await siteMenu(preview, /^Boutique$/);
+    await preview
+      .locator('.sf-catcard__title')
+      .getByRole('link', { name: 'Accessoires', exact: true })
+      .click();
+    await expect(
+      preview.getByRole('heading', { level: 1, name: 'Accessoires', exact: true }),
+    ).toBeVisible();
+    const product = preview.locator('.sf-product__name a').first();
+    const name = (await product.innerText()).trim();
+    await product.click();
+    await expect(preview.getByRole('heading', { level: 1, name })).toBeVisible();
+    await preview.getByRole('button', { name: 'Ajouter au panier' }).click();
+    await expect(preview.getByText('Article ajouté au panier.')).toBeVisible();
+    await visible(preview.getByRole('link', { name: /^Panier \(1\)/ })).click();
+    await expect(preview.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
+    await preview.locator('#sf-order-name').fill('Camille Durand');
+    await preview.locator('#sf-order-email').fill('camille@exemple.fr');
+    await preview.locator('#sf-order-phone').fill('06 12 34 56 78');
+    await preview.locator('#sf-order-address').fill('12 rue des Lilas');
+    await preview.locator('#sf-order-postalCode').fill('44000');
+    await preview.locator('#sf-order-city').fill('Nantes');
+    await preview.getByRole('button', { name: 'Valider la commande' }).click();
+    await expect(preview.getByText(/Aperçu : .*aucune commande n’est envoyée/)).toBeVisible();
+    expect(page.url().split('#')[0], 'le créateur reste sur l’étape 6').toBe(
+      urlBefore.split('#')[0],
+    );
+    const orders = await db('SELECT 1 FROM commande WHERE site_id = $1', [siteId]);
+    expect(orders.length, 'aucune commande depuis l’aperçu').toBe(0);
+    // Leave the owner's browser without this cart (8.11 sets its own).
+    await page.evaluate((id) => {
+      const carts = JSON.parse(localStorage.getItem('atelier_web_v1_carts') ?? '{}') as Record<
+        string,
+        unknown
+      >;
+      delete carts[id];
+      localStorage.setItem('atelier_web_v1_carts', JSON.stringify(carts));
+    }, siteId);
+    return `boutique → Accessoires → « ${name} » → panier → formulaire : message d’aperçu, aucune commande`;
+  });
+
   // --- 8.1, 8.2 Publication ---
   let publicUrl = '';
   await item(page, testInfo, '8.2', async () => {
@@ -519,7 +583,24 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   // --- 6.6 to 6.10: visibility on the live storefront (visitor, not logged in) ---
   async function openShop(): Promise<void> {
     await v.goto(publicUrl);
-    await siteMenu(v, v.locator('body'), /^Boutique$/);
+    await siteMenu(v, /^Boutique$/);
+    await expect(v).toHaveURL(/\/boutique$/);
+  }
+  /** A category page, from the shop's category cards (step 38: a real page, `/categorie/<slug>`). */
+  async function openCategory(name: string): Promise<void> {
+    await openShop();
+    await v.locator('.sf-catcard__title').getByRole('link', { name, exact: true }).click();
+    await expect(v.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+  }
+  const sortSelect = () => v.locator('#sf-filter-sort');
+  /** The shop filters submit on change: wait for the new page (the default sort stays out of the URL). */
+  async function sortBy(value: string): Promise<void> {
+    const expected = value === 'nouveautes' ? null : value;
+    await Promise.all([
+      v.waitForURL((url) => url.searchParams.get('tri') === expected),
+      sortSelect().selectOption(value),
+    ]);
+    await expect(sortSelect()).toHaveValue(value);
   }
   const shopHas = async (text: string) => {
     await openShop();
@@ -575,10 +656,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     );
     expect(prod).toEqual({ status: 'active', category: 'Bougies parfumées' });
     expect(await shopHas('Bougies parfumées')).toBe(true);
-    await v.getByRole('button', { name: 'Ouvrir la catégorie Bougies parfumées' }).click();
-    await expect(
-      v.getByRole('button', { name: 'Voir le produit Bougie lin et figue' }),
-    ).toBeVisible();
+    await openCategory('Bougies parfumées');
+    await expect(productLinks(v).filter({ hasText: 'Bougie lin et figue' })).toBeVisible();
   });
 
   await item(page, testInfo, '6.9', async () => {
@@ -590,53 +669,51 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   });
 
   await item(page, testInfo, '6.10', async () => {
-    await openShop();
-    await v.getByRole('button', { name: 'Ouvrir la catégorie Vêtements' }).click();
-    const subHeading = v
-      .getByRole('heading', { level: 3 })
+    await openCategory('Vêtements');
+    const sub = v
+      .getByRole('navigation', { name: 'Sous-catégories' })
+      .getByRole('link')
       .filter({ hasText: /T-shirts|Robes/ })
       .first();
-    const subName = (await subHeading.innerText()).trim();
-    await v.getByRole('button', { name: 'Voir la sous-catégorie' }).first().click();
+    // The link reads « T-shirts 2 produits »: the name is its first text node.
+    const subName = (await sub.evaluate((a) => a.firstChild?.textContent ?? '')).trim();
+    await sub.click();
     await expect(v.getByRole('heading', { level: 1, name: subName })).toBeVisible();
-    const cards = v.locator('[aria-label^="Voir le produit"]');
+    const cards = productLinks(v);
     await expect(cards.first()).toBeVisible();
-    const names = async () =>
-      cards.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    const names = async () => cards.allInnerTexts();
     const sorts: string[] = [];
-    for (const sort of ['newest', 'price-asc', 'price-desc']) {
-      await v.locator('#store-sort').selectOption(sort);
+    for (const sort of ['prix-croissant', 'prix-decroissant', 'nouveautes']) {
+      await sortBy(sort);
       sorts.push(`${sort}: ${(await names()).length}`);
     }
-    await v.locator('#store-search').fill('zzzz-introuvable');
-    await expect(v.getByText(/Aucun produit/).first()).toBeVisible();
-    await v.locator('#store-search').fill('');
-    await v.getByLabel('En stock uniquement').check();
+    await v.locator('#sf-filter-q').fill('zzzz-introuvable');
+    await Promise.all([v.waitForURL(/[?&]q=zzzz/), v.locator('#sf-filter-q').press('Enter')]);
+    await expect(
+      v.getByRole('heading', { name: 'Aucun produit ne correspond à vos filtres' }),
+    ).toBeVisible();
+    await v.getByRole('link', { name: 'réinitialisez les filtres' }).click();
     await expect(cards.first()).toBeVisible();
-    await v.getByRole('button', { name: 'Retour à Vêtements' }).click();
+    await Promise.all([v.waitForURL(/[?&]stock=1/), v.getByLabel('En stock uniquement').check()]);
+    await expect(cards.first()).toBeVisible();
+    await v
+      .getByRole('navigation', { name: 'Fil d’Ariane' })
+      .getByRole('link', { name: 'Vêtements', exact: true })
+      .click();
     await expect(v.getByRole('heading', { level: 1, name: 'Vêtements' })).toBeVisible();
-    return `sous-catégorie « ${subName} » (${(await names()).length} produit(s) : tri vérifié en 6.10b sur Accessoires) ; recherche vide → « Aucun produit… » ; retour à Vêtements`;
+    return `sous-catégorie « ${subName} » (${(await names()).length} produit(s) ; tris ${sorts.join(', ')}) ; recherche vide → « Aucun produit… » ; « En stock uniquement » ; retour à Vêtements par le fil d’Ariane`;
   });
 
   await item(page, testInfo, '6.10b', async () => {
     // Sorting needs at least two products: the level-1 category « Accessoires » (2 actifs).
-    await openShop();
-    await v.getByRole('button', { name: 'Ouvrir la catégorie Accessoires' }).click();
-    const cards = v.locator('[aria-label^="Voir le produit"]');
-    await expect(cards.nth(1)).toBeVisible();
+    await openCategory('Accessoires');
+    await expect(productLinks(v).nth(1)).toBeVisible();
+    // Each card's current price is the first span of `.sf-product__price` (the old one is in <s>).
     const prices = async () =>
-      cards.evaluateAll((els) =>
-        els.map((e) => {
-          const all =
-            (e.closest('[class]')?.parentElement?.textContent ?? '').match(/\d+,\d{2}/g) ?? [];
-          return Number((all[0] ?? 'NaN').replace(',', '.'));
-        }),
-      );
-    if (!(await v.locator('#store-sort').count()))
-      return 'pas de tri sur la page de catégorie (tri seulement sur les sous-catégories)';
-    await v.locator('#store-sort').selectOption('price-asc');
+      (await v.locator('.sf-product__price > span').allInnerTexts()).map(eur);
+    await sortBy('prix-croissant');
     const asc = await prices();
-    await v.locator('#store-sort').selectOption('price-desc');
+    await sortBy('prix-decroissant');
     const desc = await prices();
     expect(asc).toEqual([...asc].sort((a, b) => a - b));
     expect(desc).toEqual([...desc].sort((a, b) => b - a));
@@ -648,29 +725,25 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   let unit = 0;
   let stockBefore = 0;
   await item(page, testInfo, '7.1', async () => {
-    await openShop();
-    await v.getByRole('button', { name: 'Ouvrir la catégorie Accessoires' }).click();
-    const card = v.locator('[aria-label^="Voir le produit"]').first();
-    productName = String(await card.getAttribute('aria-label')).replace('Voir le produit ', '');
+    await openCategory('Accessoires');
+    const card = productLinks(v).first();
+    productName = (await card.innerText()).trim();
     await card.click();
+    await expect(v).toHaveURL(/\/produit\/[0-9a-f-]{36}$/);
     await expect(v.getByRole('heading', { level: 1, name: productName })).toBeVisible();
-    const priceText = await v
-      .locator('main')
-      .getByText(/\d+,\d{2}\s*€/)
-      .first()
-      .innerText();
+    const priceText = await v.locator('.sf-pdp__price > span').first().innerText();
     unit = eur(priceText);
     const stockText = await v.getByText(/En stock \(\d+ disponibles?\)/).innerText();
     stockBefore = Number(stockText.match(/\d+/)?.[0]);
     await v.getByRole('button', { name: 'Ajouter au panier' }).click();
-    await expect(v.getByText(/Panier \(1\)/).first()).toBeVisible();
+    await expect(v.getByText('Article ajouté au panier.')).toBeVisible();
+    await expect(cartLink(v, /^Panier \(1\)/)).toBeVisible();
     return `${productName} : ${priceText}, stock ${stockBefore}`;
   });
 
   await item(page, testInfo, '7.2', async () => {
-    await visible(
-      v.getByRole('button', { name: /Panier \(/ }).or(v.getByRole('link', { name: /Panier \(/ })),
-    ).click();
+    await cartLink(v, /^Panier \(/).click();
+    await expect(v).toHaveURL(/\/panier$/);
     await expect(v.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
     await visible(
       v.getByRole('button', { name: `Augmenter la quantité de ${productName}` }),
@@ -681,10 +754,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await visible(
       v.getByRole('button', { name: `Diminuer la quantité de ${productName}` }),
     ).click();
-    const totalRow = v
-      .getByText('Total TTC')
-      .first()
-      .locator('xpath=ancestor::*[self::tr or self::div][1]');
+    const totalRow = v.locator('.sf-cartsum');
+    await expect(totalRow).toContainText('Total TTC');
     await expect.poll(async () => eur(await totalRow.innerText())).toBeCloseTo(unit * 2, 2);
     await expect(
       visible(v.getByRole('button', { name: `Retirer ${productName} du panier` })),
@@ -698,7 +769,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '7.3', async () => {
     await v.reload();
-    await expect(v.getByText(/Panier \(2\)/).first()).toBeVisible();
+    await expect(cartLink(v, /^Panier \(2\)/)).toBeVisible();
     const keys = await v.evaluate(() => Object.keys(localStorage));
     const carts = await v.evaluate(() => localStorage.getItem('atelier_web_v1_carts') ?? '');
     expect(carts).toContain(siteId);
@@ -707,19 +778,22 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '7.4', async () => {
     if (!(await v.getByRole('heading', { level: 1, name: 'Votre panier' }).isVisible())) {
-      await visible(
-        v.getByRole('button', { name: /Panier \(/ }).or(v.getByRole('link', { name: /Panier \(/ })),
-      ).click();
+      await cartLink(v, /^Panier \(/).click();
     }
-    await expect(v.getByText(/Paiement en ligne : Bientôt disponible/).first()).toBeVisible();
-    await v.locator('#ord-name').fill('Camille Durand');
-    await v.locator('#ord-email').fill('camille@exemple.fr');
-    await v.locator('#ord-phone').fill('06 12 34 56 78');
-    await v.locator('#ord-address').fill('12 rue des Lilas');
-    await v.locator('#ord-postal').fill('44000');
-    await v.locator('#ord-city').fill('Nantes');
-    const submit = v.getByRole('button', { name: /Valider la commande/ });
-    // Slowed down so the disabled « Envoi de la commande… » state can be seen.
+    await expect(
+      v
+        .getByText(/Paiement en ligne : bientôt disponible/i)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await v.locator('#sf-order-name').fill('Camille Durand');
+    await v.locator('#sf-order-email').fill('camille@exemple.fr');
+    await v.locator('#sf-order-phone').fill('06 12 34 56 78');
+    await v.locator('#sf-order-address').fill('12 rue des Lilas');
+    await v.locator('#sf-order-postalCode').fill('44000');
+    await v.locator('#sf-order-city').fill('Nantes');
+    const submit = v.getByRole('button', { name: 'Valider la commande' });
+    // Slowed down so the disabled, busy state of the form can be seen.
     await v.route(
       '**/api/public/sites/*/orders',
       async (route) => {
@@ -732,15 +806,22 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       (r) => r.url().includes('/orders') && r.request().method() === 'POST',
     );
     await submit.click();
-    await expect(v.getByRole('button', { name: /Envoi de la commande…/ })).toBeDisabled();
+    await expect(submit).toBeDisabled();
+    await expect(v.locator('form[data-sf-order]')).toHaveAttribute('aria-busy', 'true');
     expect((await sent).status()).toBe(201);
-    await expect(v.getByText(/Commande enregistrée — statut : nouvelle/)).toBeVisible();
+    await expect(
+      v.getByRole('heading', { name: 'Merci, votre commande est enregistrée' }),
+    ).toBeVisible();
+    await expect(v.getByText(/statut : nouvelle/)).toBeVisible();
     const ref = (
       await v
         .getByText(/^Référence /)
         .first()
         .innerText()
     ).match(/Référence\s+(\S+)/)?.[1];
+    // The header's cart is empty at once; the cart page says so after a reload.
+    await expect(cartLink(v, /^Panier$/)).toBeVisible();
+    await v.reload();
     await expect(v.getByText('Votre panier est vide')).toBeVisible();
     const [order] = await db<{ total_cents: number }>(
       'SELECT total_cents FROM commande WHERE site_id = $1 ORDER BY created_at DESC LIMIT 1',
@@ -807,19 +888,20 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '8.5', async () => {
     await v.goto(publicUrl);
-    await siteMenu(v, v.locator('body'), /^Contact$/);
-    await v.getByLabel('Votre nom').fill('Camille Durand');
-    await v.getByLabel('Votre e-mail').fill('pas-un-email');
-    await v.getByLabel('Message').fill('Bonjour, livrez-vous à Rezé ?');
-    await v.getByRole('button', { name: 'Envoyer la demande' }).click();
+    await siteMenu(v, /^Contact$/);
+    await v.getByLabel('Nom', { exact: true }).fill('Camille Durand');
+    await v.getByLabel('E-mail', { exact: true }).fill('pas-un-email');
+    await v.getByLabel('Message', { exact: true }).fill('Bonjour, livrez-vous à Rezé ?');
+    await v.getByRole('button', { name: 'Envoyer le message' }).click();
     const invalid = await v
-      .locator('[role="alert"], .text-red-700')
+      .locator('.sf-form__status .sf-alert--error')
       .filter({ visible: true })
       .first()
       .innerText()
       .catch(() => '');
-    await v.getByLabel('Votre e-mail').fill('camille@exemple.fr');
-    await v.getByRole('button', { name: 'Envoyer la demande' }).click();
+    await expect(v.getByLabel('E-mail', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+    await v.getByLabel('E-mail', { exact: true }).fill('camille@exemple.fr');
+    await v.getByRole('button', { name: 'Envoyer le message' }).click();
     await expect(v.getByText('Merci, votre message a bien été envoyé.')).toBeVisible();
     const rows = await db('SELECT 1 FROM contact_message WHERE site_id = $1', [siteId]);
     expect(rows.length).toBe(1);
@@ -857,15 +939,21 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(pb.getByText(sample.name).first()).toBeVisible();
     // Step 22's card: « Modifier » opens a generated site on step 6 (the live preview).
     await pb.getByRole('button', { name: 'Modifier', exact: true }).first().click();
-    await expect(pb.locator('main').getByText(`${newTitle} (v2)`).first()).toBeVisible();
+    await expect(sitePreview(pb).getByText(`${newTitle} (v2)`).first()).toBeVisible();
     // The chosen domain: since step 22 the « Mes sites » card shows the public address instead,
     // so it is read from the « Site en cours » strip of the builder.
     await expect(
       pb.getByRole('region', { name: 'Site en cours' }).getByText(`${label}.com`),
     ).toBeVisible();
-    const imgs = pb.locator('img[src*="/api/files/"]');
+    // The site's images are in the Step 6 frame (logo, sections), the builder shows the logo too.
+    const imgs = sitePreview(pb).locator('img[src*="/api/files/"]');
     await expect(imgs.first()).toBeVisible();
-    const srcs = await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src));
+    const srcs = [
+      ...(await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src))),
+      ...(await pb
+        .locator('img[src*="/api/files/"]')
+        .evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src))),
+    ];
     for (const src of new Set(srcs)) expect((await pb.request.get(src)).status(), src).toBe(200);
     await goToStep(pb, /Catalogue/);
     await expect(pb.getByRole('tab', { name: /^Produits \([1-9]/ })).toBeVisible();

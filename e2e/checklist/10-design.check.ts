@@ -36,8 +36,8 @@ import {
 // set up through the API (stub generator); the browser checks the builder and the public sites.
 // 10.4 (Gemini) needs the real generator: it is checked apart (see the checklist's note).
 // Step 38: a showcase site is the template « classic » (server-rendered page, Step 6 preview in a
-// frame): theme on `body[data-theme]`, sections `s-<id>`, placeholders `svg.sf-ph`. The shop (7.6)
-// is still the React rendering (`[data-site-theme]`, `.site-root`) until step 38 part E.
+// frame): theme on `body[data-theme]`, sections `s-<id>`, placeholders `svg.sf-ph`. The Pack 2 shop
+// (7.6) is server-rendered from the same template (`/boutique`, `/categorie/…`, `/produit/…`, `/panier`).
 
 test.afterAll(closeDb);
 
@@ -186,19 +186,23 @@ async function expectNoOverflow(page: Page, where: string): Promise<void> {
 /** Visible buttons and links of the generated site under 44 × 44 px. */
 const smallTargets = (page: Page): Promise<string[]> =>
   page.evaluate(() =>
-    Array.from(
-      document.querySelectorAll(
-        '.site-root button, .site-root a[href], body.sf button, body.sf a[href]',
-      ),
-    )
+    Array.from(document.querySelectorAll('body.sf button, body.sf a[href]'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         // 1 × 1: visually hidden until focused (the « Aller au contenu » skip link).
+        // Exempt, as in `auditScreen` (flows.ts): a link inside a sentence (WCAG 2.5.8 « inline »),
+        // and a stretched link whose `::after` covers its whole card (the card is the target).
+        const inline = el.tagName === 'A' && s.display === 'inline';
+        const after = getComputedStyle(el, '::after');
+        const stretched =
+          el.tagName === 'A' && after.position === 'absolute' && after.content !== 'none';
         return (
           r.width > 1 &&
           r.height > 1 &&
           s.visibility !== 'hidden' &&
+          !inline &&
+          !stretched &&
           !el.closest('[aria-hidden="true"]')
         );
       })
@@ -220,7 +224,7 @@ const siteFonts = (page: Page) =>
         .split(',')[0]
         .trim()
         .replace(/^["']|["']$/g, '');
-    const root = document.querySelector('.site-root') ?? document.body;
+    const root = document.body;
     const h1 = root.querySelector('h1');
     const families = {
       heading: first(getComputedStyle(h1 ?? root).fontFamily),
@@ -562,9 +566,9 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
 
     const checkPage = async (name: string, rows?: Locator) => {
       await scrollThrough(page);
-      await expect(page.locator(`[data-site-theme="${theme}"]`), name).toBeVisible();
+      await expect(page.locator(`body.sf[data-theme="${theme}"]`), name).toBeVisible();
       const font = await page
-        .locator('.site-root h1')
+        .locator('body.sf h1')
         .first()
         .evaluate((el) => getComputedStyle(el).fontFamily);
       if (!headingFont) headingFont = font;
@@ -585,38 +589,54 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
         }
       }
     };
-    const productCards = page.getByRole('button', { name: /^Voir le produit/ });
+    // Step 38: server-rendered shop pages; the product grid is `ul.sf-products` (the home's
+    // « Sélection boutique » is a slider, one row by design, so it has no row check).
+    const productCards = page.locator('ul.sf-products > li.sf-product');
+    const productLinks = page.locator('.sf-product__name a');
 
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'Sélection boutique' })).toBeVisible();
-    await checkPage('accueil', productCards);
+    await expect(productLinks.first()).toBeVisible();
+    await checkPage('accueil');
 
-    const siteNav = page.getByRole('navigation', { name: 'Navigation du site généré' });
-    await siteNav.getByRole('button', { name: 'Boutique', exact: true }).click();
+    if (await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).isVisible()) {
+      await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).click();
+      await page
+        .getByRole('dialog', { name: 'Menu' })
+        .getByRole('link', { name: 'Boutique' })
+        .click();
+    } else {
+      await page
+        .getByRole('navigation', { name: 'Navigation principale' })
+        .getByRole('link', { name: 'Boutique', exact: true })
+        .click();
+    }
     await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();
     await checkPage('boutique');
 
-    await page.getByRole('button', { name: 'Ouvrir la catégorie Vêtements' }).click();
+    await page.locator('.sf-catcard__title').getByRole('link', { name: 'Vêtements' }).click();
     await expect(productCards.first()).toBeVisible();
     await checkPage('catégorie', productCards);
 
-    await productCards.first().click();
+    await productLinks.first().click();
     await expect(page.getByRole('button', { name: 'Ajouter au panier' })).toBeVisible();
     await checkPage('produit');
 
     await page.getByRole('button', { name: 'Ajouter au panier' }).click();
-    await visible(page.getByRole('button', { name: /^Panier \(1\)/ })).click();
-    await expect(page.locator('#ord-name')).toBeVisible();
+    await visible(page.getByRole('link', { name: /^Panier \(1\)/ })).click();
+    await expect(page.locator('#sf-order-name')).toBeVisible();
     await checkPage('panier et commande');
 
-    await page.locator('#ord-name').fill('Camille Durand');
-    await page.locator('#ord-email').fill('camille@example.fr');
-    await page.locator('#ord-phone').fill('06 12 34 56 78');
-    await page.locator('#ord-address').fill('12 rue des Lilas');
-    await page.locator('#ord-postal').fill('44000');
-    await page.locator('#ord-city').fill('Nantes');
-    await page.getByRole('button', { name: /Valider la commande/ }).click();
-    await expect(page.getByText(/votre commande a bien été/)).toBeVisible();
+    await page.locator('#sf-order-name').fill('Camille Durand');
+    await page.locator('#sf-order-email').fill('camille@example.fr');
+    await page.locator('#sf-order-phone').fill('06 12 34 56 78');
+    await page.locator('#sf-order-address').fill('12 rue des Lilas');
+    await page.locator('#sf-order-postalCode').fill('44000');
+    await page.locator('#sf-order-city').fill('Nantes');
+    await page.getByRole('button', { name: 'Valider la commande' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Merci, votre commande est enregistrée' }),
+    ).toBeVisible();
     await checkPage('confirmation');
 
     expect(problems.join(' ; '), 'boutons de moins de 44 px').toBe('');

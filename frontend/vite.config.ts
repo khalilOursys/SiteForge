@@ -48,14 +48,13 @@ export default defineConfig(() => {
     build: {
       // `.vite/manifest.json`: the server finds the generated sites' hashed files in it (step 38).
       manifest: true,
-      // Two pages: the builder, and the published sites' bundle (step 13), which the backend
-      // serves on <sub>.<base> hosts from dist/public-site.html and dist/assets/. Since step 38
-      // also the generated sites' platform script (`src/site-runtime/`), linked by the pages
-      // `renderSitePage()` writes, found through the manifest (key `SITE_RUNTIME_ENTRY`).
+      // The builder's page, and since step 38 the generated sites' platform script
+      // (`src/site-runtime/`) and font stylesheets, linked by the pages `renderSitePage()` writes
+      // and found through the manifest (keys `SITE_RUNTIME_ENTRY`, `siteFontsEntry()`). The
+      // backend serves them on <sub>.<base> hosts from dist/assets/.
       rolldownOptions: {
         input: {
           main: path.resolve(import.meta.dirname, 'index.html'),
-          'public-site': path.resolve(import.meta.dirname, 'public-site.html'),
           'site-runtime': path.resolve(import.meta.dirname, 'src/site-runtime/index.ts'),
           // One stylesheet per theme with its self-hosted fonts (`siteFontsEntry()` in shared).
           ...Object.fromEntries(
