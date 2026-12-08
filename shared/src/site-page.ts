@@ -116,6 +116,7 @@ export function sitePath(route: SiteRoute): string {
     case 'checkout':
       return CHECKOUT_PATH;
     case 'login':
+    case 'account':
       return ACCOUNT_PATHS[route.page];
     case 'category':
       return categoryPath(route.slug);

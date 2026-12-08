@@ -9,7 +9,7 @@ import {
   type ShopCategory,
   type ShopProduct,
 } from './catalogue.js';
-import { LOGIN_PATH } from './customer-rules.js';
+import { ACCOUNT_PATH, LOGIN_PATH } from './customer-rules.js';
 import { FAQ_PAGE_PATH } from './faq.js';
 import { formatEuros } from './shop-rules.js';
 import { LEGAL_PAGE_PATH } from './site-legal.js';
@@ -59,11 +59,12 @@ export type SiteRoute =
  * the runtime fills from the account routes (`/api/public/sites/:id/account/…`), so the server
  * never reads the customer's cookie to render a page.
  */
-export const ACCOUNT_PAGES = ['login'] as const;
+export const ACCOUNT_PAGES = ['login', 'account'] as const;
 export type AccountPage = (typeof ACCOUNT_PAGES)[number];
 
 export const ACCOUNT_PATHS: Record<AccountPage, string> = {
   login: LOGIN_PATH,
+  account: ACCOUNT_PATH,
 };
 
 /** True for `/connexion` and `/compte`. */
@@ -582,6 +583,23 @@ export function shopPageView(
         type: 'login',
         anchor: 's-connexion',
         title: 'Connexion',
+        breadcrumbs: [HOME_CRUMB],
+      },
+    };
+  }
+
+  if (route.page === 'account') {
+    return {
+      status: 200,
+      title: 'Mon compte',
+      description: 'Votre espace client : commandes, adresse de livraison et coordonnées.',
+      image: null,
+      indexable: false,
+      section: {
+        id: 'compte',
+        type: 'account',
+        anchor: 's-compte',
+        title: 'Mon compte',
         breadcrumbs: [HOME_CRUMB],
       },
     };

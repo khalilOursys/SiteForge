@@ -163,7 +163,9 @@ describe('checkSiteTemplate', () => {
           ? '{{> checkout-page}}'
           : t === 'login'
             ? '{{> login-page}}'
-            : '';
+            : t === 'account'
+              ? '{{> account-page}}'
+              : '';
   const defines = (extra = '') =>
     TEMPLATE_DEFINES.map((t) => `{{#define ${t}}}<section>${body(t)}</section>{{/define}}`).join(
       '',
@@ -1273,12 +1275,69 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(!/href="\/boutique" aria-current="page"/.test(body));
   });
 
-  it('escapes the shop’s name and contact details on /connexion', () => {
+  it('gives /compte the greeting, the four tabs, their panels and the delete window', () => {
+    assert.deepEqual(parseSitePath('/compte'), { page: 'account' });
+    assert.deepEqual(parseSitePath('/compte/'), { page: 'account' });
+    assert.equal(sitePath({ page: 'account' }), '/compte');
+    assert.ok(isShopRoute({ page: 'account' }));
+    const { html, status } = shopPage({ page: 'account' });
+    const body = html.split('</head>')[1];
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Mon compte — Les Blés d’Or</title>'));
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+    assert.ok(!html.includes('rel="canonical"'));
+    assert.ok(body.includes('data-sf="account-page" data-site="site-1"'));
+    assert.equal(body.match(/<h1[ >]/g)?.length, 1, 'one h1: « Bonjour, … »');
+    assert.ok(body.includes('Bienvenue dans votre espace client Les Blés d’Or.'));
+    // Hidden until the runtime has the account; a message without JavaScript.
+    assert.ok(/data-sf-account-body hidden>/.test(body));
+    assert.ok(body.includes('<noscript>'));
+    // The tabs, with their panels; only the dashboard shows first.
+    assert.equal(body.match(/role="tab" /g)?.length, 4);
+    for (const tab of ['tableau-de-bord', 'commandes', 'adresse', 'details']) {
+      assert.ok(body.includes(`id="sf-tab-${tab}" aria-controls="sf-panel-${tab}"`), tab);
+      assert.ok(body.includes(`id="sf-panel-${tab}" role="tabpanel"`), tab);
+    }
+    assert.ok(body.includes('aria-selected="true" tabindex="0" data-sf-tab="tableau-de-bord"'));
+    assert.ok(/data-sf-panel="commandes" hidden>/.test(body));
+    assert.ok(!/data-sf-panel="tableau-de-bord" hidden>/.test(body));
+    assert.ok(body.includes('>Mes commandes</span><span class="sf-acct__count"'));
+    assert.equal(body.match(/data-sf-account-logout/g)?.length, 2);
+    // The forms, the help blocks and « Supprimer mon compte ».
+    assert.ok(body.includes('data-sf-address-form'));
+    assert.ok(body.includes('autocomplete="postal-code"'));
+    assert.ok(body.includes('data-sf-details-form'));
+    assert.ok(body.includes('data-sf-password-form'));
+    assert.ok(body.includes('data-sf-open="sf-account-delete">Supprimer mon compte</button>'));
+    assert.ok(body.includes('id="sf-account-delete" data-sf="menu" data-sf-any-width hidden'));
+    assert.ok(body.includes('href="tel:0478123456">'));
+    assert.ok(body.includes('href="/contact">Contacter la boutique</a>'));
+    assert.ok(body.includes('<template data-sf-order-row>'));
+    // France only (decision `shop-customer-accounts`).
+    for (const word of ['Gouvernorat', '+216', 'COD', 'Vérifié', 'Retours &amp;']) {
+      assert.ok(!body.includes(word), word);
+    }
+    assert.ok(!/href="\/boutique" aria-current="page"/.test(body));
+  });
+
+  it('renders /compte in every theme and 404s it on a showcase site', () => {
+    for (const theme of SITE_THEMES) {
+      const { html } = shopPage({ page: 'account' }, { plan: plan({ theme }) });
+      assert.ok(html.includes(`data-theme="${theme}"`) && html.includes('data-sf="account-page"'));
+    }
+    const { status, html } = renderSitePage({ plan: plan(), route: { page: 'account' } });
+    assert.equal(status, 404);
+    assert.ok(!html.includes('data-sf="account-page"'));
+  });
+
+  it('escapes the shop’s name and contact details on /connexion and /compte', () => {
     const hostile = plan();
     hostile.businessName = '<img src=x onerror=alert(1)>';
-    const { html } = shopPage({ page: 'login' }, { plan: hostile });
-    assert.ok(!html.includes('<img src=x'));
-    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+    for (const page of ['login', 'account'] as const) {
+      const { html } = shopPage({ page }, { plan: hostile });
+      assert.ok(!html.includes('<img src=x'), page);
+      assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'), page);
+    }
   });
 
   it('renders « Page introuvable » (404) for /connexion on a showcase site', () => {

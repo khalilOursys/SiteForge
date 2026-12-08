@@ -113,7 +113,31 @@ export const ACCOUNT_TEXTS = {
   signedOut: 'Vous êtes déconnecté.',
   noScript:
     'Les comptes clients ont besoin de JavaScript : activez-le dans votre navigateur pour vous connecter.',
+  loading: 'Chargement de votre compte…',
+  addressSaved: 'Votre adresse de livraison est enregistrée.',
+  detailsSaved: 'Vos coordonnées sont enregistrées.',
+  accountDeleted:
+    'Votre compte est supprimé. Vos commandes restent chez la boutique, sans lien avec un compte.',
+  noOrders: 'Vous n’avez pas encore passé de commande avec ce compte.',
+  noAddress: 'Aucune adresse enregistrée.',
 } as const;
+
+/** What « Mes commandes » shows for an order's status (the owner sees « nouvelle »). */
+export const CUSTOMER_ORDER_STATUS_LABELS: Readonly<Record<string, string>> = {
+  new: 'Reçue',
+};
+
+/** The tabs of « Mon compte », with their address (`/compte#commandes`). */
+export const ACCOUNT_TABS = [
+  { id: 'tableau-de-bord', label: 'Tableau de bord' },
+  { id: 'commandes', label: 'Mes commandes' },
+  { id: 'adresse', label: 'Adresses de livraison' },
+  { id: 'details', label: 'Détails du compte' },
+] as const;
+export type AccountTab = (typeof ACCOUNT_TABS)[number]['id'];
+
+/** `/compte#commandes`: « Mes commandes », the link of the order confirmation. */
+export const ACCOUNT_ORDERS_PATH = `${ACCOUNT_PATH}#commandes`;
 
 /** A path of the site to go back to after login (`/commande`), else `fallback`; never another site. */
 export function safeReturnPath(raw: string | null | undefined, fallback = ACCOUNT_PATH): string {
