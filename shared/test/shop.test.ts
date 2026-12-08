@@ -64,6 +64,7 @@ describe('site paths', () => {
     assert.deepEqual(parseSitePath('/boutique'), { page: 'catalogue' });
     assert.deepEqual(parseSitePath('/boutique/'), { page: 'catalogue' });
     assert.deepEqual(parseSitePath('/panier'), { page: 'cart' });
+    assert.deepEqual(parseSitePath('/commande'), { page: 'checkout' });
     assert.deepEqual(parseSitePath('/categorie/robes-ete'), {
       page: 'category',
       slug: 'robes-ete',

@@ -4,21 +4,28 @@
 // screens at 375 and 1280 px next to the reference's pages, and checks overflow and axe.
 // Throwaway tooling for the approval, like `prototype-38.ts`.
 //
+// The pages are served from a fake origin (`http://lina.test`, Playwright routes): the catalogue
+// route answers with the sample catalogue, the order route with a sample order, the fonts come from
+// node_modules; a sample cart is put in localStorage for the cart and order pages.
+//
 //   npx tsx e2e/lina-38.ts            → e2e/.output/lina-38/ (open index.html there)
 //   npx tsx e2e/lina-38.ts --themes   → also /boutique in the 10 themes (overflow and axe)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AxeBuilder } from '@axe-core/playwright';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import { buildSync } from 'esbuild';
 import {
+  CART_STORAGE_KEY,
   escapeHtml,
+  parseSitePath,
   parseShopFilters,
   renderSitePage,
   SITE_THEMES,
   type ShopCatalogue,
   type ShopCategory,
+  type ShopOrder,
   type ShopProduct,
   type SitePlanV2,
   type SiteRoute,
@@ -33,6 +40,9 @@ const OUT = path.join(ROOT, 'e2e', '.output', 'lina-38');
 const REFERENCE = path.join(ROOT, 'docs', 'reference-sites');
 const WIDTHS = [375, 1280] as const;
 const NOW = new Date('2026-12-08T10:00:00Z');
+const ORIGIN = 'http://lina.test';
+const SITE_ID = 'site-sample';
+const productId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 const photo = (id: string, w = 800) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70`;
@@ -44,7 +54,7 @@ function fontStylesheets(theme: SiteTheme): string[] {
   );
   return [...css.matchAll(/@import '([^']+)'/g)].map(([, spec]) => {
     const file = /\.css$/.test(spec) ? spec : `${spec}/index.css`;
-    return pathToFileURL(path.join(ROOT, 'node_modules', file)).href;
+    return `${ORIGIN}/_nm/${file}`;
   });
 }
 
@@ -187,6 +197,10 @@ interface Screen {
   search?: string;
   reference?: string;
   drawer?: boolean;
+  /** Puts the sample cart in localStorage first. */
+  cart?: boolean;
+  /** Fills and sends the order form, then shoots the confirmation. */
+  order?: boolean;
 }
 
 const SCREENS: Screen[] = [
@@ -214,7 +228,23 @@ const SCREENS: Screen[] = [
     route: { page: 'product', id: '00000000-0000-4000-8000-000000000001' },
     reference: 'product',
   },
-  { key: 'panier', label: 'Panier', route: { page: 'cart' }, reference: 'cart' },
+  { key: 'panier', label: 'Panier', route: { page: 'cart' }, reference: 'cart', cart: true },
+  { key: 'panier-vide', label: 'Panier vide', route: { page: 'cart' } },
+  {
+    key: 'commande',
+    label: 'Commande',
+    route: { page: 'checkout' },
+    reference: 'checkout',
+    cart: true,
+  },
+  {
+    key: 'confirmation',
+    label: 'Confirmation',
+    route: { page: 'checkout' },
+    reference: 'confirmation',
+    cart: true,
+    order: true,
+  },
   { key: 'accueil', label: 'Accueil', route: { page: 'home' }, reference: 'index' },
 ];
 
@@ -224,7 +254,7 @@ function render(route: SiteRoute, runtime: string, search = '', theme?: SiteThem
     plan,
     hasShop: true,
     domain: 'maille-et-lin.shop',
-    siteId: 'site-sample',
+    siteId: SITE_ID,
     catalogue: sampleCatalogue(),
     route,
     filters: parseShopFilters(search),
@@ -237,18 +267,113 @@ async function audit(page: Page, label: string, failures: string[]): Promise<voi
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  if (overflow > 0) failures.push(`${label}: horizontal overflow ${overflow}px`);
+  if (overflow > 0) {
+    const wide = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      return Array.from(document.querySelectorAll('body *'))
+        .filter((node) => node.getBoundingClientRect().right > width + 1)
+        .slice(0, 4)
+        .map((node) => `${node.tagName.toLowerCase()}.${node.className}`);
+    });
+    failures.push(`${label}: horizontal overflow ${overflow}px (${wide.join(', ')})`);
+  }
   const axe = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
     .analyze();
   for (const v of axe.violations) {
     const line = `${label}: [${v.impact}] ${v.id} (${v.nodes.length}) ${v.nodes
       .slice(0, 3)
-      .map((node) => node.target.join(' '))
+      .map((node) => `${node.target.join(' ')} ${node.failureSummary ?? ''}`.replace(/\s+/g, ' '))
       .join(' | ')}`;
     if (v.impact === 'serious' || v.impact === 'critical') failures.push(line);
     else console.log(`  note: ${line}`);
   }
+}
+
+const SAMPLE_CART = [
+  { productId: productId(1), quantity: 1 },
+  { productId: productId(3), quantity: 2 },
+];
+
+function sampleOrder(): ShopOrder {
+  const products = sampleCatalogue().products;
+  const items = SAMPLE_CART.map((line) => {
+    const product = products.find((p) => p.id === line.productId) as ShopProduct;
+    return {
+      productId: product.id,
+      name: product.name,
+      unitPrice: product.price,
+      quantity: line.quantity,
+      lineTotal: product.price * line.quantity,
+    };
+  });
+  return {
+    id: 'order-sample',
+    reference: 'CMD-7K2M9QXA',
+    status: 'new',
+    customer: {
+      name: 'Camille Durand',
+      email: 'camille@exemple.fr',
+      phone: '06 12 34 56 78',
+      address: '12 rue des Lilas',
+      postalCode: '44000',
+      city: 'Nantes',
+      notes: 'Merci d’appeler avant de passer.',
+    },
+    items,
+    total: items.reduce((sum, item) => sum + item.lineTotal, 0),
+    createdAt: NOW.toISOString(),
+  };
+}
+
+/** Serves the site at `ORIGIN` in this context: pages, catalogue, order, fonts. */
+async function serveSite(context: BrowserContext, runtime: string, theme?: SiteTheme) {
+  await context.route(`${ORIGIN}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/_nm/')) {
+      const file = path.join(ROOT, 'node_modules', decodeURIComponent(url.pathname.slice(5)));
+      const type = file.endsWith('.css')
+        ? 'text/css'
+        : file.endsWith('.woff2')
+          ? 'font/woff2'
+          : 'font/woff';
+      await route.fulfill({ body: readFileSync(file), contentType: type });
+      return;
+    }
+    if (url.pathname === `/api/public/sites/${SITE_ID}/catalogue`) {
+      await route.fulfill({ json: sampleCatalogue() });
+      return;
+    }
+    if (url.pathname === `/api/public/sites/${SITE_ID}/orders`) {
+      await route.fulfill({ status: 201, json: sampleOrder() });
+      return;
+    }
+    const pageRoute = parseSitePath(url.pathname);
+    if (!pageRoute) {
+      await route.fulfill({ status: 404, body: 'Not found' });
+      return;
+    }
+    await route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: render(pageRoute, runtime, url.search, theme),
+    });
+  });
+}
+
+function pathOf(route: SiteRoute, search = ''): string {
+  const paths: Record<string, string> = {
+    home: '/',
+    catalogue: '/boutique',
+    cart: '/panier',
+    checkout: '/commande',
+  };
+  const base =
+    route.page === 'category'
+      ? `/categorie/${route.slug}`
+      : route.page === 'product'
+        ? `/produit/${route.id}`
+        : paths[route.page];
+  return search ? `${base}?${search}` : base;
 }
 
 async function main() {
@@ -268,6 +393,13 @@ async function main() {
       const context = await browser.newContext({
         viewport: { width, height: width < 600 ? 812 : 900 },
       });
+      await serveSite(context, runtime);
+      if (screen.cart) {
+        await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+          CART_STORAGE_KEY,
+          JSON.stringify({ [SITE_ID]: SAMPLE_CART }),
+        ] as const);
+      }
       const page = await context.newPage();
       if (screen.reference) {
         await page.goto(pathToFileURL(path.join(REFERENCE, `${screen.reference}.html`)).href, {
@@ -277,8 +409,22 @@ async function main() {
         await page.screenshot({ path: path.join(OUT, ref), fullPage: true });
         shots.push(ref);
       }
-      await page.goto(pathToFileURL(file).href, { waitUntil: 'networkidle' });
+      await page.goto(`${ORIGIN}${pathOf(screen.route, screen.search)}`, {
+        waitUntil: 'networkidle',
+      });
       await page.evaluate(() => document.fonts.ready);
+      if (screen.order) {
+        await page.locator('#sf-order-name').fill('Camille Durand');
+        await page.locator('#sf-order-phone').fill('06 12 34 56 78');
+        await page.locator('#sf-order-email').fill('camille@exemple.fr');
+        await page.locator('#sf-order-address').fill('12 rue des Lilas');
+        await page.locator('#sf-order-postalCode').fill('44000');
+        await page.locator('#sf-order-city').fill('Nantes');
+        await page.getByRole('button', { name: 'Valider la commande' }).click();
+        await page
+          .getByRole('heading', { name: 'Merci, votre commande est enregistrée' })
+          .waitFor();
+      }
       const shot = `${screen.key}-${width}.png`;
       await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
       shots.push(shot);
@@ -308,8 +454,9 @@ async function main() {
       writeFileSync(file, render({ page: 'catalogue' }, runtime, '', theme));
       for (const width of WIDTHS) {
         const context = await browser.newContext({ viewport: { width, height: 900 } });
+        await serveSite(context, runtime, theme);
         const page = await context.newPage();
-        await page.goto(pathToFileURL(file).href, { waitUntil: 'networkidle' });
+        await page.goto(`${ORIGIN}/boutique`, { waitUntil: 'networkidle' });
         await page.evaluate(() => document.fonts.ready);
         const shot = `theme-${theme}-${width}.png`;
         await page.screenshot({ path: path.join(OUT, shot), fullPage: true });

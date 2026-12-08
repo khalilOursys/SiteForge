@@ -531,6 +531,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(preview.getByText('Article ajouté au panier.')).toBeVisible();
     await visible(preview.getByRole('link', { name: /^Panier \(1\)/ })).click();
     await expect(preview.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
+    await preview.getByRole('link', { name: 'Passer la commande' }).click();
+    await expect(preview.locator('#sf-order-name')).toBeVisible();
     await preview.locator('#sf-order-name').fill('Camille Durand');
     await preview.locator('#sf-order-email').fill('camille@exemple.fr');
     await preview.locator('#sf-order-phone').fill('06 12 34 56 78');
@@ -741,7 +743,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await card.click();
     await expect(v).toHaveURL(/\/produit\/[0-9a-f-]{36}$/);
     await expect(v.getByRole('heading', { level: 1, name: productName })).toBeVisible();
-    const priceText = await v.locator('.sf-pdp__price > span').first().innerText();
+    const priceText = await v.locator('.sf-pdp__amount > span').first().innerText();
     unit = eur(priceText);
     const stockText = await v.getByText(/En stock \(\d+ disponibles?\)/).innerText();
     stockBefore = Number(stockText.match(/\d+/)?.[0]);
@@ -764,7 +766,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await visible(
       v.getByRole('button', { name: `Diminuer la quantité de ${productName}` }),
     ).click();
-    const totalRow = v.locator('.sf-cartsum');
+    const totalRow = v.locator('[data-sf-cart-summary] .sf-summary__row--total');
     await expect(totalRow).toContainText('Total TTC');
     await expect.poll(async () => eur(await totalRow.innerText())).toBeCloseTo(unit * 2, 2);
     await expect(
@@ -790,6 +792,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     if (!(await v.getByRole('heading', { level: 1, name: 'Votre panier' }).isVisible())) {
       await cartLink(v, /^Panier \(/).click();
     }
+    await v.getByRole('link', { name: 'Passer la commande' }).click();
+    await expect(v).toHaveURL(/\/commande$/);
     await expect(
       v
         .getByText(/Paiement en ligne : bientôt disponible/i)
@@ -822,17 +826,13 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(
       v.getByRole('heading', { name: 'Merci, votre commande est enregistrée' }),
     ).toBeVisible();
-    await expect(v.getByText(/statut : nouvelle/)).toBeVisible();
-    const ref = (
-      await v
-        .getByText(/^Référence /)
-        .first()
-        .innerText()
-    ).match(/Référence\s+(\S+)/)?.[1];
-    // The header's cart is empty at once; the cart page says so after a reload.
+    await expect(v.locator('.sf-steps__item.is-done')).toContainText('Enregistrée');
+    const ref = (await v.locator('.sf-confirm__facts dd').first().innerText()).trim();
+    // The header's cart is empty at once; reloading the order page leads to the empty cart.
     await expect(cartLink(v, /^Panier$/)).toBeVisible();
     await v.reload();
-    await expect(v.getByText('Votre panier est vide')).toBeVisible();
+    await expect(v).toHaveURL(/\/panier$/);
+    await expect(v.getByRole('heading', { name: 'Votre panier est vide' })).toBeVisible();
     const [order] = await db<{ total_cents: number }>(
       'SELECT total_cents FROM commande WHERE site_id = $1 ORDER BY created_at DESC LIMIT 1',
       [siteId],

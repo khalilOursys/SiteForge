@@ -138,7 +138,13 @@ describe('site templates', () => {
 describe('checkSiteTemplate', () => {
   const sections = SECTION_TYPES.filter((t) => t !== 'footer');
   const body = (t: string) =>
-    t === 'product' ? '{{> add-to-cart}}' : t === 'cart' ? '{{> cart-page}}' : '';
+    t === 'product'
+      ? '{{> add-to-cart}}'
+      : t === 'cart'
+        ? '{{> cart-page}}'
+        : t === 'checkout'
+          ? '{{> checkout-page}}'
+          : '';
   const defines = (extra = '') =>
     TEMPLATE_DEFINES.map((t) => `{{#define ${t}}}<section>${body(t)}</section>{{/define}}`).join(
       '',
@@ -158,16 +164,22 @@ describe('checkSiteTemplate', () => {
         expected,
       );
     }
-    for (const type of [...sections, 'footer', 'shop', 'listing', 'product', 'cart']) {
+    for (const type of [...sections, 'footer', 'shop', 'listing', 'product', 'cart', 'checkout']) {
       assert.ok(problems.includes(`Missing {{#define ${type}}}`), type);
     }
   });
 
-  it('requires the order parts inside the product and cart pages', () => {
-    const source = page(defines().replace('{{> add-to-cart}}', '').replace('{{> cart-page}}', ''));
+  it('requires the order parts inside the product, cart and order pages', () => {
+    const source = page(
+      defines()
+        .replace('{{> add-to-cart}}', '')
+        .replace('{{> cart-page}}', '')
+        .replace('{{> checkout-page}}', ''),
+    );
     const problems = checkSiteTemplate(parseTemplate(source));
     assert.ok(problems.includes('Missing {{> add-to-cart}} in "product"'));
     assert.ok(problems.includes('Missing {{> cart-page}} in "cart"'));
+    assert.ok(problems.includes('Missing {{> checkout-page}} in "checkout"'));
   });
 
   it('refuses unknown parts, defines and variants', () => {
@@ -579,12 +591,21 @@ describe('shop pages (Pack 2)', () => {
       ),
     );
     assert.ok(html.includes(`href="https://boutique.siteforge.fr/produit/${P1}"`));
+    const body = html.split('</head>')[1];
+    assert.ok(body.includes('Vêtements · Robes'));
+    assert.ok(/Économisez 14,00\s€/u.test(body));
+    assert.ok(body.includes('data-sf-buy-now>Commander maintenant</button>'));
+    assert.ok(body.includes('<summary>Livraison et retrait</summary>'));
+    assert.ok(body.includes('Vous aimerez aussi'));
+    assert.ok(body.includes(`href="/produit/${P2}"`), 'another product below');
+    assert.ok(body.includes('Voir toute la catégorie'));
   });
 
   it('offers nothing to add when a product is out of stock', () => {
     const { html } = shopPage({ page: 'product', id: P2 });
     assert.ok(html.includes('Rupture de stock'));
     assert.ok(html.includes('type="submit" disabled>Indisponible</button>'));
+    assert.ok(!html.includes('data-sf-buy-now'));
   });
 
   it('answers 404 for a draft, hidden or unknown product or category', () => {
@@ -602,11 +623,28 @@ describe('shop pages (Pack 2)', () => {
     }
   });
 
-  it('gives the cart page the platform’s cart and order form', () => {
+  it('gives the cart page the platform’s cart and summary, and in-stock suggestions', () => {
     const { html } = shopPage({ page: 'cart' });
-    assert.ok(html.includes('data-sf="cart-page" data-site="site-1"'));
-    assert.ok(html.includes('Valider la commande'));
-    assert.ok(html.includes('autocomplete="postal-code"'));
+    const body = html.split('</head>')[1];
+    assert.ok(body.includes('data-sf="cart-page" data-site="site-1"'));
+    assert.ok(body.includes('href="/commande">Passer la commande</a>'));
+    assert.ok(!body.includes('autocomplete="postal-code"'), 'the order form is on /commande');
+    assert.ok(body.includes('Vous pourriez aussi aimer'));
+    assert.ok(body.includes(`href="/produit/${P1}"`));
+    assert.ok(!body.includes(`href="/produit/${P2}"`), 'sold out');
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+  });
+
+  it('gives the order page the platform’s order form and summary', () => {
+    const { html, status } = shopPage({ page: 'checkout' });
+    const body = html.split('</head>')[1];
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Commande — Les Blés d’Or</title>'));
+    assert.ok(body.includes('data-sf="checkout-page" data-site="site-1"'));
+    assert.ok(body.includes('<form class="sf-order" id="sf-order" data-sf-order novalidate>'));
+    assert.ok(body.includes('type="submit" form="sf-order">Valider la commande</button>'));
+    assert.ok(body.includes('autocomplete="postal-code"'));
+    assert.ok(body.includes('<a href="/panier">Panier</a>'));
     assert.ok(html.includes('<meta name="robots" content="noindex">'));
   });
 
@@ -624,6 +662,7 @@ describe('shop pages (Pack 2)', () => {
         { page: 'category', slug: 'vetements' },
         { page: 'product', id: P1 },
         { page: 'cart' },
+        { page: 'checkout' },
       ] as SiteRoute[]) {
         const { html } = shopPage(route, { plan: plan({ theme }) });
         assert.ok(html.includes(`data-theme="${theme}"`) && html.includes('</html>'));

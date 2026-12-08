@@ -567,8 +567,9 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
     const checkPage = async (name: string, rows?: Locator) => {
       await scrollThrough(page);
       await expect(page.locator(`body.sf[data-theme="${theme}"]`), name).toBeVisible();
+      // The first heading on screen (the order page's h1 is for screen readers only, as Lina's).
       const font = await page
-        .locator('body.sf h1')
+        .locator('body.sf :is(h1, h2):not(.sf-visually-hidden)')
         .first()
         .evaluate((el) => getComputedStyle(el).fontFamily);
       if (!headingFont) headingFont = font;
@@ -624,8 +625,12 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
 
     await page.getByRole('button', { name: 'Ajouter au panier' }).click();
     await visible(page.getByRole('link', { name: /^Panier \(1\)/ })).click();
+    await expect(page.getByRole('heading', { name: 'Résumé de la commande' })).toBeVisible();
+    await checkPage('panier');
+
+    await page.getByRole('link', { name: 'Passer la commande' }).click();
     await expect(page.locator('#sf-order-name')).toBeVisible();
-    await checkPage('panier et commande');
+    await checkPage('commande');
 
     await page.locator('#sf-order-name').fill('Camille Durand');
     await page.locator('#sf-order-email').fill('camille@example.fr');

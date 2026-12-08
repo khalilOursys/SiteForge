@@ -456,6 +456,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     // A showcase site has no shop pages.
     await page(subdomain, '/boutique').expect(404).expect(notFound);
     await page(subdomain, '/panier').expect(404).expect(notFound);
+    await page(subdomain, '/commande').expect(404).expect(notFound);
     await http().post('/').set('Host', `${subdomain}.localhost:3000`).expect(404);
     // The API keeps answering on the site's host.
     await visit(subdomain).expect(200);
@@ -524,6 +525,11 @@ describe('Publishing on a subdomain (e2e)', () => {
       `<link rel="canonical" href="http://${subdomain}.localhost:3000/boutique">`,
     );
 
+    // The search of the whole shop (the header's search, part J) filters /boutique too.
+    const search = await page(subdomain, '/boutique?q=zzz-introuvable').expect(200);
+    expect(search.text).toContain('Aucun produit ne correspond à vos filtres');
+    expect(search.text).toContain('<meta name="robots" content="noindex">');
+
     const cat = await page(subdomain, '/categorie/linge-de-table?tri=prix-croissant').expect(200);
     expect(cat.text).toContain('<option value="prix-croissant" selected>');
     expect(cat.text).toContain(`href="${productPath}"`);
@@ -548,6 +554,9 @@ describe('Publishing on a subdomain (e2e)', () => {
     const cart = await page(subdomain, '/panier').expect(200);
     expect(cart.text).toContain(`data-sf="cart-page" data-site="${siteId}"`);
     expect(cart.text).toContain('<meta name="robots" content="noindex">');
+    const checkout = await page(subdomain, '/commande').expect(200);
+    expect(checkout.text).toContain(`data-sf="checkout-page" data-site="${siteId}"`);
+    expect(checkout.text).toContain('<meta name="robots" content="noindex">');
 
     // What doesn't show answers 404 with the shop's page; unknown paths the « Site introuvable ».
     const gone = await page(subdomain, `/produit/${secret.body.id as string}`).expect(404);

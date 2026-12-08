@@ -11,6 +11,7 @@ import { siteCss, siteTemplate, themeContrastSurface } from './site-template.js'
 import { planToTemplateView, type SiteViewInput } from './site-view.js';
 import {
   CART_PATH,
+  CHECKOUT_PATH,
   categoryPath,
   DEFAULT_SHOP_FILTERS,
   productPath,
@@ -84,6 +85,8 @@ export function sitePath(route: SiteRoute): string {
       return SHOP_PATH;
     case 'cart':
       return CART_PATH;
+    case 'checkout':
+      return CHECKOUT_PATH;
     case 'category':
       return categoryPath(route.slug);
     case 'product':

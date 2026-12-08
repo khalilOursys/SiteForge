@@ -258,7 +258,10 @@ export function Step6PreviewEditor({
       assets: sitePreviewAssets(theme),
       hasShop,
       route,
-      filters: route.page === 'category' ? parseShopFilters(query.join('?')) : undefined,
+      filters:
+        route.page === 'category' || route.page === 'catalogue'
+          ? parseShopFilters(query.join('?'))
+          : undefined,
       catalogue: hasShop ? { categories: site.categories, products: site.products } : null,
     }).html;
   } catch (err) {

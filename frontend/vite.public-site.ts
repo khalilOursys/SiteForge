@@ -85,7 +85,10 @@ async function renderPage(
     origin: `http://${host}`,
     hasShop: site.pack === 'ecommerce',
     route,
-    filters: route.page === 'category' ? shared.parseShopFilters(search) : undefined,
+    filters:
+      route.page === 'category' || route.page === 'catalogue'
+        ? shared.parseShopFilters(search)
+        : undefined,
     catalogue: site.catalogue,
     assets: {
       // Vite serves the sources: the theme's font CSS and the runtime module. The template's CSS
@@ -105,7 +108,7 @@ async function renderPage(
  * Dev only (step 13, decision `public-render`): Vite on :3000 also answers for published sites at
  * `http://<sub>.localhost:3000`, as the backend does in production (`backend/src/publishing/
  * public-site-pages.ts`). For a `*.localhost` host, a page of the site (`/`, and a shop's
- * `/boutique`, `/categorie/…`, `/produit/…`, `/panier`: `parseSitePath()`) asks the backend for the
+ * `/boutique`, `/categorie/…`, `/produit/…`, `/panier`, `/commande`: `parseSitePath()`) asks the backend for the
  * site (`GET /api/public/site`, with the live catalogue) and gets the complete page of
  * `renderSitePage()` (step 38, with the same Content-Security-Policy and status), anything else the
  * shared French 404 page with HTTP 404. Other HTML pages of that host get the 404 page too (Vite

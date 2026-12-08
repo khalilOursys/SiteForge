@@ -76,8 +76,13 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page.getByText('Article ajouté au panier.')).toBeVisible();
   await visible(page.getByRole('link', { name: /^Panier \(1\)/ })).click();
   await expect(page).toHaveURL(/\/panier$/);
-  await expect(page.locator('#sf-order-name')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Résumé de la commande' })).toBeVisible();
   await auditScreen(page, testInfo, 'e13-panier');
+
+  await page.getByRole('link', { name: 'Passer la commande' }).click();
+  await expect(page).toHaveURL(/\/commande$/);
+  await expect(page.locator('#sf-order-name')).toBeVisible();
+  await auditScreen(page, testInfo, 'e13b-commande');
 
   await page.locator('#sf-order-name').fill('Camille Durand');
   await page.locator('#sf-order-email').fill('camille@example.fr');

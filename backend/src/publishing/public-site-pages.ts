@@ -53,7 +53,7 @@ function pageHeaders(res: Response): void {
  * decision `standard-templates-html`), as an Express middleware in front of the API: for a request
  * whose host is `<sub>.<base>` and whose path is outside `/api`,
  * - `/` (or `/index.html`) and, for a Pack 2 shop, `/boutique`, `/categorie/<slug>`,
- *   `/produit/<id>` and `/panier` (`parseSitePath()`, decision `shop-rendering`): resolve the host
+ *   `/produit/<id>`, `/panier` and `/commande` (`parseSitePath()`, decision `shop-rendering`): resolve the host
  *   first; a published site gets the page's **complete HTML**, `renderSitePage()` (shared) on its
  *   snapshot and, for a shop, its live catalogue (prices and stock of now; a category's filters from
  *   the query string), with a strict Content-Security-Policy, the template's CSS linked from
@@ -148,7 +148,10 @@ export function publicSitePages(
           templateId: DEFAULT_TEMPLATE,
           hasShop,
           route,
-          filters: route.page === 'category' ? parseShopFilters(queryString(req)) : undefined,
+          filters:
+            route.page === 'category' || route.page === 'catalogue'
+              ? parseShopFilters(queryString(req))
+              : undefined,
           catalogue: hasShop ? await resolver.catalogueOf(resolved.site) : null,
           assets: {
             fontStylesheets: font ? [font] : [],

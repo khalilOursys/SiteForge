@@ -262,54 +262,135 @@
 {{/define}}
 
 {{#define product}}
-<section class="sf-section sf-shoppage" id="{{section.anchor}}">
-  <div class="sf-container">
-    <nav class="sf-crumbs" aria-label="Fil d’Ariane">
-      <ol class="sf-crumbs__list">
-        {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
-        <li><span aria-current="page">{{section.title}}</span></li>
-      </ol>
-    </nav>
-    <div class="sf-pdp">
-      <div class="sf-pdp__gallery" data-sf="gallery">
-        <div class="sf-pdp__main sf-media">
-          <div class="sf-product__badges">{{#if section.product.discount}}<span class="sf-badge sf-badge--sale"><span class="sf-visually-hidden">Remise </span>{{section.product.discount}}</span>{{/if}}{{#if section.product.isNew}}<span class="sf-badge sf-badge--new">Nouveau</span>{{/if}}</div>
-          {{#if section.product.image}}<img src="{{url section.product.image}}" alt="{{section.product.imageAlt}}" data-sf-gallery-main>{{else}}{{> placeholder}}{{/if}}
+<section class="sf-shoppage sf-pdp-page" id="{{section.anchor}}">
+  <div class="sf-pageband sf-pageband--crumbs">
+    <div class="sf-container">
+      <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+        <ol class="sf-crumbs__list">
+          {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          <li><span aria-current="page">{{section.title}}</span></li>
+        </ol>
+      </nav>
+    </div>
+  </div>
+  <div class="sf-container sf-pdp">
+    <div class="sf-pdp__gallery" data-sf="gallery">
+      <div class="sf-pdp__main sf-media">
+        {{#if section.product.image}}<img src="{{url section.product.image}}" alt="{{section.product.imageAlt}}" data-sf-gallery-main>{{else}}{{> placeholder}}{{/if}}
+        <div class="sf-product__badges">
+          {{#if section.product.discount}}<span class="sf-badge sf-badge--sale"><span class="sf-visually-hidden">Remise </span>{{section.product.discount}}</span>{{/if}}
+          {{#if section.product.isNew}}<span class="sf-badge sf-badge--new">Nouveau</span>{{/if}}
+          {{#if section.product.inStock}}{{else}}<span class="sf-badge sf-badge--out">Épuisé</span>{{/if}}
         </div>
-        {{#if section.product.gallery}}
-        <ul class="sf-pdp__thumbs">
-          {{#each section.product.images}}
-          <li><button class="sf-pdp__thumb" type="button" aria-label="{{this.label}}" aria-pressed="{{#if @first}}true{{else}}false{{/if}}" data-alt="{{this.alt}}" data-sf-gallery-thumb><img src="{{url this.url}}" alt=""></button></li>
-          {{/each}}
-        </ul>
-        {{/if}}
       </div>
-      <div class="sf-pdp__info">
-        {{#if section.product.category}}<p class="sf-eyebrow">{{section.product.category}}</p>{{/if}}
-        <h1 class="sf-pdp__title">{{section.title}}</h1>
-        <p class="sf-pdp__price"><span>{{section.product.price}}</span>{{#if section.product.compareAt}} <s class="sf-product__old"><span class="sf-visually-hidden">au lieu de </span>{{section.product.compareAt}}</s>{{/if}}</p>
-        <p class="sf-pdp__stock{{#if section.product.inStock}}{{else}} is-out{{/if}}">{{section.product.stockLabel}}</p>
-        {{#if section.product.paragraphs}}<div class="sf-prose sf-pdp__desc">{{#each section.product.paragraphs}}<p>{{this}}</p>{{/each}}</div>{{/if}}
-        {{> add-to-cart}}
+      {{#if section.product.gallery}}
+      <ul class="sf-pdp__thumbs">
+        {{#each section.product.images}}
+        <li><button class="sf-pdp__thumb" type="button" aria-label="{{this.label}}" aria-pressed="{{#if @first}}true{{else}}false{{/if}}" data-alt="{{this.alt}}" data-sf-gallery-thumb><img src="{{url this.url}}" alt=""></button></li>
+        {{/each}}
+      </ul>
+      {{/if}}
+    </div>
+    <div class="sf-pdp__info">
+      {{#if section.product.categoryLine}}<p class="sf-pdp__category">{{section.product.categoryLine}}</p>{{/if}}
+      <h1 class="sf-pdp__title">{{section.title}}</h1>
+      <div class="sf-pdp__price{{#if section.product.compareAt}} is-sale{{/if}}">
+        <p class="sf-pdp__amount"><span>{{section.product.price}}</span>{{#if section.product.compareAt}} <s class="sf-product__old"><span class="sf-visually-hidden">au lieu de </span>{{section.product.compareAt}}</s>{{/if}}</p>
+        {{#if section.product.saving}}<p class="sf-badge sf-badge--sale sf-pdp__saving">{{section.product.saving}}</p>{{/if}}
+      </div>
+      {{> add-to-cart}}
+      <p class="sf-pdp__stock{{#if section.product.inStock}}{{else}} is-out{{/if}}"><span class="sf-pdp__dot" aria-hidden="true"></span>{{section.product.stockLabel}}</p>
+      <div class="sf-accordion sf-pdp__more" data-sf="accordion">
+        {{#if section.product.paragraphs}}
+        <details open>
+          <summary>Description</summary>
+          <div class="sf-prose sf-pdp__desc">{{#each section.product.paragraphs}}<p>{{this}}</p>{{/each}}</div>
+        </details>
+        {{/if}}
+        {{#each section.info}}
+        <details>
+          <summary>{{this.title}}</summary>
+          <div class="sf-prose sf-pdp__desc"><p>{{this.text}}</p></div>
+        </details>
+        {{/each}}
       </div>
     </div>
   </div>
+  {{#if section.related}}
+  <div class="sf-section sf-related">
+    <div class="sf-container">
+      <div class="sf-heading sf-heading--row">
+        <div>
+          <p class="sf-eyebrow">À découvrir aussi</p>
+          <h2 class="sf-title">Vous aimerez aussi</h2>
+        </div>
+        <a class="sf-btn sf-btn--outline sf-btn--sm" href="{{url section.relatedHref}}">{{section.relatedLinkLabel}}</a>
+      </div>
+      <ul class="sf-products sf-products--4">
+        {{#each section.related}}{{> product-card}}{{/each}}
+      </ul>
+    </div>
+  </div>
+  {{/if}}
 </section>
 {{/define}}
 
 {{#define cart}}
-<section class="sf-section sf-shoppage" id="{{section.anchor}}">
-  <div class="sf-container">
-    <nav class="sf-crumbs" aria-label="Fil d’Ariane">
-      <ol class="sf-crumbs__list">
-        {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
-        <li><span aria-current="page">{{section.title}}</span></li>
-      </ol>
-    </nav>
-    <div class="sf-pagehead">
-      <h1 class="sf-pagehead__title">{{section.title}}</h1>
+<section class="sf-shoppage sf-cartshop" id="{{section.anchor}}">
+  <div class="sf-pageband sf-pageband--crumbs">
+    <div class="sf-container">
+      <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+        <ol class="sf-crumbs__list">
+          {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          <li><span aria-current="page">Panier</span></li>
+        </ol>
+      </nav>
+    </div>
+  </div>
+  <div class="sf-container sf-cartshop__body">
+    <div class="sf-pagehead sf-pagehead--row">
+      <div>
+        <h1 class="sf-pagehead__title">{{section.title}}</h1>
+        <p class="sf-pagehead__intro" data-sf-cart-countline></p>
+      </div>
+      <a class="sf-btn sf-btn--outline sf-btn--sm" href="{{url section.shopHref}}"><span aria-hidden="true">←</span> Continuer mes achats</a>
     </div>
     {{> cart-page}}
+  </div>
+  {{#if section.suggestions}}
+  <div class="sf-section sf-related">
+    <div class="sf-container">
+      <div class="sf-heading sf-heading--row">
+        <div>
+          <p class="sf-eyebrow">À découvrir aussi</p>
+          <h2 class="sf-title">Vous pourriez aussi aimer</h2>
+        </div>
+        <a class="sf-btn sf-btn--outline sf-btn--sm" href="{{url section.shopHref}}">Voir toute la boutique</a>
+      </div>
+      <ul class="sf-products sf-products--4">
+        {{#each section.suggestions}}{{> product-card}}{{/each}}
+      </ul>
+    </div>
+  </div>
+  {{/if}}
+</section>
+{{/define}}
+
+{{#define checkout}}
+<section class="sf-shoppage sf-checkoutshop" id="{{section.anchor}}">
+  <div class="sf-pageband sf-pageband--crumbs">
+    <div class="sf-container">
+      <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+        <ol class="sf-crumbs__list">
+          {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          <li><span aria-current="page">{{section.title}}</span></li>
+        </ol>
+      </nav>
+    </div>
+  </div>
+  <div class="sf-container sf-checkoutshop__body">
+    <h1 class="sf-visually-hidden">{{section.title}}</h1>
+    {{> checkout-page}}
   </div>
 </section>
 {{/define}}

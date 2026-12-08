@@ -3,7 +3,7 @@
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
 // dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
 // (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `cart`,
-// `add-to-cart`, `gallery`, `shop-filters`, `cart-page` (part E, `shop.ts`). In the Step 6 preview
+// `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page` (parts E and H, `shop.ts`). In the Step 6 preview
 // (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the builder to show
 // the page (`previewNavigate`) instead of leaving the frame.
 import {
@@ -19,7 +19,14 @@ import {
   reducedMotion,
   showStatus,
 } from './common';
-import { initAddToCart, initCartButton, initCartPage, initGallery, initShopFilters } from './shop';
+import {
+  initAddToCart,
+  initCartButton,
+  initCartPage,
+  initCheckoutPage,
+  initGallery,
+  initShopFilters,
+} from './shop';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -295,6 +302,7 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   gallery: initGallery,
   'shop-filters': initShopFilters,
   'cart-page': initCartPage,
+  'checkout-page': initCheckoutPage,
 };
 
 /** Runs every `data-sf` behaviour of the page once. */

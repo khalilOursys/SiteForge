@@ -1,7 +1,8 @@
 // The platform's parts of a generated site (step 38, T072, decision `site-design-files`): HTML that
 // the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> placeholder}}`,
 // and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
-// `{{> cart-page}}` (decisions `shop-rendering`, `lina-layout-match`).
+// `{{> cart-page}}`, `{{> checkout-page}}` (decisions `shop-rendering`, `lina-layout-match`,
+// `lina-checkout-page`).
 // Templates (and step 37's AI designs) only choose where they go; the markup and the scripts that
 // drive it (`frontend/src/site-runtime/`) are platform code, so visitors' data never meets template
 // code. Only fixed text and escaped values here.
@@ -9,7 +10,13 @@ import { CONTACT_LIMITS } from './contact.js';
 import { siteIllustrationSvg } from './site-illustration.js';
 import type { SiteTheme } from './sector.js';
 import { CATALOGUE_LIMITS, SHOP_MESSAGES } from './shop-rules.js';
-import { CART_PATH, SHOP_SORT_LABELS, SHOP_SORTS, type ShopFilters } from './shop-view.js';
+import {
+  CART_PATH,
+  CHECKOUT_PATH,
+  SHOP_SORT_LABELS,
+  SHOP_SORTS,
+  type ShopFilters,
+} from './shop-view.js';
 import { escapeHtml, type TemplateScope } from './template.js';
 
 /** The contact form; `data-sf="contact-form"` makes the runtime send it to the contact route. */
@@ -58,23 +65,35 @@ export function cartButtonHtml(siteId = ''): string {
 </a>`;
 }
 
-/** A product page's quantity and « Ajouter au panier » (`data-sf="add-to-cart"`). */
+const TRUCK_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
+
+/**
+ * A product page's purchase block (`data-sf="add-to-cart"`, Boutique Lina's product form): the
+ * payment note, the quantity stepper (its − / + buttons need the script; the number field works
+ * without), « Ajouter au panier » and « Commander maintenant » (adds, then opens `/commande`).
+ */
 export function addToCartHtml(siteId: string, product: unknown): string {
   const p = (product ?? {}) as { id?: unknown; stock?: unknown; name?: unknown };
   const id = typeof p.id === 'string' ? p.id : '';
   const stock = typeof p.stock === 'number' && p.stock > 0 ? Math.floor(p.stock) : 0;
   const max = Math.min(stock, CATALOGUE_LIMITS.orderQuantityMax);
   const off = stock ? '' : ' disabled';
+  const now = stock
+    ? `\n  <button class="sf-btn sf-btn--outline sf-buy__now" type="submit" data-sf-buy-now>Commander maintenant</button>`
+    : '';
   return `<form class="sf-buy" data-sf="add-to-cart" data-site="${escapeHtml(siteId)}" data-product="${escapeHtml(id)}" data-stock="${stock}" novalidate>
+  <div class="sf-buy__note">${TRUCK_ICON}<p><strong>${SHOP_MESSAGES.paymentSoon}</strong> ${SHOP_MESSAGES.paymentLater}</p></div>
   <div class="sf-buy__row">
-    <div class="sf-field sf-buy__qty">
-      <label for="sf-buy-qty">Quantité</label>
-      <input class="sf-input" id="sf-buy-qty" name="quantity" type="number" inputmode="numeric" min="1" max="${Math.max(1, max)}" value="1"${off}>
+    <div class="sf-qty">
+      <label class="sf-visually-hidden" for="sf-buy-qty">Quantité</label>
+      <button class="sf-qty__btn" type="button" data-sf-qty="-1" aria-controls="sf-buy-qty"${off}><span aria-hidden="true">−</span><span class="sf-visually-hidden">Diminuer la quantité</span></button>
+      <input class="sf-qty__input" id="sf-buy-qty" name="quantity" type="number" inputmode="numeric" min="1" max="${Math.max(1, max)}" value="1"${off}>
+      <button class="sf-qty__btn" type="button" data-sf-qty="1" aria-controls="sf-buy-qty"${off}><span aria-hidden="true">+</span><span class="sf-visually-hidden">Augmenter la quantité</span></button>
     </div>
     <button class="sf-btn sf-btn--solid sf-buy__submit" type="submit"${off}>${stock ? 'Ajouter au panier' : 'Indisponible'}</button>
-  </div>
+  </div>${now}
   <div class="sf-form__status" role="status" aria-live="polite"></div>
-  <p class="sf-buy__note">${SHOP_MESSAGES.paymentNote}</p>
 </form>`;
 }
 
@@ -136,41 +155,86 @@ function orderField(
   name: string,
   label: string,
   attrs: string,
-  { full = false, area = false } = {},
+  { full = false, area = false, hint = '' } = {},
 ): string {
   const id = `sf-order-${name}`;
+  const described = hint ? ` aria-describedby="${id}-hint"` : '';
   const control = area
-    ? `<textarea class="sf-input" id="${id}" name="${name}" ${attrs}></textarea>`
-    : `<input class="sf-input" id="${id}" name="${name}" ${attrs}>`;
-  return `<div class="sf-field${full ? ' sf-field--full' : ''}"><label for="${id}">${label}</label>${control}</div>`;
+    ? `<textarea class="sf-input" id="${id}" name="${name}" ${attrs}${described}></textarea>`
+    : `<input class="sf-input" id="${id}" name="${name}" ${attrs}${described}>`;
+  const help = hint ? `<p class="sf-field__hint" id="${id}-hint">${hint}</p>` : '';
+  return `<div class="sf-field${full ? ' sf-field--full' : ''}"><label for="${id}">${label}</label>${control}${help}</div>`;
+}
+
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
+
+/** The cart and order pages' summary rows; the script fills the amounts (`data-sf-sum`). */
+function summaryRowsHtml(): string {
+  return `<dl class="sf-summary__rows">
+      <div class="sf-summary__row"><dt>Sous-total articles</dt><dd data-sf-sum="subtotal">—</dd></div>
+      <div class="sf-summary__row"><dt>Livraison ou retrait<span class="sf-summary__hint">Convenu avec l’entreprise</span></dt><dd>À convenir</dd></div>
+      <div class="sf-summary__row sf-summary__row--total"><dt>Total TTC</dt><dd data-sf-sum="total">—</dd></div>
+    </dl>`;
 }
 
 /**
- * The cart page (`data-sf="cart-page"`): the runtime fills the lines from the visitor's cart and
- * the live catalogue, shows the order form when the cart has articles, sends the order to
- * `POST /api/public/sites/<id>/orders` and shows the confirmation.
+ * The cart page (`data-sf="cart-page"`, Boutique Lina's cart.html): the script draws the lines
+ * (a table, cards under 576 px) from the visitor's cart and the live catalogue, and fills the
+ * « Résumé de la commande » card, whose « Passer la commande » opens `/commande`.
  */
 export function cartPageHtml(siteId = ''): string {
+  return `<div class="sf-cartpage" data-sf="cart-page" data-site="${escapeHtml(siteId)}">
+  <div class="sf-cartpage__main" data-sf-cart-lines>
+    <p class="sf-cartpage__loading">Chargement du panier…</p>
+  </div>
+  <noscript><p class="sf-alert sf-alert--info">Le panier a besoin de JavaScript : activez-le dans votre navigateur pour commander.</p></noscript>
+  <aside class="sf-summary" data-sf-cart-summary aria-labelledby="sf-cart-summary-title" hidden>
+    <h2 class="sf-summary__title" id="sf-cart-summary-title">Résumé de la commande</h2>
+    ${summaryRowsHtml()}
+    <a class="sf-btn sf-btn--solid sf-summary__cta" href="${CHECKOUT_PATH}">Passer la commande</a>
+    <div class="sf-buy__note">${TRUCK_ICON}<p><strong>${SHOP_MESSAGES.paymentSoon}</strong> ${SHOP_MESSAGES.paymentLater}</p></div>
+    <ul class="sf-summary__assure">
+      <li>${CHECK_ICON}<span>Livraison ou retrait convenus avec l’entreprise</span></li>
+      <li>${CHECK_ICON}<span>Rien n’est débité en ligne</span></li>
+      <li>${CHECK_ICON}<span>Panier conservé dans ce navigateur</span></li>
+    </ul>
+  </aside>
+</div>`;
+}
+
+/**
+ * The order page (`data-sf="checkout-page"`, `/commande`, Boutique Lina's checkout.html,
+ * decision `lina-checkout-page`): the form in numbered cards next to « Votre commande » (lines
+ * and total drawn by the script, which sends an empty cart back to `/panier`); the order goes to
+ * `POST /api/public/sites/<id>/orders` and the confirmation (confirmation.html) replaces the page.
+ */
+export function checkoutPageHtml(siteId = ''): string {
   const L = CATALOGUE_LIMITS;
-  const fields = [
+  const contact = [
     orderField(
       'name',
       'Nom complet',
       `type="text" autocomplete="name" required maxlength="${L.customerNameMax}"`,
-    ),
-    orderField(
-      'email',
-      'E-mail',
-      `type="email" autocomplete="email" required maxlength="${L.customerEmailMax}"`,
+      { full: true },
     ),
     orderField(
       'phone',
       'Téléphone',
       `type="tel" autocomplete="tel" required maxlength="${L.customerPhoneMax}"`,
+      { hint: 'Pour convenir de la livraison ou du retrait.' },
     ),
     orderField(
+      'email',
+      'E-mail',
+      `type="email" autocomplete="email" required maxlength="${L.customerEmailMax}"`,
+      { hint: 'Pour recevoir le récapitulatif de la commande.' },
+    ),
+  ].join('\n        ');
+  const address = [
+    orderField(
       'address',
-      'Adresse',
+      'Adresse (rue, bâtiment, étage…)',
       `type="text" autocomplete="street-address" required maxlength="${L.customerAddressMax}"`,
       { full: true },
     ),
@@ -190,29 +254,52 @@ export function cartPageHtml(siteId = ''): string {
       `maxlength="${L.customerNotesMax}" placeholder="Créneau de retrait, digicode…"`,
       { full: true, area: true },
     ),
-  ].join('\n    ');
-  return `<div class="sf-cartpage" data-sf="cart-page" data-site="${escapeHtml(siteId)}">
-  <div class="sf-cartpage__lines" data-sf-cart-lines>
-    <p class="sf-cartpage__loading">Chargement du panier…</p>
+  ].join('\n        ');
+  return `<div class="sf-checkoutpage" data-sf="checkout-page" data-site="${escapeHtml(siteId)}">
+  <p class="sf-cartpage__loading" data-sf-checkout-loading>Chargement de la commande…</p>
+  <noscript><p class="sf-alert sf-alert--info">La commande a besoin de JavaScript : activez-le dans votre navigateur pour commander.</p></noscript>
+  <div class="sf-checkoutpage__body" data-sf-checkout hidden>
+    <div class="sf-notice">${TRUCK_ICON}<p><strong>Commande sans paiement en ligne.</strong> Remplissez vos coordonnées : l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement.</p></div>
+    <div class="sf-checkoutpage__grid">
+      <form class="sf-order" id="sf-order" data-sf-order novalidate>
+      <section class="sf-card" aria-labelledby="sf-order-step-1">
+        <h2 class="sf-card__title" id="sf-order-step-1"><span class="sf-card__num" aria-hidden="true">1</span>Vos coordonnées</h2>
+        <div class="sf-form__grid">
+        ${contact}
+        </div>
+      </section>
+      <section class="sf-card" aria-labelledby="sf-order-step-2">
+        <h2 class="sf-card__title" id="sf-order-step-2"><span class="sf-card__num" aria-hidden="true">2</span>Adresse de livraison</h2>
+        <div class="sf-form__grid">
+        ${address}
+        </div>
+      </section>
+      <section class="sf-card" aria-labelledby="sf-order-step-3">
+        <h2 class="sf-card__title" id="sf-order-step-3"><span class="sf-card__num" aria-hidden="true">3</span>Règlement</h2>
+        <ul class="sf-payopts">
+          <li class="sf-payopt is-selected"><span class="sf-payopt__mark" aria-hidden="true"></span><div><p class="sf-payopt__title">À convenir avec l’entreprise <span class="sf-tag sf-tag--ok">Choisi</span></p><p class="sf-payopt__text">L’entreprise vous recontacte pour convenir du règlement, à la livraison ou au retrait.</p></div></li>
+          <li class="sf-payopt is-disabled"><span class="sf-payopt__mark" aria-hidden="true"></span><div><p class="sf-payopt__title">Paiement en ligne <span class="sf-tag">Bientôt disponible</span></p><p class="sf-payopt__text">Le paiement par carte bancaire n’est pas encore proposé.</p></div></li>
+        </ul>
+      </section>
+      <div class="sf-form__honeypot" aria-hidden="true">
+        <label for="sf-order-website">Site web</label>
+        <input id="sf-order-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      </form>
+      <aside class="sf-summary" aria-labelledby="sf-checkout-summary-title">
+        <div class="sf-summary__head">
+          <h2 class="sf-summary__title" id="sf-checkout-summary-title">Votre commande</h2>
+          <span class="sf-summary__count" data-sf-checkout-count></span>
+        </div>
+        <ul class="sf-summary__lines" data-sf-checkout-lines></ul>
+        ${summaryRowsHtml()}
+        <button class="sf-btn sf-btn--solid sf-summary__cta" type="submit" form="sf-order">Valider la commande</button>
+        <div class="sf-form__status" data-sf-order-status role="status" aria-live="polite"></div>
+        <p class="sf-summary__fine">${SHOP_MESSAGES.paymentNote}</p>
+        <a class="sf-summary__back" href="${CART_PATH}">Modifier le panier</a>
+      </aside>
+    </div>
   </div>
-  <noscript><p class="sf-alert sf-alert--info">Le panier a besoin de JavaScript : activez-le dans votre navigateur pour commander.</p></noscript>
-  <section class="sf-checkout" data-sf-checkout aria-labelledby="sf-checkout-title" hidden>
-    <h2 class="sf-checkout__title" id="sf-checkout-title">Finaliser la commande</h2>
-    <form class="sf-form sf-form--order" data-sf-order novalidate>
-    <div class="sf-form__grid">
-    ${fields}
-    <div class="sf-form__honeypot" aria-hidden="true">
-      <label for="sf-order-website">Site web</label>
-      <input id="sf-order-website" name="website" type="text" tabindex="-1" autocomplete="off">
-    </div>
-    </div>
-    <div class="sf-form__foot">
-      <button class="sf-btn sf-btn--solid" type="submit">Valider la commande</button>
-      <p class="sf-form__note">${SHOP_MESSAGES.paymentNote}</p>
-    </div>
-    <div class="sf-form__status" role="status" aria-live="polite"></div>
-    </form>
-  </section>
   <div class="sf-confirm" data-sf-confirmation tabindex="-1" hidden></div>
 </div>`;
 }
@@ -227,6 +314,7 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
     'shop-filters': (scope: TemplateScope) => shopFiltersHtml(scope.section?.filters),
     'shop-sort': (scope: TemplateScope) => shopSortHtml(scope.section?.filters),
     'cart-page': () => cartPageHtml(siteId),
+    'checkout-page': () => checkoutPageHtml(siteId),
     placeholder: (scope: TemplateScope) => {
       const seed = typeof scope.section?.id === 'string' ? scope.section.id : '';
       const item = scope.item;

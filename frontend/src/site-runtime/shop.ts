@@ -1,7 +1,7 @@
 // The Pack 2 shop of the generated sites, in the platform script (step 38 part E, decisions
 // `shop-rendering` and `cart-storage`): the pages are server HTML (`shared/src/shop-view.ts`); this
 // file adds the visitor's cart (in this browser, one per site, key `CART_STORAGE_KEY`), the header's
-// cart count, « Ajouter au panier », the product gallery, the filters, the cart page and the order
+// cart count, « Ajouter au panier », the product gallery, the filters, the cart page, the order page
 // (`POST /api/public/sites/<id>/orders`, which recomputes prices and checks the stock). Visitor
 // data is written with `textContent` only. In the Step 6 preview nothing is ordered.
 import type { ShopCatalogue, ShopOrder, ShopProduct } from '@siteforge/shared';
@@ -33,6 +33,7 @@ import {
 
 const CART_EVENT = 'sf-cart-change';
 const CART_PATH = '/panier';
+const CHECKOUT_PATH = '/commande';
 const SHOP_PATH = '/boutique';
 
 // ---------------------------------------------------------------------------------------------
@@ -88,7 +89,6 @@ export function initCartButton(link: HTMLElement): void {
 // ---------------------------------------------------------------------------------------------
 // Product page
 
-/** `data-sf="add-to-cart"` (platform markup, `addToCartHtml()`): adds within the live stock. */
 /**
  * The page's toast (`role="status"`, made once, before any message so screen readers announce
  * it), for the cards' quick add. A message stays 8 s, longer while the pointer or focus is on it.
@@ -127,8 +127,33 @@ export function initAddToCart(form: HTMLElement): void {
   const stock = Number(form.dataset.stock) || 0;
   const status =
     'quick' in form.dataset ? toast() : form.querySelector<HTMLElement>('.sf-form__status');
+  // The product page's − / + buttons, within 1 and the field's max.
+  const quantity = form.elements.namedItem('quantity');
+  if (quantity instanceof HTMLInputElement) {
+    const steppers = Array.from(form.querySelectorAll<HTMLButtonElement>('[data-sf-qty]'));
+    const sync = () => {
+      const max = Math.max(1, Number(quantity.max) || 1);
+      const value = Math.min(max, Math.max(1, Math.floor(Number(quantity.value)) || 1));
+      for (const button of steppers) {
+        const step = Number(button.dataset.sfQty);
+        button.disabled = quantity.disabled || (step < 0 ? value <= 1 : value >= max);
+      }
+      return { max, value };
+    };
+    for (const button of steppers) {
+      button.addEventListener('click', () => {
+        const { max, value } = sync();
+        quantity.value = String(Math.min(max, Math.max(1, value + Number(button.dataset.sfQty))));
+        sync();
+      });
+    }
+    quantity.addEventListener('input', sync);
+    sync();
+  }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    const buyNow =
+      event.submitter instanceof HTMLElement && event.submitter.hasAttribute('data-sf-buy-now');
     if (!productId || stock <= 0) {
       showStatus(status, 'error', [SHOP_MESSAGES.outOfStock]);
       return;
@@ -143,6 +168,11 @@ export function initAddToCart(form: HTMLElement): void {
       return;
     }
     const capped = after < before + wanted;
+    if (buyNow) {
+      if (isPreview()) previewNavigate(CHECKOUT_PATH);
+      else window.location.assign(CHECKOUT_PATH);
+      return;
+    }
     showStatus(
       status,
       capped ? 'info' : 'success',
@@ -211,7 +241,8 @@ export function initShopFilters(form: HTMLElement): void {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cart page and order
+// Cart page, order page and confirmation (Boutique Lina's cart.html, checkout.html and
+// confirmation.html; decision `lina-checkout-page`)
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -224,9 +255,47 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** A small stroke icon (fixed paths only). */
+function icon(paths: string[]): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+const ICON_CHECK = ['M20 6 9 17l-5-5'];
+const ICON_CLOSE = ['M6 6l12 12M18 6L6 18'];
+const ICON_PHONE = [
+  'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
+];
+
 /** Only our own files and https pictures are drawn (the catalogue gives `/api/files/…`). */
 const safeImage = (url: string | undefined) =>
   url && (url.startsWith('/api/') || url.startsWith('https://')) ? url : '';
+
+const articles = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
+
+/** A product's thumbnail (its first picture), or an empty tile. */
+function thumbnail(product: ShopProduct | undefined, className: string): HTMLElement {
+  const box = el('div', className);
+  const src = safeImage(product?.images[0]?.url);
+  if (src) {
+    const img = el('img');
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    box.append(img);
+  }
+  return box;
+}
 
 async function fetchCatalogue(siteId: string): Promise<Map<string, ShopProduct>> {
   const response = await fetch(`/api/public/sites/${encodeURIComponent(siteId)}/catalogue`, {
@@ -238,69 +307,114 @@ async function fetchCatalogue(siteId: string): Promise<Map<string, ShopProduct>>
 }
 
 /**
- * `data-sf="cart-page"` (platform markup, `cartPageHtml()`): the cart's lines with live prices and
- * stock from the public catalogue (articles no longer for sale leave the cart, quantities shrink to
- * the stock), the order form while the cart has articles, the order and its confirmation.
+ * The visitor's cart kept to the live catalogue: articles no longer for sale leave it, quantities
+ * shrink to the stock (saved back, with a notice). `save()` marks this page's own writes so its
+ * change event doesn't redraw the page twice.
  */
-export function initCartPage(root: HTMLElement): void {
-  const siteId = root.dataset.site ?? '';
-  const linesBox = root.querySelector<HTMLElement>('[data-sf-cart-lines]');
-  const checkout = root.querySelector<HTMLElement>('[data-sf-checkout]');
-  const form = root.querySelector<HTMLFormElement>('form[data-sf-order]');
-  const confirmBox = root.querySelector<HTMLElement>('[data-sf-confirmation]');
-  const status = form?.querySelector<HTMLElement>('.sf-form__status') ?? null;
-  if (!linesBox || !checkout || !form || !confirmBox) return;
-  let products = new Map<string, ShopProduct>();
-  let notice = '';
-  /** True while this page writes the cart itself: its own change event mustn't redraw it. */
-  let writing = false;
+function liveCartOf(siteId: string) {
+  const state = {
+    products: new Map<string, ShopProduct>(),
+    notice: '',
+    writing: false,
+  };
   const save = (next: CartLine[]) => {
-    writing = true;
+    state.writing = true;
     try {
       return writeCart(siteId, next);
     } finally {
-      writing = false;
+      state.writing = false;
     }
   };
-
-  /** The cart kept to what is still for sale, within the stock; saved back when it changed. */
-  const liveCart = (): CartLine[] => {
+  const lines = (): CartLine[] => {
     const cart = readCart(siteId);
     const live = cart
-      .filter((line) => (products.get(line.productId)?.stock ?? 0) > 0)
+      .filter((line) => (state.products.get(line.productId)?.stock ?? 0) > 0)
       .map((line) => ({
         ...line,
-        quantity: Math.min(line.quantity, products.get(line.productId)?.stock ?? 0),
+        quantity: Math.min(line.quantity, state.products.get(line.productId)?.stock ?? 0),
       }));
     const changed =
       live.length !== cart.length || live.some((line, i) => line.quantity !== cart[i].quantity);
     if (changed) {
       save(live);
-      notice = SHOP_MESSAGES.cartChanged;
+      state.notice = SHOP_MESSAGES.cartChanged;
     }
     return live;
   };
+  const totalOf = (cart: CartLine[]) =>
+    cart.reduce(
+      (sum, line) => sum + lineTotal(state.products.get(line.productId)?.price ?? 0, line.quantity),
+      0,
+    );
+  const load = async () => {
+    state.products = await fetchCatalogue(siteId);
+  };
+  return { state, save, lines, totalOf, load };
+}
+
+/** Fills a summary card's `data-sf-sum` amounts. */
+function fillSummary(root: HTMLElement, total: number): void {
+  root.querySelectorAll<HTMLElement>('[data-sf-sum]').forEach((cell) => {
+    cell.textContent = formatEuros(total);
+  });
+}
+
+/** The « couldn't load » alert with « Réessayer ». */
+function loadFailed(box: HTMLElement, retry: () => void): void {
+  box.replaceChildren();
+  const alert = el('div', 'sf-alert sf-alert--error');
+  alert.setAttribute('role', 'alert');
+  alert.append(el('p', '', SHOP_MESSAGES.cartLoadFailed));
+  const again = el('button', 'sf-btn sf-btn--outline', 'Réessayer');
+  again.type = 'button';
+  again.addEventListener('click', retry);
+  alert.append(again);
+  box.append(alert);
+}
+
+/** Goes to another page of the site (in the preview, asks the builder). */
+function go(path: string, replace = false): void {
+  if (isPreview()) previewNavigate(path);
+  else if (replace) window.location.replace(path);
+  else window.location.assign(path);
+}
+
+/**
+ * `data-sf="cart-page"` (platform markup, `cartPageHtml()`): the cart's lines as a table (cards
+ * under 576 px) with live prices and stock, « Vider le panier », and the summary card.
+ */
+export function initCartPage(root: HTMLElement): void {
+  const siteId = root.dataset.site ?? '';
+  const linesBox = root.querySelector<HTMLElement>('[data-sf-cart-lines]');
+  const summary = root.querySelector<HTMLElement>('[data-sf-cart-summary]');
+  const countLine = document.querySelector<HTMLElement>('[data-sf-cart-countline]');
+  if (!linesBox || !summary) return;
+  const cart = liveCartOf(siteId);
 
   const setCart = (next: CartLine[], focus?: string) => {
-    if (!save(next)) {
-      notice = SHOP_MESSAGES.cartUnavailable;
-    }
+    if (!cart.save(next)) cart.state.notice = SHOP_MESSAGES.cartUnavailable;
     render(focus);
   };
 
   const render = (focus?: string) => {
-    const cart = liveCart();
+    const lines = cart.lines();
     linesBox.replaceChildren();
-    if (notice) {
-      const p = el('p', 'sf-alert sf-alert--info sf-cartpage__notice', notice);
+    if (cart.state.notice) {
+      const p = el('p', 'sf-alert sf-alert--info sf-cartpage__notice', cart.state.notice);
       p.setAttribute('role', 'status');
       linesBox.append(p);
-      notice = '';
+      cart.state.notice = '';
     }
-    root.classList.toggle('is-empty', cart.length === 0);
-    checkout.hidden = cart.length === 0;
-    if (!cart.length) {
-      const empty = el('div', 'sf-empty');
+    const count = cartCount(lines);
+    if (countLine) {
+      countLine.textContent = count
+        ? `${articles(count)} dans votre panier`
+        : 'Votre panier est vide';
+    }
+    root.classList.toggle('is-empty', lines.length === 0);
+    summary.hidden = lines.length === 0;
+    if (!lines.length) {
+      const empty = el('div', 'sf-empty sf-cartpage__empty');
       empty.append(
         el('h2', 'sf-empty__title', 'Votre panier est vide'),
         el('p', '', 'Parcourez la boutique et ajoutez les articles de votre choix.'),
@@ -311,32 +425,46 @@ export function initCartPage(root: HTMLElement): void {
       linesBox.append(empty);
       return;
     }
-    const list = el('ul', 'sf-cartlist');
-    list.setAttribute('aria-label', 'Articles du panier');
-    let total = 0;
-    for (const line of cart) {
-      const product = products.get(line.productId) as ShopProduct;
-      const amount = lineTotal(product.price, line.quantity);
-      total += amount;
-      const li = el('li', 'sf-cartline');
 
-      const thumb = el('div', 'sf-cartline__thumb');
-      const src = safeImage(product.images[0]?.url);
-      if (src) {
-        const img = el('img');
-        img.src = src;
-        img.alt = '';
-        thumb.append(img);
-      }
+    const table = el('table', 'sf-carttable');
+    const caption = el('caption', 'sf-visually-hidden', 'Articles du panier');
+    const head = el('thead');
+    const headRow = el('tr');
+    for (const [label, className] of [
+      ['Produit', ''],
+      ['Prix', 'is-num'],
+      ['Quantité', 'is-qty'],
+      ['Sous-total', 'is-num'],
+    ]) {
+      const th = el('th', className, label);
+      th.scope = 'col';
+      headRow.append(th);
+    }
+    const removeHead = el('th');
+    removeHead.scope = 'col';
+    removeHead.append(el('span', 'sf-visually-hidden', 'Retirer'));
+    headRow.append(removeHead);
+    head.append(headRow);
+    const body = el('tbody');
+    for (const line of lines) {
+      const product = cart.state.products.get(line.productId) as ShopProduct;
+      const row = el('tr', 'sf-carttable__row');
 
-      const info = el('div', 'sf-cartline__info');
+      const productCell = el('td', 'sf-carttable__product');
+      const info = el('div', 'sf-carttable__info');
       const name = el('p', 'sf-cartline__name');
       const link = el('a', '', product.name);
       link.href = `/produit/${encodeURIComponent(product.id)}`;
       name.append(link);
-      info.append(name, el('p', 'sf-cartline__unit', `${formatEuros(product.price)} l’unité`));
+      info.append(name, el('span', 'sf-tag', 'En stock'));
+      const item = el('div', 'sf-carttable__item');
+      item.append(thumbnail(product, 'sf-cartline__thumb'), info);
+      productCell.append(item);
 
-      const actions = el('div', 'sf-cartline__actions');
+      const priceCell = el('td', 'sf-carttable__price is-num', formatEuros(product.price));
+      priceCell.dataset.label = 'Prix';
+
+      const qtyCell = el('td', 'sf-carttable__qty is-qty');
       const stepper = el('div', 'sf-stepper');
       stepper.setAttribute('role', 'group');
       stepper.setAttribute('aria-label', `Quantité de ${product.name}`);
@@ -364,80 +492,262 @@ export function initCartPage(root: HTMLElement): void {
         ),
       );
       stepper.append(minus, qty, plus);
-      const remove = el('button', 'sf-cartline__remove', 'Retirer');
+      qtyCell.append(stepper);
+
+      const totalCell = el(
+        'td',
+        'sf-carttable__total is-num',
+        formatEuros(lineTotal(product.price, line.quantity)),
+      );
+      totalCell.dataset.label = 'Sous-total';
+
+      const removeCell = el('td', 'sf-carttable__remove');
+      const remove = el('button', 'sf-icon-btn');
       remove.type = 'button';
       remove.setAttribute('aria-label', `Retirer ${product.name} du panier`);
+      remove.append(icon(ICON_CLOSE));
       remove.addEventListener('click', () => setCart(cartWithout(readCart(siteId), product.id)));
-      actions.append(stepper, el('p', 'sf-cartline__total', formatEuros(amount)), remove);
+      removeCell.append(remove);
 
-      li.append(thumb, info, actions);
-      list.append(li);
+      row.append(productCell, priceCell, qtyCell, totalCell, removeCell);
+      body.append(row);
     }
-    const sum = el('p', 'sf-cartsum');
-    sum.append(el('span', '', 'Total TTC'), el('strong', '', formatEuros(total)));
-    linesBox.append(
-      list,
-      sum,
-      el('p', 'sf-cartpage__note', 'Le panier est conservé dans ce navigateur.'),
-    );
+    table.append(caption, head, body);
+
+    const actions = el('div', 'sf-cartactions');
+    const clear = el('button', 'sf-cartactions__clear', 'Vider le panier');
+    clear.type = 'button';
+    clear.addEventListener('click', () => setCart([]));
+    const more = el('a', 'sf-btn sf-btn--outline sf-btn--sm', 'Ajouter d’autres articles');
+    more.href = SHOP_PATH;
+    actions.append(clear, more);
+
+    linesBox.append(table, actions);
+    fillSummary(summary, cart.totalOf(lines));
     if (focus) {
       const target = linesBox.querySelector<HTMLButtonElement>(`[data-action="${focus}"]`);
-      (target && !target.disabled ? target : list).focus?.();
+      (target && !target.disabled ? target : table).focus?.();
     }
   };
 
   const load = async () => {
     try {
-      products = await fetchCatalogue(siteId);
+      await cart.load();
       render();
     } catch {
-      linesBox.replaceChildren();
-      const box = el('div', 'sf-alert sf-alert--error');
-      box.setAttribute('role', 'alert');
-      box.append(el('p', '', SHOP_MESSAGES.cartLoadFailed));
-      const retry = el('button', 'sf-btn sf-btn--outline', 'Réessayer');
-      retry.type = 'button';
-      retry.addEventListener('click', () => void load());
-      box.append(retry);
-      linesBox.append(box);
-      checkout.hidden = true;
+      summary.hidden = true;
+      loadFailed(linesBox, () => void load());
+    }
+  };
+
+  onCartChange(() => {
+    if (!cart.state.writing && cart.state.products.size) render();
+  });
+  void load();
+}
+
+/** The confirmation (Boutique Lina's confirmation.html), drawn from the order the API returned. */
+function confirmationOf(order: ShopOrder): HTMLElement[] {
+  const card = el('div', 'sf-card sf-confirm__card');
+  const hero = el('div', 'sf-confirm__hero');
+  const mark = el('span', 'sf-confirm__mark');
+  mark.append(icon(ICON_CHECK));
+  const intro = el('p', 'sf-confirm__intro');
+  intro.append('Votre commande est enregistrée sous la référence ');
+  intro.append(el('strong', '', order.reference));
+  intro.append('.');
+  hero.append(
+    mark,
+    el('p', 'sf-tag sf-tag--ok', 'Commande enregistrée'),
+    el('h2', 'sf-confirm__title', 'Merci, votre commande est enregistrée'),
+    intro,
+  );
+  const notice = el('div', 'sf-notice');
+  notice.append(icon(ICON_PHONE));
+  const noticeText = el('p');
+  noticeText.append(el('strong', '', 'Prise de contact : '));
+  noticeText.append(
+    `merci ${order.customer.name}, l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement. Le paiement en ligne n’est pas encore disponible.`,
+  );
+  notice.append(noticeText);
+  const steps = el('ol', 'sf-steps');
+  steps.setAttribute('aria-label', 'Étapes de la commande');
+  ['Enregistrée', 'Prise de contact', 'Préparation', 'Livraison ou retrait'].forEach((label, i) => {
+    const li = el('li', i === 0 ? 'sf-steps__item is-done' : 'sf-steps__item');
+    const dot = el('span', 'sf-steps__dot');
+    if (i === 0) dot.append(icon(ICON_CHECK));
+    else dot.textContent = String(i + 1);
+    dot.setAttribute('aria-hidden', 'true');
+    li.append(dot, el('span', 'sf-steps__label', label));
+    if (i === 0) li.append(el('span', 'sf-visually-hidden', ' (fait)'));
+    steps.append(li);
+  });
+  card.append(hero, notice, steps);
+
+  const facts = el('dl', 'sf-confirm__facts');
+  const date = new Date(order.createdAt);
+  for (const [label, value] of [
+    ['Numéro de commande', order.reference],
+    [
+      'Date',
+      Number.isNaN(date.getTime())
+        ? ''
+        : date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
+    ],
+    ['Total', formatEuros(order.total)],
+    ['Règlement', 'À convenir avec l’entreprise'],
+  ]) {
+    const item = el('div');
+    item.append(el('dt', '', label), el('dd', '', value));
+    facts.append(item);
+  }
+
+  const details = el('section', 'sf-card');
+  details.setAttribute('aria-labelledby', 'sf-confirm-items');
+  const detailsTitle = el('h3', 'sf-card__title', 'Détails des articles commandés');
+  detailsTitle.id = 'sf-confirm-items';
+  const table = el('table', 'sf-ordertable');
+  const head = el('thead');
+  const headRow = el('tr');
+  for (const [label, className] of [
+    ['Produit', ''],
+    ['Prix unitaire', 'is-num is-unit'],
+    ['Quantité', 'is-num'],
+    ['Total', 'is-num'],
+  ]) {
+    const th = el('th', className, label);
+    th.scope = 'col';
+    headRow.append(th);
+  }
+  head.append(headRow);
+  const body = el('tbody');
+  for (const item of order.items) {
+    const row = el('tr');
+    row.append(
+      el('td', '', item.name),
+      el('td', 'is-num is-unit', formatEuros(item.unitPrice)),
+      el('td', 'is-num', String(item.quantity)),
+      el('td', 'is-num', formatEuros(item.lineTotal)),
+    );
+    body.append(row);
+  }
+  const foot = el('tfoot');
+  const totalRow = el('tr');
+  const totalLabel = el('th', 'is-num', 'Total TTC');
+  totalLabel.scope = 'row';
+  totalLabel.colSpan = 2;
+  // The unit price column hides on small screens: its empty cell hides with it.
+  totalRow.append(totalLabel, el('td', 'is-unit'), el('td', 'is-num', formatEuros(order.total)));
+  foot.append(totalRow);
+  table.append(head, body, foot);
+  details.append(detailsTitle, table);
+
+  const who = el('section', 'sf-card');
+  who.setAttribute('aria-labelledby', 'sf-confirm-who');
+  const whoTitle = el('h3', 'sf-card__title', 'Coordonnées et livraison');
+  whoTitle.id = 'sf-confirm-who';
+  const columns = el('div', 'sf-confirm__who');
+  const customer = el('div');
+  customer.append(
+    el('p', 'sf-confirm__label', 'Client'),
+    el('p', 'sf-confirm__strong', order.customer.name),
+    el('p', '', order.customer.phone),
+    el('p', '', order.customer.email),
+  );
+  const place = el('div');
+  place.append(
+    el('p', 'sf-confirm__label', 'Adresse de livraison'),
+    el('p', 'sf-confirm__strong', order.customer.address),
+    el('p', '', `${order.customer.postalCode} ${order.customer.city}`),
+  );
+  columns.append(customer, place);
+  who.append(whoTitle, columns);
+  if (order.customer.notes) {
+    const notes = el('p', 'sf-confirm__notes');
+    notes.append(el('strong', '', 'Précisions : '), order.customer.notes);
+    who.append(notes);
+  }
+
+  const actions = el('div', 'sf-confirm__actions');
+  const more = el('a', 'sf-btn sf-btn--solid', 'Continuer mes achats');
+  more.href = SHOP_PATH;
+  const print = el('button', 'sf-btn sf-btn--outline', 'Imprimer le récapitulatif');
+  print.type = 'button';
+  print.addEventListener('click', () => window.print());
+  actions.append(more, print);
+  return [card, facts, details, who, actions];
+}
+
+/**
+ * `data-sf="checkout-page"` (platform markup, `checkoutPageHtml()`, `/commande`): « Votre
+ * commande » from the live cart (an empty cart goes back to `/panier`), the order form, the order
+ * (`POST /api/public/sites/<id>/orders`, which recomputes prices and checks the stock) and the
+ * confirmation in place of the page.
+ */
+export function initCheckoutPage(root: HTMLElement): void {
+  const siteId = root.dataset.site ?? '';
+  const loading = root.querySelector<HTMLElement>('[data-sf-checkout-loading]');
+  const body = root.querySelector<HTMLElement>('[data-sf-checkout]');
+  const form = root.querySelector<HTMLFormElement>('form[data-sf-order]');
+  const linesBox = root.querySelector<HTMLElement>('[data-sf-checkout-lines]');
+  const count = root.querySelector<HTMLElement>('[data-sf-checkout-count]');
+  const status = root.querySelector<HTMLElement>('[data-sf-order-status]');
+  const confirmBox = root.querySelector<HTMLElement>('[data-sf-confirmation]');
+  if (!loading || !body || !form || !linesBox || !confirmBox) return;
+  const cart = liveCartOf(siteId);
+  let done = false;
+
+  const render = () => {
+    const lines = cart.lines();
+    if (!lines.length) {
+      go(CART_PATH, true);
+      return;
+    }
+    loading.hidden = true;
+    body.hidden = false;
+    linesBox.replaceChildren();
+    if (cart.state.notice) {
+      showStatus(status, 'info', [cart.state.notice]);
+      cart.state.notice = '';
+    }
+    if (count) count.textContent = articles(cartCount(lines));
+    for (const line of lines) {
+      const product = cart.state.products.get(line.productId) as ShopProduct;
+      const li = el('li', 'sf-summary__line');
+      const info = el('div', 'sf-summary__lineinfo');
+      info.append(
+        el('p', 'sf-summary__linename', product.name),
+        el('p', 'sf-summary__linemeta', `Qté : ${line.quantity} × ${formatEuros(product.price)}`),
+      );
+      li.append(
+        thumbnail(product, 'sf-summary__thumb'),
+        info,
+        el('p', 'sf-summary__lineprice', formatEuros(lineTotal(product.price, line.quantity))),
+      );
+      linesBox.append(li);
+    }
+    fillSummary(root, cart.totalOf(lines));
+  };
+
+  const load = async () => {
+    try {
+      await cart.load();
+      render();
+    } catch {
+      loadFailed(loading, () => void load());
+      loading.hidden = false;
+      body.hidden = true;
     }
   };
 
   const showConfirmation = (order: ShopOrder) => {
-    linesBox.replaceChildren();
-    checkout.hidden = true;
-    root.classList.add('is-empty');
-    confirmBox.replaceChildren();
-    confirmBox.append(
-      el('h2', 'sf-confirm__title', 'Merci, votre commande est enregistrée'),
-      el('p', '', `Référence ${order.reference} · statut : nouvelle`),
-    );
-    const list = el('ul', 'sf-confirm__list');
-    for (const item of order.items) {
-      const li = el('li');
-      li.append(
-        el('span', '', `${item.quantity} × ${item.name}`),
-        el('span', '', formatEuros(item.lineTotal)),
-      );
-      list.append(li);
-    }
-    const total = el('li');
-    total.append(el('strong', '', 'Total TTC'), el('strong', '', formatEuros(order.total)));
-    list.append(total);
-    confirmBox.append(
-      list,
-      el(
-        'p',
-        '',
-        `Merci ${order.customer.name}, l’entreprise vous recontacte pour la livraison ou le retrait. Le paiement en ligne n’est pas encore disponible.`,
-      ),
-    );
-    const more = el('a', 'sf-btn sf-btn--outline', 'Continuer mes achats');
-    more.href = SHOP_PATH;
-    confirmBox.append(more);
+    done = true;
+    body.hidden = true;
+    loading.hidden = true;
+    confirmBox.replaceChildren(...confirmationOf(order));
     confirmBox.hidden = false;
     confirmBox.focus();
+    window.scrollTo({ top: 0 });
   };
 
   form.addEventListener('submit', (event) => {
@@ -456,17 +766,16 @@ export function initCartPage(root: HTMLElement): void {
       (form.elements.namedItem(errors[0].field) as HTMLElement | null)?.focus();
       return;
     }
-    const items = liveCart();
+    const items = cart.lines();
     if (!items.length) {
       showStatus(status, 'error', [CATALOGUE_MESSAGES.cartEmpty]);
-      render();
       return;
     }
     if (isPreview()) {
       showStatus(status, 'info', [SHOP_MESSAGES.orderPreview]);
       return;
     }
-    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const submit = root.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (submit) submit.disabled = true;
     form.setAttribute('aria-busy', 'true');
     void (async () => {
@@ -478,14 +787,15 @@ export function initCartPage(root: HTMLElement): void {
         });
         if (response.ok) {
           const order = (await response.json()) as ShopOrder;
-          save([]);
+          done = true;
+          cart.save([]);
           form.reset();
           status?.replaceChildren();
           showConfirmation(order);
           return;
         }
         showStatus(status, 'error', [await apiErrorMessage(response, SHOP_MESSAGES.orderFailed)]);
-        // Short of stock or no longer for sale (409): show the cart as it now stands.
+        // Short of stock or no longer for sale (409): show the order as it now stands.
         if (response.status === 409) await load();
       } catch {
         showStatus(status, 'error', [SHOP_MESSAGES.orderFailed]);
@@ -497,7 +807,7 @@ export function initCartPage(root: HTMLElement): void {
   });
 
   onCartChange(() => {
-    if (!writing && products.size && confirmBox.hidden) render();
+    if (!cart.state.writing && !done && cart.state.products.size) render();
   });
   void load();
 }

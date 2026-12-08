@@ -22,6 +22,7 @@ export const PLATFORM_PARTS = [
   'shop-filters',
   'shop-sort',
   'cart-page',
+  'checkout-page',
 ] as const;
 export type PlatformPart = (typeof PLATFORM_PARTS)[number];
 
@@ -39,7 +40,8 @@ export const REQUIRED_PARTS: readonly PlatformPart[] = [
 /**
  * The blocks a site page defines: one per section type, plus the Pack 2 shop's (decision
  * `shop-rendering`): `shop` (the home page's « Sélection boutique »), `listing` (`/boutique` and
- * the category pages, decision `lina-layout-match`), `product` and `cart` (`shopPageView()`).
+ * the category pages, decision `lina-layout-match`), `product`, `cart` and `checkout` (`/commande`,
+ * decision `lina-checkout-page`; `shopPageView()`).
  */
 export const TEMPLATE_DEFINES: readonly string[] = [
   ...SECTION_TYPES,
@@ -47,6 +49,7 @@ export const TEMPLATE_DEFINES: readonly string[] = [
   'listing',
   'product',
   'cart',
+  'checkout',
 ];
 
 /**
@@ -59,6 +62,7 @@ export const TEMPLATE_FRAGMENTS: readonly string[] = ['product-card'];
 export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {
   product: ['add-to-cart'],
   cart: ['cart-page'],
+  checkout: ['checkout-page'],
 };
 
 type Node = ParsedTemplate['body'][number];

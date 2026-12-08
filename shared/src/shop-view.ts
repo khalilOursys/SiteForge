@@ -17,10 +17,13 @@ export type SiteRoute =
   | { page: 'catalogue' }
   | { page: 'category'; slug: string }
   | { page: 'product'; id: string }
-  | { page: 'cart' };
+  | { page: 'cart' }
+  | { page: 'checkout' };
 
 export const SHOP_PATH = '/boutique';
 export const CART_PATH = '/panier';
+/** The order form (decision `lina-checkout-page`). */
+export const CHECKOUT_PATH = '/commande';
 
 export function categoryPath(slug: string): string {
   return `/categorie/${slug}`;
@@ -36,6 +39,7 @@ export function parseSitePath(pathname: string): SiteRoute | null {
   if (path === '/' || path === '/index.html') return { page: 'home' };
   if (path === SHOP_PATH) return { page: 'catalogue' };
   if (path === CART_PATH) return { page: 'cart' };
+  if (path === CHECKOUT_PATH) return { page: 'checkout' };
   const category = /^\/categorie\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(path);
   if (category && category[1].length <= 80) return { page: 'category', slug: category[1] };
   const product =
@@ -356,10 +360,54 @@ function listingPage(
   };
 }
 
+/** How many products « Vous aimerez aussi » shows under a product. */
+export const RELATED_PRODUCTS = 4;
+
+/**
+ * A product page's « Vous aimerez aussi » (Boutique Lina's related products): the newest others of
+ * its category, then of the rest of its level-1 category, then the newest of the shop; in each
+ * group, those in stock first.
+ */
+function relatedProducts(shop: ReturnType<typeof shopIndex>, product: ShopProduct): ShopProduct[] {
+  const others = filterShopProducts(
+    shop.visible.products.filter((p) => p.id !== product.id),
+    DEFAULT_SHOP_FILTERS,
+  );
+  const category = shop.byId.get(product.categoryId);
+  const top = category?.parentId ? shop.byId.get(category.parentId) : category;
+  const family = new Set(top ? shop.productsIn(top).map((p) => p.id) : []);
+  const rank = (p: ShopProduct) =>
+    (p.categoryId === product.categoryId ? 0 : family.has(p.id) ? 2 : 4) + (p.stock > 0 ? 0 : 1);
+  return others
+    .map((p, index) => ({ p, index }))
+    .sort((a, b) => rank(a.p) - rank(b.p) || a.index - b.index)
+    .slice(0, RELATED_PRODUCTS)
+    .map(({ p }) => p);
+}
+
+/**
+ * The product page's information accordion after the description (platform texts: payment is not
+ * online yet, so delivery, pick-up and returns are agreed with the business).
+ */
+export const PRODUCT_INFO = [
+  {
+    title: 'Livraison et retrait',
+    text: 'Après votre commande, l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement.',
+  },
+  {
+    title: 'Paiement',
+    text: 'Le paiement en ligne sera bientôt disponible. Votre commande est enregistrée sans règlement : rien n’est débité.',
+  },
+  {
+    title: 'Échanges et retours',
+    text: 'Une question sur un article reçu ? Contactez l’entreprise : elle vous indique ses conditions d’échange et de retour.',
+  },
+] as const;
+
 /**
  * The view of a shop page (`route` other than `home`): a product listing (`/boutique` or a
- * category) with its filters, a product, or the cart (filled in the visitor's browser by the
- * platform script). A category or product that doesn't show gets every product under an
+ * category) with its filters, a product, the cart or the order form (both filled in the visitor's
+ * browser by the platform script). A category or product that doesn't show gets every product under an
  * « introuvable » heading, with status 404. `now` decides the « Nouveau » badges.
  */
 export function shopPageView(
@@ -374,7 +422,7 @@ export function shopPageView(
     return {
       status: 200,
       title: 'Votre panier',
-      description: 'Votre panier et le formulaire de commande.',
+      description: 'Votre panier.',
       image: null,
       indexable: false,
       section: {
@@ -382,7 +430,31 @@ export function shopPageView(
         type: 'cart',
         anchor: 's-panier',
         title: 'Votre panier',
-        breadcrumbs: [HOME_CRUMB, BOUTIQUE_CRUMB],
+        breadcrumbs: [HOME_CRUMB],
+        shopHref: SHOP_PATH,
+        suggestions: filterShopProducts(shop.visible.products, {
+          ...DEFAULT_SHOP_FILTERS,
+          stock: true,
+        })
+          .slice(0, RELATED_PRODUCTS)
+          .map(shop.card),
+      },
+    };
+  }
+
+  if (route.page === 'checkout') {
+    return {
+      status: 200,
+      title: 'Commande',
+      description: 'Le formulaire de commande.',
+      image: null,
+      indexable: false,
+      section: {
+        id: 'commande',
+        type: 'checkout',
+        anchor: 's-commande',
+        title: 'Commande',
+        breadcrumbs: [HOME_CRUMB, { label: 'Panier', href: CART_PATH }],
       },
     };
   }
@@ -416,7 +488,11 @@ export function shopPageView(
       alt: image.alt || product.name,
       label: `Afficher l’image ${index + 1} sur ${product.images.length}`,
     }));
-    const stock = product.stock;
+    const stock = Math.max(0, Math.floor(product.stock));
+    const saving =
+      product.compareAtPrice !== null && product.compareAtPrice > product.price
+        ? `Économisez ${formatEuros(product.compareAtPrice - product.price)}`
+        : '';
     return {
       status: 200,
       title: product.name,
@@ -431,6 +507,8 @@ export function shopPageView(
         breadcrumbs: crumbs,
         product: {
           ...shop.card(product),
+          categoryLine: [parent?.name, category?.name].filter(Boolean).join(' · '),
+          saving,
           paragraphs: product.description
             .split(/\r?\n\s*\r?\n|\r?\n/)
             .map((line) => line.trim())
@@ -443,6 +521,10 @@ export function shopPageView(
               ? `En stock (${plural(stock, 'disponible', 'disponibles')})`
               : 'Rupture de stock',
         },
+        info: PRODUCT_INFO,
+        related: relatedProducts(shop, product).map(shop.card),
+        relatedHref: category ? shop.href(category) : SHOP_PATH,
+        relatedLinkLabel: category ? 'Voir toute la catégorie' : 'Voir toute la boutique',
       },
     };
   }

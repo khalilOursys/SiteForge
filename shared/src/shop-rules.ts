@@ -87,6 +87,8 @@ export const SHOP_MESSAGES = {
   orderFailed: 'La commande n’a pas pu être enregistrée. Réessayez dans un instant.',
   orderPreview:
     'Aperçu : le formulaire est valide, mais aucune commande n’est envoyée depuis l’éditeur.',
+  paymentSoon: 'Paiement en ligne bientôt disponible.',
+  paymentLater: 'La commande est enregistrée sans règlement ; l’entreprise vous recontacte.',
   paymentNote:
     'Paiement en ligne : bientôt disponible. La commande est enregistrée sans règlement ; l’entreprise vous recontacte.',
 } as const;
