@@ -408,6 +408,12 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await page.locator('#rbiz-email').fill(sample.email);
   await page.locator('#rbiz-phone').fill(sample.phone);
   await page.locator('#rbiz-city').fill(sample.city);
+  if (pack === 'vitrine') {
+    // Social links (step 38, T082): a bare address gets its https://, a 06 number its wa.me link.
+    await page.locator('#rbiz-instagram').fill('instagram.com/lesblesdor');
+    await page.locator('#rbiz-facebook').fill('https://www.facebook.com/lesblesdor');
+    await page.locator('#rbiz-whatsapp').fill('06 12 34 56 78');
+  }
   await auditScreen(page, testInfo, `${prefix}04-activite`);
   await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
 

@@ -141,6 +141,26 @@ function pageIntro(page: ShowcasePage, name: string, tagline: string): string {
 const isShowcaseType = (type: SectionType): type is ShowcasePage =>
   (SHOWCASE_PAGES as readonly string[]).includes(type);
 
+/** The anchor of the reassurance strip, on every page (the Step 6 preview scrolls to it). */
+export const REASSURANCE_ANCHOR = 'sf-reassure';
+
+/**
+ * The page that shows this section in full, with its anchor, for the Step 6 preview (step 38,
+ * decision `showcase-pages`): the first about, services or contact section has its own page, the
+ * hero and the footer are on the home page. A section no page shows (a second one of a type) and
+ * an unknown id give the home page.
+ */
+export function sectionPagePath(plan: SitePlanV2, sectionId: string): string {
+  const content = plan.pages[0]?.sections ?? [];
+  const section = content.find((s) => s.id === sectionId);
+  if (!section) return '/';
+  if (isShowcaseType(section.type)) {
+    const first = content.find((s) => s.type === section.type);
+    return first === section ? `${SHOWCASE_PATHS[section.type]}#s-${section.id}` : '/';
+  }
+  return section.type === 'hero' || section.type === 'footer' ? `/#s-${section.id}` : '/';
+}
+
 /** The « Page introuvable » section of a path the site doesn't have (HTTP 404, in the site's look). */
 export function notFoundSection(): Record<string, unknown> {
   return {

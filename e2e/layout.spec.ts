@@ -41,6 +41,40 @@ test('vitrine : créateur complet, tableau de bord et site publié', async ({ pa
   // T025: keyboard focus is visible, and the first Tab reaches the skip link.
   const reached = await checkFocusVisible(page, 'v10-site-public');
   expect(reached[0]).toContain('Aller au contenu');
+
+  // Its other pages (step 38, T082), from the menu: the contact page has the form.
+  for (const [link, title, screen] of [
+    ['À propos', 'Notre histoire', 'v11-a-propos'],
+    ['Services', 'Nos prestations', 'v11-services'],
+    ['Contact', 'Contactez-nous', 'v11-contact'],
+  ] as const) {
+    await page.goto(publicUrl);
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    const inNav = nav.getByRole('link', { name: link, exact: true }).filter({ visible: true });
+    if (await inNav.count()) {
+      await inNav.first().click();
+    } else {
+      // At 375 px the links are in the menu panel.
+      await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).click();
+      await page
+        .getByRole('dialog', { name: 'Menu' })
+        .getByRole('link', { name: link, exact: true })
+        .click();
+    }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await auditScreen(page, testInfo, screen);
+  }
+  await expect(page.getByRole('button', { name: 'Envoyer le message' })).toBeVisible();
+  // The Step 4 social links: footer buttons, and the WhatsApp card on the contact page.
+  const socials = page.locator('.sf-footer a.sf-social');
+  await expect(socials).toHaveCount(3);
+  await expect(socials.nth(0)).toHaveAttribute('href', 'https://www.facebook.com/lesblesdor');
+  await expect(socials.nth(1)).toHaveAttribute('href', 'https://instagram.com/lesblesdor');
+  await expect(socials.nth(2)).toHaveAttribute('href', 'https://wa.me/33612345678');
+  await expect(page.locator('.sf-detail--whatsapp a')).toHaveAttribute(
+    'href',
+    'https://wa.me/33612345678',
+  );
 });
 
 test('e-commerce : créateur, catalogue, boutique, produit, panier et commande', async ({

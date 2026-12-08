@@ -129,10 +129,13 @@ const sectionText = async (loc: Locator): Promise<string> =>
     })
   ).replace(/\s+/g, ' ');
 
-/** The element tree of a section (tags and classes, no text): differs between two layouts. */
+/**
+ * The element tree of a section, itself included (tags and classes, no text): differs between two
+ * layouts. Contact's two layouts share their markup and differ by the section's class only.
+ */
 const structure = (loc: Locator): Promise<string> =>
   loc.evaluate((el) =>
-    Array.from(el.querySelectorAll('*'))
+    [el, ...Array.from(el.querySelectorAll('*'))]
       .map((n) => `${n.tagName}.${n.getAttribute('class') ?? ''}`)
       .join('|'),
   );
@@ -140,6 +143,13 @@ const structure = (loc: Locator): Promise<string> =>
 /** Text content with collapsed spaces (not innerText: some themes uppercase their headings). */
 const textOf = async (loc: Locator): Promise<string> =>
   ((await loc.textContent()) ?? '').replace(/\s+/g, ' ');
+
+/** The page that shows a section whole (decision `showcase-pages`); the others are on the home page. */
+const SECTION_PAGES: Partial<Record<string, string>> = {
+  about: '/a-propos',
+  services: '/services',
+  contact: '/contact',
+};
 
 /** The texts each section must show, whatever its layout. */
 function expectedTexts(section: PlanSectionLite, plan: PlanLite): string[] {
@@ -395,12 +405,18 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publi√©es, instantan√
     for (const set of [0, 1] as const) {
       await setVariants(api, siteId, sections, set);
       const url = await publish(api, siteId);
-      await page.goto(url);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await scrollThrough(page);
-      await expectNoOverflow(page, `mises en page ${set + 1}`);
       const render: Record<string, { structure: string; text: string }> = {};
+      // About, services and contact are read whole on their own pages (step 38, T082).
+      let shown = '';
       for (const section of sections) {
+        const path = SECTION_PAGES[section.type] ?? '/';
+        if (path !== shown) {
+          shown = path;
+          await page.goto(new URL(path, url).href);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await scrollThrough(page);
+          await expectNoOverflow(page, `mises en page ${set + 1} ${path}`);
+        }
         const el = sectionEl(page, section.id);
         await expect(el, `section ${section.type}`).toBeAttached();
         const text = await sectionText(el);

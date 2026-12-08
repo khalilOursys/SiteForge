@@ -24,7 +24,7 @@ import {
   templateThemeCard,
   themeContrastSurface,
 } from '../src/site-template.js';
-import { DEFAULT_TEMPLATE } from '../src/site-view.js';
+import { DEFAULT_TEMPLATE, REASSURANCE_ANCHOR, sectionPagePath } from '../src/site-view.js';
 import {
   normalizeSocialUrl,
   readSocials,
@@ -566,6 +566,42 @@ describe('showcase pages (T082)', () => {
     for (const section of old.pages[0].sections) delete (section as { variant?: string }).variant;
     for (const page of ['home', 'about', 'services', 'contact'] as const) {
       assert.equal(renderSitePage({ plan: old, route: { page } }).status, 200, page);
+    }
+  });
+});
+
+describe('the Step 6 preview page of a section (T082)', () => {
+  it('opens the page that shows the section, at its anchor', () => {
+    const copy = richPlan();
+    const sections = copy.pages[0].sections;
+    for (const section of sections) {
+      const path = sectionPagePath(copy, section.id);
+      const [pathname, anchor] = path.split('#');
+      const expected =
+        section.type === 'about'
+          ? '/a-propos'
+          : section.type === 'services'
+            ? '/services'
+            : section.type === 'contact'
+              ? '/contact'
+              : '/';
+      assert.equal(pathname, expected, section.type);
+      assert.equal(anchor, `s-${section.id}`, section.type);
+      // The anchor is on that page.
+      const route = parseSitePath(pathname) ?? { page: 'home' as const };
+      assert.ok(renderSitePage({ plan: copy, route }).html.includes(`id="s-${section.id}"`));
+    }
+    assert.equal(sectionPagePath(copy, 'inconnu'), '/');
+    // A second section of a type has no page of its own.
+    const about = sections.find((s) => s.type === 'about');
+    assert.ok(about);
+    sections.push({ ...structuredClone(about), id: 'about-2' });
+    assert.equal(sectionPagePath(copy, 'about-2'), '/');
+    // The strip's anchor is on every page.
+    for (const page of ['home', 'about', 'services', 'contact'] as const) {
+      assert.ok(
+        renderSitePage({ plan: copy, route: { page } }).html.includes(`id="${REASSURANCE_ANCHOR}"`),
+      );
     }
   });
 });

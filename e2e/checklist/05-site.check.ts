@@ -561,6 +561,63 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     return `boutique → Accessoires → « ${name} » → panier → formulaire : message d’aperçu, aucune commande`;
   });
 
+  await item(page, testInfo, '5.6c', async () => {
+    // The site's pages in the Step 6 frame (step 38, T082): a picked section opens its page.
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    const picker = page.locator('#ed-section');
+    const pick = async (label: RegExp) => {
+      const value = await picker
+        .locator('option')
+        .filter({ hasText: label })
+        .first()
+        .getAttribute('value');
+      await picker.selectOption(value ?? '');
+    };
+    const h1 = preview.getByRole('heading', { level: 1 });
+    /** The top of an element of the frame, against the frame's height (in view: 0 ≤ top < height). */
+    const inView = (selector: string) =>
+      preview
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const top = el.getBoundingClientRect().top;
+          return top >= -1 && top < window.innerHeight;
+        });
+
+    await pick(/^\d+\. À propos$/);
+    await expect(h1).toHaveText('Notre histoire');
+    const aboutId = await picker.inputValue();
+    await expect.poll(() => inView(`#s-${aboutId}`)).toBe(true);
+
+    await pick(/^\d+\. Contact$/);
+    await expect(h1).toHaveText('Contactez-nous');
+    await expect(preview.getByRole('button', { name: 'Envoyer le message' })).toBeAttached();
+
+    await pick(/Bandeau de réassurance$/);
+    await expect(preview.locator('#sf-reassure')).toBeAttached();
+    await expect(h1).not.toHaveText(/Contactez-nous|Notre histoire|Nos prestations/);
+    await expect.poll(() => inView('#sf-reassure')).toBe(true);
+
+    // The frame's own menu: « Services » opens its page, marked as the current one.
+    await siteMenu(preview, /^Services$/);
+    await expect(h1).toHaveText('Nos prestations');
+    // The frame is narrower than 992 px: the nav sits in the closed menu panel (hidden to roles).
+    await expect(preview.locator('.sf-nav a[aria-current="page"]')).toHaveText('Services');
+
+    // An edit of a section another page shows brings its page back.
+    await pick(/^\d+\. Contact$/);
+    await siteMenu(preview, /^Accueil$/);
+    await expect(h1).not.toHaveText('Contactez-nous');
+    const title = page.getByLabel('Titre', { exact: true });
+    await title.fill(`${await title.inputValue()} !`);
+    await expect(h1).toHaveText('Contactez-nous');
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await title.fill((await title.inputValue()).replace(/ !$/, ''));
+    await expect(saveState(page)).toHaveText('Enregistré');
+    return 'À propos → /a-propos à la section, Contact → /contact avec le formulaire, bandeau → accueil au bandeau, menu « Services » → /services (aria-current), édition du contact depuis l’accueil → /contact';
+  });
+
   // --- 8.1, 8.2 Publication ---
   let publicUrl = '';
   await item(page, testInfo, '8.2', async () => {

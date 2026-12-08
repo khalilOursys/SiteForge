@@ -6,7 +6,9 @@ import {
   parseShopFilters,
   parseSitePath,
   renderSitePage,
+  REASSURANCE_ANCHOR,
   resolvePlanDesign,
+  sectionPagePath,
   siteTemplate,
   themeContrastSurface,
   type PlanSection,
@@ -283,8 +285,21 @@ export function Step6PreviewEditor({
   const hero = findSection(plan, 'hero');
   const about = findSection(plan, 'about');
 
+  /** The preview page that shows this section (or the strip), at its anchor (decision `showcase-pages`). */
+  const pagePathOf = (id: string) =>
+    id === REASSURANCE_KEY ? `/#${REASSURANCE_ANCHOR}` : sectionPagePath(plan, id);
+
+  /** Picking a section in « Section à modifier » opens its page in the frame, scrolled to it. */
+  const pickSection = (id: string) => {
+    setEditedSectionId(id);
+    onPreviewPathChange(pagePathOf(id));
+  };
+
   /** Applies `mutate` to the section with this id in a copy of the plan, then saves it. */
   const updateSection = (id: string, mutate: (draft: PlanSection) => void) => {
+    // An edit shows the section's page when another one is open (not on every key: same page).
+    const target = pagePathOf(id);
+    if (target.split('#')[0] !== pathname) onPreviewPathChange(target);
     updatePlan((d) => {
       const target = d.pages.flatMap((page) => page.sections).find((s) => s.id === id);
       if (target) mutate(target);
@@ -595,7 +610,7 @@ export function Step6PreviewEditor({
                     <select
                       id="ed-section"
                       value={editingReassurance ? REASSURANCE_KEY : editedSection.id}
-                      onChange={(e) => setEditedSectionId(e.target.value)}
+                      onChange={(e) => pickSection(e.target.value)}
                       className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
                       {sections.map((section, idx) => (
