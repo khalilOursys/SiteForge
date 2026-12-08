@@ -7,11 +7,14 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  FAQ_MESSAGES,
+  faqSchema,
   findSection,
   IMAGE_SECTION_TYPES,
   paletteSchema,
   sitePlanSchema,
   STYLE_PRESETS,
+  type FaqItem,
   type SitePlanV2,
   type StylePreset,
 } from '@siteforge/shared';
@@ -173,6 +176,43 @@ export class GenerationService {
     }
 
     throw new BadGatewayException(GENERATION_FAILED_MESSAGE);
+  }
+
+  /**
+   * A FAQ draft for the client's site (step 38, T081, decision `shop-faq-source`), for a site
+   * generated before the FAQ existed or whose owner removed it: the generator writes 4–6 questions
+   * from the business info, checked with the shared `faqSchema`, with the same single retry. Not
+   * saved: Step 6 puts it in the plan, and its autosave saves it (`PATCH …/faq`). 404 not their
+   * site, 400 incomplete business info, 502 `FAQ_MESSAGES.draftFailed` after the retry.
+   */
+  async draftFaq(clientId: string, siteId: string): Promise<{ faq: FaqItem[] }> {
+    const site = await this.sites.findOwned(clientId, siteId);
+    const missing = missingBusinessInfo(site);
+    if (missing.length > 0) throw new BadRequestException(missing);
+    const input = toGenerationInput(site);
+
+    for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt++) {
+      const label = `Site ${site.id}, FAQ draft ${attempt}/${MAX_GENERATION_ATTEMPTS}`;
+      let output: unknown;
+      try {
+        output = await this.generator.generateFaq(input);
+      } catch (error) {
+        const reason =
+          error instanceof GeneratorError
+            ? error.message
+            : `unexpected ${error instanceof Error ? error.name : typeof error}`;
+        this.logger.warn(`${label}: ${this.generator.name} failed: ${reason}`);
+        if (error instanceof GeneratorError && !error.retryable) break;
+        continue;
+      }
+      const parsed = faqSchema.safeParse((output as { faq?: unknown } | null)?.faq);
+      if (parsed.success) {
+        this.logger.log(`${label}: ${parsed.data.length} question(s) (${this.generator.name})`);
+        return { faq: parsed.data };
+      }
+      this.logger.warn(`${label}: invalid output`);
+    }
+    throw new BadGatewayException(FAQ_MESSAGES.draftFailed);
   }
 
   private isProduction(): boolean {

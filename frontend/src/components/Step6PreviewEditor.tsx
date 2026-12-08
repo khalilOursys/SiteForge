@@ -2,7 +2,9 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   DEFAULT_REASSURANCE,
   DEFAULT_TEMPLATE,
+  FAQ_PAGE_PATH,
   findSection,
+  LEGAL_PAGE_PATH,
   parseShopFilters,
   parseSitePath,
   renderSitePage,
@@ -15,7 +17,7 @@ import {
 } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
-import { apiErrorMessage, uploadSectionImage } from '../lib/api';
+import { apiErrorMessage, draftSiteFaq, uploadSectionImage } from '../lib/api';
 import { sitePreviewAssets } from '../lib/sitePreview';
 import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
 import {
@@ -28,6 +30,8 @@ import {
 } from '../lib/palette';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { FaqEditor } from './FaqEditor';
+import { LegalInfoEditor } from './LegalInfoEditor';
 import { ReassuranceEditor } from './ReassuranceEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
 import { SitePreviewFrame } from './SitePreviewFrame';
@@ -37,12 +41,17 @@ const TAB_LABELS = {
   couleurs: 'Couleurs',
   textes: 'Textes',
   images: 'Images',
+  legal: 'Mentions légales',
 } as const;
+type EditorTab = keyof typeof TAB_LABELS;
 import { usePlanAutosave, type AutosaveState } from './usePlanAutosave';
 
 /** The section picker's entry for the reassurance strip (step 38): not a section id (UUIDs). */
 const REASSURANCE_KEY = 'reassurance';
 const REASSURANCE_LABEL = 'Bandeau de réassurance';
+/** The picker's entry for the FAQ (step 38, T081). */
+const FAQ_KEY = 'faq';
+const FAQ_LABEL = 'Questions fréquentes (FAQ)';
 
 const STYLE_NAMES: Record<StylePreset, string> = {
   moderne: 'Moderne',
@@ -183,9 +192,7 @@ export function Step6PreviewEditor({
   onGoToStep,
   onToast,
 }: Step6PreviewEditorProps) {
-  const [editorTab, setEditorTab] = useState<'design' | 'couleurs' | 'textes' | 'images'>(
-    'couleurs',
-  );
+  const [editorTab, setEditorTab] = useState<EditorTab>('couleurs');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
   const [showPaletteChoices, setShowPaletteChoices] = useState(false);
@@ -281,13 +288,20 @@ export function Step6PreviewEditor({
   const sections = plan.pages.flatMap((page) => page.sections);
   // The reassurance strip (step 38) is edited from the same picker as the sections.
   const editingReassurance = editedSectionId === REASSURANCE_KEY;
+  const editingFaq = editedSectionId === FAQ_KEY;
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
   const about = findSection(plan, 'about');
 
   /** The preview page that shows this section (or the strip), at its anchor (decision `showcase-pages`). */
   const pagePathOf = (id: string) =>
-    id === REASSURANCE_KEY ? `/#${REASSURANCE_ANCHOR}` : sectionPagePath(plan, id);
+    id === REASSURANCE_KEY
+      ? `/#${REASSURANCE_ANCHOR}`
+      : id === FAQ_KEY
+        ? plan.faq
+          ? FAQ_PAGE_PATH
+          : '/'
+        : sectionPagePath(plan, id);
 
   /** Picking a section in « Section à modifier » opens its page in the frame, scrolled to it. */
   const pickSection = (id: string) => {
@@ -379,14 +393,14 @@ export function Step6PreviewEditor({
             className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-1"
             role="tablist"
           >
-            {(['design', 'couleurs', 'textes', 'images'] as const).map((tab) => (
+            {(Object.keys(TAB_LABELS) as EditorTab[]).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 role="tab"
                 aria-selected={editorTab === tab}
                 onClick={() => setEditorTab(tab)}
-                className={`min-h-11 flex-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-11 flex-1 rounded-md px-1 text-xs leading-tight font-semibold transition-all cursor-pointer ${
                   editorTab === tab
                     ? 'bg-white text-slate-950 shadow-xs'
                     : 'text-slate-600 hover:text-slate-950'
@@ -609,7 +623,13 @@ export function Step6PreviewEditor({
                     </label>
                     <select
                       id="ed-section"
-                      value={editingReassurance ? REASSURANCE_KEY : editedSection.id}
+                      value={
+                        editingReassurance
+                          ? REASSURANCE_KEY
+                          : editingFaq
+                            ? FAQ_KEY
+                            : editedSection.id
+                      }
                       onChange={(e) => pickSection(e.target.value)}
                       className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
@@ -621,9 +641,41 @@ export function Step6PreviewEditor({
                       <option value={REASSURANCE_KEY}>
                         {sections.length + 1}. {REASSURANCE_LABEL}
                       </option>
+                      <option value={FAQ_KEY}>
+                        {sections.length + 2}. {FAQ_LABEL}
+                      </option>
                     </select>
                   </div>
-                  {editingReassurance ? (
+                  {editingFaq ? (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">{FAQ_LABEL}</h2>
+                      <FaqEditor
+                        items={plan.faq ?? []}
+                        onChange={(items) => {
+                          // The FAQ page exists only with questions: show it, or the home page.
+                          const path = items.length > 0 ? FAQ_PAGE_PATH : '/';
+                          if (path !== pathname) onPreviewPathChange(path);
+                          updatePlan((d) => {
+                            if (items.length > 0) d.faq = items;
+                            else delete d.faq;
+                          });
+                        }}
+                        onDraft={async () => {
+                          try {
+                            return (await draftSiteFaq(site.id)).faq;
+                          } catch (error) {
+                            throw new Error(
+                              apiErrorMessage(
+                                error,
+                                'Les questions n’ont pas pu être proposées. Veuillez réessayer.',
+                              ),
+                              { cause: error },
+                            );
+                          }
+                        }}
+                      />
+                    </>
+                  ) : editingReassurance ? (
                     <>
                       <h2 className="text-sm font-bold text-slate-900">{REASSURANCE_LABEL}</h2>
                       <ReassuranceEditor
@@ -651,6 +703,19 @@ export function Step6PreviewEditor({
                 </>
               )}
             </div>
+          )}
+
+          {editorTab === 'legal' && (
+            <LegalInfoEditor
+              legal={plan.legal}
+              onChange={(legal) =>
+                updatePlan((d) => {
+                  if (legal) d.legal = legal;
+                  else delete d.legal;
+                })
+              }
+              onShowPage={() => onPreviewPathChange(LEGAL_PAGE_PATH)}
+            />
           )}
 
           {editorTab === 'images' && (

@@ -1,4 +1,7 @@
 import {
+  FAQ_LIMITS,
+  faqItemSchema,
+  type FaqItem,
   HOME_PAGE,
   isSector,
   PLAN_VERSION,
@@ -118,6 +121,22 @@ export function buildGeminiResponseSchema(source: unknown = planJsonSchema): Jso
 /** The `responseJsonSchema` sent with every request. */
 export const geminiResponseSchema = buildGeminiResponseSchema();
 
+/**
+ * The `responseJsonSchema` of a FAQ draft alone (step 38, T081): an object with the plan's `faq`
+ * property only, taken from the schema above so the two never differ.
+ */
+export function buildGeminiFaqSchema(planSchema: JsonObject = geminiResponseSchema): JsonObject {
+  const faq = objectAt(objectAt(planSchema.properties, 'plan.properties').faq, 'plan.faq');
+  return {
+    type: 'object',
+    properties: { faq: structuredClone(faq) },
+    required: ['faq'],
+    additionalProperties: false,
+  };
+}
+
+export const geminiFaqSchema = buildGeminiFaqSchema();
+
 /** The meta of the plan, set by the generator. */
 export interface GeminiPlanMeta {
   generatedAt: string;
@@ -173,6 +192,20 @@ export function completeReassurance(value: unknown): { reassurance?: Reassurance
 }
 
 /**
+ * The FAQ the model wrote (step 38, T081), cleaned like the strip: the valid questions are kept,
+ * at most `FAQ_LIMITS.maxItems`. With none left the field is left out (no FAQ page; the owner can
+ * ask for a draft in Step 6): not worth a retry of the whole site.
+ */
+export function completeFaq(value: unknown): { faq?: FaqItem[] } {
+  if (!Array.isArray(value)) return {};
+  const items = value
+    .map((item) => faqItemSchema.safeParse(item))
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .slice(0, FAQ_LIMITS.maxItems);
+  return items.length >= FAQ_LIMITS.minItems ? { faq: items } : {};
+}
+
+/**
  * French typography and the one grammar slip the model makes (step 11 evaluation): the straight
  * apostrophe becomes ’, a hyphen between spaces an en dash, and « je » before a vowel is elided
  * (« Je exerce » → « J’exerce »; not after a hyphen: « puis-je avoir »). Never longer than the
@@ -186,7 +219,7 @@ export function polishFrenchText(text: string): string {
 }
 
 /** Applies `polishFrenchText` to every string of the model's output (not to object keys). */
-function polishStrings(value: unknown): unknown {
+export function polishStrings(value: unknown): unknown {
   if (typeof value === 'string') return polishFrenchText(value);
   if (Array.isArray(value)) return value.map(polishStrings);
   if (isObject(value)) {
@@ -240,10 +273,12 @@ export function completeGeminiPlan(
     : output.pages;
 
   // The theme is the client's choice (Step 6): the plan follows the sector until they pick one.
-  const { theme: _theme, reassurance, ...rest } = output;
+  // The legal details are the owner's (step 38): a model that writes some anyway is ignored.
+  const { theme: _theme, legal: _legal, reassurance, faq, ...rest } = output;
   return {
     ...rest,
     ...completeReassurance(reassurance),
+    ...completeFaq(faq),
     // An unknown or missing sector falls back to `general` instead of costing a retry (step 35).
     sector: isSector(output.sector) ? output.sector : 'general',
     version: PLAN_VERSION,

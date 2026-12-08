@@ -1,9 +1,22 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import type { PlanSection, ReassuranceItem, SitePlanV2, SiteTheme } from '@siteforge/shared';
+import type {
+  FaqItem,
+  PlanSection,
+  ReassuranceItem,
+  SiteLegalInfo,
+  SitePlanV2,
+  SiteTheme,
+} from '@siteforge/shared';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { SitesService } from '../sites/sites.service';
-import { UpdateReassuranceDto, UpdateSectionDto, UpdateThemeDto } from './dto';
+import {
+  UpdateFaqDto,
+  UpdateLegalDto,
+  UpdateReassuranceDto,
+  UpdateSectionDto,
+  UpdateThemeDto,
+} from './dto';
 import { INVALID_SECTION_MESSAGE, PlanService } from './plan.service';
 
 /**
@@ -78,5 +91,37 @@ export class PlansController {
   ): Promise<{ reassurance: ReassuranceItem[] | null }> {
     const site = await this.sites.findOwned(client.id, id);
     return { reassurance: await this.plans.updateReassurance(site.id, dto.reassurance) };
+  }
+
+  /**
+   * `{ faq }` (step 38, T081): the FAQ's 1–12 questions `{ topic, question, answer }`, or null to
+   * remove the FAQ page. Saved in the draft. 200 `{ faq }` as saved; 400 invalid FAQ (French
+   * message first); 404 site.
+   */
+  @Patch('faq')
+  async updateFaq(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateFaqDto,
+  ): Promise<{ faq: FaqItem[] | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { faq: await this.plans.updateFaq(site.id, dto.faq) };
+  }
+
+  /**
+   * `{ legal }` (step 38, T081): the legal page's company details `{ legalForm, siret,
+   * registration, vatNumber, director, registeredAddress }` (strings, each optional, empty for
+   * « à compléter »), or null to clear them. Saved in the draft. 200 `{ legal }` as saved
+   * (normalised, empty fields left out, null when none); 400 one French message per bad field;
+   * 404 site.
+   */
+  @Patch('legal')
+  async updateLegal(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateLegalDto,
+  ): Promise<{ legal: SiteLegalInfo | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { legal: await this.plans.updateLegal(site.id, dto.legal) };
   }
 }

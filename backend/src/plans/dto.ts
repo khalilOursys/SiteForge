@@ -1,5 +1,5 @@
 import { IsArray, IsIn, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
-import { SITE_THEMES } from '@siteforge/shared';
+import { FAQ_MESSAGES, LEGAL_MESSAGES, SITE_THEMES } from '@siteforge/shared';
 import {
   INVALID_REASSURANCE_MESSAGE,
   INVALID_SECTION_MESSAGE,
@@ -36,4 +36,24 @@ export class UpdateReassuranceDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsArray({ message: INVALID_REASSURANCE_MESSAGE })
   reassurance: unknown[] | null;
+}
+
+/**
+ * `PATCH /api/sites/:id/faq` (step 38, T081): 1–12 questions, or null to remove the FAQ. Checked
+ * with the shared Zod schema in `PlanService.updateFaq()`.
+ */
+export class UpdateFaqDto {
+  @ValidateIf((_dto, value) => value !== null)
+  @IsArray({ message: FAQ_MESSAGES.invalid })
+  faq: unknown[] | null;
+}
+
+/**
+ * `PATCH /api/sites/:id/legal` (step 38, T081): the company details (strings, empty for « à
+ * compléter »), or null to clear them. Checked field by field in `PlanService.updateLegal()`.
+ */
+export class UpdateLegalDto {
+  @ValidateIf((_dto, value) => value !== null)
+  @IsObject({ message: LEGAL_MESSAGES.invalid })
+  legal: Record<string, unknown> | null;
 }

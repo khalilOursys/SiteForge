@@ -17,6 +17,8 @@ export * from './site-view.js';
 export * from './site-illustration.js';
 export * from './reassurance.js';
 export * from './socials.js';
+export * from './faq.js';
+export * from './site-legal.js';
 export * from './site-icons.js';
 export * from './site-parts.js';
 export * from './site-template.js';

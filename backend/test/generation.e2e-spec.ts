@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { sitePlanSchema } from '@siteforge/shared';
+import { FAQ_MESSAGES, faqSchema, sitePlanSchema } from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -37,6 +37,14 @@ class ScriptedGenerator implements SiteGenerator {
     this.calls++;
     const step = this.script.shift();
     if (!step) return this.stub.generate(input);
+    if ('error' in step) throw step.error;
+    return step.output;
+  }
+
+  async generateFaq(input: GenerationInput): Promise<unknown> {
+    this.calls++;
+    const step = this.script.shift();
+    if (!step) return this.stub.generateFaq(input);
     if ('error' in step) throw step.error;
     return step.output;
   }
@@ -215,6 +223,29 @@ describe('Generation (e2e)', () => {
     } finally {
       process.env.NODE_ENV = previous;
     }
+  });
+
+  it('drafts a FAQ without saving it, retries once, then 502 (step 38, T081)', async () => {
+    const siteId = await newSite(cookie);
+    const draft = (id: string, as = cookie) =>
+      request(app.getHttpServer()).post(`/api/sites/${id}/faq/draft`).set('Cookie', as);
+
+    const res = await draft(siteId).expect(200);
+    expect(faqSchema.safeParse(res.body.faq).success).toBe(true);
+    expect(JSON.stringify(res.body.faq)).toContain(BUSINESS.phone);
+    expect(await stored(siteId)).toEqual({ pages: 0, sections: 0, count: 0 });
+
+    const ok = { topic: 'Prestations', question: 'Livrez-vous ?', answer: 'Appelez-nous.' };
+    generator.script = [{ output: { faq: [] } }, { output: { faq: [ok] } }];
+    expect((await draft(siteId).expect(200)).body).toEqual({ faq: [ok] });
+
+    generator.script = [{ output: 'pas du JSON' }, { error: new Error('boom') }];
+    const failed = await draft(siteId).expect(502);
+    expect(failed.body.message).toBe(FAQ_MESSAGES.draftFailed);
+
+    await draft(await newSite(cookie, false)).expect(400);
+    await draft(await newSite(await newClient())).expect(404);
+    await request(app.getHttpServer()).post(`/api/sites/${siteId}/faq/draft`).expect(401);
   });
 
   it('refuses a site with incomplete business info (400)', async () => {

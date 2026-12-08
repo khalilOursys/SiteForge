@@ -2,7 +2,15 @@
 // The Zod schemas are the single source of truth: the TypeScript types are inferred from them,
 // the backend validates with them, and `planJsonSchema` is what the AI is asked to produce.
 import { z } from 'zod';
+import { FAQ_LIMITS, type FaqItem } from './faq.js';
 import { REASSURANCE_ICONS, REASSURANCE_LIMITS, type ReassuranceItem } from './reassurance.js';
+import {
+  isValidSiret,
+  LEGAL_FORMS,
+  LEGAL_LIMITS,
+  VAT_NUMBER_PATTERN,
+  type SiteLegalInfo,
+} from './site-legal.js';
 import { detectSector, SECTORS, SITE_THEMES, themeForSector, type Sector } from './sector.js';
 
 export const PLAN_VERSION = 2;
@@ -118,6 +126,32 @@ export const reassuranceSchema = z
   .array(reassuranceItemSchema)
   .min(REASSURANCE_LIMITS.minItems)
   .max(REASSURANCE_LIMITS.maxItems);
+
+/** One question of the FAQ (step 38, T081): its topic (the group), the question and the answer. */
+export const faqItemSchema = z.object({
+  topic: requiredText(FAQ_LIMITS.topic),
+  question: requiredText(FAQ_LIMITS.question),
+  answer: requiredText(FAQ_LIMITS.answer),
+}) satisfies z.ZodType<FaqItem>;
+
+export const faqSchema = z.array(faqItemSchema).min(FAQ_LIMITS.minItems).max(FAQ_LIMITS.maxItems);
+
+/**
+ * The company details of the legal page (step 38, T081), as `normalizeLegalInfo()` stores them:
+ * every field optional, SIRET as 14 digits passing its checksum, VAT number without spaces.
+ */
+export const legalInfoSchema = z.object({
+  legalForm: z.enum(LEGAL_FORMS).optional(),
+  siret: z
+    .string()
+    .regex(/^\d{14}$/)
+    .refine(isValidSiret, { message: 'Invalid SIRET' })
+    .optional(),
+  registration: requiredText(LEGAL_LIMITS.registration).optional(),
+  vatNumber: z.string().regex(VAT_NUMBER_PATTERN).optional(),
+  director: requiredText(LEGAL_LIMITS.director).optional(),
+  registeredAddress: requiredText(LEGAL_LIMITS.registeredAddress).optional(),
+}) satisfies z.ZodType<SiteLegalInfo>;
 
 // Section contents: the fields of the old fixed plan (`pages.accueil`, `pages.apropos`…),
 // moved into their section. `image` is a URL, or empty when the section has no picture.
@@ -246,6 +280,16 @@ const planObjectSchema = z.object({
    * Absent in older plans: the site shows the sector's `DEFAULT_REASSURANCE` then.
    */
   reassurance: reassuranceSchema.optional(),
+  /**
+   * The FAQ (step 38, T081), drafted by the AI, edited by the owner. Absent: no FAQ page (older
+   * plans, or the owner removed every question).
+   */
+  faq: faqSchema.optional(),
+  /**
+   * The owner's company details for the legal page (step 38, T081), entered in Step 6, never by
+   * the AI. Absent: every one shows « à compléter ».
+   */
+  legal: legalInfoSchema.optional(),
   meta: planMetaSchema.optional(),
   pages: z.array(pageSchema).min(1).max(20),
 });
@@ -326,32 +370,37 @@ export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionT
 /**
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds, nor
  * `theme`, which follows the sector. Unlike stored plans, the AI must give the `sector` and each
- * section's `variant` (step 35), and the `reassurance` strip (step 38).
+ * section's `variant` (step 35), and the `reassurance` strip and the `faq` (step 38). The `legal`
+ * details are the owner's, never the AI's.
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the
  * answer with `sitePlanSchema`.
  * Zod writes the section union as `oneOf`; it becomes `anyOf`, which Gemini's structured output
  * supports. The branches can't overlap (each has its own `type` const), so the meaning is equal.
  */
-export const planJsonSchema = z.toJSONSchema(planObjectSchema.omit({ meta: true, theme: true }), {
-  override: (ctx) => {
-    const schema = ctx.jsonSchema;
-    if (schema.oneOf) {
-      schema.anyOf = schema.oneOf;
-      delete schema.oneOf;
-    }
-    const properties = schema.properties ?? {};
-    const required = (name: string) => {
-      if (name in properties && !schema.required?.includes(name)) {
-        schema.required = [...(schema.required ?? []), name];
+export const planJsonSchema = z.toJSONSchema(
+  planObjectSchema.omit({ meta: true, theme: true, legal: true }),
+  {
+    override: (ctx) => {
+      const schema = ctx.jsonSchema;
+      if (schema.oneOf) {
+        schema.anyOf = schema.oneOf;
+        delete schema.oneOf;
       }
-    };
-    if ('pages' in properties) {
-      required('sector');
-      required('reassurance');
-    }
-    if ('content' in properties) required('variant');
+      const properties = schema.properties ?? {};
+      const required = (name: string) => {
+        if (name in properties && !schema.required?.includes(name)) {
+          schema.required = [...(schema.required ?? []), name];
+        }
+      };
+      if ('pages' in properties) {
+        required('sector');
+        required('reassurance');
+        required('faq');
+      }
+      if ('content' in properties) required('variant');
+    },
   },
-});
+);
 
 // ---------------------------------------------------------------------------------------------
 // Design choices (step 35, T070): sector, theme and section variants, with their defaults.

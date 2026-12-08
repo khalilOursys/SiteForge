@@ -4,10 +4,12 @@ import {
   HOME_PAGE,
   PLAN_VERSION,
   STYLE_VARIANTS,
+  type FaqItem,
   type SitePlanV2,
 } from '@siteforge/shared';
 import type { GenerationInput, SiteGenerator } from '../generation.types';
 import { sectorTemplate } from './sector-templates';
+import { buildStubFaq } from './stub-faq';
 
 export const STUB_SOURCE = 'stub-generator';
 
@@ -20,7 +22,8 @@ function clip(text: string, max: number): string {
  * Provisional generator (T009): a fixed plan per business sector, filled with the client's own
  * name, description and contact details. Since step 35 it also sets the sector (`detectSector` on
  * the activity and description) and each section's variant (the style's row of `STYLE_VARIANTS`);
- * since step 38 the sector's reassurance strip (`DEFAULT_REASSURANCE`).
+ * since step 38 the sector's reassurance strip (`DEFAULT_REASSURANCE`) and a fixed FAQ
+ * (`buildStubFaq()`).
  * Used while `GEMINI_API_KEY` is unset. Its output goes through the same validation as Gemini's
  * (`GenerationService`).
  */
@@ -29,6 +32,11 @@ export class StubGenerator implements SiteGenerator {
 
   generate(input: GenerationInput): Promise<SitePlanV2> {
     return Promise.resolve(buildStubPlan(input, new Date()));
+  }
+
+  /** The FAQ draft of a site that has none (step 38): the stub's fixed questions. */
+  generateFaq(input: GenerationInput): Promise<{ faq: FaqItem[] }> {
+    return Promise.resolve({ faq: buildStubFaq(input) });
   }
 }
 
@@ -51,6 +59,7 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
     sector,
     // The sector's fixed strip (step 38): the stub writes no copy of its own.
     reassurance: DEFAULT_REASSURANCE[sector].map((item) => ({ ...item })),
+    faq: buildStubFaq(input),
     meta: {
       generatedAt: now.toISOString(),
       pack: input.pack,

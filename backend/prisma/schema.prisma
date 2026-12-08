@@ -153,6 +153,12 @@ model Site {
   /// The plan's reassurance strip (step 38, T082): 3–4 `{ icon, title, text }`, checked by the
   /// shared `reassuranceSchema`. Null for sites generated before: they show the sector's set.
   reassurance Json?
+  /// The plan's FAQ (step 38, T081): 1–12 `{ topic, question, answer }`, checked by the shared
+  /// `faqSchema`. Null: no FAQ page (sites generated before, or the owner removed every question).
+  faq         Json?
+  /// The owner's company details for the legal page (step 38, T081): `SiteLegalInfo`, checked by
+  /// the shared `legalInfoSchema`. Never written by the generation. Null: all « à compléter ».
+  legal       Json?
 
   /// Path of the uploaded logo in file storage (not a data URL).
   logoPath          String?   @map("logo_path")

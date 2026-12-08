@@ -17,7 +17,9 @@ import {
   type ShopProduct,
   type SitePalette,
   type SitePlanV2,
+  type FaqItem,
   type ReassuranceItem,
+  type SiteLegalInfo,
   type SiteTheme,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
@@ -506,6 +508,32 @@ export function updateSiteReassurance(siteId: string, reassurance: ReassuranceIt
     `/sites/${encodeURIComponent(siteId)}/reassurance`,
     { reassurance },
   );
+}
+
+/** The FAQ edited in Step 6 (step 38, T081): 1–12 questions, or null to remove the FAQ page. */
+export function updateSiteFaq(siteId: string, faq: FaqItem[] | null) {
+  return apiRequest<{ faq: FaqItem[] | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/faq`,
+    { faq },
+  );
+}
+
+/**
+ * The legal page's company details from Step 6's « Mentions légales » tab (step 38, T081), as
+ * typed: the API trims and normalises them, and answers what it stored (null: none).
+ */
+export function updateSiteLegal(siteId: string, legal: SiteLegalInfo | null) {
+  return apiRequest<{ legal: SiteLegalInfo | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/legal`,
+    { legal },
+  );
+}
+
+/** A FAQ draft written by the AI from the business info (step 38, T081); not saved. */
+export function draftSiteFaq(siteId: string) {
+  return apiRequest<{ faq: FaqItem[] }>('POST', `/sites/${encodeURIComponent(siteId)}/faq/draft`);
 }
 
 export function updateSiteTheme(siteId: string, theme: SiteTheme | null) {

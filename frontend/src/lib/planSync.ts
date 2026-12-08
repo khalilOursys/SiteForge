@@ -1,9 +1,18 @@
 import {
+  FAQ_MESSAGES,
+  faqSchema,
+  LEGAL_FIELD_LABELS,
+  LEGAL_FORMS,
+  LEGAL_MESSAGES,
+  LEGAL_TEXT_FIELDS,
+  legalFieldError,
   paletteSchema,
   reassuranceSchema,
   sectionContentSchemas,
+  type FaqItem,
   type PlanSection,
   type ReassuranceItem,
+  type SiteLegalInfo,
   type SitePalette,
   type SitePlanV2,
   type SiteTheme,
@@ -27,6 +36,10 @@ export interface PlanChanges {
   theme?: SiteTheme;
   /** The reassurance strip (step 38); null goes back to the sector's set. Absent: unchanged. */
   reassurance?: ReassuranceItem[] | null;
+  /** The FAQ (step 38, T081); null removes it. Absent: unchanged. */
+  faq?: FaqItem[] | null;
+  /** The legal page's company details (step 38, T081), as typed; null clears them. */
+  legal?: SiteLegalInfo | null;
   /** Sections whose content or layout (`variant`, step 35) changed. */
   sections: PlanSection[];
 }
@@ -37,9 +50,13 @@ export function hasChanges(changes: PlanChanges): boolean {
     changes.header ||
     changes.theme ||
     changes.reassurance !== undefined ||
+    changes.faq !== undefined ||
+    changes.legal !== undefined ||
     changes.sections.length > 0,
   );
 }
+
+const LEGAL_FORMS_SET = new Set<string>(LEGAL_FORMS);
 
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -69,6 +86,12 @@ export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
   if (local.theme && saved.theme !== local.theme) changes.theme = local.theme;
   if (!sameJson(saved.reassurance ?? null, local.reassurance ?? null)) {
     changes.reassurance = local.reassurance ? structuredClone(local.reassurance) : null;
+  }
+  if (!sameJson(saved.faq ?? null, local.faq ?? null)) {
+    changes.faq = local.faq ? structuredClone(local.faq) : null;
+  }
+  if (!sameJson(saved.legal ?? null, local.legal ?? null)) {
+    changes.legal = local.legal ? { ...local.legal } : null;
   }
 
   const savedById = new Map(allSections(saved).map((s) => [s.id, s]));
@@ -106,6 +129,18 @@ export function localValidationError(changes: PlanChanges): string | null {
   if (changes.reassurance && !reassuranceSchema.safeParse(changes.reassurance).success) {
     return 'Bandeau de réassurance : chaque argument a besoin d’un titre (et de 3 à 4 arguments).';
   }
+  if (changes.faq && !faqSchema.safeParse(changes.faq).success) {
+    return FAQ_MESSAGES.incomplete;
+  }
+  if (changes.legal) {
+    if (changes.legal.legalForm !== undefined && !LEGAL_FORMS_SET.has(changes.legal.legalForm)) {
+      return LEGAL_MESSAGES.legalForm;
+    }
+    for (const field of LEGAL_TEXT_FIELDS) {
+      const error = legalFieldError(field, changes.legal[field] ?? '');
+      if (error) return `${LEGAL_FIELD_LABELS[field]} : ${error}`;
+    }
+  }
   for (const section of changes.sections) {
     if (!sectionContentSchemas[section.type].safeParse(section.content).success) {
       return 'Un champ obligatoire de la section est vide ou un texte est trop long.';
@@ -123,6 +158,8 @@ export function applySaved(
     tagline?: string;
     theme?: SiteTheme;
     reassurance?: ReassuranceItem[] | null;
+    faq?: FaqItem[] | null;
+    legal?: SiteLegalInfo | null;
     sections?: PlanSection[];
   },
 ): SitePlanV2 {
@@ -131,6 +168,10 @@ export function applySaved(
   if (done.theme) next.theme = done.theme;
   if (done.reassurance === null) delete next.reassurance;
   else if (done.reassurance) next.reassurance = structuredClone(done.reassurance);
+  if (done.faq === null) delete next.faq;
+  else if (done.faq) next.faq = structuredClone(done.faq);
+  if (done.legal === null) delete next.legal;
+  else if (done.legal) next.legal = { ...done.legal };
   if (done.name !== undefined) next.businessName = done.name;
   if (done.tagline !== undefined) next.tagline = done.tagline;
   if (done.sections?.length) {

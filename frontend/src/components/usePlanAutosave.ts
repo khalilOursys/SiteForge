@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   PlanSection,
+  FaqItem,
   ReassuranceItem,
+  SiteLegalInfo,
   SitePalette,
   SitePlanV2,
   SiteTheme,
@@ -12,6 +14,8 @@ import {
   updateSectionContent,
   updateSite,
   updateSitePalette,
+  updateSiteFaq,
+  updateSiteLegal,
   updateSiteReassurance,
   updateSiteTheme,
 } from '../lib/api';
@@ -60,6 +64,8 @@ type SavedParts = {
   tagline?: string;
   theme?: SiteTheme;
   reassurance?: ReassuranceItem[] | null;
+  faq?: FaqItem[] | null;
+  legal?: SiteLegalInfo | null;
   sections: PlanSection[];
 };
 
@@ -88,6 +94,15 @@ async function sendChanges(
       await updateSiteReassurance(siteId, changes.reassurance);
       done.reassurance = changes.reassurance;
     }
+    if (changes.faq !== undefined) {
+      await updateSiteFaq(siteId, changes.faq);
+      done.faq = changes.faq;
+    }
+    if (changes.legal !== undefined) {
+      // Kept as typed (not the API's normalised copy), so the next diff compares like with like.
+      await updateSiteLegal(siteId, changes.legal);
+      done.legal = changes.legal;
+    }
     for (const section of changes.sections) {
       await updateSectionContent(siteId, section);
       // Keep what was sent, not the API's copy, so the next diff compares like with like.
@@ -103,7 +118,7 @@ async function sendChanges(
  * Autosaves the Step 6 edits of `plan` (step 08, T015/T016, decision `save-mode`). The preview
  * reads the local plan, so it updates at once; this only mirrors it to the API. On open it reads
  * the saved plan; then every edit restarts an 800 ms timer, after which the differences are sent
- * (palette, name/tagline, theme, reassurance strip, each changed section). A failed save keeps the local edit, shows a
+ * (palette, name/tagline, theme, reassurance strip, FAQ, legal details, each changed section). A failed save keeps the local edit, shows a
  * French toast (once per run of failures) and is retried on the next edit. Pending edits are sent
  * right away when the editor closes. Image uploads count as saving (`trackUpload`), and leaving
  * the page while something is still being saved asks the browser's confirmation (T069).

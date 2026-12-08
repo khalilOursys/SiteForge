@@ -8,14 +8,18 @@ import {
 } from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
 import {
+  buildFaqPrompt,
   buildGeminiPrompt,
+  GEMINI_FAQ_INSTRUCTION,
   GEMINI_SYSTEM_INSTRUCTION,
   STYLE_TONES,
   suggestedVariants,
   writesInFirstPerson,
 } from './prompt';
 import {
+  buildGeminiFaqSchema,
   buildGeminiResponseSchema,
+  completeFaq,
   completeReassurance,
   contactAddress,
   geminiResponseSchema,
@@ -41,12 +45,18 @@ const branch = (type: string) => branches.find((b) => b.properties.type.const ==
 describe('geminiResponseSchema (T027)', () => {
   it('leaves out the fields the server sets', () => {
     expect(Object.keys(schema.properties).sort()).toEqual([
+      'faq',
       'pages',
       'reassurance',
       'sector',
       'tagline',
     ]);
-    expect(schema.required).toEqual(expect.arrayContaining(['sector', 'reassurance']));
+    expect(schema.required).toEqual(expect.arrayContaining(['sector', 'reassurance', 'faq']));
+    expect(Object.keys(schema.properties.faq.items!.properties).sort()).toEqual([
+      'answer',
+      'question',
+      'topic',
+    ]);
     expect(Object.keys(schema.properties.reassurance.items!.properties).sort()).toEqual([
       'icon',
       'text',
@@ -189,6 +199,18 @@ describe('buildGeminiPrompt (T027)', () => {
     }
   });
 
+  it('asks for the FAQ in the site, and alone for a draft (step 38)', () => {
+    expect(GEMINI_SYSTEM_INSTRUCTION).toContain('- faq :');
+    expect(GEMINI_FAQ_INSTRUCTION).toContain('- faq :');
+    expect(GEMINI_FAQ_INSTRUCTION).toContain('N’invente jamais');
+    expect(GEMINI_FAQ_INSTRUCTION).not.toContain('reassurance :');
+    const faqPrompt = buildFaqPrompt(INPUT);
+    expect(faqPrompt).toContain('Nom : Plomberie Durand');
+    expect(faqPrompt).not.toContain('Mise en page suggérée');
+    expect(faqPrompt).not.toContain(INPUT.contact.email);
+    expect(faqPrompt).toContain('foire aux questions');
+  });
+
   it('suggests the variants of the style (step 35)', () => {
     expect(prompt).toContain(
       'Mise en page suggérée : hero « split », about « split », services « cards », contact « stacked », footer « columns »',
@@ -230,6 +252,36 @@ describe('completeReassurance (step 38)', () => {
     expect(completeReassurance([ok('Un'), ok('Deux'), { icon: 'x' }])).toEqual({});
     expect(completeReassurance('Fait maison')).toEqual({});
     expect(completeReassurance(undefined)).toEqual({});
+  });
+});
+
+describe('FAQ (step 38)', () => {
+  const ok = (question: string) => ({ topic: 'Commandes', question, answer: 'Une réponse.' });
+
+  it('keeps the valid questions, at most 12', () => {
+    const items = Array.from({ length: 14 }, (_, i) => ok(`Question ${i + 1} ?`));
+    expect(completeFaq(items).faq).toHaveLength(12);
+  });
+
+  it('drops blank or too long fields and extra keys, and leaves the field out when none is left', () => {
+    const items = [
+      ok('Un ?'),
+      { topic: '', question: 'Sans thème ?', answer: 'Non.' },
+      { topic: 'T', question: 'Sans réponse ?', answer: '  ' },
+      { ...ok('x'.repeat(141)) },
+      { ...ok('Deux ?'), extra: '<script>' },
+    ];
+    expect(completeFaq(items)).toEqual({ faq: [ok('Un ?'), ok('Deux ?')] });
+    expect(completeFaq([{ topic: 'x' }])).toEqual({});
+    expect(completeFaq('Une question ?')).toEqual({});
+  });
+
+  it('asks a draft for the plan schema’s faq property only', () => {
+    const faqSchema = buildGeminiFaqSchema() as unknown as Schema;
+    expect(Object.keys(faqSchema.properties)).toEqual(['faq']);
+    expect(faqSchema.required).toEqual(['faq']);
+    expect(faqSchema.properties.faq).toEqual(schema.properties.faq);
+    expect(JSON.stringify(faqSchema)).not.toContain('maxItems');
   });
 });
 

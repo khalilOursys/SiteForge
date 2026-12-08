@@ -8,8 +8,17 @@ import {
 } from '@nestjs/common';
 import {
   detectSector,
+  faqSchema,
+  FAQ_MESSAGES,
+  isLegalForm,
   isSector,
   isSiteTheme,
+  LEGAL_FIELD_LABELS,
+  LEGAL_MESSAGES,
+  LEGAL_TEXT_FIELDS,
+  legalFieldError,
+  legalInfoSchema,
+  normalizeLegalInfo,
   reassuranceSchema,
   REASSURANCE_LIMITS,
   resolvePlanDesign,
@@ -18,10 +27,12 @@ import {
   SECTION_TYPES,
   SECTION_VARIANTS,
   themeForSector,
+  type FaqItem,
   type PlanMeta,
   type PlanSection,
   type ReassuranceItem,
   type SectionType,
+  type SiteLegalInfo,
   type SitePlanV2,
   type SiteTheme,
 } from '@siteforge/shared';
@@ -115,6 +126,8 @@ export class PlanService {
           sector: plan.sector ?? null,
           theme: plan.theme ?? null,
           reassurance: plan.reassurance ?? Prisma.DbNull,
+          faq: plan.faq ?? Prisma.DbNull,
+          // `legal` is the owner's (Step 6), not the generator's: a new plan keeps it.
           planMeta: plan.meta ?? Prisma.DbNull,
         },
       });
@@ -306,6 +319,81 @@ export class PlanService {
   }
 
   /**
+   * Sets the plan's FAQ from Step 6 (step 38, T081): 1–12 questions checked by the shared
+   * `faqSchema`, or null to remove the FAQ page. Saved in the draft (a published site changes at the
+   * next « Republier »). 400 with the French message first. Returns the FAQ saved.
+   */
+  async updateFaq(siteId: string, input: unknown): Promise<FaqItem[] | null> {
+    let faq: FaqItem[] | null = null;
+    if (input !== null) {
+      const parsed = faqSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [FAQ_MESSAGES.invalid, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      faq = parsed.data;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { faq: faq ?? Prisma.DbNull },
+    });
+    return faq;
+  }
+
+  /**
+   * Sets the company details of the legal page from Step 6 (step 38, T081): each field a string
+   * (empty: « à compléter »), normalised by `normalizeLegalInfo()` then checked by the shared
+   * `legalInfoSchema`; null clears them all. Saved in the draft. 400 with one French message per
+   * bad field. Returns the details saved (null: none).
+   */
+  async updateLegal(siteId: string, input: unknown): Promise<SiteLegalInfo | null> {
+    let legal: SiteLegalInfo | null = null;
+    if (input !== null) {
+      const fields = input as Record<string, unknown>;
+      const raw: Record<string, string> = {};
+      const errors: string[] = [];
+      for (const field of ['legalForm', ...LEGAL_TEXT_FIELDS] as const) {
+        const value = fields[field];
+        if (value === undefined || value === null) continue;
+        if (typeof value !== 'string') {
+          errors.push(`${LEGAL_FIELD_LABELS[field]} : ${LEGAL_MESSAGES.invalid}`);
+          continue;
+        }
+        raw[field] = value;
+        const error =
+          field === 'legalForm'
+            ? value.trim() && !isLegalForm(value.trim())
+              ? LEGAL_MESSAGES.legalForm
+              : null
+            : legalFieldError(field, value);
+        if (error) errors.push(`${LEGAL_FIELD_LABELS[field]} : ${error}`);
+      }
+      const normalized = errors.length === 0 ? normalizeLegalInfo(raw) : null;
+      const parsed = normalized ? legalInfoSchema.safeParse(normalized) : null;
+      if (errors.length > 0 || (parsed && !parsed.success)) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [
+            LEGAL_MESSAGES.invalid,
+            ...errors,
+            ...(parsed && !parsed.success ? formatPlanIssues(parsed.error) : []),
+          ],
+        });
+      }
+      legal = parsed?.success ? parsed.data : null;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { legal: legal ?? Prisma.DbNull },
+    });
+    return legal;
+  }
+
+  /**
    * Rebuilds the site's plan from its rows, ordered by position, and validates it.
    * Returns null when the site has no pages yet (never generated). Throws 500 when the stored
    * rows don't form a valid plan.
@@ -332,6 +420,9 @@ export class PlanService {
       ...(isSector(site.theme) ? { theme: site.theme } : {}),
       // Checked by the schema below like the rest; null before step 38 (the sector's set then).
       ...(site.reassurance ? { reassurance: site.reassurance } : {}),
+      // Null before step 38 or without questions (no FAQ page then).
+      ...(site.faq ? { faq: site.faq } : {}),
+      ...(site.legal ? { legal: site.legal } : {}),
       ...(site.planMeta ? { meta: site.planMeta as unknown as PlanMeta } : {}),
       pages: site.pages.map((page) => ({
         slug: page.slug,

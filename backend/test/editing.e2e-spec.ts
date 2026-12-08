@@ -3,7 +3,7 @@ import { utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { findSection, type SitePlanV2 } from '@siteforge/shared';
+import { FAQ_MESSAGES, findSection, LEGAL_MESSAGES, type SitePlanV2 } from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -389,6 +389,131 @@ describe('Plan editing (e2e)', () => {
       .patch(`/api/sites/${siteId}/reassurance`)
       .send({ reassurance: null })
       .expect(401);
+  });
+
+  it('saves the FAQ, or removes it (step 38, T081)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    const faq = [
+      { topic: 'Commandes', question: 'Comment commander ?', answer: 'Depuis la boutique.' },
+      { topic: 'Contact', question: 'Où êtes-vous ?', answer: 'Place de l’église.\n\nÀ Valois.' },
+    ];
+    const set = await request(server)
+      .patch(`/api/sites/${siteId}/faq`)
+      .set('Cookie', cookie)
+      .send({ faq })
+      .expect(200);
+    expect(set.body).toEqual({ faq });
+    expect((await plans.loadPlan(siteId))!.faq).toEqual(faq);
+
+    for (const body of [
+      {},
+      { faq: 'Une question ?' },
+      { faq: [] },
+      { faq: Array.from({ length: 13 }, () => faq[0]) },
+      { faq: [{ ...faq[0], answer: ' ' }] },
+      { faq: [{ ...faq[0], question: 'x'.repeat(141) }] },
+    ]) {
+      const bad = await request(server)
+        .patch(`/api/sites/${siteId}/faq`)
+        .set('Cookie', cookie)
+        .send(body)
+        .expect(400);
+      expect(bad.body.message).toContain(FAQ_MESSAGES.invalid);
+    }
+    expect((await plans.loadPlan(siteId))!.faq).toEqual(faq);
+
+    const reset = await request(server)
+      .patch(`/api/sites/${siteId}/faq`)
+      .set('Cookie', cookie)
+      .send({ faq: null })
+      .expect(200);
+    expect(reset.body).toEqual({ faq: null });
+    expect((await plans.loadPlan(siteId))!.faq).toBeUndefined();
+
+    const other = await newClient();
+    await request(server)
+      .patch(`/api/sites/${siteId}/faq`)
+      .set('Cookie', other)
+      .send({ faq: null })
+      .expect(404);
+    await request(server).patch(`/api/sites/${siteId}/faq`).send({ faq: null }).expect(401);
+  });
+
+  it('saves the legal details normalised, keeps them on a new plan, refuses bad ones (step 38)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    const set = await request(server)
+      .patch(`/api/sites/${siteId}/legal`)
+      .set('Cookie', cookie)
+      .send({
+        legal: {
+          legalForm: 'sarl',
+          siret: '732 829 320 00074',
+          registration: '  RCS Paris 732 829 320 ',
+          vatNumber: 'fr 12 732829320',
+          director: 'Camille Martin',
+          registeredAddress: '',
+          unknown: 'dropped',
+        },
+      })
+      .expect(200);
+    const legal = {
+      legalForm: 'sarl',
+      siret: '73282932000074',
+      registration: 'RCS Paris 732 829 320',
+      vatNumber: 'FR12732829320',
+      director: 'Camille Martin',
+    };
+    expect(set.body).toEqual({ legal });
+    expect((await plans.loadPlan(siteId))!.legal).toEqual(legal);
+
+    // A new generation replaces the plan but keeps the owner's details.
+    await plans.savePlan(siteId, v2Sample());
+    expect((await plans.loadPlan(siteId))!.legal).toEqual(legal);
+
+    for (const [body, message] of [
+      [{ legal: { siret: '123 456 789 00012' } }, LEGAL_MESSAGES.siretChecksum],
+      [{ legal: { siret: '1234' } }, LEGAL_MESSAGES.siretFormat],
+      [{ legal: { vatNumber: 'BE0123456789' } }, LEGAL_MESSAGES.vatNumber],
+      [{ legal: { legalForm: 'gmbh' } }, LEGAL_MESSAGES.legalForm],
+      [{ legal: { director: 'x'.repeat(81) } }, LEGAL_MESSAGES.tooLong(80)],
+      [{ legal: { director: 42 } }, LEGAL_MESSAGES.invalid],
+      [{ legal: ['sarl'] }, LEGAL_MESSAGES.invalid],
+      [{}, LEGAL_MESSAGES.invalid],
+    ] as const) {
+      const bad = await request(server)
+        .patch(`/api/sites/${siteId}/legal`)
+        .set('Cookie', cookie)
+        .send(body)
+        .expect(400);
+      expect((bad.body.message as string[]).join(' ')).toContain(message);
+    }
+    expect((await plans.loadPlan(siteId))!.legal).toEqual(legal);
+
+    // Every field blank, or null: nothing stored.
+    const blank = await request(server)
+      .patch(`/api/sites/${siteId}/legal`)
+      .set('Cookie', cookie)
+      .send({ legal: { legalForm: '', siret: ' ', director: '' } })
+      .expect(200);
+    expect(blank.body).toEqual({ legal: null });
+    expect((await plans.loadPlan(siteId))!.legal).toBeUndefined();
+    await request(server)
+      .patch(`/api/sites/${siteId}/legal`)
+      .set('Cookie', cookie)
+      .send({ legal: null })
+      .expect(200, { legal: null });
+
+    const other = await newClient();
+    await request(server)
+      .patch(`/api/sites/${siteId}/legal`)
+      .set('Cookie', other)
+      .send({ legal: null })
+      .expect(404);
+    await request(server).patch(`/api/sites/${siteId}/legal`).send({ legal: null }).expect(401);
   });
 
   it('saves the tagline through PATCH /api/sites/:id', async () => {
