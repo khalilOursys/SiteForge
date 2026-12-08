@@ -77,6 +77,28 @@ export function e2eEmail(testInfo: TestInfo, pack: SamplePack): string {
 /** The first visible element of a locator (the header has a desktop and a mobile nav). */
 export const visible = (locator: Locator): Locator => locator.filter({ visible: true }).first();
 
+/**
+ * Step 38 (decision `lina-layout-match`): opens a category from a shop listing's « Catégories »
+ * sidebar, a drawer opened by « Filtres » under 992 px. The link reads « Vêtements (6) ».
+ */
+export async function openShopCategory(root: Page | FrameLocator, name: string): Promise<void> {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const link = root
+    .getByRole('navigation', { name: 'Catégories' })
+    .getByRole('link', { name: new RegExp(`^${escaped} \\(\\d+\\)$`) });
+  // An off-screen frame gets no animation frames in Chromium, and the drawer opens in one.
+  if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();
+  // The Step 6 frame is rewritten after a navigation or an edit: retry if the drawer went away.
+  await expect(async () => {
+    if (!(await link.isVisible())) {
+      await visible(root.getByRole('button', { name: 'Filtres', exact: true })).click({
+        timeout: 5000,
+      });
+    }
+    await link.click({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 /** What `auditScreen` measures on one screen. */
 export interface ScreenAudit {
   project: string;

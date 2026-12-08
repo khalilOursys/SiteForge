@@ -61,6 +61,8 @@ export interface SitePageInput extends Omit<SiteViewInput, 'shopSelection' | 'pa
   filters?: ShopFilters;
   /** Pack 2: the catalogue (the storefront's part is taken from it, `visibleCatalogue()`). */
   catalogue?: ShopCatalogue | null;
+  /** The time the « Nouveau » badges are judged at (tests); now by default. */
+  now?: Date;
 }
 
 export interface SitePage {
@@ -129,10 +131,10 @@ export function renderSitePage(input: SitePageInput): SitePage {
   const shopPage: ShopPageView | null =
     route.page === 'home'
       ? null
-      : shopPageView(catalogue, route, input.filters ?? DEFAULT_SHOP_FILTERS);
+      : shopPageView(catalogue, route, input.filters ?? DEFAULT_SHOP_FILTERS, input.now);
   const view = planToTemplateView({
     ...input,
-    shopSelection: input.hasShop && !shopPage ? shopSelectionView(catalogue) : undefined,
+    shopSelection: input.hasShop && !shopPage ? shopSelectionView(catalogue, input.now) : undefined,
     pageSection: shopPage?.section,
   });
   const theme = view.theme;

@@ -9,7 +9,9 @@
 // - `{{#if a}}…{{else}}…{{/if}}`, `{{#each a}}…{{/each}}` (with `this`, `@index`, `@number`,
 //   `@first`, `@last`), `{{#define type}}…{{/define}}` (the block of a section type, top level
 //   only), `{{#variant a b}}…{{/variant}}` (inside a define: kept for those variants only),
-//   `{{> name}}` (a platform part, filled by the platform's code, or `sections` / `footer`), `{{! comment}}`.
+//   `{{> name}}` (a platform part, filled by the platform's code, or `sections` / `footer`; else the
+//   template's own `{{#define name}}`, a fragment such as a product card, rendered in the same
+//   scope), `{{! comment}}`.
 //
 // Markers are refused where escaping is not enough: inside `<script>` or `<style>`, in `on…` and
 // `style` attributes, outside a quoted attribute value inside a tag, and (plain values) in a URL
@@ -331,6 +333,8 @@ interface RenderState {
   frames: Frame[];
   template: ParsedTemplate;
   partials: Record<string, (scope: TemplateScope) => string>;
+  /** The fragments being rendered, to refuse one that calls itself. */
+  fragments?: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -431,8 +435,15 @@ function renderPartial(name: string, state: RenderState): string {
       })
       .join('');
   }
-  const part = state.partials[name];
-  if (!part) throw new TemplateError(`Unknown part {{> ${name}}}`);
+  const part = Object.hasOwn(state.partials, name) ? state.partials[name] : undefined;
+  if (!part) {
+    // A fragment: the template's own define, in the scope of the call (section, #each item).
+    const fragment = state.template.defines.get(name);
+    if (!fragment) throw new TemplateError(`Unknown part {{> ${name}}}`);
+    const fragments = state.fragments ?? [];
+    if (fragments.includes(name)) throw new TemplateError(`{{> ${name}}} calls itself`);
+    return renderNodes(fragment, { ...state, fragments: [...fragments, name] });
+  }
   return part({
     root: state.root,
     section: state.section,

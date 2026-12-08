@@ -6,6 +6,7 @@ import {
   finishAndPublish,
   openDashboard,
   signUp,
+  openShopCategory,
   visible,
 } from './flows';
 
@@ -61,7 +62,7 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();
   await auditScreen(page, testInfo, 'e11-boutique');
 
-  await page.getByRole('link', { name: 'Vêtements', exact: true }).click();
+  await openShopCategory(page, 'Vêtements');
   await expect(page).toHaveURL(/\/categorie\/vetements$/);
   await expect(page.locator('.sf-product__name a').first()).toBeVisible();
   await auditScreen(page, testInfo, 'e11-categorie');

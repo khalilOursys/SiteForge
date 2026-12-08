@@ -143,6 +143,22 @@ describe('placement', () => {
 });
 
 describe('blocks', () => {
+  it('renders a fragment (the template’s own define) in the scope of the call', () => {
+    const source =
+      '{{#define card}}<b>{{this.name}}{{> tag}}</b>{{/define}}{{#each list}}{{> card}}{{/each}}';
+    const html = render(
+      source,
+      { list: [{ name: 'a' }, { name: '<b>' }] },
+      { tag: (scope: { item?: unknown }) => `[${(scope.item as { name: string }).name.length}]` },
+    );
+    assert.equal(html, '<b>a[1]</b><b>&lt;b&gt;[3]</b>');
+  });
+
+  it('prefers a platform part to a define of the same name, and refuses a looping fragment', () => {
+    assert.equal(render('{{#define cart}}page{{/define}}{{> cart}}', {}, { cart: () => 'btn' }), 'btn');
+    assert.throws(() => render('{{#define a}}{{> a}}{{/define}}{{> a}}', {}), /calls itself/);
+  });
+
   it('renders if / else on present, non-empty values', () => {
     const source = '{{#if a}}yes{{else}}no{{/if}}';
     assert.equal(render(source, { a: 'x' }), 'yes');

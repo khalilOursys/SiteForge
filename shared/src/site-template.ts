@@ -18,7 +18,9 @@ export const PLATFORM_PARTS = [
   'cart',
   'placeholder',
   'add-to-cart',
+  'quick-add',
   'shop-filters',
+  'shop-sort',
   'cart-page',
 ] as const;
 export type PlatformPart = (typeof PLATFORM_PARTS)[number];
@@ -36,17 +38,22 @@ export const REQUIRED_PARTS: readonly PlatformPart[] = [
 
 /**
  * The blocks a site page defines: one per section type, plus the Pack 2 shop's (decision
- * `shop-rendering`): `shop` (the home page's « Sélection boutique »), `catalogue`, `category`,
- * `product` and `cart` (one page each, `shopPageView()`).
+ * `shop-rendering`): `shop` (the home page's « Sélection boutique »), `listing` (`/boutique` and
+ * the category pages, decision `lina-layout-match`), `product` and `cart` (`shopPageView()`).
  */
 export const TEMPLATE_DEFINES: readonly string[] = [
   ...SECTION_TYPES,
   'shop',
-  'catalogue',
-  'category',
+  'listing',
   'product',
   'cart',
 ];
+
+/**
+ * Optional defines a template calls itself with `{{> name}}` (template.ts): `product-card`, one
+ * product of a grid (inside `{{#each}}`, the item is the card, `productCardView()`).
+ */
+export const TEMPLATE_FRAGMENTS: readonly string[] = ['product-card'];
 
 /** Parts a define must hold: without them a visitor couldn't order. */
 export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {
@@ -110,12 +117,16 @@ export function checkSiteTemplate(template: ParsedTemplate): string[] {
     if (!template.partials.has(part)) problems.push(`Missing {{> ${part}}}`);
   }
   for (const part of template.partials) {
-    if (!(PLATFORM_PARTS as readonly string[]).includes(part)) {
+    if (TEMPLATE_FRAGMENTS.includes(part)) {
+      if (!template.defines.has(part)) problems.push(`Missing {{#define ${part}}}`);
+    } else if (!(PLATFORM_PARTS as readonly string[]).includes(part)) {
       problems.push(`Unknown part {{> ${part}}}`);
     }
   }
   for (const name of template.defines.keys()) {
-    if (!TEMPLATE_DEFINES.includes(name)) problems.push(`Unknown define "${name}"`);
+    if (!TEMPLATE_DEFINES.includes(name) && !TEMPLATE_FRAGMENTS.includes(name)) {
+      problems.push(`Unknown define "${name}"`);
+    }
   }
   for (const name of TEMPLATE_DEFINES) {
     const define = template.defines.get(name);

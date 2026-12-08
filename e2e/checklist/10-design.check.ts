@@ -17,7 +17,7 @@ import {
   type SectionType,
   type Sector,
 } from '@siteforge/shared';
-import { PALE_PRIMARY, sitePreview } from '../flows';
+import { openShopCategory, PALE_PRIMARY, sitePreview } from '../flows';
 import {
   closeDb,
   db,
@@ -614,7 +614,7 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();
     await checkPage('boutique');
 
-    await page.locator('.sf-catcard__title').getByRole('link', { name: 'Vêtements' }).click();
+    await openShopCategory(page, 'Vêtements');
     await expect(productCards.first()).toBeVisible();
     await checkPage('catégorie', productCards);
 

@@ -35,22 +35,36 @@ function initHeader(header: HTMLElement): void {
  * `data-sf="menu"` (with an `id`): a panel opened by any `[data-sf-open="<id>"]` button, closed by
  * `[data-sf-close]`, Escape, a click outside the panel or a link inside it. Focus moves into the
  * panel, stays there while it is open, and goes back to the button.
+ *
+ * `data-sf="drawer"` works the same, for a block the page shows inline on large screens (a
+ * listing's filters): it is never `hidden`; `.is-active` makes it a drawer under 992 px (CSS) and
+ * its panel becomes a modal dialog while open.
  */
 function initMenu(menu: HTMLElement): void {
+  const drawer = menu.dataset.sf === 'drawer';
   const openers = Array.from(document.querySelectorAll<HTMLElement>(`[data-sf-open="${menu.id}"]`));
   const panel = menu.firstElementChild instanceof HTMLElement ? menu.firstElementChild : menu;
   let opener: HTMLElement | null = null;
+  // A drawer's panel keeps its own role (a named region) while it shows inline.
+  const inlineRole = panel.getAttribute('role');
 
   const focusables = () =>
     Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hidden);
 
   const close = (restoreFocus = true) => {
-    if (menu.hidden) return;
+    if (drawer ? !menu.classList.contains('is-active') : menu.hidden) return;
     menu.classList.remove('is-open');
     openers.forEach((button) => button.setAttribute('aria-expanded', 'false'));
     document.documentElement.style.overflow = '';
     const finish = () => {
-      menu.hidden = true;
+      if (!drawer) {
+        menu.hidden = true;
+        return;
+      }
+      menu.classList.remove('is-active');
+      if (inlineRole) panel.setAttribute('role', inlineRole);
+      else panel.removeAttribute('role');
+      panel.removeAttribute('aria-modal');
     };
     if (reducedMotion()) finish();
     else window.setTimeout(finish, 300);
@@ -59,7 +73,13 @@ function initMenu(menu: HTMLElement): void {
 
   const open = (button: HTMLElement) => {
     opener = button;
-    menu.hidden = false;
+    if (drawer) {
+      menu.classList.add('is-active');
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+    } else {
+      menu.hidden = false;
+    }
     openers.forEach((b) => b.setAttribute('aria-expanded', 'true'));
     document.documentElement.style.overflow = 'hidden';
     // Next frame, so the panel's slide-in transition runs from its hidden position.
@@ -76,6 +96,7 @@ function initMenu(menu: HTMLElement): void {
     else if (target.closest('a[href]')) close(false);
   });
   menu.addEventListener('keydown', (event) => {
+    if (drawer && !menu.classList.contains('is-active')) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       close();
@@ -264,6 +285,7 @@ function keepLinksInPreview(): void {
 const INITS: Record<string, (el: HTMLElement) => void> = {
   header: initHeader,
   menu: initMenu,
+  drawer: initMenu,
   slider: initSlider,
   reveal: initReveal,
   accordion: initAccordion,

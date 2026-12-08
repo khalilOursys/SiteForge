@@ -26,7 +26,7 @@ import {
   useFreshIp,
   visible,
 } from './harness';
-import { sitePreview } from '../flows';
+import { openShopCategory, sitePreview } from '../flows';
 
 // Checklist sections 5 (édition), 6 (catalogue), 7 (panier), 8 (publication) and 2 (deux
 // navigateurs), on one Pack 2 site, plus a second site for multi-sites and deletion.
@@ -519,10 +519,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await goToStep(page, /Aperçu/);
     const urlBefore = page.url();
     await siteMenu(preview, /^Boutique$/);
-    await preview
-      .locator('.sf-catcard__title')
-      .getByRole('link', { name: 'Accessoires', exact: true })
-      .click();
+    await openShopCategory(preview, 'Accessoires');
     await expect(
       preview.getByRole('heading', { level: 1, name: 'Accessoires', exact: true }),
     ).toBeVisible();
@@ -586,10 +583,10 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await siteMenu(v, /^Boutique$/);
     await expect(v).toHaveURL(/\/boutique$/);
   }
-  /** A category page, from the shop's category cards (step 38: a real page, `/categorie/<slug>`). */
+  /** A category page, from the shop's « Catégories » sidebar (step 38: `/categorie/<slug>`). */
   async function openCategory(name: string): Promise<void> {
     await openShop();
-    await v.locator('.sf-catcard__title').getByRole('link', { name, exact: true }).click();
+    await openShopCategory(v, name);
     await expect(v.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   }
   const sortSelect = () => v.locator('#sf-filter-sort');
@@ -670,14 +667,15 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '6.10', async () => {
     await openCategory('Vêtements');
-    const sub = v
-      .getByRole('navigation', { name: 'Sous-catégories' })
-      .getByRole('link')
-      .filter({ hasText: /T-shirts|Robes/ })
-      .first();
-    // The link reads « T-shirts 2 produits »: the name is its first text node.
-    const subName = (await sub.evaluate((a) => a.firstChild?.textContent ?? '')).trim();
-    await sub.click();
+    // The sidebar lists the subcategories under their parent (`.is-sub`), « T-shirts (2) ».
+    const subName = (
+      await v
+        .locator('.sf-catlist__item.is-sub .sf-catlist__link > span:first-child')
+        .filter({ hasText: /T-shirts|Robes/ })
+        .first()
+        .textContent()
+    )?.trim() ?? '';
+    await openShopCategory(v, subName);
     await expect(v.getByRole('heading', { level: 1, name: subName })).toBeVisible();
     const cards = productLinks(v);
     await expect(cards.first()).toBeVisible();
@@ -694,7 +692,12 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     ).toBeVisible();
     await v.getByRole('link', { name: 'réinitialisez les filtres' }).click();
     await expect(cards.first()).toBeVisible();
-    await Promise.all([v.waitForURL(/[?&]stock=1/), v.getByLabel('En stock uniquement').check()]);
+    await openShopCategory(v, subName);
+    await expect(cards.first()).toBeVisible();
+    // « En stock uniquement » sits in the sidebar (the « Filtres » drawer under 992 px).
+    const stock = v.getByLabel('En stock uniquement');
+    if (!(await stock.isVisible())) await visible(v.getByRole('button', { name: 'Filtres', exact: true })).click();
+    await Promise.all([v.waitForURL(/[?&]stock=1/), stock.check()]);
     await expect(cards.first()).toBeVisible();
     await v
       .getByRole('navigation', { name: 'Fil d’Ariane' })

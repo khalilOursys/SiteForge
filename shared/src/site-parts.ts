@@ -1,6 +1,7 @@
 // The platform's parts of a generated site (step 38, T072, decision `site-design-files`): HTML that
 // the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> placeholder}}`,
-// and on the shop pages `{{> add-to-cart}}`, `{{> shop-filters}}`, `{{> cart-page}}` (decision `shop-rendering`).
+// and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
+// `{{> cart-page}}` (decisions `shop-rendering`, `lina-layout-match`).
 // Templates (and step 37's AI designs) only choose where they go; the markup and the scripts that
 // drive it (`frontend/src/site-runtime/`) are platform code, so visitors' data never meets template
 // code. Only fixed text and escaped values here.
@@ -77,26 +78,57 @@ export function addToCartHtml(siteId: string, product: unknown): string {
 </form>`;
 }
 
-/** A category page's search, sort and « en stock » filters: a plain GET form to the same page. */
+/**
+ * A product card's quick « + Ajouter » (Boutique Lina's quick add): one article into the cart,
+ * through the same `data-sf="add-to-cart"` behaviour; the result shows in the page's toast.
+ * Only for a product in stock (the template leaves it out otherwise).
+ */
+export function quickAddHtml(siteId: string, product: unknown): string {
+  const p = (product ?? {}) as { id?: unknown; stock?: unknown; name?: unknown };
+  const id = typeof p.id === 'string' ? p.id : '';
+  const stock = typeof p.stock === 'number' && p.stock > 0 ? Math.floor(p.stock) : 0;
+  const name = typeof p.name === 'string' ? p.name : '';
+  if (!id || !stock) return '';
+  return `<form class="sf-quickadd" data-sf="add-to-cart" data-quick data-site="${escapeHtml(siteId)}" data-product="${escapeHtml(id)}" data-stock="${stock}" novalidate>
+  <button class="sf-quickadd__btn" type="submit"><span aria-hidden="true">+&nbsp;</span>Ajouter<span class="sf-visually-hidden"> « ${escapeHtml(name)} » au panier</span></button>
+</form>`;
+}
+
+/** The id of a listing's filter form; the sort select joins it with `form="…"`. */
+export const SHOP_FILTERS_FORM = 'sf-filters';
+
+/**
+ * A listing's search and « en stock » filters (the sidebar's form, a plain GET to the same page,
+ * so it works without the platform script; the script submits it on change). The sort select of
+ * the toolbar (`{{> shop-sort}}`) belongs to the same form.
+ */
 export function shopFiltersHtml(filters: unknown): string {
   const f = (filters ?? {}) as Partial<ShopFilters> & { action?: unknown };
   const action = typeof f.action === 'string' ? f.action : '';
+  return `<form class="sf-filters" id="${SHOP_FILTERS_FORM}" method="get" action="${escapeHtml(action)}" role="search" aria-label="Filtrer les produits" data-sf="shop-filters">
+  <div class="sf-filterwidget">
+    <label class="sf-filterwidget__title" for="sf-filter-q">Rechercher</label>
+    <input class="sf-input" id="sf-filter-q" name="q" type="search" value="${escapeHtml(typeof f.q === 'string' ? f.q : '')}" maxlength="100" placeholder="Nom ou description…">
+  </div>
+  <fieldset class="sf-filterwidget sf-filterwidget--last">
+    <legend class="sf-filterwidget__title">Disponibilité</legend>
+    <label class="sf-check"><input type="checkbox" name="stock" value="1"${f.stock ? ' checked' : ''}><span>En stock uniquement</span></label>
+  </fieldset>
+  <button class="sf-btn sf-btn--solid sf-filters__submit" type="submit">Appliquer les filtres</button>
+</form>`;
+}
+
+/** The toolbar's « Trier par » select, part of the sidebar's filter form (`form` attribute). */
+export function shopSortHtml(filters: unknown): string {
+  const f = (filters ?? {}) as Partial<ShopFilters>;
   const options = SHOP_SORTS.map(
     (sort) =>
       `<option value="${sort}"${f.tri === sort ? ' selected' : ''}>${SHOP_SORT_LABELS[sort]}</option>`,
   ).join('');
-  return `<form class="sf-filters" method="get" action="${escapeHtml(action)}" role="search" aria-label="Filtrer les produits" data-sf="shop-filters">
-  <div class="sf-field sf-filters__search">
-    <label for="sf-filter-q">Rechercher</label>
-    <input class="sf-input" id="sf-filter-q" name="q" type="search" value="${escapeHtml(typeof f.q === 'string' ? f.q : '')}" maxlength="100" placeholder="Nom ou description…">
-  </div>
-  <div class="sf-field">
-    <label for="sf-filter-sort">Trier par</label>
-    <select class="sf-input" id="sf-filter-sort" name="tri">${options}</select>
-  </div>
-  <label class="sf-check"><input type="checkbox" name="stock" value="1"${f.stock ? ' checked' : ''}><span>En stock uniquement</span></label>
-  <button class="sf-btn sf-btn--outline sf-filters__submit" type="submit">Filtrer</button>
-</form>`;
+  return `<div class="sf-sort">
+  <label class="sf-sort__label" for="sf-filter-sort">Trier par :</label>
+  <select class="sf-input sf-sort__select" id="sf-filter-sort" name="tri" form="${SHOP_FILTERS_FORM}">${options}</select>
+</div>`;
 }
 
 /** One field of the order form. */
@@ -191,7 +223,9 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
     'contact-form': () => contactFormHtml(siteId),
     cart: () => cartButtonHtml(siteId),
     'add-to-cart': (scope: TemplateScope) => addToCartHtml(siteId, scope.section?.product),
+    'quick-add': (scope: TemplateScope) => quickAddHtml(siteId, scope.item),
     'shop-filters': (scope: TemplateScope) => shopFiltersHtml(scope.section?.filters),
+    'shop-sort': (scope: TemplateScope) => shopSortHtml(scope.section?.filters),
     'cart-page': () => cartPageHtml(siteId),
     placeholder: (scope: TemplateScope) => {
       const seed = typeof scope.section?.id === 'string' ? scope.section.id : '';

@@ -94,6 +94,23 @@ function hasFilters(filters: ShopFilters): boolean {
   return Boolean(filters.q) || filters.tri !== 'nouveautes' || filters.stock;
 }
 
+/**
+ * The query string of filters (`?q=lin&tri=prix-croissant&stock=1`, '' for the defaults), in the
+ * characters a template link accepts (`safeLink`): `!'()*` are percent-encoded too.
+ */
+export function shopFiltersQuery(filters: ShopFilters): string {
+  const encode = (text: string) =>
+    encodeURIComponent(text).replace(
+      /[!'()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+  const params: string[] = [];
+  if (filters.q) params.push(`q=${encode(filters.q)}`);
+  if (filters.tri !== 'nouveautes') params.push(`tri=${filters.tri}`);
+  if (filters.stock) params.push('stock=1');
+  return params.length ? `?${params.join('&')}` : '';
+}
+
 /** Lower case without accents, for the search. */
 function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -159,10 +176,33 @@ export function categorySlugs(categories: readonly ShopCategory[]): Map<string, 
 
 const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
 
-/** What the template shows of a product in a grid. */
-export function productCardView(product: ShopProduct, categoryName = '') {
-  const image = product.images[0];
+/** How long a product shows the « Nouveau » badge after it was created (decision `lina-new-badge`). */
+export const NEW_PRODUCT_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** « -20 % » (rounded, at least 1 %) when the old price is higher, else ''. */
+export function discountLabel(price: number, compareAtPrice: number | null): string {
+  if (compareAtPrice === null || !(compareAtPrice > price) || compareAtPrice <= 0) return '';
+  const percent = Math.max(1, Math.round(((compareAtPrice - price) / compareAtPrice) * 100));
+  return `-${percent} %`;
+}
+
+/** Whether a product created at `createdAt` is still « Nouveau » at `now`. */
+export function isNewProduct(createdAt: string, now: Date = new Date()): boolean {
+  const created = Date.parse(createdAt);
+  if (Number.isNaN(created)) return false;
+  const age = now.getTime() - created;
+  return age >= -DAY_MS && age < NEW_PRODUCT_DAYS * DAY_MS;
+}
+
+/**
+ * What the template shows of a product in a grid (decision `lina-layout-match`): badges
+ * « -NN % », « Nouveau » and « Épuisé », the second picture shown on hover, the quick add.
+ */
+export function productCardView(product: ShopProduct, categoryName = '', now: Date = new Date()) {
+  const [image, second] = product.images;
   const promo = product.compareAtPrice !== null && product.compareAtPrice > product.price;
+  const stock = Math.max(0, Math.floor(product.stock));
   return {
     id: product.id,
     name: product.name,
@@ -171,17 +211,21 @@ export function productCardView(product: ShopProduct, categoryName = '') {
     price: formatEuros(product.price),
     compareAt: promo ? formatEuros(product.compareAtPrice as number) : '',
     promo,
-    inStock: product.stock > 0,
-    stockLabel: product.stock > 0 ? 'En stock' : 'Rupture de stock',
+    discount: discountLabel(product.price, product.compareAtPrice),
+    isNew: isNewProduct(product.createdAt, now),
+    inStock: stock > 0,
+    stock,
+    stockLabel: stock > 0 ? 'En stock' : 'Rupture de stock',
     image: image?.url ?? '',
     imageAlt: image ? image.alt || product.name : '',
+    image2: image && second ? second.url : '',
   };
 }
 
 export type ProductCardView = ReturnType<typeof productCardView>;
 
 /** The storefront's part of a catalogue, with what the pages look up. */
-function shopIndex(catalogue: ShopCatalogue) {
+function shopIndex(catalogue: ShopCatalogue, now: Date = new Date()) {
   const visible = visibleCatalogue(catalogue);
   const slugs = categorySlugs(visible.categories);
   const byId = new Map(visible.categories.map((c) => [c.id, c]));
@@ -193,14 +237,17 @@ function shopIndex(catalogue: ShopCatalogue) {
     return visible.products.filter((p) => ids.has(p.categoryId));
   };
   const card = (product: ShopProduct) =>
-    productCardView(product, byId.get(product.categoryId)?.name ?? '');
+    productCardView(product, byId.get(product.categoryId)?.name ?? '', now);
   const href = (category: ShopCategory) => categoryPath(slugs.get(category.id) ?? '');
   return { visible, slugs, byId, level1, subsOf, productsIn, card, href };
 }
 
 /** The products of the home page's « Sélection boutique »: the 4 newest that show. */
-export function shopSelectionView(catalogue: ShopCatalogue): ProductCardView[] {
-  const shop = shopIndex(catalogue);
+export function shopSelectionView(
+  catalogue: ShopCatalogue,
+  now: Date = new Date(),
+): ProductCardView[] {
+  const shop = shopIndex(catalogue, now);
   return filterShopProducts(shop.visible.products, DEFAULT_SHOP_FILTERS).slice(0, 4).map(shop.card);
 }
 
@@ -218,58 +265,109 @@ export interface ShopPageView {
   section: Record<string, unknown>;
 }
 
+const HOME_CRUMB = { label: 'Accueil', href: '/' };
 const BOUTIQUE_CRUMB = { label: 'Boutique', href: SHOP_PATH };
 
-/** The catalogue page, also shown (404) for a category or product that doesn't show. */
-function cataloguePage(
+/**
+ * A product listing, as Boutique Lina's `category.html` (decision `lina-layout-match`): `/boutique`
+ * (every product), a category (level 1 with its subcategories' products, or a subcategory), or
+ * every product under a « introuvable » heading (status 404) for a category or product that
+ * doesn't show. The sidebar lists the categories with their counts, the filters keep the query.
+ */
+function listingPage(
   shop: ReturnType<typeof shopIndex>,
+  filters: ShopFilters,
+  category?: ShopCategory,
   missing?: { title: string; intro: string },
 ): ShopPageView {
-  const categories = shop.level1.map((category) => {
-    const count = shop.productsIn(category).length;
-    const subs = shop.subsOf(category.id).length;
-    return {
-      id: category.id,
-      name: category.name,
-      description: category.description,
-      href: shop.href(category),
-      image: category.imageUrl ?? '',
-      imageAlt: category.imageUrl ? category.imageAlt || category.name : '',
-      count: plural(count, 'produit', 'produits'),
-      subcount: subs ? plural(subs, 'sous-catégorie', 'sous-catégories') : '',
-    };
+  const parent = category?.parentId ? shop.byId.get(category.parentId) : undefined;
+  const all = category ? shop.productsIn(category) : shop.visible.products;
+  const products = filterShopProducts(all, filters).map(shop.card);
+  const path = category ? shop.href(category) : SHOP_PATH;
+  const query = shopFiltersQuery(filters);
+  const filtered = hasFilters(filters);
+  const current = (id: string) => (category ? id === category.id : !missing && id === '');
+  const link = (c: ShopCategory, sub: boolean) => ({
+    id: c.id,
+    name: c.name,
+    href: `${shop.href(c)}${query}`,
+    count: shop.productsIn(c).length,
+    current: current(c.id) ? 'page' : 'false',
+    sub,
   });
+  const categories = [
+    {
+      id: '',
+      name: 'Tous les produits',
+      href: `${SHOP_PATH}${query}`,
+      count: shop.visible.products.length,
+      current: current('') ? 'page' : 'false',
+      sub: false,
+    },
+    ...shop.level1.flatMap((level1) => [
+      link(level1, false),
+      ...shop.subsOf(level1.id).map((sub) => link(sub, true)),
+    ]),
+  ];
+  const without = (change: Partial<ShopFilters>) =>
+    `${path}${shopFiltersQuery({ ...filters, ...change })}`;
+  const active = [
+    ...(category
+      ? [{ label: `Catégorie : ${category.name}`, href: `${SHOP_PATH}${query}` }]
+      : []),
+    ...(filters.q ? [{ label: `Recherche : « ${filters.q} »`, href: without({ q: '' }) }] : []),
+    ...(filters.stock ? [{ label: 'En stock uniquement', href: without({ stock: false }) }] : []),
+  ];
+  const title = missing?.title ?? category?.name ?? 'Boutique';
+  const breadcrumbs = [HOME_CRUMB];
+  if (category || missing) breadcrumbs.push(BOUTIQUE_CRUMB);
+  if (parent) breadcrumbs.push({ label: parent.name, href: shop.href(parent) });
   return {
     status: missing ? 404 : 200,
-    title: missing?.title ?? 'Boutique',
-    description: 'Parcourez les catégories de la boutique.',
-    image: null,
-    indexable: !missing,
+    title,
+    description: category
+      ? category.description || `${category.name} : les produits de la boutique.`
+      : 'Tous les produits de la boutique.',
+    image:
+      category?.imageUrl && !missing ? { url: category.imageUrl, alt: category.imageAlt } : null,
+    indexable: !missing && !filtered,
     section: {
-      id: 'boutique',
-      type: 'catalogue',
-      anchor: 's-boutique',
-      title: missing?.title ?? 'Boutique',
-      intro: missing?.intro ?? 'Parcourez nos catégories et découvrez nos produits.',
+      id: category ? 'categorie' : 'boutique',
+      type: 'listing',
+      anchor: category ? 's-categorie' : 's-boutique',
+      title,
+      intro: missing?.intro ?? (category ? category.description : 'Découvrez tous nos produits.'),
       missing: Boolean(missing),
+      breadcrumbs,
       categories,
-      empty: categories.length === 0,
+      products,
+      countLabel: filtered
+        ? `${plural(products.length, 'produit', 'produits')} sur ${all.length}`
+        : plural(all.length, 'produit', 'produits'),
+      filtered,
+      activeFilters: active,
+      resetHref: SHOP_PATH,
+      shopEmpty: shop.visible.products.length === 0,
+      empty: products.length === 0,
+      filters: { ...filters, action: path },
+      path,
     },
   };
 }
 
 /**
- * The view of a shop page (`route` other than `home`): the catalogue, a category (level 1 with its
- * subcategories' products, or a subcategory) with its filters, a product, or the cart (filled in
- * the visitor's browser by the platform script). A category or product that doesn't show gets the
- * catalogue with a « introuvable » heading and status 404.
+ * The view of a shop page (`route` other than `home`): a product listing (`/boutique` or a
+ * category) with its filters, a product, or the cart (filled in the visitor's browser by the
+ * platform script). A category or product that doesn't show gets every product under an
+ * « introuvable » heading, with status 404. `now` decides the « Nouveau » badges.
  */
 export function shopPageView(
   catalogue: ShopCatalogue,
   route: Exclude<SiteRoute, { page: 'home' }>,
   filters: ShopFilters = DEFAULT_SHOP_FILTERS,
+  now: Date = new Date(),
 ): ShopPageView {
-  const shop = shopIndex(catalogue);
+  const shop = shopIndex(catalogue, now);
 
   if (route.page === 'cart') {
     return {
@@ -283,7 +381,7 @@ export function shopPageView(
         type: 'cart',
         anchor: 's-panier',
         title: 'Votre panier',
-        breadcrumbs: [BOUTIQUE_CRUMB],
+        breadcrumbs: [HOME_CRUMB, BOUTIQUE_CRUMB],
       },
     };
   }
@@ -291,63 +389,25 @@ export function shopPageView(
   if (route.page === 'category') {
     const category = shop.visible.categories.find((c) => shop.slugs.get(c.id) === route.slug);
     if (!category) {
-      return cataloguePage(shop, {
+      return listingPage(shop, filters, undefined, {
         title: 'Catégorie indisponible',
         intro: 'Cette catégorie n’existe plus ou n’a pas de produit en ce moment.',
       });
     }
-    const parent = category.parentId ? shop.byId.get(category.parentId) : undefined;
-    const all = shop.productsIn(category);
-    const products = filterShopProducts(all, filters).map(shop.card);
-    const path = shop.href(category);
-    const subcategories = parent
-      ? []
-      : shop.subsOf(category.id).map((sub) => ({
-          id: sub.id,
-          name: sub.name,
-          description: sub.description,
-          href: shop.href(sub),
-          count: plural(shop.productsIn(sub).length, 'produit', 'produits'),
-        }));
-    return {
-      status: 200,
-      title: category.name,
-      description: category.description || `${category.name} : les produits de la boutique.`,
-      image: category.imageUrl ? { url: category.imageUrl, alt: category.imageAlt } : null,
-      indexable: !hasFilters(filters),
-      section: {
-        id: 'categorie',
-        type: 'category',
-        anchor: 's-categorie',
-        title: category.name,
-        description: category.description,
-        breadcrumbs: parent
-          ? [BOUTIQUE_CRUMB, { label: parent.name, href: shop.href(parent) }]
-          : [BOUTIQUE_CRUMB],
-        subcategories,
-        products,
-        countLabel: hasFilters(filters)
-          ? `${plural(products.length, 'produit', 'produits')} sur ${all.length}`
-          : plural(all.length, 'produit', 'produits'),
-        filtered: hasFilters(filters),
-        empty: products.length === 0,
-        filters: { ...filters, action: path },
-        path,
-      },
-    };
+    return listingPage(shop, filters, category);
   }
 
   if (route.page === 'product') {
     const product = shop.visible.products.find((p) => p.id === route.id);
     if (!product) {
-      return cataloguePage(shop, {
+      return listingPage(shop, DEFAULT_SHOP_FILTERS, undefined, {
         title: 'Produit introuvable',
         intro: 'Ce produit n’est plus en vente. Parcourez la boutique pour découvrir les autres.',
       });
     }
     const category = shop.byId.get(product.categoryId);
     const parent = category?.parentId ? shop.byId.get(category.parentId) : undefined;
-    const crumbs = [BOUTIQUE_CRUMB];
+    const crumbs = [HOME_CRUMB, BOUTIQUE_CRUMB];
     if (parent) crumbs.push({ label: parent.name, href: shop.href(parent) });
     if (category) crumbs.push({ label: category.name, href: shop.href(category) });
     const images = product.images.map((image, index) => ({
@@ -386,5 +446,5 @@ export function shopPageView(
     };
   }
 
-  return cataloguePage(shop);
+  return listingPage(shop, filters);
 }

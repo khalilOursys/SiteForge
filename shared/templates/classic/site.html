@@ -140,16 +140,7 @@
     </div>
     <div class="sf-slider" data-sf="slider">
       <ul class="sf-slider__track" data-sf-track tabindex="0" aria-label="Sélection de produits">
-      {{#each section.products}}
-      <li class="sf-product">
-        {{#if this.promo}}<span class="sf-product__badge">Promo</span>{{/if}}
-        <div class="sf-product__media sf-media">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{else}}{{> placeholder}}{{/if}}</div>
-        {{#if this.category}}<p class="sf-product__category">{{this.category}}</p>{{/if}}
-        <h3 class="sf-product__name"><a href="{{url this.href}}">{{this.name}}</a></h3>
-        <p class="sf-product__price"><span>{{this.price}}</span>{{#if this.compareAt}} <s class="sf-product__old"><span class="sf-visually-hidden">au lieu de </span>{{this.compareAt}}</s>{{/if}}</p>
-        <p class="sf-product__stock{{#if this.inStock}}{{else}} is-out{{/if}}">{{this.stockLabel}}</p>
-      </li>
-      {{/each}}
+      {{#each section.products}}{{> product-card}}{{/each}}
       </ul>
       <div class="sf-slider__nav">
         <button class="sf-icon-btn sf-slider__btn" type="button" data-sf-prev><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg><span class="sf-visually-hidden">Produits précédents</span></button>
@@ -165,80 +156,108 @@
 {{! and the filters are platform parts.                                                      }}
 {{! ======================================================================================== }}
 
-{{#define catalogue}}
-<section class="sf-section sf-shoppage" id="{{section.anchor}}">
-  <div class="sf-container">
-    <div class="sf-pagehead">
-      <p class="sf-eyebrow">La boutique</p>
-      <h1 class="sf-pagehead__title">{{section.title}}</h1>
-      <p class="sf-pagehead__intro">{{section.intro}}</p>
+{{#define product-card}}
+<li class="sf-product{{#if this.image2}} has-alt{{/if}}">
+  <div class="sf-product__media sf-media">
+    {{#if this.image}}<img class="sf-product__img" src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{#if this.image2}}<img class="sf-product__img sf-product__img--alt" src="{{url this.image2}}" alt="" loading="lazy">{{/if}}{{else}}{{> placeholder}}{{/if}}
+    <div class="sf-product__badges">
+      {{#if this.discount}}<span class="sf-badge sf-badge--sale"><span class="sf-visually-hidden">Remise </span>{{this.discount}}</span>{{/if}}
+      {{#if this.isNew}}<span class="sf-badge sf-badge--new">Nouveau</span>{{/if}}
+      {{#if this.inStock}}{{else}}<span class="sf-badge sf-badge--out">Épuisé</span>{{/if}}
     </div>
-    {{#if section.empty}}
+    {{#if this.inStock}}<div class="sf-product__actions">{{> quick-add}}</div>{{/if}}
+  </div>
+  <div class="sf-product__body">
+    {{#if this.category}}<p class="sf-product__category">{{this.category}}</p>{{/if}}
+    <h3 class="sf-product__name"><a href="{{url this.href}}">{{this.name}}</a></h3>
+    <p class="sf-product__price{{#if this.compareAt}} is-sale{{/if}}"><span>{{this.price}}</span>{{#if this.compareAt}} <s class="sf-product__old"><span class="sf-visually-hidden">au lieu de </span>{{this.compareAt}}</s>{{/if}}</p>
+  </div>
+</li>
+{{/define}}
+
+{{#define listing}}
+<section class="sf-shoppage sf-listing" id="{{section.anchor}}">
+  <div class="sf-pageband">
+    <div class="sf-container">
+      <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+        <ol class="sf-crumbs__list">
+          {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          <li><span aria-current="page">{{section.title}}</span></li>
+        </ol>
+      </nav>
+      <div class="sf-pageband__row">
+        <div class="sf-pageband__text">
+          <h1 class="sf-pageband__title">{{section.title}}</h1>
+          {{#if section.intro}}<p class="sf-pageband__intro">{{section.intro}}</p>{{/if}}
+        </div>
+        {{#if section.shopEmpty}}{{else}}<p class="sf-pageband__count">Affichage de <strong>{{section.countLabel}}</strong></p>{{/if}}
+      </div>
+    </div>
+  </div>
+  {{#if section.shopEmpty}}
+  <div class="sf-container">
     <div class="sf-empty">
       <h2 class="sf-empty__title">Aucun produit en vente pour le moment</h2>
       <p>Revenez bientôt : la boutique se prépare.</p>
     </div>
-    {{else}}
-    <ul class="sf-catgrid">
-      {{#each section.categories}}
-      <li class="sf-catcard">
-        <div class="sf-catcard__media sf-media">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{else}}{{> placeholder}}{{/if}}</div>
-        <div class="sf-catcard__body">
-          <p class="sf-catcard__meta">{{this.count}}{{#if this.subcount}} · {{this.subcount}}{{/if}}</p>
-          <h2 class="sf-catcard__title"><a href="{{url this.href}}">{{this.name}}</a></h2>
-          {{#if this.description}}<p class="sf-catcard__text">{{this.description}}</p>{{/if}}
-          <span class="sf-catcard__more" aria-hidden="true">Découvrir</span>
+  </div>
+  {{else}}
+  <div class="sf-toolbar">
+    <div class="sf-container sf-toolbar__bar">
+      <button class="sf-btn sf-btn--outline sf-toolbar__filters" type="button" aria-controls="sf-filterpanel" aria-expanded="false" data-sf-open="sf-filterpanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+        Filtres
+      </button>
+      <p class="sf-toolbar__label">Filtrer par critères</p>
+      {{> shop-sort}}
+    </div>
+  </div>
+  <div class="sf-container sf-listing__body">
+    <div class="sf-filterpanel" id="sf-filterpanel" data-sf="drawer">
+      <div class="sf-filterpanel__panel" role="region" aria-labelledby="sf-filterpanel-title">
+        <div class="sf-filterpanel__head">
+          <h2 class="sf-filterpanel__title" id="sf-filterpanel-title">Filtres</h2>
+          <a class="sf-filterpanel__reset" href="{{url section.resetHref}}">Réinitialiser</a>
+          <button class="sf-icon-btn sf-filterpanel__close" type="button" data-sf-close>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            <span class="sf-visually-hidden">Fermer les filtres</span>
+          </button>
         </div>
-      </li>
-      {{/each}}
-    </ul>
-    {{/if}}
-  </div>
-</section>
-{{/define}}
-
-{{#define category}}
-<section class="sf-section sf-shoppage" id="{{section.anchor}}">
-  <div class="sf-container">
-    <nav class="sf-crumbs" aria-label="Fil d’Ariane">
-      <ol class="sf-crumbs__list">
-        {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
-        <li><span aria-current="page">{{section.title}}</span></li>
-      </ol>
-    </nav>
-    <div class="sf-pagehead">
-      <h1 class="sf-pagehead__title">{{section.title}}</h1>
-      {{#if section.description}}<p class="sf-pagehead__intro">{{section.description}}</p>{{/if}}
+        <nav class="sf-filterwidget" aria-labelledby="sf-filter-cats">
+          <h3 class="sf-filterwidget__title" id="sf-filter-cats">Catégories</h3>
+          <ul class="sf-catlist">
+            {{#each section.categories}}<li class="sf-catlist__item{{#if this.sub}} is-sub{{/if}}"><a class="sf-catlist__link" href="{{url this.href}}" aria-current="{{this.current}}"><span>{{this.name}}</span> <span class="sf-catlist__count">({{this.count}})</span></a></li>{{/each}}
+          </ul>
+        </nav>
+        {{> shop-filters}}
+      </div>
     </div>
-    {{#if section.subcategories}}
-    <nav class="sf-subcats" aria-label="Sous-catégories">
-      <ul class="sf-subcats__list">
-        {{#each section.subcategories}}<li><a class="sf-subcats__link" href="{{url this.href}}">{{this.name}} <span class="sf-subcats__count">{{this.count}}</span></a></li>{{/each}}
+    <div class="sf-listing__main">
+      <div class="sf-activefilters">
+        <span class="sf-activefilters__label">Filtres actifs :</span>
+        {{#if section.activeFilters}}
+        <ul class="sf-activefilters__list">
+          {{#each section.activeFilters}}<li><a class="sf-chip" href="{{url this.href}}"><span>{{this.label}}</span><span class="sf-chip__x" aria-hidden="true">×</span><span class="sf-visually-hidden"> (retirer)</span></a></li>{{/each}}
+        </ul>
+        <a class="sf-activefilters__reset" href="{{url section.resetHref}}">Tout effacer</a>
+        {{else}}
+        <span class="sf-activefilters__none">Tous les produits affichés</span>
+        {{/if}}
+      </div>
+      <h2 class="sf-visually-hidden">Produits</h2>
+      {{#if section.empty}}
+      <div class="sf-empty">
+        <h3 class="sf-empty__title">Aucun produit ne correspond à vos filtres</h3>
+        <p>Essayez un autre mot-clé, ou <a href="{{url section.resetHref}}">réinitialisez les filtres</a>.</p>
+      </div>
+      {{else}}
+      <ul class="sf-products">
+        {{#each section.products}}{{> product-card}}{{/each}}
       </ul>
-    </nav>
-    {{/if}}
-    {{> shop-filters}}
-    <h2 class="sf-shoppage__count">{{section.countLabel}}</h2>
-    {{#if section.empty}}
-    <div class="sf-empty">
-      <h3 class="sf-empty__title">Aucun produit ne correspond à vos filtres</h3>
-      <p>Essayez un autre mot-clé, ou <a href="{{url section.path}}">réinitialisez les filtres</a>.</p>
+      {{/if}}
     </div>
-    {{else}}
-    <ul class="sf-products">
-      {{#each section.products}}
-      <li class="sf-product">
-        {{#if this.promo}}<span class="sf-product__badge">Promo</span>{{/if}}
-        <div class="sf-product__media sf-media">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{else}}{{> placeholder}}{{/if}}</div>
-        {{#if this.category}}<p class="sf-product__category">{{this.category}}</p>{{/if}}
-        <h3 class="sf-product__name"><a href="{{url this.href}}">{{this.name}}</a></h3>
-        <p class="sf-product__price"><span>{{this.price}}</span>{{#if this.compareAt}} <s class="sf-product__old"><span class="sf-visually-hidden">au lieu de </span>{{this.compareAt}}</s>{{/if}}</p>
-        <p class="sf-product__stock{{#if this.inStock}}{{else}} is-out{{/if}}">{{this.stockLabel}}</p>
-      </li>
-      {{/each}}
-    </ul>
-    {{/if}}
   </div>
+  {{/if}}
 </section>
 {{/define}}
 
@@ -254,7 +273,7 @@
     <div class="sf-pdp">
       <div class="sf-pdp__gallery" data-sf="gallery">
         <div class="sf-pdp__main sf-media">
-          {{#if section.product.promo}}<span class="sf-product__badge">Promo</span>{{/if}}
+          <div class="sf-product__badges">{{#if section.product.discount}}<span class="sf-badge sf-badge--sale"><span class="sf-visually-hidden">Remise </span>{{section.product.discount}}</span>{{/if}}{{#if section.product.isNew}}<span class="sf-badge sf-badge--new">Nouveau</span>{{/if}}</div>
           {{#if section.product.image}}<img src="{{url section.product.image}}" alt="{{section.product.imageAlt}}" data-sf-gallery-main>{{else}}{{> placeholder}}{{/if}}
         </div>
         {{#if section.product.gallery}}

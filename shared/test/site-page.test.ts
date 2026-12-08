@@ -158,7 +158,7 @@ describe('checkSiteTemplate', () => {
         expected,
       );
     }
-    for (const type of [...sections, 'footer', 'shop', 'catalogue', 'product', 'cart']) {
+    for (const type of [...sections, 'footer', 'shop', 'listing', 'product', 'cart']) {
       assert.ok(problems.includes(`Missing {{#define ${type}}}`), type);
     }
   });
@@ -435,6 +435,7 @@ describe('shop pages (Pack 2)', () => {
       catalogue,
       route,
       origin: 'https://boutique.siteforge.fr',
+      now: new Date('2026-01-20T00:00:00.000Z'),
       ...extra,
     });
 
@@ -459,14 +460,26 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('href="/boutique"'));
   });
 
-  it('lists the visible categories on /boutique, linking back to the home sections', () => {
+  it('lists every product on /boutique, with the categories in the sidebar', () => {
     const { html, status } = shopPage({ page: 'catalogue' });
     assert.equal(status, 200);
     assert.ok(html.includes('<title>Boutique — Les Blés d’Or</title>'));
-    assert.ok(html.includes('href="/categorie/vetements"'));
+    assert.ok(html.includes('<h1 class="sf-pageband__title">Boutique</h1>'));
+    assert.ok(html.includes('Affichage de <strong>2 produits</strong>'));
+    assert.ok(html.includes(`href="/produit/${P1}"`) && html.includes(`href="/produit/${P2}"`));
+    assert.ok(
+      html.includes('href="/boutique" aria-current="page"><span>Tous les produits</span>'),
+    );
+    assert.ok(html.includes('href="/categorie/vetements" aria-current="false"><span>Vêtements'));
     assert.ok(html.includes('href="/categorie/accessoires"'));
+    assert.ok(
+      html.includes(
+        '<li class="sf-catlist__item is-sub"><a class="sf-catlist__link" href="/categorie/robes"',
+      ),
+    );
     assert.ok(!html.includes('cachee'));
-    assert.ok(html.includes('1 produit · 1 sous-catégorie'));
+    assert.ok(html.includes('Tous les produits affichés'));
+    assert.ok(html.includes('<li><a href="/">Accueil</a></li>'));
     assert.ok(html.includes('href="/#s-about"'));
     assert.ok(html.includes('aria-current="page">Boutique'));
     assert.ok(
@@ -477,11 +490,51 @@ describe('shop pages (Pack 2)', () => {
 
   it('shows a category with its subcategories, filters and products', () => {
     const { html } = shopPage({ page: 'category', slug: 'vetements' });
-    assert.ok(html.includes('<h1 class="sf-pagehead__title">Vêtements</h1>'));
+    assert.ok(html.includes('<h1 class="sf-pageband__title">Vêtements</h1>'));
     assert.ok(html.includes('href="/categorie/robes"'));
     assert.ok(html.includes('action="/categorie/vetements"'));
-    assert.ok(html.includes(`href="/produit/${P1}"`));
-    assert.ok(html.includes('1 produit</h2>'));
+    assert.ok(html.includes('id="sf-filter-sort" name="tri" form="sf-filters"'));
+    assert.ok(html.includes(`href="/produit/${P1}"`) && !html.includes(`href="/produit/${P2}"`));
+    assert.ok(html.includes('Affichage de <strong>1 produit</strong>'));
+    assert.ok(html.includes('href="/categorie/vetements" aria-current="page"><span>Vêtements'));
+    assert.ok(html.includes('<a class="sf-chip" href="/boutique"><span>Catégorie : Vêtements'));
+  });
+
+  it('shows Lina’s product cards: badges, second picture, quick add', () => {
+    const { html } = shopPage({ page: 'catalogue' });
+    const body = html.split('</head>')[1];
+    assert.ok(body.includes('<span class="sf-visually-hidden">Remise </span>-11 %</span>'));
+    assert.ok(body.includes('class="sf-product has-alt"'));
+    assert.ok(body.includes('src="/api/files/products/b.jpg" alt=""'));
+    assert.ok(body.includes(`data-sf="add-to-cart" data-quick data-site="site-1" data-product="${P1}" data-stock="3"`));
+    assert.ok(body.includes('Ajouter<span class="sf-visually-hidden"> « Robe &lt;lin&gt; » au panier'));
+    assert.ok(!body.includes(`data-quick data-site="site-1" data-product="${P2}"`), 'sold out');
+    assert.ok(body.includes('sf-badge--out">Épuisé'));
+    assert.ok(body.includes('sf-badge--new">Nouveau'));
+    const later = shopPage({ page: 'catalogue' }, { now: new Date('2026-03-01T00:00:00.000Z') });
+    assert.ok(!later.html.split('</head>')[1].includes('sf-badge--new'));
+  });
+
+  it('lists the active filters, each removable, and keeps them across categories', () => {
+    const { html } = shopPage(
+      { page: 'category', slug: 'vetements' },
+      { filters: parseShopFilters('q=robe%27s&tri=prix-croissant&stock=1') },
+    );
+    const query = '?q=robe%27s&amp;tri=prix-croissant&amp;stock=1';
+    assert.ok(html.includes(`href="/categorie/accessoires${query}"`));
+    assert.ok(html.includes(`<a class="sf-chip" href="/boutique${query}"><span>Catégorie : Vêtements`));
+    assert.ok(
+      html.includes(
+        '<a class="sf-chip" href="/categorie/vetements?tri=prix-croissant&amp;stock=1"><span>Recherche : « robe&#39;s »',
+      ),
+    );
+    assert.ok(
+      html.includes(
+        '<a class="sf-chip" href="/categorie/vetements?q=robe%27s&amp;tri=prix-croissant"><span>En stock uniquement',
+      ),
+    );
+    assert.ok(html.includes('<a class="sf-activefilters__reset" href="/boutique">Tout effacer</a>'));
+    assert.ok(html.includes('<option value="prix-croissant" selected>'));
   });
 
   it('filters a category from the query string, and keeps it out of search engines', () => {
@@ -536,7 +589,8 @@ describe('shop pages (Pack 2)', () => {
       const { html, status } = shopPage(route);
       assert.equal(status, 404, JSON.stringify(route));
       assert.ok(html.includes('<meta name="robots" content="noindex">'));
-      assert.ok(html.includes('href="/categorie/vetements"'), 'the catalogue below');
+      assert.ok(html.includes('href="/categorie/vetements'), 'the listing below');
+      assert.ok(html.includes(`href="/produit/${P1}"`), 'every product below');
     }
   });
 

@@ -89,12 +89,43 @@ export function initCartButton(link: HTMLElement): void {
 // Product page
 
 /** `data-sf="add-to-cart"` (platform markup, `addToCartHtml()`): adds within the live stock. */
+/**
+ * The page's toast (`role="status"`, made once, before any message so screen readers announce
+ * it), for the cards' quick add. A message stays 8 s, longer while the pointer or focus is on it.
+ */
+function toast(): HTMLElement {
+  let box = document.querySelector<HTMLElement>('[data-sf-toast]');
+  if (box) return box;
+  box = document.createElement('div');
+  box.className = 'sf-toast';
+  box.dataset.sfToast = '';
+  box.setAttribute('role', 'status');
+  box.setAttribute('aria-live', 'polite');
+  document.body.append(box);
+  let timer = 0;
+  const later = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (!box?.matches(':hover, :focus-within')) box?.replaceChildren();
+      else later();
+    }, 8000);
+  };
+  new MutationObserver(() => {
+    if (box?.childElementCount) later();
+  }).observe(box, { childList: true });
+  return box;
+}
+
+/**
+ * `data-sf="add-to-cart"`: a product page's quantity form, or (`data-quick`) a card's quick
+ * « + Ajouter » of one article, whose result shows in the page's toast.
+ */
 export function initAddToCart(form: HTMLElement): void {
   if (!(form instanceof HTMLFormElement)) return;
   const siteId = form.dataset.site ?? '';
   const productId = form.dataset.product ?? '';
   const stock = Number(form.dataset.stock) || 0;
-  const status = form.querySelector<HTMLElement>('.sf-form__status');
+  const status = 'quick' in form.dataset ? toast() : form.querySelector<HTMLElement>('.sf-form__status');
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!productId || stock <= 0) {
@@ -147,12 +178,19 @@ export function initGallery(gallery: HTMLElement): void {
  */
 export function initShopFilters(form: HTMLElement): void {
   if (!(form instanceof HTMLFormElement)) return;
-  form.addEventListener('change', (event) => {
+  const onChange = (event: Event) => {
     const target = event.target as HTMLElement;
     if (target instanceof HTMLSelectElement || (target as HTMLInputElement).type === 'checkbox') {
       form.requestSubmit();
     }
-  });
+  };
+  form.addEventListener('change', onChange);
+  // The toolbar's sort select belongs to the form through its `form` attribute.
+  if (form.id) {
+    document
+      .querySelectorAll<HTMLElement>(`[form="${CSS.escape(form.id)}"]`)
+      .forEach((control) => control.addEventListener('change', onChange));
+  }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const action = form.getAttribute('action') ?? '';
