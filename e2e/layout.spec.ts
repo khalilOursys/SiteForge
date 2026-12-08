@@ -89,6 +89,25 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await auditScreen(page, testInfo, 'e10-site-public');
 
+  // T081: the header's search window (focus in the field, Escape closes it and gives the focus
+  // back), then a search on /boutique?q=.
+  const productName = (await page.locator('.sf-product__name a').first().innerText()).trim();
+  const searchButton = visible(page.getByRole('link', { name: 'Rechercher un article' }));
+  await searchButton.click();
+  const searchDialog = page.getByRole('dialog', { name: 'Recherche' });
+  await expect(searchDialog).toBeVisible();
+  await expect(searchDialog.getByRole('searchbox')).toBeFocused();
+  await auditScreen(page, testInfo, 'e10b-recherche');
+  await page.keyboard.press('Escape');
+  await expect(searchDialog).toBeHidden();
+  await expect(searchButton).toBeFocused();
+  await searchButton.click();
+  await searchDialog.getByRole('searchbox').fill(productName.split(' ')[0]);
+  await searchDialog.getByRole('button', { name: 'Chercher' }).click();
+  await expect(page).toHaveURL(/\/boutique\?q=/);
+  await expect(page.locator('.sf-product__name a', { hasText: productName })).toBeVisible();
+  await page.goto(publicUrl);
+
   // Step 38 (decision `shop-rendering`): the shop's pages are server HTML with real URLs.
   await expect(page.getByRole('heading', { name: 'Explorez par catégorie' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nos essentiels' })).toBeVisible();
@@ -109,7 +128,18 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
 
   await page.getByRole('button', { name: 'Ajouter au panier' }).click();
   await expect(page.getByText('Article ajouté au panier.')).toBeVisible();
-  await visible(page.getByRole('link', { name: /^Panier \(1\)/ })).click();
+  // T081: the cart icon opens the slide-out mini-cart (− / + change the quantity there).
+  const cartButton = visible(page.getByRole('link', { name: /^Panier \(1\)/ }));
+  await cartButton.click();
+  const miniCart = page.getByRole('dialog', { name: 'Mon panier' });
+  await expect(miniCart.getByRole('link', { name: 'Voir le panier' })).toBeVisible();
+  await expect(miniCart.getByText(/Sous-total/)).toBeVisible();
+  await auditScreen(page, testInfo, 'e12b-mini-panier');
+  await page.keyboard.press('Escape');
+  await expect(miniCart).toBeHidden();
+  await expect(cartButton).toBeFocused();
+  await cartButton.click();
+  await miniCart.getByRole('link', { name: 'Voir le panier' }).click();
   await expect(page).toHaveURL(/\/panier$/);
   await expect(page.getByRole('heading', { name: 'Résumé de la commande' })).toBeVisible();
   await auditScreen(page, testInfo, 'e13-panier');

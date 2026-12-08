@@ -966,8 +966,37 @@ describe('shop pages (Pack 2)', () => {
     );
     assert.ok(html.includes('<a class="sf-nav__link" href="/a-propos" aria-current="false">'));
     assert.ok(html.includes('<a class="sf-nav__link" href="/" aria-current="page">Accueil'));
-    assert.ok(html.includes('href="/panier" data-sf="cart" data-site="site-1"'));
+    assert.ok(
+      html.includes('href="/panier" data-sf="cart" data-sf-open="sf-minicart" data-site="site-1"'),
+    );
     assert.ok(html.includes('<link rel="canonical" href="https://boutique.siteforge.fr/">'));
+  });
+
+  it('puts the search window and the mini-cart after the header (T081)', () => {
+    const { html } = shopPage({ page: 'home' });
+    const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    // The search icon: a link to the shop's search field without the script, before the cart.
+    assert.ok(header.includes('href="/boutique#sf-filter-q" data-sf-open="sf-search"'));
+    assert.ok(header.indexOf('data-sf-open="sf-search"') < header.indexOf('data-sf="cart"'));
+    const main = html.indexOf('<main');
+    const search = html.indexOf('id="sf-search"');
+    const mini = html.indexOf('id="sf-minicart"');
+    assert.ok(search > html.indexOf('</header>') && search < main && mini < main);
+    // Both are modal dialogs, closed until opened, at every width.
+    for (const id of ['sf-search', 'sf-minicart']) {
+      assert.ok(html.includes(`id="${id}" data-sf="menu" data-sf-any-width hidden>`), id);
+    }
+    assert.ok(html.includes('role="dialog" aria-modal="true" aria-labelledby="sf-search-title"'));
+    assert.ok(html.includes('role="dialog" aria-modal="true" aria-labelledby="sf-minicart-title"'));
+    // The search: a GET form to /boutique?q= with a labelled field.
+    assert.ok(html.includes('action="/boutique" method="get" role="search" data-sf="search"'));
+    assert.ok(html.includes('<label class="sf-visually-hidden" for="sf-search-q">'));
+    assert.ok(html.includes('id="sf-search-q" name="q" type="search" required maxlength="100"'));
+    // The mini-cart: drawn by the runtime for this site, with the cart and order pages' links.
+    const cart = html.slice(mini, main);
+    assert.ok(cart.includes('data-sf="mini-cart" data-site="site-1"'));
+    assert.ok(cart.includes('href="/panier">Voir le panier</a>'));
+    assert.ok(cart.includes('href="/commande">Commander</a>'));
   });
 
   it('leaves the shop blocks and the categories menu out when nothing is for sale', () => {
@@ -1026,6 +1055,9 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(!html.includes('id="sf-footer-shop"'));
     assert.ok(html.includes('id="sf-footer-pages"'));
     assert.ok(html.includes('Tous droits réservés.'));
+    // No shop: no search, no cart, no mini-cart.
+    assert.ok(!html.includes('id="sf-search"') && !html.includes('data-sf-open="sf-search"'));
+    assert.ok(!html.includes('id="sf-minicart"') && !html.includes('data-sf="cart"'));
   });
 
   it('lists every product on /boutique, with the categories in the sidebar', () => {

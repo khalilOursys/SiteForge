@@ -641,6 +641,12 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
 
     await page.getByRole('button', { name: 'Ajouter au panier' }).click();
     await visible(page.getByRole('link', { name: /^Panier \(1\)/ })).click();
+    // The cart icon opens the slide-out « Mon panier » (T081); its first link is the cart page.
+    await checkPage('mini-panier');
+    await page
+      .getByRole('dialog', { name: 'Mon panier' })
+      .getByRole('link', { name: 'Voir le panier' })
+      .click();
     await expect(page.getByRole('heading', { name: 'Résumé de la commande' })).toBeVisible();
     await checkPage('panier');
 

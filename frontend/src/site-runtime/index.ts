@@ -2,8 +2,8 @@
 // `site-design-files`): the only script on a generated page. Templates never carry JavaScript; they
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
 // dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
-// (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `cart`,
-// `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page` (parts E and H, `shop.ts`). In the Step 6 preview
+// (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `search`, `cart`,
+// `mini-cart` (part J), `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page` (parts E and H, `shop.ts`). In the Step 6 preview
 // (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the builder to show
 // the page (`previewNavigate`) instead of leaving the frame.
 import {
@@ -25,6 +25,7 @@ import {
   initCartPage,
   initCheckoutPage,
   initGallery,
+  initMiniCart,
   initShopFilters,
 } from './shop';
 
@@ -46,6 +47,12 @@ function initHeader(header: HTMLElement): void {
  * `data-sf="drawer"` works the same, for a block the page shows inline on large screens (a
  * listing's filters): it is never `hidden`; `.is-active` makes it a drawer under 992 px (CSS) and
  * its panel becomes a modal dialog while open.
+ *
+ * An opener may be a link (the Pack 2 header's search and cart icons, which go to `/boutique` and
+ * `/panier` without this script): it then opens the panel instead of following the link. The
+ * focus goes to `[data-sf-autofocus]` if the panel has one. `data-sf-any-width` (the search window
+ * and the mini-cart) keeps the panel open when the window grows past the mobile menu's width. The
+ * panel fires `sf-open` when it opens.
  */
 function initMenu(menu: HTMLElement): void {
   const drawer = menu.dataset.sf === 'drawer';
@@ -95,11 +102,23 @@ function initMenu(menu: HTMLElement): void {
     // Next frame, so the panel's slide-in transition runs from its hidden position.
     window.requestAnimationFrame(() => {
       menu.classList.add('is-open');
-      focusables()[0]?.focus();
+      (panel.querySelector<HTMLElement>('[data-sf-autofocus]') ?? focusables()[0])?.focus();
     });
+    menu.dispatchEvent(new CustomEvent('sf-open'));
   };
 
-  openers.forEach((button) => button.addEventListener('click', () => open(button)));
+  openers.forEach((button) => {
+    if (button instanceof HTMLAnchorElement) {
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', menu.id);
+      button.setAttribute('aria-expanded', 'false');
+    }
+    button.addEventListener('click', (event) => {
+      // A link opener: the panel replaces the page it leads to (and the preview's navigation).
+      event.preventDefault();
+      open(button);
+    });
+  });
   menu.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
     if (target === menu || target.closest('[data-sf-close]')) close();
@@ -124,7 +143,8 @@ function initMenu(menu: HTMLElement): void {
       }
     }
   });
-  // The panel is for small screens: close it if the window grows past the desktop navigation.
+  // The menu is for small screens: close it if the window grows past the desktop navigation.
+  if (menu.hasAttribute('data-sf-any-width')) return;
   window.matchMedia('(min-width: 992px)').addEventListener('change', (query) => {
     if (query.matches) close(false);
   });
@@ -314,13 +334,28 @@ function initContactForm(form: HTMLElement): void {
 }
 
 /**
+ * `data-sf="search"`: the header's search window, a plain GET form to `/boutique?q=`. In the
+ * preview it asks the builder to show the results instead of leaving the frame.
+ */
+function initSearch(form: HTMLElement): void {
+  if (!(form instanceof HTMLFormElement) || !isPreview()) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const action = form.getAttribute('action') ?? '';
+    const q = (form.elements.namedItem('q') as HTMLInputElement | null)?.value.trim() ?? '';
+    if (isSitePath(action)) previewNavigate(q ? `${action}?q=${encodeURIComponent(q)}` : action);
+  });
+}
+
+/**
  * Preview mode: no link navigates the frame. The page's own anchors scroll; the site's other pages
  * (`/boutique`, `/produit/…`, `/#s-about`) are shown by the builder, which renders them again.
  */
 function keepLinksInPreview(): void {
   document.addEventListener('click', (event) => {
     const link = (event.target as HTMLElement | null)?.closest?.('a[href]');
-    if (!link) return;
+    // A link that opens a panel (the header's search and cart icons) has done its job.
+    if (!link || event.defaultPrevented) return;
     // Every link is handled here: in an `<iframe srcdoc>` even `#section` resolves against the
     // builder's own address, so following it would load the builder inside the frame.
     event.preventDefault();
@@ -344,7 +379,9 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   reveal: initReveal,
   accordion: initAccordion,
   'contact-form': initContactForm,
+  search: initSearch,
   cart: initCartButton,
+  'mini-cart': initMiniCart,
   'add-to-cart': initAddToCart,
   gallery: initGallery,
   'shop-filters': initShopFilters,

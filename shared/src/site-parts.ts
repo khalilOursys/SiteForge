@@ -1,5 +1,6 @@
 // The platform's parts of a generated site (step 38, T072, decision `site-design-files`): HTML that
-// the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> placeholder}}`,
+// the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> search}}`,
+// `{{> shop-dialogs}}` (the search window and the mini-cart), `{{> placeholder}}`,
 // and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
 // `{{> cart-page}}`, `{{> checkout-page}}`, and `{{> icon}}` (decisions `shop-rendering`, `lina-layout-match`,
 // `lina-checkout-page`).
@@ -14,6 +15,8 @@ import { CATALOGUE_LIMITS, SHOP_MESSAGES } from './shop-rules.js';
 import {
   CART_PATH,
   CHECKOUT_PATH,
+  SEARCH_MAX,
+  SHOP_PATH,
   SHOP_SORT_LABELS,
   SHOP_SORTS,
   type ShopFilters,
@@ -57,14 +60,80 @@ const BAG_ICON =
 
 /**
  * The header's cart link (Pack 2), to `/panier`; the runtime fills the count from the visitor's
- * cart (its name becomes « Panier (2) »).
+ * cart (its name becomes « Panier (2) ») and, when the page has the mini-cart (`{{> shop-dialogs}}`),
+ * opens it instead (decision `lina-extra-pages`). Without the script it stays a link to the cart.
  */
 export function cartButtonHtml(siteId = ''): string {
-  return `<a class="sf-icon-btn sf-cart" href="${CART_PATH}" data-sf="cart" data-site="${escapeHtml(siteId)}">
+  return `<a class="sf-icon-btn sf-cart" href="${CART_PATH}" data-sf="cart" data-sf-open="${MINI_CART_ID}" data-site="${escapeHtml(siteId)}">
   ${BAG_ICON}
   <span class="sf-visually-hidden" data-sf-cart-label>Panier</span>
   <span class="sf-cart__count" data-sf-cart-count aria-hidden="true" hidden>0</span>
 </a>`;
+}
+
+const SEARCH_ID = 'sf-search';
+const MINI_CART_ID = 'sf-minicart';
+
+const SEARCH_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
+const CLOSE_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+/**
+ * The header's search button (Pack 2, Boutique Lina's search window): with the script it opens
+ * the search window of `{{> shop-dialogs}}`; without it, it is a link to the shop's search field.
+ */
+export function searchButtonHtml(): string {
+  return `<a class="sf-icon-btn sf-header__search" href="${SHOP_PATH}#sf-filter-q" data-sf-open="${SEARCH_ID}">
+  ${SEARCH_ICON}
+  <span class="sf-visually-hidden">Rechercher un article</span>
+</a>`;
+}
+
+/**
+ * The Pack 2 header's two windows, placed after the header (`data-sf="menu"`, any width): the
+ * search window, a GET form to `/boutique?q=` (`data-sf="search"` keeps it in the Step 6 preview),
+ * and the slide-out mini-cart (`data-sf="mini-cart"`), drawn by the runtime from the visitor's cart
+ * and the live catalogue, with « Voir le panier » and « Commander ».
+ */
+export function shopDialogsHtml(siteId = ''): string {
+  return `<div class="sf-menu sf-menu--search" id="${SEARCH_ID}" data-sf="menu" data-sf-any-width hidden>
+  <div class="sf-menu__panel" role="dialog" aria-modal="true" aria-labelledby="sf-search-title">
+    <div class="sf-menu__head">
+      <p class="sf-menu__title" id="sf-search-title">Recherche</p>
+      <button class="sf-icon-btn" type="button" data-sf-close>
+        ${CLOSE_ICON}
+        <span class="sf-visually-hidden">Fermer la recherche</span>
+      </button>
+    </div>
+    <form class="sf-searchform" action="${SHOP_PATH}" method="get" role="search" data-sf="search">
+      <label class="sf-visually-hidden" for="sf-search-q">Rechercher un article</label>
+      <input class="sf-input" id="sf-search-q" name="q" type="search" required maxlength="${SEARCH_MAX}" placeholder="Rechercher un article…" autocomplete="off" data-sf-autofocus>
+      <button class="sf-btn sf-btn--solid" type="submit">Chercher</button>
+    </form>
+  </div>
+</div>
+<div class="sf-menu sf-menu--end" id="${MINI_CART_ID}" data-sf="menu" data-sf-any-width hidden>
+  <div class="sf-menu__panel" role="dialog" aria-modal="true" aria-labelledby="sf-minicart-title">
+    <div class="sf-menu__head">
+      <p class="sf-menu__title" id="sf-minicart-title">Mon panier</p>
+      <button class="sf-icon-btn" type="button" data-sf-close>
+        ${CLOSE_ICON}
+        <span class="sf-visually-hidden">Fermer le panier</span>
+      </button>
+    </div>
+    <div class="sf-minicart" data-sf="mini-cart" data-site="${escapeHtml(siteId)}">
+      <div class="sf-minicart__lines" data-sf-minicart-lines>
+        <p class="sf-cartpage__loading">Chargement du panier…</p>
+      </div>
+      <div class="sf-minicart__foot" data-sf-minicart-foot hidden>
+        <p class="sf-minicart__subtotal"><span>Sous-total</span> <strong data-sf-sum></strong></p>
+        <a class="sf-btn sf-btn--outline" href="${CART_PATH}">Voir le panier</a>
+        <a class="sf-btn sf-btn--solid" href="${CHECKOUT_PATH}">Commander</a>
+      </div>
+    </div>
+  </div>
+</div>`;
 }
 
 const TRUCK_ICON =
@@ -311,6 +380,8 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
   return {
     'contact-form': () => contactFormHtml(siteId),
     cart: () => cartButtonHtml(siteId),
+    search: () => searchButtonHtml(),
+    'shop-dialogs': () => shopDialogsHtml(siteId),
     'add-to-cart': (scope: TemplateScope) => addToCartHtml(siteId, scope.section?.product),
     'quick-add': (scope: TemplateScope) => quickAddHtml(siteId, scope.item),
     'shop-filters': (scope: TemplateScope) => shopFiltersHtml(scope.section?.filters),

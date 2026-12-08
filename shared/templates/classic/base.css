@@ -740,6 +740,159 @@ main:focus {
   overflow-wrap: anywhere;
 }
 
+/* ------------------------------------------- Search window and mini-cart (Pack 2, `shop-dialogs`) */
+/* The same overlay as the menu: the search window drops from the top, the mini-cart slides in from
+   the right (Boutique Lina's search modal and « Mon panier » offcanvas). */
+.sf-menu--search .sf-menu__panel {
+  inset: clamp(1rem, 10vh, 6rem) 1rem auto;
+  width: auto;
+  max-width: 560px;
+  margin: 0 auto;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+  box-shadow: var(--sf-shadow);
+  overflow: visible;
+  opacity: 0;
+  transform: translateY(-1rem);
+  transition:
+    opacity 0.2s var(--sf-ease),
+    transform 0.2s var(--sf-ease);
+}
+
+.sf-menu--search.is-open .sf-menu__panel {
+  opacity: 1;
+}
+
+.sf-searchform {
+  display: flex;
+  gap: 0.5rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.sf-searchform .sf-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sf-searchform .sf-btn {
+  flex: none;
+}
+
+.sf-menu--end .sf-menu__panel {
+  inset: 0 0 0 auto;
+  width: min(420px, 92vw);
+  border-right: 0;
+  border-left: 1px solid var(--sf-border);
+  overflow: hidden;
+  transform: translateX(100%);
+}
+
+.sf-minicart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sf-minicart__lines {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 1.5rem 1rem;
+  overflow-y: auto;
+}
+
+.sf-minicart__notice {
+  margin-top: 0.75rem;
+}
+
+.sf .sf-minicart__list li {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--sf-border);
+}
+
+.sf-minicart__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.sf-minicart__info .sf-cartline__name {
+  overflow-wrap: anywhere;
+}
+
+.sf-minicart__price {
+  font-size: 0.875rem;
+  color: var(--sf-ink-muted);
+}
+
+.sf-minicart__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.sf-minicart__remove {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--sf-ink-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sf-minicart__remove:hover {
+  color: var(--sf-ink);
+}
+
+.sf-minicart__empty {
+  margin-top: 1.5rem;
+}
+
+.sf-minicart__empty svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.sf-minicart__foot {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem 1.5rem;
+  border-top: 1px solid var(--sf-border);
+  background: var(--sf-surface);
+}
+
+.sf-minicart__foot[hidden] {
+  display: none;
+}
+
+.sf-minicart__subtotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.sf-minicart__subtotal span {
+  color: var(--sf-ink-muted);
+}
+
 /* ---------------------------------------------------------------- Pictures and placeholder */
 .sf-media {
   position: relative;

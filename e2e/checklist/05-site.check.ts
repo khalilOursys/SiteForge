@@ -120,6 +120,18 @@ const contactSection = (root: Page | FrameLocator) =>
 const cartLink = (root: Page, name: RegExp = /^Panier/) =>
   visible(root.getByRole('link', { name }));
 
+/**
+ * The cart page from the header (T081): the cart icon opens the slide-out « Mon panier », whose
+ * « Voir le panier » leads to `/panier`.
+ */
+async function openCartPage(root: Page | FrameLocator): Promise<void> {
+  await visible(root.getByRole('link', { name: /^Panier/ })).click();
+  await root
+    .getByRole('dialog', { name: 'Mon panier' })
+    .getByRole('link', { name: 'Voir le panier' })
+    .click();
+}
+
 /** The product cards' name links of a shop page. */
 const productLinks = (root: Page) => root.locator('.sf-product__name a');
 
@@ -532,7 +544,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(preview.getByRole('heading', { level: 1, name })).toBeVisible();
     await preview.getByRole('button', { name: 'Ajouter au panier' }).click();
     await expect(preview.getByText('Article ajouté au panier.')).toBeVisible();
-    await visible(preview.getByRole('link', { name: /^Panier \(1\)/ })).click();
+    await expect(visible(preview.getByRole('link', { name: /^Panier \(1\)/ }))).toBeVisible();
+    await openCartPage(preview);
     await expect(preview.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
     await preview.getByRole('link', { name: 'Passer la commande' }).click();
     await expect(preview.locator('#sf-order-name')).toBeVisible();
@@ -813,8 +826,51 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     return `${productName} : ${priceText}, stock ${stockBefore}`;
   });
 
+  await item(page, testInfo, '7.1b', async () => {
+    // The header's search window: focus in the field, Escape closes it and gives the focus back.
+    const searchButton = visible(v.getByRole('link', { name: 'Rechercher un article' }));
+    await searchButton.click();
+    const dialog = v.getByRole('dialog', { name: 'Recherche' });
+    await expect(dialog.getByRole('searchbox')).toBeFocused();
+    await v.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(searchButton).toBeFocused();
+    await searchButton.click();
+    const word = productName.split(' ')[0];
+    await dialog.getByRole('searchbox').fill(word);
+    await v.keyboard.press('Enter');
+    await expect(v).toHaveURL(/\/boutique\?q=[^&]+$/);
+    await expect(productLinks(v).filter({ hasText: productName })).toBeVisible();
+    return `« ${word} » → ${new URL(v.url()).pathname}${new URL(v.url()).search}, « ${productName} » listé`;
+  });
+
+  await item(page, testInfo, '7.1c', async () => {
+    // The slide-out « Mon panier »: the line, − / + and the subtotal, Escape, then the cart page.
+    const button = cartLink(v, /^Panier \(1\)/);
+    await button.click();
+    const mini = v.getByRole('dialog', { name: 'Mon panier' });
+    await expect(mini.getByRole('link', { name: productName })).toBeVisible();
+    const subtotal = mini.locator('[data-sf-sum]');
+    await expect.poll(async () => eur(await subtotal.innerText())).toBeCloseTo(unit, 2);
+    await mini.getByRole('button', { name: `Augmenter la quantité de ${productName}` }).click();
+    await expect.poll(async () => eur(await subtotal.innerText())).toBeCloseTo(unit * 2, 2);
+    await expect(cartLink(v, /^Panier \(2\)/)).toBeAttached();
+    await mini.getByRole('button', { name: `Diminuer la quantité de ${productName}` }).click();
+    await expect.poll(async () => eur(await subtotal.innerText())).toBeCloseTo(unit, 2);
+    const overflow = await v.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow, 'pas de défilement horizontal').toBe(false);
+    await v.keyboard.press('Escape');
+    await expect(mini).toBeHidden();
+    await expect(button).toBeFocused();
+    await openCartPage(v);
+    await expect(v).toHaveURL(/\/panier$/);
+    return `sous-total ${unit.toFixed(2)} → ${(unit * 2).toFixed(2)} → ${unit.toFixed(2)} € ; Échap rend le focus ; « Voir le panier » → /panier`;
+  });
+
   await item(page, testInfo, '7.2', async () => {
-    await cartLink(v, /^Panier \(/).click();
+    if (!/\/panier$/.test(v.url())) await openCartPage(v);
     await expect(v).toHaveURL(/\/panier$/);
     await expect(v.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
     await visible(
@@ -850,7 +906,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '7.4', async () => {
     if (!(await v.getByRole('heading', { level: 1, name: 'Votre panier' }).isVisible())) {
-      await cartLink(v, /^Panier \(/).click();
+      await openCartPage(v);
     }
     await v.getByRole('link', { name: 'Passer la commande' }).click();
     await expect(v).toHaveURL(/\/commande$/);

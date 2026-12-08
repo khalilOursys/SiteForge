@@ -1,8 +1,9 @@
 // The Pack 2 shop of the generated sites, in the platform script (step 38 part E, decisions
 // `shop-rendering` and `cart-storage`): the pages are server HTML (`shared/src/shop-view.ts`); this
 // file adds the visitor's cart (in this browser, one per site, key `CART_STORAGE_KEY`), the header's
-// cart count, « Ajouter au panier », the product gallery, the filters, the cart page, the order page
-// (`POST /api/public/sites/<id>/orders`, which recomputes prices and checks the stock). Visitor
+// cart count, the slide-out mini-cart (part J), « Ajouter au panier », the product gallery, the
+// filters, the cart page, the order page (`POST /api/public/sites/<id>/orders`, which recomputes
+// prices and checks the stock). Visitor
 // data is written with `textContent` only. In the Step 6 preview nothing is ordered.
 import type { ShopCatalogue, ShopOrder, ShopProduct } from '@siteforge/shared';
 import {
@@ -544,6 +545,139 @@ export function initCartPage(root: HTMLElement): void {
     if (!cart.state.writing && cart.state.products.size) render();
   });
   void load();
+}
+
+const ICON_BAG = [
+  'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z',
+  'M3 6h18',
+  'M16 10a4 4 0 0 1-8 0',
+];
+
+/**
+ * `data-sf="mini-cart"` (platform markup, `shopDialogsHtml()`, inside the header's slide-out
+ * « Mon panier », Boutique Lina's mini-cart): the cart's lines (picture, name, price, − / +,
+ * « Retirer ») with live prices and stock, the subtotal, « Voir le panier » and « Commander ».
+ * The catalogue loads the first time the panel opens with something in the cart.
+ */
+export function initMiniCart(root: HTMLElement): void {
+  const siteId = root.dataset.site ?? '';
+  const linesBox = root.querySelector<HTMLElement>('[data-sf-minicart-lines]');
+  const foot = root.querySelector<HTMLElement>('[data-sf-minicart-foot]');
+  const panel = root.closest<HTMLElement>('[data-sf="menu"]');
+  if (!linesBox || !foot || !panel) return;
+  const cart = liveCartOf(siteId);
+  let loaded = false;
+  let loading = false;
+  linesBox.tabIndex = -1;
+
+  const setCart = (next: CartLine[], focus?: string) => {
+    if (!cart.save(next)) cart.state.notice = SHOP_MESSAGES.cartUnavailable;
+    render(focus);
+  };
+
+  const render = (focus?: string) => {
+    const lines = loaded ? cart.lines() : [];
+    linesBox.replaceChildren();
+    if (cart.state.notice) {
+      const p = el('p', 'sf-alert sf-alert--info sf-minicart__notice', cart.state.notice);
+      p.setAttribute('role', 'status');
+      linesBox.append(p);
+      cart.state.notice = '';
+    }
+    foot.hidden = lines.length === 0;
+    if (!lines.length) {
+      const empty = el('div', 'sf-empty sf-minicart__empty');
+      const more = el('a', 'sf-btn sf-btn--outline', 'Découvrir la boutique');
+      more.href = SHOP_PATH;
+      empty.append(icon(ICON_BAG), el('p', '', 'Votre panier est vide.'), more);
+      linesBox.append(empty);
+      if (focus) linesBox.focus();
+      return;
+    }
+
+    const list = el('ul', 'sf-minicart__list');
+    list.setAttribute('aria-label', `Articles du panier (${articles(cartCount(lines))})`);
+    for (const line of lines) {
+      const product = cart.state.products.get(line.productId) as ShopProduct;
+      const item = el('li');
+      const info = el('div', 'sf-minicart__info');
+      const name = el('p', 'sf-cartline__name');
+      const link = el('a', '', product.name);
+      link.href = `/produit/${encodeURIComponent(product.id)}`;
+      name.append(link);
+      info.append(name, el('p', 'sf-minicart__price', formatEuros(product.price)));
+
+      const stepper = el('div', 'sf-stepper');
+      stepper.setAttribute('role', 'group');
+      stepper.setAttribute('aria-label', `Quantité de ${product.name}`);
+      const minus = el('button', '', '−');
+      minus.type = 'button';
+      minus.dataset.action = `dec:${product.id}`;
+      minus.setAttribute('aria-label', `Diminuer la quantité de ${product.name}`);
+      minus.addEventListener('click', () =>
+        setCart(
+          cartWithQuantity(readCart(siteId), product.id, line.quantity - 1, product.stock),
+          line.quantity > 1 ? minus.dataset.action : undefined,
+        ),
+      );
+      const qty = el('output', '', String(line.quantity));
+      qty.setAttribute('aria-label', `Quantité : ${line.quantity}`);
+      const plus = el('button', '', '+');
+      plus.type = 'button';
+      plus.dataset.action = `inc:${product.id}`;
+      plus.disabled = line.quantity >= product.stock;
+      plus.setAttribute('aria-label', `Augmenter la quantité de ${product.name}`);
+      plus.addEventListener('click', () =>
+        setCart(
+          cartWithQuantity(readCart(siteId), product.id, line.quantity + 1, product.stock),
+          plus.dataset.action,
+        ),
+      );
+      stepper.append(minus, qty, plus);
+
+      const remove = el('button', 'sf-minicart__remove', 'Retirer');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Retirer ${product.name} du panier`);
+      remove.addEventListener('click', () => setCart(cartWithout(readCart(siteId), product.id)));
+
+      const row = el('div', 'sf-minicart__row');
+      row.append(stepper, remove);
+      info.append(row);
+      item.append(thumbnail(product, 'sf-cartline__thumb'), info);
+      list.append(item);
+    }
+    linesBox.append(list);
+    fillSummary(foot, cart.totalOf(lines));
+    if (focus) {
+      const target = linesBox.querySelector<HTMLButtonElement>(`[data-action="${focus}"]`);
+      (target && !target.disabled ? target : linesBox).focus();
+    }
+  };
+
+  const load = async () => {
+    if (loading) return;
+    loading = true;
+    try {
+      await cart.load();
+      loaded = true;
+      render();
+    } catch {
+      foot.hidden = true;
+      loadFailed(linesBox, () => void load());
+    } finally {
+      loading = false;
+    }
+  };
+
+  panel.addEventListener('sf-open', () => {
+    if (!loaded && readCart(siteId).length) void load();
+    else render();
+  });
+  onCartChange(() => {
+    if (cart.state.writing || panel.hidden) return;
+    if (loaded || !readCart(siteId).length) render();
+    else void load();
+  });
 }
 
 /** The confirmation (Boutique Lina's confirmation.html), drawn from the order the API returned. */

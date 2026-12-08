@@ -16,6 +16,8 @@ export const PLATFORM_PARTS = [
   ...SECTION_LISTS,
   'contact-form',
   'cart',
+  'search',
+  'shop-dialogs',
   'placeholder',
   'add-to-cart',
   'quick-add',

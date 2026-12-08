@@ -122,7 +122,7 @@ export interface ShopFilters {
 }
 
 export const DEFAULT_SHOP_FILTERS: ShopFilters = { q: '', tri: 'nouveautes', stock: false };
-const SEARCH_MAX = 100;
+export const SEARCH_MAX = 100;
 
 function decode(text: string): string {
   try {
