@@ -17,7 +17,8 @@ import {
   productPath,
   SHOP_PATH,
   shopPageView,
-  shopSelectionView,
+  shopHomeView,
+  shopMenuView,
   type ShopFilters,
   type ShopPageView,
   type SiteRoute,
@@ -46,7 +47,10 @@ export function siteFontsEntry(theme: SiteTheme): string {
   return `src/site-runtime/fonts/${theme}.css`;
 }
 
-export interface SitePageInput extends Omit<SiteViewInput, 'shopSelection' | 'pageSection'> {
+export interface SitePageInput extends Omit<
+  SiteViewInput,
+  'shopHome' | 'shopMenu' | 'pageSection'
+> {
   /** The site's id, for the contact form's and the shop's routes. */
   siteId?: string;
   /** The template id; the default one until step 42 adds a choice. */
@@ -123,7 +127,7 @@ function rawText(text: string, element: 'style' | 'script'): string {
 
 /**
  * Renders a page of a site as a complete HTML document: the home page (the plan's first page,
- * with the « Sélection boutique » on a Pack 2 site) or a shop page. Any plan v2 renders, old
+ * with « Explorez par catégorie » and « Nos essentiels » on a Pack 2 site) or a shop page. Any plan v2 renders, old
  * snapshots included: `planToTemplateView()` resolves the sector, theme and variants first.
  * Throws only on a broken template, which the unit tests rule out.
  */
@@ -137,7 +141,8 @@ export function renderSitePage(input: SitePageInput): SitePage {
       : shopPageView(catalogue, route, input.filters ?? DEFAULT_SHOP_FILTERS, input.now);
   const view = planToTemplateView({
     ...input,
-    shopSelection: input.hasShop && !shopPage ? shopSelectionView(catalogue, input.now) : undefined,
+    shopHome: input.hasShop && !shopPage ? shopHomeView(catalogue, input.now) : undefined,
+    shopMenu: input.hasShop ? shopMenuView(catalogue) : undefined,
     pageSection: shopPage?.section,
   });
   const theme = view.theme;

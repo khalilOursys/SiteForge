@@ -197,6 +197,8 @@ interface Screen {
   search?: string;
   reference?: string;
   drawer?: boolean;
+  /** Opens the « Boutique » categories (header dropdown, mobile menu). */
+  menu?: boolean;
   /** Puts the sample cart in localStorage first. */
   cart?: boolean;
   /** Fills and sends the order form, then shoots the confirmation. */
@@ -245,7 +247,7 @@ const SCREENS: Screen[] = [
     cart: true,
     order: true,
   },
-  { key: 'accueil', label: 'Accueil', route: { page: 'home' }, reference: 'index' },
+  { key: 'accueil', label: 'Accueil', route: { page: 'home' }, reference: 'index', menu: true },
 ];
 
 function render(route: SiteRoute, runtime: string, search = '', theme?: SiteTheme): string {
@@ -437,6 +439,29 @@ async function main() {
         shots.push(drawer);
         await audit(page, `${screen.key} @375 (filtres ouverts)`, failures);
         await page.keyboard.press('Escape');
+      }
+      if (screen.menu) {
+        // The « Boutique » categories: the header dropdown (chevron button) on desktop, the
+        // folded list of the mobile menu on a phone. Escape folds the dropdown, focus back.
+        const toggle = page.getByRole('button', { name: 'Catégories de la boutique' });
+        if (width === 375) {
+          await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
+          await page.waitForTimeout(400);
+        }
+        await toggle.filter({ visible: true }).click();
+        await page.waitForTimeout(300);
+        const open = `${screen.key}-${width}-menu.png`;
+        await page.screenshot({ path: path.join(OUT, open) });
+        shots.push(open);
+        await audit(page, `${screen.key} @${width} (menu Boutique ouvert)`, failures);
+        await page.keyboard.press('Escape');
+        const expanded = await toggle.filter({ visible: true }).getAttribute('aria-expanded');
+        const focused = await page.evaluate(() =>
+          document.activeElement?.getAttribute('aria-controls'),
+        );
+        if (expanded !== 'false' || !focused?.startsWith('sf-shopmenu')) {
+          failures.push(`${screen.key} @${width}: Escape ne referme pas le menu Boutique`);
+        }
       }
       await context.close();
     }

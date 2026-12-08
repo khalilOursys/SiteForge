@@ -55,8 +55,11 @@ function initMenu(menu: HTMLElement): void {
   // A drawer's panel keeps its own role (a named region) while it shows inline.
   const inlineRole = panel.getAttribute('role');
 
+  // Only what shows (a folded « Boutique » list is display: none).
   const focusables = () =>
-    Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hidden);
+    Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => !el.hidden && el.getClientRects().length > 0,
+    );
 
   const close = (restoreFocus = true) => {
     if (drawer ? !menu.classList.contains('is-active') : menu.hidden) return;
@@ -124,6 +127,49 @@ function initMenu(menu: HTMLElement): void {
   // The panel is for small screens: close it if the window grows past the desktop navigation.
   window.matchMedia('(min-width: 992px)').addEventListener('change', (query) => {
     if (query.matches) close(false);
+  });
+}
+
+/**
+ * `data-sf="dropdown"`: a block whose `[data-sf-toggle]` button (with `aria-controls`) opens and
+ * folds a list (`.is-open` on the block, `aria-expanded` on the button): the header's « Boutique »
+ * categories and the same list in the mobile menu. Escape folds it and puts the focus back on the
+ * button. With `data-sf-float` (the desktop menu that floats over the page) it also folds when the
+ * focus or a click goes elsewhere, and Escape stops the hover from opening it until the pointer
+ * leaves (CSS `.is-dismissed`).
+ */
+function initDropdown(block: HTMLElement): void {
+  const button = block.querySelector<HTMLButtonElement>('[data-sf-toggle]');
+  if (!button) return;
+  const floating = block.hasAttribute('data-sf-float');
+  const isOpen = () => block.classList.contains('is-open');
+  const set = (open: boolean) => {
+    block.classList.toggle('is-open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', () => {
+    block.classList.remove('is-dismissed');
+    set(!isOpen());
+  });
+  block.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const hovered = floating && block.matches(':hover');
+    if (!isOpen() && !hovered) return;
+    event.preventDefault();
+    event.stopPropagation();
+    set(false);
+    if (hovered) block.classList.add('is-dismissed');
+    button.focus();
+  });
+  if (!floating) return;
+  block.addEventListener('mouseleave', () => block.classList.remove('is-dismissed'));
+  block.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    if (isOpen() && !(next instanceof Node && block.contains(next))) set(false);
+  });
+  document.addEventListener('click', (event) => {
+    if (isOpen() && !block.contains(event.target as Node)) set(false);
   });
 }
 
@@ -293,6 +339,7 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   header: initHeader,
   menu: initMenu,
   drawer: initMenu,
+  dropdown: initDropdown,
   slider: initSlider,
   reveal: initReveal,
   accordion: initAccordion,

@@ -591,14 +591,14 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
       }
     };
     // Step 38: server-rendered shop pages; the product grid is `ul.sf-products` (the home's
-    // « Sélection boutique » is a slider, one row by design, so it has no row check).
+    // « Nos essentiels » grid too: 2 per row on a phone, 4 on a desktop).
     const productCards = page.locator('ul.sf-products > li.sf-product');
     const productLinks = page.locator('.sf-product__name a');
 
     await page.goto(url);
-    await expect(page.getByRole('heading', { name: 'Sélection boutique' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nos essentiels' })).toBeVisible();
     await expect(productLinks.first()).toBeVisible();
-    await checkPage('accueil');
+    await checkPage('accueil', productCards);
 
     if (await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).isVisible()) {
       await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).click();

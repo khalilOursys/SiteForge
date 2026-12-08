@@ -507,9 +507,10 @@ describe('Publishing on a subdomain (e2e)', () => {
     const subdomain = (await publish(cookie, siteId).expect(200)).body.subdomain as string;
     const productPath = `/produit/${product.body.id as string}`;
 
-    // Home: the « Sélection boutique », the shop link and the cart link.
+    // Home: « Explorez par catégorie », « Nos essentiels », the shop link and the cart link.
     const home = await page(subdomain).expect(200);
-    expect(home.text).toContain('Sélection boutique');
+    expect(home.text).toContain('>Explorez par catégorie</h2>');
+    expect(home.text).toContain('>Nos essentiels</h2>');
     expect(home.text).toContain(`href="${productPath}"`);
     expect(home.text).toContain('Nappe &lt;lin&gt;');
     expect(home.text).toContain(`href="/panier" data-sf="cart" data-site="${siteId}"`);

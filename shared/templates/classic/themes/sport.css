@@ -66,6 +66,7 @@
 
 .sf-footer__text,
 .sf-footer__link,
+.sf-footer__line,
 .sf-footer__bottom {
   color: rgba(249, 250, 251, 0.78);
 }
@@ -74,8 +75,16 @@
   color: var(--sf-on-band);
 }
 
+.sf-footer__label {
+  color: var(--sf-on-band);
+}
+
 .sf-footer__bottom {
   border-top-color: rgba(249, 250, 251, 0.18);
+}
+
+.sf-footer--simple .sf-footer__brand {
+  border-bottom-color: rgba(249, 250, 251, 0.18);
 }
 
 .sf-footer__logo {

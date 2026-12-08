@@ -106,6 +106,9 @@ async function siteMenu(root: Page | FrameLocator, name: string | RegExp): Promi
       await visible(root.getByRole('button', { name: 'Ouvrir le menu' })).click({ timeout: 5000 });
     }
     await menu.getByRole('link', { name }).click({ timeout: 5000 });
+    // Under load the frame's menu can miss its close (an off-screen frame gets late animation
+    // frames): check it went away, else try again.
+    await expect(menu).toBeHidden({ timeout: 5000 });
   }).toPass({ timeout: 30_000 });
 }
 

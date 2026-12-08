@@ -5,7 +5,12 @@
 // engine escapes it.
 import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
 import type { SiteTheme } from './sector.js';
-import { SHOP_PATH, type ProductCardView } from './shop-view.js';
+import {
+  SHOP_PATH,
+  type CategoryCardView,
+  type ProductCardView,
+  type ShopMenuItem,
+} from './shop-view.js';
 
 /** The template every site uses until step 42 adds a choice (decision `template-folders`). */
 export const DEFAULT_TEMPLATE = 'classic';
@@ -28,13 +33,25 @@ export const SECTION_EYEBROWS: Record<SectionType, string> = {
   footer: '',
 };
 
-/** The shop's block on the home page (Pack 2): a pseudo-section the template defines as `shop`. */
+/**
+ * The shop's blocks on the home page (Pack 2), as Lina's `index.html`: pseudo-sections the
+ * template defines as `categories` (« Explorez par catégorie ») and `shop` (« Nos essentiels »).
+ */
+const CATEGORIES_SECTION = {
+  id: 'categories',
+  type: 'categories',
+  anchor: 's-categories',
+  eyebrow: 'Nos rayons',
+  title: 'Explorez par catégorie',
+  href: SHOP_PATH,
+};
 const SHOP_SECTION = {
   id: 'selection',
   type: 'shop',
   anchor: 's-selection',
-  eyebrow: 'La boutique',
-  title: 'Sélection boutique',
+  eyebrow: 'Sélection du moment',
+  title: 'Nos essentiels',
+  intro: 'Nos derniers produits, à commander directement en ligne.',
   href: SHOP_PATH,
 };
 
@@ -47,8 +64,10 @@ export interface SiteViewInput {
   domain?: string | null;
   /** Pack 2: the header shows the cart and « Boutique ». */
   hasShop?: boolean;
-  /** Pack 2, home page: the products of the « Sélection boutique » (none: no block). */
-  shopSelection?: readonly ProductCardView[];
+  /** Pack 2, home page: the category cards and the « Nos essentiels » products (none: no block). */
+  shopHome?: { categories: readonly CategoryCardView[]; products: readonly ProductCardView[] };
+  /** Pack 2: the level-1 categories of the header's « Boutique » menu and the footer. */
+  shopMenu?: readonly ShopMenuItem[];
   /**
    * A shop page's section (`shopPageView()`): the page shows it instead of the plan's sections,
    * and the navigation links back to the home page's sections (`/#s-…`).
@@ -158,13 +177,16 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   const home = !input.pageSection;
   const homeSections: Record<string, unknown>[] = content.map((s) => sectionView(s, anchors));
   // The navigation: one entry per section of the home page, « Boutique » second on a Pack 2 site
-  // (its own page). On a shop page the home page's entries lead back to it.
-  const nav: { label: string; href: string; current: string }[] = homeSections
+  // (its own page, with the categories' menu). On a shop page the home page's entries lead back
+  // to it.
+  const shopMenu = input.hasShop ? [...(input.shopMenu ?? [])] : [];
+  const nav: { label: string; href: string; current: string; menu: ShopMenuItem[] }[] = homeSections
     .filter((s) => typeof s.navLabel === 'string' && s.navLabel)
     .map((s) => ({
       label: s.navLabel as string,
       href: `${home ? '' : '/'}#${s.anchor as string}`,
       current: 'false',
+      menu: [],
     }));
   const afterHero = content[0]?.type === 'hero' ? 1 : 0;
   if (input.hasShop) {
@@ -172,10 +194,18 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
       label: 'Boutique',
       href: SHOP_PATH,
       current: home ? 'false' : 'page',
+      menu: shopMenu,
     });
   }
-  if (home && input.hasShop && input.shopSelection?.length) {
-    homeSections.splice(afterHero, 0, { ...SHOP_SECTION, products: input.shopSelection });
+  if (home && input.hasShop && input.shopHome) {
+    const blocks: Record<string, unknown>[] = [];
+    if (input.shopHome.categories.length) {
+      blocks.push({ ...CATEGORIES_SECTION, categories: input.shopHome.categories });
+    }
+    if (input.shopHome.products.length) {
+      blocks.push({ ...SHOP_SECTION, products: input.shopHome.products });
+    }
+    homeSections.splice(afterHero, 0, ...blocks);
   }
   const sections = input.pageSection ? [input.pageSection] : homeSections;
   const contact = page.sections.find((s) => s.type === 'contact')?.content;
@@ -198,6 +228,7 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     announcement: phone || city ? { city, phone, phoneHref: phoneHref(phone) } : null,
     page: { home },
     nav,
+    shopMenu,
     contact: contact
       ? {
           address: contact.address,

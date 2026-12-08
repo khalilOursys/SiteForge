@@ -451,10 +451,12 @@ describe('shop pages (Pack 2)', () => {
       ...extra,
     });
 
-  it('shows the selection, the shop link and the cart on the home page', () => {
+  it('shows the categories, the essentials, the shop link and the cart on the home page', () => {
     const { html, status } = shopPage({ page: 'home' });
     assert.equal(status, 200);
-    assert.ok(html.includes('Sélection boutique'));
+    assert.ok(html.includes('>Explorez par catégorie</h2>'));
+    assert.ok(html.includes('>Nos essentiels</h2>'));
+    assert.ok(html.indexOf('>Explorez par catégorie<') < html.indexOf('>Nos essentiels<'));
     assert.ok(html.includes(`href="/produit/${P1}"`));
     assert.ok(html.includes('Robe &lt;lin&gt;'));
     assert.ok(!html.includes('Brouillon') && !html.includes('Caché'));
@@ -466,10 +468,62 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('<link rel="canonical" href="https://boutique.siteforge.fr/">'));
   });
 
-  it('leaves the selection out when nothing is for sale', () => {
+  it('leaves the shop blocks and the categories menu out when nothing is for sale', () => {
     const { html } = shopPage({ page: 'home' }, { catalogue: { categories: [], products: [] } });
-    assert.ok(!html.includes('Sélection boutique'));
+    assert.ok(!html.includes('>Explorez par catégorie</h2>'));
+    assert.ok(!html.includes('>Nos essentiels</h2>'));
+    assert.ok(!html.includes('class="sf-dropdown" data-sf="dropdown"'));
+    assert.ok(!html.includes('id="sf-footer-shop"'));
     assert.ok(html.includes('href="/boutique"'));
+  });
+
+  it('draws a card per level-1 category that shows, with its count and a picture', () => {
+    const { html } = shopPage({ page: 'home' });
+    const start = html.indexOf('class="sf-catgrid"');
+    const grid = html.slice(start, html.indexOf('</ul>', start));
+    const cards = grid.split('<li class="sf-catcard">').slice(1);
+    assert.equal(cards.length, 2);
+    // Vêtements: its subcategory's product counts, its picture stands in (decorative).
+    assert.ok(cards[0].includes('<a href="/categorie/vetements">Vêtements</a>'));
+    assert.ok(cards[0].includes('1 produit<'));
+    assert.ok(cards[0].includes('<img src="/api/files/products/a.jpg" alt=""'));
+    assert.ok(cards[0].includes('Coton bio.'));
+    // Accessoires: no picture anywhere → the placeholder.
+    assert.ok(cards[1].includes('Accessoires'));
+    assert.ok(cards[1].includes('sf-ph'));
+    assert.ok(!grid.includes('Cachée') && !grid.includes('>Robes<'));
+  });
+
+  it('puts the products in stock first in « Nos essentiels »', () => {
+    const { html } = shopPage({ page: 'home' });
+    const block = html.slice(html.indexOf('>Nos essentiels<'));
+    assert.ok(block.indexOf(`/produit/${P1}`) < block.indexOf(`/produit/${P2}`));
+    assert.ok(block.includes('Voir toute la boutique'));
+  });
+
+  it('lists the categories under « Boutique » in the header, the mobile menu and the footer', () => {
+    for (const route of [{ page: 'home' }, { page: 'catalogue' }] as SiteRoute[]) {
+      const { html } = shopPage(route);
+      const start = html.indexOf('id="sf-shopmenu"');
+      const desktop = html.slice(start, html.indexOf('sf-dropdown__all', start));
+      assert.ok(html.includes('aria-controls="sf-shopmenu" data-sf-toggle'));
+      assert.ok(desktop.includes('href="/categorie/vetements">Vêtements</a>'));
+      assert.ok(desktop.includes('sf-dropdown__link--sub" href="/categorie/robes">Robes</a>'));
+      assert.ok(desktop.includes('href="/categorie/accessoires">Accessoires</a>'));
+      assert.ok(!desktop.includes('Cachée'));
+      assert.ok(html.includes('aria-controls="sf-shopmenu-m" data-sf-toggle'));
+      const footer = html.slice(html.indexOf('id="sf-footer-shop"'));
+      assert.ok(footer.indexOf('Vêtements') < footer.indexOf('Accessoires'));
+      assert.ok(footer.includes('Tous les produits'));
+    }
+  });
+
+  it('gives a showcase site no categories menu and no shop column', () => {
+    const { html } = renderSitePage({ plan: plan({ theme: 'fashion' }), catalogue });
+    assert.ok(!html.includes('class="sf-dropdown" data-sf="dropdown"'));
+    assert.ok(!html.includes('id="sf-footer-shop"'));
+    assert.ok(html.includes('id="sf-footer-pages"'));
+    assert.ok(html.includes('Tous droits réservés.'));
   });
 
   it('lists every product on /boutique, with the categories in the sidebar', () => {

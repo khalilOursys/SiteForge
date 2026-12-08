@@ -39,12 +39,14 @@ export const REQUIRED_PARTS: readonly PlatformPart[] = [
 
 /**
  * The blocks a site page defines: one per section type, plus the Pack 2 shop's (decision
- * `shop-rendering`): `shop` (the home page's « Sélection boutique »), `listing` (`/boutique` and
+ * `shop-rendering`): `categories` and `shop` (the home page's « Explorez par catégorie » and
+ * « Nos essentiels », Lina's `index.html`), `listing` (`/boutique` and
  * the category pages, decision `lina-layout-match`), `product`, `cart` and `checkout` (`/commande`,
  * decision `lina-checkout-page`; `shopPageView()`).
  */
 export const TEMPLATE_DEFINES: readonly string[] = [
   ...SECTION_TYPES,
+  'categories',
   'shop',
   'listing',
   'product',

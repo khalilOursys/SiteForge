@@ -56,7 +56,8 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await auditScreen(page, testInfo, 'e10-site-public');
 
   // Step 38 (decision `shop-rendering`): the shop's pages are server HTML with real URLs.
-  await expect(page.getByRole('heading', { name: 'Sélection boutique' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Explorez par catégorie' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nos essentiels' })).toBeVisible();
   await visible(page.getByRole('link', { name: 'Boutique', exact: true })).click();
   await expect(page).toHaveURL(/\/boutique$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();

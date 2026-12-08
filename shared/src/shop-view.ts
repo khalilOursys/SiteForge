@@ -249,13 +249,66 @@ function shopIndex(catalogue: ShopCatalogue, now: Date = new Date()) {
   return { visible, slugs, byId, level1, subsOf, productsIn, card, href };
 }
 
-/** The products of the home page's « Sélection boutique »: the 4 newest that show. */
-export function shopSelectionView(
+/** How many products the home page's « Nos essentiels » grid shows (two rows of 4 on desktop). */
+export const HOME_PRODUCTS = 8;
+
+/** A category of the header's « Boutique » menu and the footer: level 1, with its subcategories. */
+export interface ShopMenuItem {
+  name: string;
+  href: string;
+  subs: { name: string; href: string }[];
+}
+
+/** The level-1 categories that show, with their subcategories, for the menus (Lina's dropdown). */
+export function shopMenuView(catalogue: ShopCatalogue): ShopMenuItem[] {
+  const shop = shopIndex(catalogue);
+  return shop.level1.map((category) => ({
+    name: category.name,
+    href: shop.href(category),
+    subs: shop.subsOf(category.id).map((sub) => ({ name: sub.name, href: shop.href(sub) })),
+  }));
+}
+
+/** A card of the home page's « Explorez par catégorie » grid. */
+export interface CategoryCardView {
+  name: string;
+  href: string;
+  description: string;
+  countLabel: string;
+  /** The category's picture, else the newest product's first picture, else '' (placeholder). */
+  image: string;
+}
+
+/**
+ * The home page's shop blocks of a Pack 2 site, as Lina's `index.html` (decision
+ * `lina-layout-match`): « Explorez par catégorie » (the level-1 categories that show) and
+ * « Nos essentiels » (the newest products, in stock first).
+ */
+export function shopHomeView(
   catalogue: ShopCatalogue,
   now: Date = new Date(),
-): ProductCardView[] {
+): { categories: CategoryCardView[]; products: ProductCardView[] } {
   const shop = shopIndex(catalogue, now);
-  return filterShopProducts(shop.visible.products, DEFAULT_SHOP_FILTERS).slice(0, 4).map(shop.card);
+  const newest = filterShopProducts(shop.visible.products, DEFAULT_SHOP_FILTERS);
+  const categories = shop.level1.map((category) => {
+    const inside = new Set(shop.productsIn(category).map((p) => p.id));
+    const count = inside.size;
+    const pictured = newest.find((p) => inside.has(p.id) && p.images.length > 0);
+    // Decorative: the card's title says the same thing (its link covers the card).
+    const image = category.imageUrl ?? pictured?.images[0]?.url ?? '';
+    return {
+      name: category.name,
+      href: shop.href(category),
+      description: category.description,
+      countLabel: plural(count, 'produit', 'produits'),
+      image,
+    };
+  });
+  const inStockFirst = [
+    ...newest.filter((p) => p.stock > 0),
+    ...newest.filter((p) => !(p.stock > 0)),
+  ];
+  return { categories, products: inStockFirst.slice(0, HOME_PRODUCTS).map(shop.card) };
 }
 
 /** One shop page: the section the template renders, and what the page's head says. */
