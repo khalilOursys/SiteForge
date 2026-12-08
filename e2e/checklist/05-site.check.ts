@@ -96,11 +96,12 @@ async function siteMenu(root: Page | FrameLocator, name: string | RegExp): Promi
     await visible(link).click();
     return;
   }
-  // An off-screen frame gets no animation frames in Chromium, and the menu opens in one: bring
-  // the Step 6 frame into view first (at 375 px the editor tabs sit above it).
-  if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();
   // The Step 6 frame is rewritten after a navigation or an edit: retry if the panel went away.
   await expect(async () => {
+    // An off-screen frame gets no animation frames in Chromium, and the menu opens in one: bring
+    // the Step 6 frame into view on every try (at 375 px the editor tabs sit above it, and an
+    // autosave or a reload of the frame can move the builder's page).
+    if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();
     const menu = root.getByRole('dialog', { name: 'Menu' });
     if (!(await menu.isVisible())) {
       await visible(root.getByRole('button', { name: 'Ouvrir le menu' })).click({ timeout: 5000 });
@@ -629,6 +630,62 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await title.fill((await title.inputValue()).replace(/ !$/, ''));
     await expect(saveState(page)).toHaveText('Enregistré');
     return 'À propos → /a-propos à la section, Contact → /contact avec le formulaire, bandeau → accueil au bandeau, menu « Services » → /services (aria-current), édition du contact depuis l’accueil → /contact';
+  });
+
+  await item(page, testInfo, '5.6d', async () => {
+    // The legal page and the FAQ in the Step 6 frame (step 38, T081).
+    await goToStep(page, /Aperçu/);
+    const h1 = preview.getByRole('heading', { level: 1 });
+    const inView = (selector: string) =>
+      preview
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const top = el.getBoundingClientRect().top;
+          return top >= -1 && top < window.innerHeight;
+        });
+
+    // « Mentions légales » tab → « Voir la page dans l’aperçu » → /mentions-legales.
+    await page.getByRole('tab', { name: 'Mentions légales' }).click();
+    await page.getByRole('button', { name: 'Voir la page dans l’aperçu' }).click();
+    await expect(h1).toHaveText('Informations légales');
+    await expect(preview.locator('#mentions')).toBeAttached();
+    // The footer's « CGV » link → /mentions-legales#cgv, scrolled to its section.
+    await preview.locator('.sf-footer__legal a', { hasText: 'CGV' }).click();
+    await expect.poll(() => inView('#cgv')).toBe(true);
+    // The table of contents' own anchors scroll inside the page.
+    await preview.locator('.sf-legal__toc-link[href="#confidentialite"]').click();
+    await expect.poll(() => inView('#confidentialite')).toBe(true);
+
+    // The footer's « Questions fréquentes » → /faq, its accordions open.
+    await preview.locator('.sf-footer a', { hasText: 'Questions fréquentes' }).click();
+    await expect(h1).toHaveText('Questions fréquentes');
+    const first = preview.locator('.sf-faq__item').first();
+    await first.locator('summary').click();
+    await expect(first).toHaveAttribute('open', '');
+
+    // Picking the FAQ in « Textes » from the home page opens /faq; an edit shows on it.
+    await siteMenu(preview, /^Accueil$/);
+    await expect(h1).not.toHaveText('Questions fréquentes');
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    const picker = page.locator('#ed-section');
+    const faqValue = await picker
+      .locator('option')
+      .filter({ hasText: /Questions fréquentes \(FAQ\)$/ })
+      .first()
+      .getAttribute('value');
+    await picker.selectOption(faqValue ?? '');
+    await expect(h1).toHaveText('Questions fréquentes');
+    const question = page.getByRole('group', { name: 'Question 1' }).getByLabel('Question', {
+      exact: true,
+    });
+    const before = await question.inputValue();
+    await question.fill(`${before} (aperçu)`);
+    await expect(preview.locator('.sf-faq__question').first()).toHaveText(`${before} (aperçu)`);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await question.fill(before);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    return 'onglet Mentions légales → /mentions-legales, pied « CGV » → #cgv, sommaire → #confidentialite, pied « Questions fréquentes » → /faq (accordéon), choix FAQ depuis l’accueil → /faq, édition d’une question visible';
   });
 
   // --- 8.1, 8.2 Publication ---

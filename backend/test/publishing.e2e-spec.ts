@@ -538,7 +538,12 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(home.text).toContain('>Nos essentiels</h2>');
     expect(home.text).toContain(`href="${productPath}"`);
     expect(home.text).toContain('Nappe &lt;lin&gt;');
-    expect(home.text).toContain(`href="/panier" data-sf="cart" data-site="${siteId}"`);
+    // The cart icon: a link to /panier without the script, the mini-cart's opener with it (T081).
+    expect(home.text).toContain(
+      `href="/panier" data-sf="cart" data-sf-open="sf-minicart" data-site="${siteId}"`,
+    );
+    expect(home.text).toContain('id="sf-minicart"');
+    expect(home.text).toContain('id="sf-search"');
     expect(home.text).not.toContain('Pièce cachée');
 
     const shop = await page(subdomain, '/boutique').expect(200).expect('Cache-Control', 'no-store');
