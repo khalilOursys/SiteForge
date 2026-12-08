@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "site" ADD COLUMN     "facebook" TEXT,
+ADD COLUMN     "instagram" TEXT,
+ADD COLUMN     "linkedin" TEXT,
+ADD COLUMN     "tiktok" TEXT,
+ADD COLUMN     "whatsapp" TEXT;

@@ -299,6 +299,20 @@ describe('Publishing on a subdomain (e2e)', () => {
     const after = (await visit(subdomain).expect(200)).body as PublicSite;
     expect(heroTitle(after)).toBe('Nouveau titre en brouillon');
     expect(after.plan.palette.primary).toBe('#123456');
+    expect(after.socials).toBeNull();
+
+    // Social links (T082) wait for « Republier » too, then show in the footer and on /contact.
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { instagram: 'https://instagram.com/atelier_bois', whatsapp: '07 12 34 56 78' },
+    });
+    expect(((await visit(subdomain).expect(200)).body as PublicSite).socials).toBeNull();
+    await publish(cookie, siteId).expect(200);
+    const withSocials = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(withSocials.socials).toEqual({
+      instagram: 'https://instagram.com/atelier_bois',
+      whatsapp: '07 12 34 56 78',
+    });
   }, 30_000);
 
   it('flags « modifications non publiées » on the dashboard until « Republier » (step 22)', async () => {
@@ -418,6 +432,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     // Separate pages (T082): the menu links to them; the contact form is on /contact.
     expect(res.text).toContain('href="/contact" aria-current="false">Contact</a>');
     expect(res.text).not.toContain(`data-site="${siteId}"`);
+    expect(res.text).not.toContain('class="sf-socials"');
     const contactPage = await page(subdomain, '/contact').expect(200);
     expect(contactPage.text).toContain(`data-site="${siteId}"`);
     expect(contactPage.text).toContain(

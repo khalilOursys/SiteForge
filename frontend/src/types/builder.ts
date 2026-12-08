@@ -65,6 +65,12 @@ export interface BusinessInfo {
   address: string;
   city: string;
   postalCode: string;
+  /** Social links (step 38, T082): profile addresses and a French mobile for WhatsApp. */
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  linkedin: string;
+  whatsapp: string;
 }
 
 /**

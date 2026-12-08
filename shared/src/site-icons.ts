@@ -2,8 +2,9 @@
 // icons, drawn by the template's icon rule (`stroke: currentColor`, no fill), so a theme colours
 // them. Plain SVG strings: no text from a plan ever goes into them.
 import type { ReassuranceIcon } from './reassurance.js';
+import type { SocialField } from './socials.js';
 
-const ICON_PATHS: Record<ReassuranceIcon, string> = {
+const ICON_PATHS: Record<ReassuranceIcon | SocialField, string> = {
   truck:
     '<path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
   card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
@@ -30,13 +31,22 @@ const ICON_PATHS: Record<ReassuranceIcon, string> = {
   package: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  // The social networks' buttons (decision `lina-reassurance-socials`), as line drawings too.
+  facebook: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',
+  instagram:
+    '<rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
+  tiktok: '<path d="M9 12a4 4 0 1 0 4 4V2c0 2.8 2.2 5 5 5"/>',
+  linkedin:
+    '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+  whatsapp:
+    '<path d="M3 21l1.7-4.6A9 9 0 1 1 8 19.6z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2-1-1 .8a4.5 4.5 0 0 1-2.2-2.2l.8-1-1-2z"/>',
 };
 
 /** The SVG of an icon (`{{> icon}}` on an item with an `icon` field); a check mark when unknown. */
 export function siteIconSvg(name: unknown, className = 'sf-icon'): string {
   const paths =
     typeof name === 'string' && Object.hasOwn(ICON_PATHS, name)
-      ? ICON_PATHS[name as ReassuranceIcon]
+      ? ICON_PATHS[name as ReassuranceIcon | SocialField]
       : ICON_PATHS.check;
   return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`;
 }

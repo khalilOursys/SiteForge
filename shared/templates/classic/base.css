@@ -3716,6 +3716,47 @@ html:not(.sf-js) .sf-qty__btn {
   font-size: 0.875rem;
 }
 
+/* The business's social links (T082): Lina's round outlined buttons under the brand text. */
+.sf-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-footer--simple .sf-socials {
+  justify-content: center;
+}
+
+.sf-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sf-border);
+  border-radius: 50%;
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  transition:
+    background-color 0.15s var(--sf-ease),
+    color 0.15s var(--sf-ease),
+    border-color 0.15s var(--sf-ease);
+}
+
+.sf-social .sf-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sf .sf-social:hover {
+  border-color: var(--sf-primary);
+  background: var(--sf-primary);
+  color: var(--sf-on-primary);
+}
+
 .sf-footer__title {
   font-family: var(--sf-font-body);
   font-size: 0.8125rem;

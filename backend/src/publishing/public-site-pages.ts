@@ -145,6 +145,7 @@ export function publicSitePages(
           logoUrl: content.logo?.url,
           logoAlt: content.logo?.alt,
           domain: content.domain,
+          socials: content.socials,
           siteId: content.id,
           origin: urls.publicUrl(content.subdomain),
           templateId: DEFAULT_TEMPLATE,

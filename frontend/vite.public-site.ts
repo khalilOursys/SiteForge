@@ -82,6 +82,7 @@ async function renderPage(
     logoUrl: site.logo?.url,
     logoAlt: site.logo?.alt,
     domain: site.domain,
+    socials: site.socials,
     siteId: site.id,
     origin: `http://${host}`,
     hasShop: site.pack === 'ecommerce',

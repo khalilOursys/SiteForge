@@ -261,6 +261,7 @@ export function Step6PreviewEditor({
       logoUrl: logoUrl || null,
       logoAlt: site.logo?.alt,
       domain: site.domain?.fullDomain || null,
+      socials: site.business,
       siteId: site.id,
       preview: true,
       assets: sitePreviewAssets(theme),

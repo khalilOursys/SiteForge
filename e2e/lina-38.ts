@@ -273,6 +273,14 @@ function render(
     plan,
     hasShop: !showcase,
     domain: 'maille-et-lin.shop',
+    // Social links (T082): the footer's round buttons and the contact page's WhatsApp card.
+    socials: {
+      facebook: 'https://www.facebook.com/mailleetlin',
+      instagram: 'https://www.instagram.com/mailleetlin',
+      tiktok: 'https://www.tiktok.com/@mailleetlin',
+      linkedin: 'https://www.linkedin.com/company/maille-et-lin',
+      whatsapp: '06 12 34 56 78',
+    },
     siteId: SITE_ID,
     catalogue: sampleCatalogue(),
     route,

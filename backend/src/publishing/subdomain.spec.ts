@@ -11,6 +11,7 @@ import {
   isPubliclyReachable,
   readSnapshot,
   snapshotFiles,
+  snapshotsDiffer,
   takeSnapshot,
 } from './published-snapshot';
 import { firstFreeSubdomain, subdomainBaseOf } from './publishing.service';
@@ -124,6 +125,28 @@ describe('published snapshot', () => {
       'images/s/1.png',
       'logos/s/l.png',
     ]);
+  });
+
+  it('keeps the social links, and leaves them out when there are none (step 38, T082)', () => {
+    const plan = v2Sample();
+    const site = { logoPath: null, logoAlt: null, fullDomain: null };
+    const without = takeSnapshot({ ...site, facebook: null, whatsapp: '' }, plan);
+    expect('socials' in without).toBe(false);
+    // A snapshot taken before the social links equals a draft that has none.
+    expect(snapshotsDiffer(takeSnapshot(site, plan), without)).toBe(false);
+    const withLinks = takeSnapshot(
+      { ...site, instagram: 'https://instagram.com/x', whatsapp: '06 12 34 56 78' },
+      plan,
+    );
+    expect(withLinks.socials).toEqual({
+      instagram: 'https://instagram.com/x',
+      whatsapp: '06 12 34 56 78',
+    });
+    expect(readSnapshot(JSON.parse(JSON.stringify(withLinks)))).toEqual(withLinks);
+    expect(snapshotsDiffer(without, withLinks)).toBe(true);
+    // A stored value that no longer passes the rule is dropped when read.
+    const stored = { ...withLinks, socials: { facebook: 'https://evil.fr/x' } };
+    expect('socials' in readSnapshot(stored)!).toBe(false);
   });
 
   it('reads nothing from a missing or broken snapshot', () => {

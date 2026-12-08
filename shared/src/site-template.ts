@@ -61,7 +61,7 @@ export const TEMPLATE_DEFINES: readonly string[] = [
  * Optional defines a template calls itself with `{{> name}}` (template.ts): `product-card`, one
  * product of a grid (inside `{{#each}}`, the item is the card, `productCardView()`).
  */
-export const TEMPLATE_FRAGMENTS: readonly string[] = ['product-card'];
+export const TEMPLATE_FRAGMENTS: readonly string[] = ['product-card', 'socials'];
 
 /** Parts a define must hold: without them a visitor couldn't order. */
 export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {

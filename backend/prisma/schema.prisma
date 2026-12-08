@@ -122,6 +122,13 @@ model Site {
   address     String?
   city        String?
   postalCode  String? @map("postal_code")
+  // Social links (step 38, T082), optional: profile addresses (`https:` on the network's own
+  // domain) and a French mobile number for WhatsApp, checked by the shared `socials.ts`.
+  facebook  String?
+  instagram String?
+  tiktok    String?
+  linkedin  String?
+  whatsapp  String?
 
   // Chosen domain (DomainInfo): label + tld = fullDomain, e.g. "boulangerie-martin" + ".fr".
   domainLabel       String?       @map("domain_label")

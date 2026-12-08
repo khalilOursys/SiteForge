@@ -14,6 +14,7 @@ import {
 import { DOMAIN_MESSAGES } from '../domains/dto';
 import type { PackType } from '../generated/prisma/client';
 import { INVALID_PHONE_MESSAGE, IsPhone } from './phone';
+import { IsSocial, socialUrlOrNull } from './socials';
 import { PACK_TYPES, STYLE_PRESETS, type StylePreset } from './sites.types';
 
 export const NAME_MAX_LENGTH = 100;
@@ -157,6 +158,32 @@ export class UpdateSiteDto {
   @IsString({ message: MESSAGES.logoAltTooLong })
   @MaxLength(LOGO_ALT_MAX_LENGTH, { message: MESSAGES.logoAltTooLong })
   logoAlt?: string | null;
+
+  // Social links (step 38, T082): an empty string clears the field.
+  @Transform(socialUrlOrNull)
+  @IsOptional()
+  @IsSocial('facebook')
+  facebook?: string | null;
+
+  @Transform(socialUrlOrNull)
+  @IsOptional()
+  @IsSocial('instagram')
+  instagram?: string | null;
+
+  @Transform(socialUrlOrNull)
+  @IsOptional()
+  @IsSocial('tiktok')
+  tiktok?: string | null;
+
+  @Transform(socialUrlOrNull)
+  @IsOptional()
+  @IsSocial('linkedin')
+  linkedin?: string | null;
+
+  @Transform(trimOrNull)
+  @IsOptional()
+  @IsSocial('whatsapp')
+  whatsapp?: string | null;
 
   /** The plan's tagline (Step 6 text editor, step 08). An empty string clears it. */
   @Transform(trimOrNull)

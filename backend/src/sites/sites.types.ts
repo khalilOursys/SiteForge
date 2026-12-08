@@ -41,6 +41,12 @@ export interface SiteResponse {
   address: string | null;
   city: string | null;
   postalCode: string | null;
+  /** Social links (step 38, T082): profile addresses, and a French mobile for WhatsApp. */
+  facebook: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+  linkedin: string | null;
+  whatsapp: string | null;
   logoAlt: string | null;
   /** Where the logo is served (`/api/files/logos/…`), or null. */
   logoUrl: string | null;

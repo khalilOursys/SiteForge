@@ -5,6 +5,7 @@
 // engine escapes it.
 import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
 import { DEFAULT_REASSURANCE } from './reassurance.js';
+import { socialLinks, type SiteSocials, whatsappLink } from './socials.js';
 import type { SiteTheme } from './sector.js';
 import {
   SHOP_PATH,
@@ -87,6 +88,8 @@ export interface SiteViewInput {
   pageSection?: Record<string, unknown>;
   /** The copyright year (the current one by default; fixed in tests). */
   year?: number;
+  /** The business's social links (round buttons in the footer, a WhatsApp card on the contact page). */
+  socials?: SiteSocials | null;
 }
 
 /** `04 78 12 34 56` → `+33478123456`-style digits for a `tel:` link. */
@@ -339,6 +342,8 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   const city = contact ? cityOf(contact.address) : '';
   const phone = contact?.phone.trim() ?? '';
   const tagline = plan.tagline?.trim() ?? '';
+  const social = socialLinks(input.socials);
+  const whatsappHref = input.socials?.whatsapp ? whatsappLink(input.socials.whatsapp) : null;
 
   return {
     lang: 'fr',
@@ -376,6 +381,20 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
         }
       : null,
     sections,
+    /** Round buttons in the footer (`icon` is the network, drawn by `{{> icon}}`); null when none. */
+    socials: social.length
+      ? social.map((link) => ({
+          icon: link.network,
+          label: link.label,
+          href: link.href,
+          name: `${link.label} de ${plan.businessName} (nouvel onglet)`,
+        }))
+      : null,
+    /** The contact page's WhatsApp card. */
+    whatsapp:
+      whatsappHref && input.socials?.whatsapp
+        ? { href: whatsappHref, number: input.socials.whatsapp.trim() }
+        : null,
     // The plan's own strip (written by the AI, edited in Step 6), else the sector's fixed set.
     reassurance: [...(plan.reassurance ?? DEFAULT_REASSURANCE[plan.sector])],
     footer: planPage.sections.filter((s) => s.type === 'footer').map((s) => sectionView(s, links)),

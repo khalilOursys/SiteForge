@@ -188,6 +188,11 @@ export interface ApiSite {
   address: string | null;
   city: string | null;
   postalCode: string | null;
+  facebook: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+  linkedin: string | null;
+  whatsapp: string | null;
   logoAlt: string | null;
   /** `/api/files/logos/…`, or null. */
   logoUrl: string | null;
@@ -223,6 +228,11 @@ export interface ApiSitePatch {
   address?: string;
   city?: string;
   postalCode?: string;
+  facebook?: string;
+  instagram?: string;
+  tiktok?: string;
+  linkedin?: string;
+  whatsapp?: string;
   logoAlt?: string;
   /** The plan's tagline (step 08); an empty string clears it. */
   tagline?: string;

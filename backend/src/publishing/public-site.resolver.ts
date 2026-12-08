@@ -104,5 +104,6 @@ export function publishedContent({ site, snapshot }: ResolvedSite): Omit<PublicS
         }
       : null,
     publishedAt: (site.lastPublishedAt ?? site.publishedAt ?? new Date()).toISOString(),
+    socials: snapshot.socials ?? null,
   };
 }

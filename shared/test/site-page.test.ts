@@ -25,6 +25,15 @@ import {
   themeContrastSurface,
 } from '../src/site-template.js';
 import { DEFAULT_TEMPLATE } from '../src/site-view.js';
+import {
+  normalizeSocialUrl,
+  readSocials,
+  socialFieldError,
+  socialLinks,
+  socialUrlError,
+  whatsappError,
+  whatsappLink,
+} from '../src/socials.js';
 import { parseTemplate } from '../src/template.js';
 
 function plan(overrides: Partial<SitePlanV2> = {}): SitePlanV2 {
@@ -557,6 +566,96 @@ describe('showcase pages (T082)', () => {
     for (const section of old.pages[0].sections) delete (section as { variant?: string }).variant;
     for (const page of ['home', 'about', 'services', 'contact'] as const) {
       assert.equal(renderSitePage({ plan: old, route: { page } }).status, 200, page);
+    }
+  });
+});
+
+describe('social links (T082)', () => {
+  it('accepts profile addresses on the network’s own domain', () => {
+    assert.equal(socialUrlError('facebook', 'https://www.facebook.com/lesblesdor'), null);
+    assert.equal(socialUrlError('facebook', 'fb.com/lesblesdor'), null);
+    assert.equal(socialUrlError('instagram', 'Instagram.com/les_bles'), null);
+    assert.equal(socialUrlError('tiktok', 'https://www.tiktok.com/@lesbles'), null);
+    assert.equal(socialUrlError('linkedin', 'https://fr.linkedin.com/company/les-bles'), null);
+    assert.equal(socialUrlError('facebook', '  '), null, 'empty: no link');
+    assert.equal(
+      normalizeSocialUrl('WWW.Facebook.com/LesBles'),
+      'https://www.facebook.com/LesBles',
+    );
+    assert.equal(normalizeSocialUrl('http://instagram.com/x'), 'https://instagram.com/x');
+  });
+
+  it('refuses other domains, schemes and bare domains with a French message', () => {
+    const bad: [Parameters<typeof socialUrlError>[0], string][] = [
+      ['facebook', 'https://facebook.com.evil.fr/x'],
+      ['facebook', 'https://evilfacebook.com/x'],
+      ['facebook', 'https://www.instagram.com/x'],
+      ['instagram', 'javascript:alert(1)'],
+      ['instagram', 'https://instagram.com'],
+      ['instagram', 'https://instagram.com/'],
+      ['tiktok', 'https://tiktok.com/@a b'],
+      ['linkedin', `https://linkedin.com/${'a'.repeat(200)}`],
+      ['linkedin', 'https://user@linkedin.com/in/x'],
+      ['facebook', 'https://facebook.com/a"onmouseover="x'],
+    ];
+    for (const [network, value] of bad) {
+      assert.match(socialUrlError(network, value) ?? '', /^Lien .+ invalide/, value);
+    }
+  });
+
+  it('turns a French mobile into a wa.me link and refuses the rest', () => {
+    assert.equal(whatsappLink('06 12 34 56 78'), 'https://wa.me/33612345678');
+    assert.equal(whatsappLink('+33 7 12 34 56 78'), 'https://wa.me/33712345678');
+    assert.equal(whatsappLink('0033 (0)6.12.34.56.78'), 'https://wa.me/33612345678');
+    for (const value of ['04 78 12 34 56', '+32 470 12 34 56', '06 12 34', 'abc']) {
+      assert.equal(whatsappLink(value), null, value);
+      assert.match(whatsappError(value) ?? '', /^Numéro WhatsApp invalide/, value);
+    }
+    assert.equal(socialFieldError('whatsapp', ''), null);
+  });
+
+  it('keeps only valid fields from stored JSON', () => {
+    assert.equal(readSocials(null), null);
+    assert.equal(readSocials({ facebook: '', whatsapp: '01 23 45 67 89' }), null);
+    assert.deepEqual(readSocials({ instagram: 'instagram.com/x', tiktok: 3, extra: 'y' }), {
+      instagram: 'https://instagram.com/x',
+    });
+    assert.deepEqual(
+      socialLinks({ whatsapp: '0612345678', facebook: 'facebook.com/a' }).map((l) => l.network),
+      ['facebook', 'whatsapp'],
+    );
+  });
+
+  it('shows round buttons in the footer and a WhatsApp card on the contact page', () => {
+    const socials = {
+      facebook: 'https://www.facebook.com/lesbles?ref=1&x=2',
+      instagram: 'https://evil.fr/x',
+      whatsapp: '06 12 34 56 78',
+    };
+    for (const page of ['home', 'about', 'services', 'contact'] as const) {
+      const body = bodyOf(renderSitePage({ plan: richPlan(), route: { page }, socials }).html);
+      const footer = body.slice(body.indexOf('<footer'));
+      assert.ok(footer.includes('<ul class="sf-socials" aria-label="Réseaux sociaux">'), page);
+      assert.ok(
+        footer.includes(
+          'href="https://www.facebook.com/lesbles?ref=1&amp;x=2" target="_blank" rel="noopener noreferrer" aria-label="Facebook de Les Blés d’Or (nouvel onglet)"',
+        ),
+        page,
+      );
+      assert.ok(footer.includes('href="https://wa.me/33612345678"'), page);
+      assert.ok(!footer.includes('evil.fr'), 'an invalid address is left out');
+      assert.equal(body.includes('sf-detail--whatsapp'), page === 'contact', page);
+    }
+    const contact = bodyOf(
+      renderSitePage({ plan: richPlan(), route: { page: 'contact' }, socials }).html,
+    );
+    assert.ok(contact.includes('target="_blank" rel="noopener noreferrer">06 12 34 56 78</a>'));
+    // None: no list, no card (old snapshots have no socials).
+    for (const none of [undefined, null, {}, { facebook: '' }]) {
+      const body = bodyOf(
+        renderSitePage({ plan: richPlan(), route: { page: 'contact' }, socials: none }).html,
+      );
+      assert.ok(!body.includes('sf-socials') && !body.includes('sf-detail--whatsapp'));
     }
   });
 });

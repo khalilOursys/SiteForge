@@ -600,6 +600,12 @@
           <span class="sf-detail__body"><span class="sf-detail__label">Adresse</span><span class="sf-detail__value">{{section.address}}</span></span>
         </li>
         {{/if}}
+        {{#if whatsapp}}
+        <li class="sf-detail sf-detail--whatsapp">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21l1.7-4.6A9 9 0 1 1 8 19.6z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2-1-1 .8a4.5 4.5 0 0 1-2.2-2.2l.8-1-1-2z"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">WhatsApp</span><a class="sf-detail__value" href="{{url whatsapp.href}}" target="_blank" rel="noopener noreferrer">{{whatsapp.number}}</a><span class="sf-detail__note">Écrivez-nous sur WhatsApp.</span></span>
+        </li>
+        {{/if}}
         {{#if section.hours}}{{#if section.phone}}{{else}}
         <li class="sf-detail">
           <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
@@ -650,6 +656,14 @@
 </section>
 {{/define}}
 
+{{#define socials}}
+{{! The business's social links as round buttons (decision lina-reassurance-socials); none: nothing. }}
+{{#if socials}}
+<ul class="sf-socials" aria-label="Réseaux sociaux">
+  {{#each socials}}<li><a class="sf-social" href="{{url this.href}}" target="_blank" rel="noopener noreferrer" aria-label="{{this.name}}" title="{{this.label}}">{{> icon}}</a></li>{{/each}}
+</ul>
+{{/if}}
+{{/define}}
 {{#define footer}}
 {{! Lina's footer: link columns (the shop's categories, the pages, the contact details), then a
     bottom bar. `columns` puts the brand in the first column, `simple` centred above the columns. }}
@@ -660,6 +674,7 @@
       {{#if site.logo}}<img class="sf-footer__logo" src="{{url site.logo}}" alt="{{site.logoAlt}}">{{/if}}
       <p class="sf-footer__name">{{site.name}}</p>
       {{#if section.text}}<p class="sf-footer__text">{{section.text}}</p>{{/if}}
+      {{> socials}}
     </div>
     {{/variant}}
     <div class="sf-footer__grid">
@@ -668,6 +683,7 @@
         {{#if site.logo}}<img class="sf-footer__logo" src="{{url site.logo}}" alt="{{site.logoAlt}}">{{/if}}
         <p class="sf-footer__name">{{site.name}}</p>
         {{#if section.text}}<p class="sf-footer__text">{{section.text}}</p>{{/if}}
+        {{> socials}}
       </div>
       {{/variant}}
       {{#if shopMenu}}

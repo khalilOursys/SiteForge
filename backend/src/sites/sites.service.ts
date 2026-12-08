@@ -47,6 +47,11 @@ const BUSINESS_FIELDS = [
   'address',
   'city',
   'postalCode',
+  'facebook',
+  'instagram',
+  'tiktok',
+  'linkedin',
+  'whatsapp',
 ] as const;
 
 /**
@@ -81,6 +86,11 @@ export function toSiteResponse(site: Site, urls: Pick<SitesUrlService, 'publicUr
     address: site.address,
     city: site.city,
     postalCode: site.postalCode,
+    facebook: site.facebook,
+    instagram: site.instagram,
+    tiktok: site.tiktok,
+    linkedin: site.linkedin,
+    whatsapp: site.whatsapp,
     logoAlt: site.logoAlt,
     logoUrl: site.logoPath ? `/api/files/${site.logoPath}` : null,
     domain: site.fullDomain,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { SOCIAL_MESSAGES } from '@siteforge/shared';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -213,6 +214,62 @@ describe('Sites (e2e)', () => {
       .send({ phone: null })
       .expect(400);
     expect(noContact.body.message).toEqual([MESSAGES.contactRequired]);
+  });
+
+  it('saves, normalises and clears the social links, and refuses wrong ones (T082)', async () => {
+    const cookie = await newClient();
+    const id = await newSite(cookie);
+    const server = app.getHttpServer();
+
+    const saved = await request(server)
+      .patch(`/api/sites/${id}`)
+      .set('Cookie', cookie)
+      .send({
+        ...BUSINESS,
+        facebook: ' www.Facebook.com/boulangerie.martin ',
+        instagram: 'http://instagram.com/boulangerie_martin',
+        tiktok: '',
+        linkedin: 'https://fr.linkedin.com/company/boulangerie-martin',
+        whatsapp: ' 06 12 34 56 78 ',
+      })
+      .expect(200);
+    expect(saved.body).toMatchObject({
+      facebook: 'https://www.facebook.com/boulangerie.martin',
+      instagram: 'https://instagram.com/boulangerie_martin',
+      tiktok: null,
+      linkedin: 'https://fr.linkedin.com/company/boulangerie-martin',
+      whatsapp: '06 12 34 56 78',
+    });
+
+    const bad = await request(server)
+      .patch(`/api/sites/${id}`)
+      .set('Cookie', cookie)
+      .send({
+        ...BUSINESS,
+        facebook: 'https://www.instagram.com/x',
+        instagram: 'javascript:alert(1)',
+        tiktok: 42,
+        linkedin: 'https://linkedin.com.evil.fr/x',
+        whatsapp: '05 56 00 12 34',
+      })
+      .expect(400);
+    expect(bad.body.message).toEqual(
+      expect.arrayContaining([
+        SOCIAL_MESSAGES.invalidUrl('facebook'),
+        SOCIAL_MESSAGES.invalidUrl('instagram'),
+        SOCIAL_MESSAGES.invalidUrl('tiktok'),
+        SOCIAL_MESSAGES.invalidUrl('linkedin'),
+        SOCIAL_MESSAGES.invalidWhatsapp,
+      ]),
+    );
+
+    const cleared = await request(server)
+      .patch(`/api/sites/${id}`)
+      .set('Cookie', cookie)
+      .send({ ...BUSINESS, facebook: '', whatsapp: null })
+      .expect(200);
+    expect(cleared.body).toMatchObject({ facebook: null, whatsapp: null });
+    expect(cleared.body.instagram).toBe('https://instagram.com/boulangerie_martin');
   });
 
   it('lets a draft change its name, pack or style without the business info', async () => {
