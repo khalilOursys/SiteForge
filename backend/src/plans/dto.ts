@@ -1,6 +1,7 @@
-import { IsIn, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
+import { IsArray, IsIn, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { SITE_THEMES } from '@siteforge/shared';
 import {
+  INVALID_REASSURANCE_MESSAGE,
   INVALID_SECTION_MESSAGE,
   INVALID_THEME_MESSAGE,
   INVALID_VARIANT_MESSAGE,
@@ -25,4 +26,14 @@ export class UpdateThemeDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsIn(SITE_THEMES, { message: INVALID_THEME_MESSAGE })
   theme: string | null;
+}
+
+/**
+ * `PATCH /api/sites/:id/reassurance` (step 38): the strip's 3–4 items, or null for the sector's
+ * set. The items are checked with the shared Zod schema in `PlanService.updateReassurance()`.
+ */
+export class UpdateReassuranceDto {
+  @ValidateIf((_dto, value) => value !== null)
+  @IsArray({ message: INVALID_REASSURANCE_MESSAGE })
+  reassurance: unknown[] | null;
 }

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_REASSURANCE,
   detectSector,
   findSection,
   PACK_TYPES,
@@ -121,6 +122,14 @@ describe('StubGenerator (T009)', () => {
       for (const section of plan.pages[0].sections) {
         expect(section.variant).toBe(STYLE_VARIANTS[style][section.type]);
       }
+    }
+  });
+
+  it('sets the reassurance strip of the sector, as a copy (step 38)', () => {
+    for (const activity of Object.values(SECTOR_SAMPLES)) {
+      const plan = buildStubPlan(input({ activity, description: 'Une entreprise.' }), new Date());
+      expect(plan.reassurance).toEqual(DEFAULT_REASSURANCE[plan.sector!]);
+      expect(plan.reassurance).not.toBe(DEFAULT_REASSURANCE[plan.sector!]);
     }
   });
 

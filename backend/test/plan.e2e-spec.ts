@@ -183,6 +183,33 @@ describe('PlanService (e2e)', () => {
     await prisma.site.update({ where: { id: siteId }, data: { activity: null } });
   });
 
+  it('saves the reassurance strip, and clears it when the plan has none (step 38)', async () => {
+    const before = (await plans.loadPlan(siteId))!;
+    const reassurance = [
+      { icon: 'leaf' as const, title: 'Produits frais', text: 'Choisis chaque matin' },
+      { icon: 'heart' as const, title: 'Fait maison', text: '' },
+      { icon: 'pin' as const, title: 'Proximité', text: 'Au centre du village' },
+    ];
+    const saved = await plans.savePlan(siteId, { ...before, reassurance });
+    expect(saved.reassurance).toEqual(reassurance);
+    expect((await plans.loadPlan(siteId))!.reassurance).toEqual(reassurance);
+
+    const { reassurance: _strip, ...bare } = saved;
+    await plans.savePlan(siteId, bare);
+    const row = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
+    expect(row.reassurance).toBeNull();
+    expect((await plans.loadPlan(siteId))!.reassurance).toBeUndefined();
+
+    // 2 items, or an unknown icon: 400, nothing written.
+    for (const strip of [
+      reassurance.slice(0, 2),
+      [...reassurance.slice(0, 2), { ...reassurance[2], icon: 'rocket' }],
+    ]) {
+      await expect(plans.savePlan(siteId, { ...before, reassurance: strip })).rejects.toThrow();
+    }
+    expect((await prisma.site.findUniqueOrThrow({ where: { id: siteId } })).reassurance).toBeNull();
+  });
+
   it('refuses an invalid plan with 400 and leaves the stored plan untouched', async () => {
     const before = await plans.loadPlan(siteId);
     const invalid = { ...before, pages: [{ slug: 'accueil', title: 'Accueil', sections: [] }] };

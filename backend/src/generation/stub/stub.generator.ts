@@ -1,4 +1,5 @@
 import {
+  DEFAULT_REASSURANCE,
   detectSector,
   HOME_PAGE,
   PLAN_VERSION,
@@ -18,7 +19,8 @@ function clip(text: string, max: number): string {
 /**
  * Provisional generator (T009): a fixed plan per business sector, filled with the client's own
  * name, description and contact details. Since step 35 it also sets the sector (`detectSector` on
- * the activity and description) and each section's variant (the style's row of `STYLE_VARIANTS`).
+ * the activity and description) and each section's variant (the style's row of `STYLE_VARIANTS`);
+ * since step 38 the sector's reassurance strip (`DEFAULT_REASSURANCE`).
  * Used while `GEMINI_API_KEY` is unset. Its output goes through the same validation as Gemini's
  * (`GenerationService`).
  */
@@ -47,6 +49,8 @@ export function buildStubPlan(input: GenerationInput, now: Date): SitePlanV2 {
     tagline: tpl.tagline,
     palette: { ...input.palette },
     sector,
+    // The sector's fixed strip (step 38): the stub writes no copy of its own.
+    reassurance: DEFAULT_REASSURANCE[sector].map((item) => ({ ...item })),
     meta: {
       generatedAt: now.toISOString(),
       pack: input.pack,

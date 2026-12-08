@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { TEMPLATE_FILES } from '../src/generated/templates.js';
 import { contrastRatio, PALETTE_MIN_CONTRAST } from '../src/palette.js';
 import {
+  planJsonSchema,
   SECTION_TYPES,
   SECTION_VARIANTS,
   sitePlanSchema,
@@ -448,6 +449,41 @@ describe('showcase pages (T082)', () => {
     assert.ok(body.includes('<a class="sf-nav__link" href="/contact" aria-current="false">'));
     assert.ok(!body.includes('href="#s-') && !body.includes('href="/#s-'));
     assert.ok(html.includes('<link rel="canonical" href="https://a.siteforge.fr/">'));
+  });
+
+  it('shows the plan’s own reassurance strip, escaped, on every page (step 38)', () => {
+    const own: SitePlanV2 = {
+      ...richPlan(),
+      reassurance: [
+        { icon: 'gift', title: 'Emballage <offert>', text: 'Sur demande & en boutique' },
+        { icon: 'calendar', title: 'Commandes', text: '' },
+        { icon: 'home', title: 'Livraison locale', text: 'Dans le village' },
+      ],
+    };
+    for (const route of [undefined, { page: 'about' as const }, { page: 'contact' as const }]) {
+      const body = bodyOf(renderSitePage({ plan: own, route }).html);
+      assert.ok(body.includes('>Emballage &lt;offert&gt;</h3>'));
+      assert.ok(body.includes('Sur demande &amp; en boutique'));
+      assert.ok(!body.includes('>Produits frais</h3>'), 'not the sector’s set');
+      // An empty line writes no paragraph.
+      assert.ok(/>Commandes<\/h3>\s*<\/div>/.test(body));
+    }
+  });
+
+  it('checks the strip: 3 to 4 items, known icons, short texts (step 38)', () => {
+    const item = { icon: 'leaf', title: 'Frais', text: '' };
+    const valid = (reassurance: unknown) =>
+      sitePlanSchema.safeParse({ ...richPlan(), reassurance }).success;
+    assert.ok(valid([item, item, item]));
+    assert.ok(valid([item, item, item, item]));
+    assert.ok(!valid([item, item]));
+    assert.ok(!valid([item, item, item, item, item]));
+    assert.ok(!valid([item, item, { ...item, icon: 'rocket' }]));
+    assert.ok(!valid([item, item, { ...item, title: ' ' }]));
+    assert.ok(!valid([item, item, { ...item, title: 'x'.repeat(41) }]));
+    assert.ok(!valid([item, item, { ...item, text: 'x'.repeat(81) }]));
+    const required = (planJsonSchema as { required?: string[] }).required ?? [];
+    assert.ok(required.includes('reassurance'), 'the AI must write it');
   });
 
   it('builds the about page as Lina’s: band, story, quote and value cards', () => {

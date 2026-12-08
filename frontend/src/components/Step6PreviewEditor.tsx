@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import {
+  DEFAULT_REASSURANCE,
   DEFAULT_TEMPLATE,
   findSection,
   parseShopFilters,
@@ -25,6 +26,7 @@ import {
 } from '../lib/palette';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { ReassuranceEditor } from './ReassuranceEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
 import { SitePreviewFrame } from './SitePreviewFrame';
 
@@ -35,6 +37,10 @@ const TAB_LABELS = {
   images: 'Images',
 } as const;
 import { usePlanAutosave, type AutosaveState } from './usePlanAutosave';
+
+/** The section picker's entry for the reassurance strip (step 38): not a section id (UUIDs). */
+const REASSURANCE_KEY = 'reassurance';
+const REASSURANCE_LABEL = 'Bandeau de réassurance';
 
 const STYLE_NAMES: Record<StylePreset, string> = {
   moderne: 'Moderne',
@@ -241,7 +247,8 @@ export function Step6PreviewEditor({
   // The site is previewed as the pages the server publishes (step 38): the template's HTML in a
   // frame, a Pack 2 shop's pages with the owner's catalogue (what the storefront may show of it).
   const hasShop = site.pack === 'ecommerce';
-  const theme = resolvePlanDesign(plan).theme;
+  const design = resolvePlanDesign(plan);
+  const theme = design.theme;
   // Palette text colors are checked against the darkest surface the site draws them on.
   const siteSurface = themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme);
   const [pathname, ...query] = previewPath.split('#')[0].split('?');
@@ -269,6 +276,8 @@ export function Step6PreviewEditor({
     console.error('Step 6 preview: the page could not be rendered', err);
   }
   const sections = plan.pages.flatMap((page) => page.sections);
+  // The reassurance strip (step 38) is edited from the same picker as the sections.
+  const editingReassurance = editedSectionId === REASSURANCE_KEY;
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
   const about = findSection(plan, 'about');
@@ -584,7 +593,7 @@ export function Step6PreviewEditor({
                     </label>
                     <select
                       id="ed-section"
-                      value={editedSection.id}
+                      value={editingReassurance ? REASSURANCE_KEY : editedSection.id}
                       onChange={(e) => setEditedSectionId(e.target.value)}
                       className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
@@ -593,16 +602,36 @@ export function Step6PreviewEditor({
                           {idx + 1}. {SECTION_LABELS[section.type] ?? section.type}
                         </option>
                       ))}
+                      <option value={REASSURANCE_KEY}>
+                        {sections.length + 1}. {REASSURANCE_LABEL}
+                      </option>
                     </select>
                   </div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Section : {SECTION_LABELS[editedSection.type] ?? editedSection.type}
-                  </h2>
-                  <SectionContentEditor
-                    key={editedSection.id}
-                    section={editedSection}
-                    onEdit={(mutate) => updateSection(editedSection.id, mutate)}
-                  />
+                  {editingReassurance ? (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">{REASSURANCE_LABEL}</h2>
+                      <ReassuranceEditor
+                        items={plan.reassurance ?? DEFAULT_REASSURANCE[design.sector]}
+                        isDefault={!plan.reassurance}
+                        onChange={(items) =>
+                          updatePlan((d) => {
+                            d.reassurance = items;
+                          })
+                        }
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Section : {SECTION_LABELS[editedSection.type] ?? editedSection.type}
+                      </h2>
+                      <SectionContentEditor
+                        key={editedSection.id}
+                        section={editedSection}
+                        onEdit={(mutate) => updateSection(editedSection.id, mutate)}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </div>

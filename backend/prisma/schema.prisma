@@ -143,6 +143,9 @@ model Site {
   sector   String?
   /// Site theme (`SITE_THEMES`), changed by the client in Step 6. Null: the sector's own theme.
   theme    String?
+  /// The plan's reassurance strip (step 38, T082): 3–4 `{ icon, title, text }`, checked by the
+  /// shared `reassuranceSchema`. Null for sites generated before: they show the sector's set.
+  reassurance Json?
 
   /// Path of the uploaded logo in file storage (not a data URL).
   logoPath          String?   @map("logo_path")

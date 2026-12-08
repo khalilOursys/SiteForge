@@ -1,4 +1,7 @@
 import {
+  REASSURANCE_ICON_LABELS,
+  REASSURANCE_ICONS,
+  REASSURANCE_LIMITS,
   SECTION_TYPES,
   SECTORS,
   SECTOR_LABELS,
@@ -11,7 +14,8 @@ import type { GenerationInput } from '../generation.types';
 // The Gemini prompt (T027). It describes the answer that `response-schema.ts` asks for: keep the
 // two in sync. Since step 35 (T070) it also asks for the sector (one of `SECTORS`) and a variant
 // per section, suggested by the style (`STYLE_VARIANTS`); the theme isn't asked: it follows the
-// sector, and the client can change it in Step 6. Fields the server fills itself (`SERVER_PLAN_FIELDS`, `SERVER_CONTENT_FIELDS`:
+// sector, and the client can change it in Step 6. Since step 38 (T082) it also asks for the
+// reassurance strip (3–4 items with an icon from `REASSURANCE_ICONS`). Fields the server fills itself (`SERVER_PLAN_FIELDS`, `SERVER_CONTENT_FIELDS`:
 // name, palette, section ids, images, address, phone, email) are not in the schema, and the
 // prompt tells the model not to write them anywhere else either. Gemini doesn't enforce
 // `maxLength`, so the length limits are stated here, below the schema maxima; the Zod validation
@@ -53,6 +57,11 @@ export function suggestedVariants(style: StylePreset): string {
   return SECTION_TYPES.map((type) => `${type} « ${variants[type]} »`).join(', ');
 }
 
+/** The icons of the reassurance strip, as « value (label) » pairs on one line (step 38). */
+function reassuranceIconList(): string {
+  return REASSURANCE_ICONS.map((icon) => `${icon} (${REASSURANCE_ICON_LABELS[icon]})`).join(', ');
+}
+
 /** Marks the client's data in the prompt; removed from the data itself so it can't be closed early. */
 const DATA_TAG = 'entreprise';
 
@@ -87,6 +96,8 @@ export const GEMINI_SYSTEM_INSTRUCTION = [
   '- contact : title (60 caractères au plus) ; intro, une ou deux phrases qui invitent à écrire ou à appeler (250 caractères au plus) ; hours, une chaîne vide, sauf si la description donne les horaires : recopie-les alors fidèlement.',
   '- footer : text, une phrase courte (120 caractères au plus), qui peut reprendre l’accroche.',
   '- highlights et values : chaque élément a un title (50 caractères au plus) et un text d’une phrase (150 caractères au plus).',
+  `- reassurance : le bandeau de réassurance affiché en bas de chaque page, ${REASSURANCE_LIMITS.maxItems} éléments courts qui rassurent le visiteur sur ce que l’entreprise lui apporte (par exemple « Fait maison », « Devis sur demande », « Sur rendez-vous », « Conseils personnalisés »). Chaque élément a un icon, un title de 2 à 4 mots (30 caractères au plus) et un text d’une ligne (70 caractères au plus) qui le précise. Les mêmes règles s’appliquent : rien qui ne vienne de la description, et aucune promesse qu’elle ne fait pas (délai ou frais de livraison, paiement à la livraison, retours gratuits, garantie, disponibilité, urgences). Sans information particulière, reste sur des idées sûres : le conseil, la proximité, le contact par téléphone ou e-mail, le soin apporté au travail.`,
+  `- icon (reassurance) : une valeur parmi : ${reassuranceIconList()}. Choisis l’icône la plus proche du title ; deux éléments n’ont pas la même icône.`,
   '- imageAlt (hero et about) : le texte alternatif de la photo qui illustrera la section. Décris en une phrase courte (125 caractères au plus) ce qu’elle montrerait, concrètement et en restant fidèle à l’activité, sans commencer par « Image de » ou « Photo de », et sans détail inventé.',
   '',
   'Secteur et mise en page',

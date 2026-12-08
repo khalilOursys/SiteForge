@@ -62,10 +62,17 @@ export const REASSURANCE_LIMITS = {
   text: 80,
 } as const;
 
-export interface ReassuranceItem {
+/** One item of the strip; `reassuranceItemSchema` in `plan.ts` checks it. */
+// A type, not an interface: Prisma's JSON input type needs an implicit index signature.
+export type ReassuranceItem = {
   icon: ReassuranceIcon;
   title: string;
+  /** One short line; may be empty. */
   text: string;
+};
+
+export function isReassuranceIcon(value: unknown): value is ReassuranceIcon {
+  return typeof value === 'string' && (REASSURANCE_ICONS as readonly string[]).includes(value);
 }
 
 const item = (icon: ReassuranceIcon, title: string, text: string): ReassuranceItem => ({
@@ -78,7 +85,7 @@ const item = (icon: ReassuranceIcon, title: string, text: string): ReassuranceIt
 export const DEFAULT_REASSURANCE: Record<Sector, readonly ReassuranceItem[]> = {
   food: [
     item('leaf', 'Produits frais', 'Des ingrédients choisis avec soin'),
-    item('heart', 'Fait maison', 'Préparé sur place, chaque jour'),
+    item('heart', 'Fait maison', 'Préparé sur place'),
     item('pin', 'Commerce de quartier', 'Tout près de chez vous'),
     item('chat', 'À votre écoute', 'Une question ? Contactez-nous'),
   ],
@@ -92,7 +99,7 @@ export const DEFAULT_REASSURANCE: Record<Sector, readonly ReassuranceItem[]> = {
     item('award', 'Savoir-faire', 'Un travail soigné dans les règles'),
     item('chat', 'Devis sur demande', 'Décrivez-nous votre projet'),
     item('pin', 'Entreprise locale', 'Intervention dans votre secteur'),
-    item('clock', 'Réactivité', 'Une réponse rapide à vos demandes'),
+    item('phone', 'Joignable', 'Par téléphone ou par e-mail'),
   ],
   beauty: [
     item('sparkle', 'Soins attentionnés', 'Un moment rien que pour vous'),
@@ -120,14 +127,14 @@ export const DEFAULT_REASSURANCE: Record<Sector, readonly ReassuranceItem[]> = {
   ],
   tourism: [
     item('home', 'Accueil chaleureux', 'Comme à la maison'),
-    item('pin', 'Bien situé', 'Au cœur de la région'),
+    item('pin', 'Bien situé', 'Pour découvrir la région'),
     item('calendar', 'Réservation simple', 'Contactez-nous pour vos dates'),
     item('star', 'Séjour soigné', 'Une attention à chaque détail'),
   ],
   auto: [
     item('tool', 'Atelier équipé', 'Entretien et réparations'),
     item('chat', 'Devis sur demande', 'Avant toute intervention'),
-    item('clock', 'Réactivité', 'Une prise en charge rapide'),
+    item('phone', 'Joignable', 'Par téléphone ou par e-mail'),
     item('shield', 'Travail soigné', 'Des pièces de qualité'),
   ],
   general: [

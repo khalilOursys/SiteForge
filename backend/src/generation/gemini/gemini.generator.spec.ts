@@ -231,6 +231,30 @@ describe('GeminiGenerator (T027)', () => {
     ]);
   });
 
+  it('keeps a valid reassurance strip, polished, and leaves out a broken one (step 38)', async () => {
+    const strip = [
+      { icon: 'heart', title: 'Fait main', text: "Chaque pièce sort de l'atelier" },
+      { icon: 'chat', title: 'Sur mesure', text: 'Parlons de votre projet' },
+      { icon: 'pin', title: 'Atelier local', text: 'À Valois' },
+    ];
+    const withStrip = { ...structuredClone(MODEL_OUTPUT), reassurance: strip };
+    const plan = sitePlanSchema.parse(
+      await generatorFor(() =>
+        Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(withStrip) }),
+      ).generate(INPUT),
+    );
+    expect(plan.reassurance).toHaveLength(3);
+    expect(plan.reassurance?.[0].text).toBe('Chaque pièce sort de l’atelier');
+
+    const broken = { ...structuredClone(MODEL_OUTPUT), reassurance: strip.slice(0, 2) };
+    const fallback = sitePlanSchema.parse(
+      await generatorFor(() =>
+        Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(broken) }),
+      ).generate(INPUT),
+    );
+    expect(fallback.reassurance).toBeUndefined();
+  });
+
   it('falls back to general and the default variants, and never takes a theme (step 35)', async () => {
     const odd = structuredClone(MODEL_OUTPUT) as Record<string, unknown> & typeof MODEL_OUTPUT;
     Object.assign(odd, { sector: 'bakery', theme: 'beauty' });

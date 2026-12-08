@@ -1,14 +1,14 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import type { PlanSection, SitePlanV2, SiteTheme } from '@siteforge/shared';
+import type { PlanSection, ReassuranceItem, SitePlanV2, SiteTheme } from '@siteforge/shared';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { SitesService } from '../sites/sites.service';
-import { UpdateSectionDto, UpdateThemeDto } from './dto';
+import { UpdateReassuranceDto, UpdateSectionDto, UpdateThemeDto } from './dto';
 import { INVALID_SECTION_MESSAGE, PlanService } from './plan.service';
 
 /**
  * The plan of one of the logged-in client's sites (step 08): read it, and edit a section's content
- * and layout variant, or the site's theme (step 35), from the Step 6 editor. Another client's site answers 404, as in `SitesController`.
+ * and layout variant, or the site's theme (step 35) and reassurance strip (step 38), from the Step 6 editor. Another client's site answers 404, as in `SitesController`.
  */
 @Controller('sites/:id')
 export class PlansController {
@@ -63,5 +63,20 @@ export class PlansController {
   ): Promise<{ theme: SiteTheme }> {
     const site = await this.sites.findOwned(client.id, id);
     return { theme: await this.plans.updateTheme(site.id, dto.theme) };
+  }
+
+  /**
+   * `{ reassurance }` (step 38, T082): the strip's 3–4 items `{ icon, title, text }`, or null for
+   * the sector's fixed set. Saved in the draft. 200 `{ reassurance }` as saved; 400 invalid strip
+   * (French message first); 404 site.
+   */
+  @Patch('reassurance')
+  async updateReassurance(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateReassuranceDto,
+  ): Promise<{ reassurance: ReassuranceItem[] | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { reassurance: await this.plans.updateReassurance(site.id, dto.reassurance) };
   }
 }

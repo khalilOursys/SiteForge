@@ -17,6 +17,7 @@ import {
   type ShopProduct,
   type SitePalette,
   type SitePlanV2,
+  type ReassuranceItem,
   type SiteTheme,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
@@ -486,6 +487,17 @@ export function updateSectionContent(siteId: string, section: PlanSection) {
  * The site theme chosen in Step 6 (step 35): one of `SITE_THEMES`, or null for the sector's own.
  * Answers the theme in effect.
  */
+/**
+ * The reassurance strip edited in Step 6 (step 38, T082): 3–4 items, or null for the sector's set.
+ */
+export function updateSiteReassurance(siteId: string, reassurance: ReassuranceItem[] | null) {
+  return apiRequest<{ reassurance: ReassuranceItem[] | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/reassurance`,
+    { reassurance },
+  );
+}
+
 export function updateSiteTheme(siteId: string, theme: SiteTheme | null) {
   return apiRequest<{ theme: SiteTheme }>('PATCH', `/sites/${encodeURIComponent(siteId)}/theme`, {
     theme,

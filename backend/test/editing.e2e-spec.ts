@@ -11,6 +11,7 @@ import { FILES_URL_PREFIX, FilesService } from '../src/files/files.service';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import {
   INVALID_SECTION_MESSAGE,
+  INVALID_REASSURANCE_MESSAGE,
   INVALID_THEME_MESSAGE,
   INVALID_VARIANT_MESSAGE,
   ORPHAN_IMAGE_MIN_AGE_MS,
@@ -333,6 +334,61 @@ describe('Plan editing (e2e)', () => {
       .send({ theme: 'food' })
       .expect(404);
     await request(server).patch(`/api/sites/${siteId}/theme`).send({ theme: 'food' }).expect(401);
+  });
+
+  it('saves the reassurance strip, or goes back to the sector’s (step 38)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    const strip = [
+      { icon: 'gift', title: 'Emballage cadeau', text: 'Sur demande' },
+      { icon: 'leaf', title: 'Produits frais', text: '' },
+      { icon: 'pin', title: 'Au village', text: 'Place de l’église' },
+      { icon: 'phone', title: 'Joignable', text: 'Par téléphone' },
+    ];
+    const set = await request(server)
+      .patch(`/api/sites/${siteId}/reassurance`)
+      .set('Cookie', cookie)
+      .send({ reassurance: strip })
+      .expect(200);
+    expect(set.body).toEqual({ reassurance: strip });
+    expect((await plans.loadPlan(siteId))!.reassurance).toEqual(strip);
+
+    const reset = await request(server)
+      .patch(`/api/sites/${siteId}/reassurance`)
+      .set('Cookie', cookie)
+      .send({ reassurance: null })
+      .expect(200);
+    expect(reset.body).toEqual({ reassurance: null });
+    expect((await plans.loadPlan(siteId))!.reassurance).toBeUndefined();
+
+    for (const body of [
+      {},
+      { reassurance: 'Fait maison' },
+      { reassurance: strip.slice(0, 2) },
+      { reassurance: [...strip, strip[0]] },
+      { reassurance: [...strip.slice(0, 3), { icon: 'rocket', title: 'Fusée', text: '' }] },
+      { reassurance: [...strip.slice(0, 3), { icon: 'leaf', title: ' ', text: '' }] },
+    ]) {
+      const bad = await request(server)
+        .patch(`/api/sites/${siteId}/reassurance`)
+        .set('Cookie', cookie)
+        .send(body)
+        .expect(400);
+      expect(bad.body.message).toContain(INVALID_REASSURANCE_MESSAGE);
+    }
+    expect((await plans.loadPlan(siteId))!.reassurance).toBeUndefined();
+
+    const other = await newClient();
+    await request(server)
+      .patch(`/api/sites/${siteId}/reassurance`)
+      .set('Cookie', other)
+      .send({ reassurance: null })
+      .expect(404);
+    await request(server)
+      .patch(`/api/sites/${siteId}/reassurance`)
+      .send({ reassurance: null })
+      .expect(401);
   });
 
   it('saves the tagline through PATCH /api/sites/:id', async () => {

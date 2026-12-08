@@ -1,5 +1,6 @@
 import {
   planJsonSchema,
+  REASSURANCE_ICONS,
   SECTION_TYPES,
   SECTION_VARIANTS,
   SECTORS,
@@ -15,6 +16,7 @@ import {
 } from './prompt';
 import {
   buildGeminiResponseSchema,
+  completeReassurance,
   contactAddress,
   geminiResponseSchema,
   polishFrenchText,
@@ -38,7 +40,18 @@ const branch = (type: string) => branches.find((b) => b.properties.type.const ==
 
 describe('geminiResponseSchema (T027)', () => {
   it('leaves out the fields the server sets', () => {
-    expect(Object.keys(schema.properties).sort()).toEqual(['pages', 'sector', 'tagline']);
+    expect(Object.keys(schema.properties).sort()).toEqual([
+      'pages',
+      'reassurance',
+      'sector',
+      'tagline',
+    ]);
+    expect(schema.required).toEqual(expect.arrayContaining(['sector', 'reassurance']));
+    expect(Object.keys(schema.properties.reassurance.items!.properties).sort()).toEqual([
+      'icon',
+      'text',
+      'title',
+    ]);
     expect(schema.required).not.toContain('businessName');
     expect(schema).not.toHaveProperty('$schema');
     expect(Object.keys(page.properties)).toEqual(['sections']);
@@ -169,6 +182,13 @@ describe('buildGeminiPrompt (T027)', () => {
     }
   });
 
+  it('asks for the reassurance strip with every icon (step 38)', () => {
+    expect(GEMINI_SYSTEM_INSTRUCTION).toContain('reassurance :');
+    for (const icon of REASSURANCE_ICONS) {
+      expect(GEMINI_SYSTEM_INSTRUCTION).toContain(`${icon} (`);
+    }
+  });
+
   it('suggests the variants of the style (step 35)', () => {
     expect(prompt).toContain(
       'Mise en page suggérée : hero « split », about « split », services « cards », contact « stacked », footer « columns »',
@@ -176,6 +196,40 @@ describe('buildGeminiPrompt (T027)', () => {
     for (const style of STYLE_PRESETS) {
       expect(buildGeminiPrompt({ ...INPUT, style })).toContain(suggestedVariants(style));
     }
+  });
+});
+
+describe('completeReassurance (step 38)', () => {
+  const ok = (title: string) => ({ icon: 'leaf', title, text: 'Une ligne' });
+
+  it('keeps the valid items, at most 4', () => {
+    const items = [ok('Un'), ok('Deux'), ok('Trois'), ok('Quatre'), ok('Cinq')];
+    expect(completeReassurance(items).reassurance?.map((item) => item.title)).toEqual([
+      'Un',
+      'Deux',
+      'Trois',
+      'Quatre',
+    ]);
+  });
+
+  it('drops unknown icons, blank or too long titles, extra keys', () => {
+    const items = [
+      ok('Un'),
+      { icon: 'rocket', title: 'Fusée', text: '' },
+      { icon: 'leaf', title: '  ', text: '' },
+      { icon: 'leaf', title: 'x'.repeat(41), text: '' },
+      { ...ok('Deux'), extra: '<script>' },
+      ok('Trois'),
+    ];
+    expect(completeReassurance(items)).toEqual({
+      reassurance: [ok('Un'), ok('Deux'), ok('Trois')],
+    });
+  });
+
+  it('leaves the field out with fewer than 3 valid items or no array', () => {
+    expect(completeReassurance([ok('Un'), ok('Deux'), { icon: 'x' }])).toEqual({});
+    expect(completeReassurance('Fait maison')).toEqual({});
+    expect(completeReassurance(undefined)).toEqual({});
   });
 });
 

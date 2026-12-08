@@ -10,6 +10,8 @@ import {
   detectSector,
   isSector,
   isSiteTheme,
+  reassuranceSchema,
+  REASSURANCE_LIMITS,
   resolvePlanDesign,
   sectionContentSchemas,
   sitePlanSchema,
@@ -18,6 +20,7 @@ import {
   themeForSector,
   type PlanMeta,
   type PlanSection,
+  type ReassuranceItem,
   type SectionType,
   type SitePlanV2,
   type SiteTheme,
@@ -39,6 +42,7 @@ export const INVALID_SECTION_MESSAGE =
   'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
 export const INVALID_VARIANT_MESSAGE = 'Cette mise en page n’existe pas pour ce type de section.';
 export const INVALID_THEME_MESSAGE = 'Ce thème n’existe pas.';
+export const INVALID_REASSURANCE_MESSAGE = `Le bandeau de réassurance doit compter de ${REASSURANCE_LIMITS.minItems} à ${REASSURANCE_LIMITS.maxItems} arguments, chacun avec une icône de la liste, un titre (${REASSURANCE_LIMITS.title} caractères au plus) et une précision facultative (${REASSURANCE_LIMITS.text} caractères au plus).`;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -64,7 +68,7 @@ export const ORPHAN_IMAGE_MIN_AGE_MS = 60 * 60 * 1000;
 /**
  * Stores a site plan v2 (`shared/src/plan.ts`) as Page and Section rows, and rebuilds it.
  * The plan header lives on the site: `businessName` is `site.name`, `palette` is `site.palette`,
- * `tagline`, `sector`, `theme` and `meta` have their own columns; a section's `variant` is a
+ * `tagline`, `sector`, `theme`, `reassurance` (step 38) and `meta` have their own columns; a section's `variant` is a
  * column of its row (step 35). A null sector, theme or variant (saved before step 35) is filled in
  * on load by `resolvePlanDesign`, the sector from the site's activity and description. Callers check site ownership first
  * (`SitesService.findOwned()`).
@@ -110,6 +114,7 @@ export class PlanService {
           palette: plan.palette,
           sector: plan.sector ?? null,
           theme: plan.theme ?? null,
+          reassurance: plan.reassurance ?? Prisma.DbNull,
           planMeta: plan.meta ?? Prisma.DbNull,
         },
       });
@@ -275,6 +280,32 @@ export class PlanService {
   }
 
   /**
+   * Sets the plan's reassurance strip from Step 6 (step 38, T082): 3–4 items checked by the shared
+   * `reassuranceSchema`, or null to go back to the sector's fixed set. Saved in the draft (a
+   * published site changes at the next « Republier »). 400 with the French message first.
+   * Returns the strip saved (null: the sector's).
+   */
+  async updateReassurance(siteId: string, input: unknown): Promise<ReassuranceItem[] | null> {
+    let reassurance: ReassuranceItem[] | null = null;
+    if (input !== null) {
+      const parsed = reassuranceSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [INVALID_REASSURANCE_MESSAGE, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      reassurance = parsed.data;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { reassurance: reassurance ?? Prisma.DbNull },
+    });
+    return reassurance;
+  }
+
+  /**
    * Rebuilds the site's plan from its rows, ordered by position, and validates it.
    * Returns null when the site has no pages yet (never generated). Throws 500 when the stored
    * rows don't form a valid plan.
@@ -299,6 +330,8 @@ export class PlanService {
       // Unknown values (never written through the API) are dropped, then filled in below.
       ...(isSector(site.sector) ? { sector: site.sector } : {}),
       ...(isSector(site.theme) ? { theme: site.theme } : {}),
+      // Checked by the schema below like the rest; null before step 38 (the sector's set then).
+      ...(site.reassurance ? { reassurance: site.reassurance } : {}),
       ...(site.planMeta ? { meta: site.planMeta as unknown as PlanMeta } : {}),
       pages: site.pages.map((page) => ({
         slug: page.slug,

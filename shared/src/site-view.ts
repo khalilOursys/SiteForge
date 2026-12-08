@@ -376,7 +376,8 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
         }
       : null,
     sections,
-    reassurance: [...DEFAULT_REASSURANCE[plan.sector]],
+    // The plan's own strip (written by the AI, edited in Step 6), else the sector's fixed set.
+    reassurance: [...(plan.reassurance ?? DEFAULT_REASSURANCE[plan.sector])],
     footer: planPage.sections.filter((s) => s.type === 'footer').map((s) => sectionView(s, links)),
   };
 }

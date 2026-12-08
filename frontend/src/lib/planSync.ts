@@ -1,7 +1,9 @@
 import {
   paletteSchema,
+  reassuranceSchema,
   sectionContentSchemas,
   type PlanSection,
+  type ReassuranceItem,
   type SitePalette,
   type SitePlanV2,
   type SiteTheme,
@@ -23,12 +25,20 @@ export interface PlanChanges {
   header?: { name?: string; tagline?: string };
   /** Site theme chosen in Step 6 (step 35). */
   theme?: SiteTheme;
+  /** The reassurance strip (step 38); null goes back to the sector's set. Absent: unchanged. */
+  reassurance?: ReassuranceItem[] | null;
   /** Sections whose content or layout (`variant`, step 35) changed. */
   sections: PlanSection[];
 }
 
 export function hasChanges(changes: PlanChanges): boolean {
-  return Boolean(changes.palette || changes.header || changes.theme || changes.sections.length > 0);
+  return Boolean(
+    changes.palette ||
+    changes.header ||
+    changes.theme ||
+    changes.reassurance !== undefined ||
+    changes.sections.length > 0,
+  );
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -57,6 +67,9 @@ export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
   if (saved.tagline !== local.tagline) header.tagline = local.tagline;
   if (Object.keys(header).length > 0) changes.header = header;
   if (local.theme && saved.theme !== local.theme) changes.theme = local.theme;
+  if (!sameJson(saved.reassurance ?? null, local.reassurance ?? null)) {
+    changes.reassurance = local.reassurance ? structuredClone(local.reassurance) : null;
+  }
 
   const savedById = new Map(allSections(saved).map((s) => [s.id, s]));
   for (const section of allSections(local)) {
@@ -90,6 +103,9 @@ export function localValidationError(changes: PlanChanges): string | null {
   if ((changes.header?.tagline?.trim().length ?? 0) > TAGLINE_MAX_LENGTH) {
     return `Le slogan ne doit pas dépasser ${TAGLINE_MAX_LENGTH} caractères.`;
   }
+  if (changes.reassurance && !reassuranceSchema.safeParse(changes.reassurance).success) {
+    return 'Bandeau de réassurance : chaque argument a besoin d’un titre (et de 3 à 4 arguments).';
+  }
   for (const section of changes.sections) {
     if (!sectionContentSchemas[section.type].safeParse(section.content).success) {
       return 'Un champ obligatoire de la section est vide ou un texte est trop long.';
@@ -106,12 +122,15 @@ export function applySaved(
     name?: string;
     tagline?: string;
     theme?: SiteTheme;
+    reassurance?: ReassuranceItem[] | null;
     sections?: PlanSection[];
   },
 ): SitePlanV2 {
   const next = structuredClone(saved);
   if (done.palette) next.palette = { ...done.palette };
   if (done.theme) next.theme = done.theme;
+  if (done.reassurance === null) delete next.reassurance;
+  else if (done.reassurance) next.reassurance = structuredClone(done.reassurance);
   if (done.name !== undefined) next.businessName = done.name;
   if (done.tagline !== undefined) next.tagline = done.tagline;
   if (done.sections?.length) {

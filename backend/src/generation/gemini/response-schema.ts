@@ -3,6 +3,9 @@ import {
   isSector,
   PLAN_VERSION,
   planJsonSchema,
+  REASSURANCE_LIMITS,
+  reassuranceItemSchema,
+  type ReassuranceItem,
   SECTION_TYPES,
   sectionVariant,
   type SectionType,
@@ -156,6 +159,20 @@ function completeVariant(type: unknown, variant: unknown): { variant?: string } 
 }
 
 /**
+ * The reassurance strip the model wrote (step 38, T082), cleaned like the variants: the valid
+ * items (known icon, non-blank title, lengths within the limits) are kept, at most 4. With fewer
+ * than 3 the field is left out and the site shows the sector's fixed strip: not worth a retry.
+ */
+export function completeReassurance(value: unknown): { reassurance?: ReassuranceItem[] } {
+  if (!Array.isArray(value)) return {};
+  const items = value
+    .map((item) => reassuranceItemSchema.safeParse(item))
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .slice(0, REASSURANCE_LIMITS.maxItems);
+  return items.length >= REASSURANCE_LIMITS.minItems ? { reassurance: items } : {};
+}
+
+/**
  * French typography and the one grammar slip the model makes (step 11 evaluation): the straight
  * apostrophe becomes ’, a hyphen between spaces an en dash, and « je » before a vowel is elided
  * (« Je exerce » → « J’exerce »; not after a hyphen: « puis-je avoir »). Never longer than the
@@ -223,9 +240,10 @@ export function completeGeminiPlan(
     : output.pages;
 
   // The theme is the client's choice (Step 6): the plan follows the sector until they pick one.
-  const { theme: _theme, ...rest } = output;
+  const { theme: _theme, reassurance, ...rest } = output;
   return {
     ...rest,
+    ...completeReassurance(reassurance),
     // An unknown or missing sector falls back to `general` instead of costing a retry (step 35).
     sector: isSector(output.sector) ? output.sector : 'general',
     version: PLAN_VERSION,

@@ -146,8 +146,10 @@ describe('planJsonSchema', () => {
       'tagline',
       'palette',
       'sector',
+      'reassurance',
       'pages',
     ]);
+    expect(schema.required).toEqual(expect.arrayContaining(['sector', 'reassurance']));
     const text = JSON.stringify(schema);
     expect(text).not.toContain('oneOf');
     for (const type of ['hero', 'about', 'services', 'contact', 'footer']) {
