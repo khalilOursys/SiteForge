@@ -178,6 +178,8 @@ export function renderSitePage(input: SitePageInput): SitePage {
     shopMenu: input.hasShop ? shopMenuView(catalogue) : undefined,
     page: showcase,
     infoPage: info,
+    // Every shop has customer accounts (step 38, T080): its privacy policy covers them.
+    hasAccounts: input.hasShop,
     pageSection: missing ? notFoundSection() : shopPage?.section,
   });
   const theme = view.theme;

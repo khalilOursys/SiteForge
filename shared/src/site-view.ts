@@ -91,7 +91,10 @@ export interface SiteViewInput {
    * then the legal text or the questions. The FAQ is ignored when the plan has no questions.
    */
   infoPage?: InfoPage | null;
-  /** The shop's customer accounts (part K): the privacy policy covers them. */
+  /**
+   * The shop has customer accounts (every Pack 2 site since step 38, T080): the privacy policy
+   * covers them.
+   */
   hasAccounts?: boolean;
   /**
    * A shop page's section (`shopPageView()`) or the « Page introuvable » one (`notFoundSection()`):

@@ -76,9 +76,15 @@ export class OrdersService {
    * cart; 409 when a product is gone, not on sale, or short of stock (every line's message).
    * In one transaction: prices recomputed from the database, stock decremented only where enough
    * is left (so two visitors can't both buy the last unit), order saved with status `new`.
-   * A filled honeypot gets the same answer without anything being saved.
+   * A filled honeypot gets the same answer without anything being saved. `customerId` is the
+   * logged-in shop customer (checked by the caller on this shop), null for a guest.
    */
-  async place(siteId: string, body: unknown, viewerClientId: string | null): Promise<ShopOrder> {
+  async place(
+    siteId: string,
+    body: unknown,
+    viewerClientId: string | null,
+    customerId: string | null = null,
+  ): Promise<ShopOrder> {
     const shop = await this.catalogue.findShop(siteId, viewerClientId);
     const input = parseBody(orderRequestSchema, body);
     const quantities = this.mergeLines(input.items);
@@ -103,6 +109,8 @@ export class OrdersService {
           return tx.order.create({
             data: {
               siteId: shop.id,
+              // Only a session's customer (step 38, T080): never matched by e-mail afterwards.
+              customerId,
               reference: newOrderReference(),
               customerName: input.customer.name,
               customerEmail: input.customer.email,
@@ -213,6 +221,7 @@ export class OrdersService {
       customerPostalCode: customer.postalCode,
       customerCity: customer.city,
       customerNotes: customer.notes,
+      customerId: null,
       totalCents: lines.reduce((sum, line) => sum + line.lineTotalCents, 0),
       createdAt: new Date(),
       updatedAt: new Date(),

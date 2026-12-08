@@ -187,6 +187,7 @@ model Site {
   categories      Category[]
   products        Product[]
   orders          Order[]
+  customers       ShopCustomer[]
 
   @@index([clientId])
   @@index([deletedAt])
@@ -371,10 +372,17 @@ model Order {
   createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  site  Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  items OrderItem[]
+  /// The shop customer logged in when the order was placed (step 38, T080); null for a guest order
+  /// (decision `customer-account-optional`: never linked afterwards) and once the account is deleted.
+  customerId         String?     @map("customer_id") @db.Uuid
+
+  site     Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  customer ShopCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    OrderItem[]
 
   @@unique([siteId, reference])
+  // « Mes commandes »: a customer's orders, newest first.
+  @@index([customerId, createdAt])
   // The owner's list: a site's orders, newest first.
   @@index([siteId, createdAt])
   @@map("commande")
@@ -470,4 +478,57 @@ model AdminAction {
   @@index([adminId])
   @@index([action])
   @@map("admin_action")
+}
+
+/// A customer account on one shop site (Pack 2, step 38, T080, decision `shop-customer-accounts`):
+/// the same e-mail on two shops is two accounts. Deleted with the site; deleting the account keeps
+/// its orders for the shop, unlinked.
+model ShopCustomer {
+  id                 String    @id @default(uuid()) @db.Uuid
+  siteId             String    @map("site_id") @db.Uuid
+  firstName          String    @map("first_name")
+  lastName           String    @map("last_name")
+  /// Lowercased; unique per site.
+  email              String
+  /// French number, stored as « 06 12 34 56 78 ».
+  phone              String
+  /// Argon2id hash (PHC string). Never the raw password.
+  passwordHash       String    @map("password_hash")
+  /// Set by the owner's temporary password (decision `customer-password-reset`): the customer must
+  /// choose a new one before using the account.
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  /// Saved delivery address: the three are set together or all null.
+  address            String?
+  postalCode         String?   @map("postal_code")
+  city               String?
+  /// When the customer accepted the shop's privacy policy, and which version (`SHOP_PRIVACY_VERSION`).
+  privacyAcceptedAt  DateTime  @map("privacy_accepted_at") @db.Timestamptz(3)
+  privacyVersion     String    @map("privacy_version")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site     Site                  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  sessions ShopCustomerSession[]
+  orders   Order[]
+
+  @@unique([siteId, email])
+  @@map("client_boutique")
+}
+
+/// A shop customer's login session: the cookie `sf_customer` on the site's host holds a random
+/// token, only its SHA-256 is stored (like `Session`). Deleted with the customer.
+model ShopCustomerSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  /// Hex SHA-256 of the cookie token.
+  tokenHash  String   @unique @map("token_hash")
+  /// Sliding expiry: pushed back on use (30 days).
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer ShopCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("session_client_boutique")
 }

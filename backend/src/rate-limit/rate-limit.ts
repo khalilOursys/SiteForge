@@ -1,12 +1,12 @@
 import { SetMetadata } from '@nestjs/common';
-import { ADMIN_MESSAGES } from '@siteforge/shared';
+import { ADMIN_MESSAGES, CUSTOMER_MESSAGES } from '@siteforge/shared';
 import { isIPv6 } from 'node:net';
 import type { AuthRequest } from '../auth/auth.types';
 
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
  * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site'
- * | 'admin-auth' | 'admin-password')`, and then by
+ * | 'admin-auth' | 'admin-password' | 'customer-auth')`, and then by
  * every rule of that group. Counters are shared by all the routes of a group (register and login
  * draw on one budget).
  */
@@ -19,7 +19,8 @@ export type RateLimitGroup =
   | 'order'
   | 'public-site'
   | 'admin-auth'
-  | 'admin-password';
+  | 'admin-password'
+  | 'customer-auth';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -51,6 +52,7 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
     'Trop de requêtes. Veuillez patienter quelques secondes avant de recharger la page.',
   'admin-auth': ADMIN_MESSAGES.tooManyAttempts,
   'admin-password': ADMIN_MESSAGES.tooManyAttempts,
+  'customer-auth': CUSTOMER_MESSAGES.tooManyAttempts,
 };
 
 /**
@@ -78,6 +80,11 @@ export function normalizeIp(ip: string | undefined): string {
 export function emailOf(req: AuthRequest): string {
   const email = (req.body as Record<string, unknown> | undefined)?.email;
   return typeof email === 'string' ? email.trim().toLowerCase().slice(0, 254) : '';
+}
+
+/** The `:id` route parameter (a site id on the public routes of generated sites). */
+export function siteIdOf(req: AuthRequest): string {
+  return String((req.params as Record<string, unknown> | undefined)?.id ?? '');
 }
 
 /** The logged-in admin's id (set by `AdminSessionGuard`, which runs first), else the IP. */
@@ -181,5 +188,22 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
   // « Changer mon mot de passe » checks the current password: 5 per 15 minutes per admin.
   'admin-password': [
     { name: 'admin-password', limit: 5, windowMs: 15 * MINUTE_MS, tracker: adminOrIp },
+  ],
+  // Shop customer accounts (step 38, T080): the `auth` limits of decision `rate-limits`, with
+  // counters of their own (a shop's visitors never use up the builder's budget). Sign-up, login
+  // and the routes that check a password (details, password change, account deletion).
+  'customer-auth': [
+    {
+      name: 'customer-auth-ip-email',
+      limit: 5,
+      windowMs: MINUTE_MS,
+      tracker: (req) => `${normalizeIp(req.ip)}|${siteIdOf(req)}|${emailOf(req)}`,
+    },
+    {
+      name: 'customer-auth-ip',
+      limit: 20,
+      windowMs: MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
+    },
   ],
 };

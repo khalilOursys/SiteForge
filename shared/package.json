@@ -17,6 +17,10 @@
     "./shop-rules": {
       "types": "./dist/shop-rules.d.ts",
       "default": "./dist/shop-rules.js"
+    },
+    "./customer-rules": {
+      "types": "./dist/customer-rules.d.ts",
+      "default": "./dist/customer-rules.js"
     }
   },
   "scripts": {

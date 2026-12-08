@@ -204,7 +204,7 @@ function privacySection(input: LegalTextInput, name: string): Omit<LegalSection,
   if (input.hasShop && input.hasAccounts) {
     keep.push(
       p(
-        'Votre compte est conservé tant que vous l’utilisez ; vous pouvez demander sa suppression à tout moment.',
+        'Votre compte est conservé tant que vous ne le supprimez pas : vous pouvez le supprimer à tout moment depuis « Mon compte ». Vos commandes restent alors conservées comme indiqué ci-dessus, sans lien avec un compte.',
       ),
     );
   }
@@ -221,7 +221,7 @@ function privacySection(input: LegalTextInput, name: string): Omit<LegalSection,
   if (input.hasShop && input.hasAccounts) {
     storage.push(
       p(
-        'Un cookie de session, indispensable au fonctionnement du compte, vous garde connecté ; il est supprimé à la déconnexion.',
+        'Un cookie de session, indispensable au fonctionnement du compte, vous garde connecté ; il est supprimé à la déconnexion et expire après 30 jours sans visite.',
       ),
     );
   }

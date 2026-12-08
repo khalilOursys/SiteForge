@@ -7,6 +7,8 @@ export * from './domain.js';
 export * from './catalogue.js';
 export * from './shop-rules.js';
 export * from './shop-view.js';
+export * from './customer-rules.js';
+export * from './customer.js';
 export * from './publish.js';
 export * from './legal.js';
 export * from './deletion.js';

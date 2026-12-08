@@ -650,6 +650,8 @@ describe('information pages: legal page and FAQ (T081)', () => {
     assert.ok(body.includes('732 829 320 00074') && body.includes('FR12732829320'));
     assert.ok(body.includes('<strong>14 jours</strong>'));
     assert.ok(body.includes('href="/mentions-legales#cgv">CGV</a>'));
+    // Every shop has customer accounts (part K): the privacy policy covers them.
+    assert.ok(body.includes('Compte client') && body.includes('cookie de session'));
     // Only the host and the consumer mediator are left to complete.
     assert.equal(body.match(/sf-legal__todo/g)?.length, 2);
   });
