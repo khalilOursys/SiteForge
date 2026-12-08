@@ -12,8 +12,14 @@ import {
 import {
   CUSTOMER_MESSAGES,
   SHOP_PRIVACY_VERSION,
+  customerAddressErrors,
+  customerDetailsErrors,
+  customerLoginErrors,
+  customerPasswordErrors,
+  customerSignupErrors,
   isFrenchPostalCode,
   normalizeFrenchPhone,
+  safeReturnPath,
 } from '../src/customer-rules.js';
 
 const signup = {
@@ -167,5 +173,99 @@ describe('customer schemas (T080)', () => {
         newPassword: 'nouveau-mdp',
       }).success,
     );
+  });
+});
+
+describe('the account pages’ browser checks (part L)', () => {
+  const fields = (errors: { field: string }[]) => errors.map((e) => e.field);
+
+  it('checks the login form', () => {
+    assert.deepEqual(customerLoginErrors({ email: 'claire@exemple.fr', password: 'x' }), []);
+    assert.deepEqual(fields(customerLoginErrors({ email: 'claire', password: '' })), [
+      'email',
+      'password',
+    ]);
+  });
+
+  it('checks the sign-up form like the API', () => {
+    const ok = {
+      firstName: 'Claire',
+      lastName: 'Martin',
+      email: 'claire@exemple.fr',
+      phone: '06 12 34 56 78',
+      password: 'motdepasse',
+      acceptPrivacy: true,
+    };
+    assert.deepEqual(customerSignupErrors(ok), []);
+    const errors = customerSignupErrors({
+      firstName: ' ',
+      lastName: 'x'.repeat(61),
+      email: 'a@b',
+      phone: '+216 98 123 456',
+      password: 'court',
+      acceptPrivacy: false,
+    });
+    assert.deepEqual(fields(errors), [
+      'firstName',
+      'lastName',
+      'email',
+      'phone',
+      'password',
+      'acceptPrivacy',
+    ]);
+    assert.equal(errors[3].message, CUSTOMER_MESSAGES.phoneInvalid);
+    assert.equal(errors[5].message, CUSTOMER_MESSAGES.privacyRequired);
+  });
+
+  it('checks the password change, address and details forms', () => {
+    assert.deepEqual(
+      fields(
+        customerPasswordErrors({ currentPassword: 'temporaire1', newPassword: 'temporaire1' }),
+      ),
+      ['newPassword'],
+    );
+    assert.deepEqual(
+      customerPasswordErrors({ currentPassword: 'a', newPassword: 'nouveau-mdp' }),
+      [],
+    );
+    assert.deepEqual(
+      customerAddressErrors({ address: '3 rue des Lilas', postalCode: '75 011', city: 'Paris' }),
+      [],
+    );
+    assert.deepEqual(
+      fields(customerAddressErrors({ address: '', postalCode: '99000', city: '' })),
+      ['address', 'postalCode', 'city'],
+    );
+    const details = {
+      firstName: 'Claire',
+      lastName: 'Martin',
+      email: 'Claire@Exemple.fr',
+      phone: '0612345678',
+      currentPassword: '',
+    };
+    assert.deepEqual(customerDetailsErrors(details, 'claire@exemple.fr'), []);
+    assert.deepEqual(
+      fields(customerDetailsErrors({ ...details, email: 'autre@exemple.fr' }, 'claire@exemple.fr')),
+      ['currentPassword'],
+    );
+  });
+
+  it('only goes back to a path of the site itself', () => {
+    assert.equal(safeReturnPath('/commande'), '/commande');
+    assert.equal(safeReturnPath('/boutique?q=lin'), '/boutique?q=lin');
+    for (const bad of [
+      null,
+      '',
+      'https://evil.example',
+      '//evil.example',
+      '/\\evil.example',
+      'javascript:alert(1)',
+      '/connexion',
+      '/connexion?retour=/x',
+      '/a b',
+    ]) {
+      assert.equal(safeReturnPath(bad), '/compte', String(bad));
+    }
+    assert.equal(safeReturnPath('//x', '/'), '/');
   });
 });

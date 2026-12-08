@@ -3,9 +3,10 @@
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
 // dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
 // (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `search`, `cart`,
-// `mini-cart` (part J), `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page` (parts E and H, `shop.ts`). In the Step 6 preview
-// (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the builder to show
-// the page (`previewNavigate`) instead of leaving the frame.
+// `mini-cart` (part J), `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page`
+// (parts E and H, `shop.ts`), and the customer's `login-page` (part L, `account.ts`). In the
+// Step 6 preview (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the
+// builder to show the page (`previewNavigate`) instead of leaving the frame.
 import {
   CONTACT_MESSAGES,
   contactMessageErrors,
@@ -19,6 +20,7 @@ import {
   reducedMotion,
   showStatus,
 } from './common';
+import { initLoginPage } from './account';
 import {
   initAddToCart,
   initCartButton,
@@ -387,6 +389,7 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   'shop-filters': initShopFilters,
   'cart-page': initCartPage,
   'checkout-page': initCheckoutPage,
+  'login-page': initLoginPage,
 };
 
 /** Runs every `data-sf` behaviour of the page once. */

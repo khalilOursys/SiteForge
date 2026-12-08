@@ -25,6 +25,7 @@ export const PLATFORM_PARTS = [
   'shop-sort',
   'cart-page',
   'checkout-page',
+  'login-page',
   'icon',
 ] as const;
 export type PlatformPart = (typeof PLATFORM_PARTS)[number];
@@ -45,8 +46,9 @@ export const REQUIRED_PARTS: readonly PlatformPart[] = [
  * `shop-rendering`): `categories` and `shop` (the home page's « Explorez par catégorie » and
  * « Nos essentiels », Lina's `index.html`), `listing` (`/boutique` and
  * the category pages, decision `lina-layout-match`), `product`, `cart` and `checkout` (`/commande`,
- * decision `lina-checkout-page`; `shopPageView()`), and the information pages `legal`
- * (`/mentions-legales`) and `faq` (decision `lina-extra-pages`).
+ * decision `lina-checkout-page`; `shopPageView()`), the information pages `legal`
+ * (`/mentions-legales`) and `faq` (decision `lina-extra-pages`), and the customer's `login`
+ * (`/connexion`, T080).
  */
 export const TEMPLATE_DEFINES: readonly string[] = [
   ...SECTION_TYPES,
@@ -60,6 +62,7 @@ export const TEMPLATE_DEFINES: readonly string[] = [
   'notfound',
   'legal',
   'faq',
+  'login',
 ];
 
 /**
@@ -74,6 +77,7 @@ export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {
   product: ['add-to-cart'],
   cart: ['cart-page'],
   checkout: ['checkout-page'],
+  login: ['login-page'],
 };
 
 type Node = ParsedTemplate['body'][number];

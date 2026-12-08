@@ -15,6 +15,7 @@ import {
   type SiteViewInput,
 } from './site-view.js';
 import {
+  ACCOUNT_PATHS,
   CART_PATH,
   CHECKOUT_PATH,
   categoryPath,
@@ -114,6 +115,8 @@ export function sitePath(route: SiteRoute): string {
       return CART_PATH;
     case 'checkout':
       return CHECKOUT_PATH;
+    case 'login':
+      return ACCOUNT_PATHS[route.page];
     case 'category':
       return categoryPath(route.slug);
     case 'product':

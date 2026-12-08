@@ -161,7 +161,9 @@ describe('checkSiteTemplate', () => {
         ? '{{> cart-page}}'
         : t === 'checkout'
           ? '{{> checkout-page}}'
-          : '';
+          : t === 'login'
+            ? '{{> login-page}}'
+            : '';
   const defines = (extra = '') =>
     TEMPLATE_DEFINES.map((t) => `{{#define ${t}}}<section>${body(t)}</section>{{/define}}`).join(
       '',
@@ -1238,6 +1240,53 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('<meta name="robots" content="noindex">'));
   });
 
+  it('gives /connexion the login and sign-up cards, the forced password change and the help', () => {
+    assert.deepEqual(parseSitePath('/connexion'), { page: 'login' });
+    assert.deepEqual(parseSitePath('/connexion/'), { page: 'login' });
+    assert.equal(sitePath({ page: 'login' }), '/connexion');
+    assert.ok(isShopRoute({ page: 'login' }));
+    const { html, status } = shopPage({ page: 'login' });
+    const body = html.split('</head>')[1];
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Connexion — Les Blés d’Or</title>'));
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+    assert.ok(!html.includes('rel="canonical"'));
+    assert.ok(body.includes('data-sf="login-page" data-site="site-1"'));
+    assert.equal(body.match(/<h1[ >]/g)?.length, 1, 'one h1: « Connexion »');
+    assert.ok(body.includes('id="sf-login-title">Connexion</h1>'));
+    assert.ok(body.includes('id="sf-signup-title">Créer un compte</h2>'));
+    assert.ok(body.includes('<p class="sf-eyebrow">Les Blés d’Or</p>'));
+    assert.ok(body.includes('autocomplete="current-password"'));
+    assert.ok(body.includes('autocomplete="new-password"'));
+    assert.ok(body.includes('name="acceptPrivacy" type="checkbox" required'));
+    assert.ok(body.includes('href="/mentions-legales#confidentialite" target="_blank"'));
+    assert.ok(body.includes('name="privacyVersion" value="2026-12-08"'));
+    assert.ok(body.includes('data-sf-password-change tabindex="-1"'));
+    assert.ok(/data-sf-password-change[^>]*hidden>/.test(body));
+    // « Mot de passe oublié ? »: the shop's phone and e-mail, and its contact page.
+    assert.ok(body.includes('data-sf-open="sf-forgot">Mot de passe oublié ?</button>'));
+    assert.ok(body.includes('id="sf-forgot" data-sf="menu" data-sf-any-width hidden'));
+    assert.ok(body.includes('href="tel:0478123456">'));
+    assert.ok(body.includes('href="mailto:'));
+    assert.ok(body.includes('href="/contact">Page contact</a>'));
+    // The customer's page, not the shop's: « Boutique » isn't the current menu item.
+    assert.ok(!/href="\/boutique" aria-current="page"/.test(body));
+  });
+
+  it('escapes the shop’s name and contact details on /connexion', () => {
+    const hostile = plan();
+    hostile.businessName = '<img src=x onerror=alert(1)>';
+    const { html } = shopPage({ page: 'login' }, { plan: hostile });
+    assert.ok(!html.includes('<img src=x'));
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  });
+
+  it('renders « Page introuvable » (404) for /connexion on a showcase site', () => {
+    const { status, html } = renderSitePage({ plan: plan(), route: { page: 'login' } });
+    assert.equal(status, 404);
+    assert.ok(!html.includes('data-sf="login-page"'));
+  });
+
   it('renders « Page introuvable » (404) for a shop page of a showcase site', () => {
     const { html, status } = renderSitePage({ plan: plan(), route: { page: 'cart' }, catalogue });
     assert.equal(status, 404);
@@ -1254,6 +1303,7 @@ describe('shop pages (Pack 2)', () => {
         { page: 'product', id: P1 },
         { page: 'cart' },
         { page: 'checkout' },
+        { page: 'login' },
       ] as SiteRoute[]) {
         const { html } = shopPage(route, { plan: plan({ theme }) });
         assert.ok(html.includes(`data-theme="${theme}"`) && html.includes('</html>'));

@@ -9,6 +9,7 @@ import {
   type ShopCategory,
   type ShopProduct,
 } from './catalogue.js';
+import { LOGIN_PATH } from './customer-rules.js';
 import { FAQ_PAGE_PATH } from './faq.js';
 import { formatEuros } from './shop-rules.js';
 import { LEGAL_PAGE_PATH } from './site-legal.js';
@@ -49,7 +50,26 @@ export type SiteRoute =
   | { page: 'category'; slug: string }
   | { page: 'product'; id: string }
   | { page: 'cart' }
-  | { page: 'checkout' };
+  | { page: 'checkout' }
+  | { page: AccountPage };
+
+/**
+ * A shop customer's pages (step 38, T080, decision `shop-customer-accounts`): `/connexion` (login
+ * and sign-up) and `/compte` (« Mon compte »). Pack 2 only; never indexed. Their HTML is a shell
+ * the runtime fills from the account routes (`/api/public/sites/:id/account/…`), so the server
+ * never reads the customer's cookie to render a page.
+ */
+export const ACCOUNT_PAGES = ['login'] as const;
+export type AccountPage = (typeof ACCOUNT_PAGES)[number];
+
+export const ACCOUNT_PATHS: Record<AccountPage, string> = {
+  login: LOGIN_PATH,
+};
+
+/** True for `/connexion` and `/compte`. */
+export function isAccountRoute(route: SiteRoute): route is { page: AccountPage } {
+  return (ACCOUNT_PAGES as readonly string[]).includes(route.page);
+}
 
 export const SHOP_PATH = '/boutique';
 export const CART_PATH = '/panier';
@@ -94,6 +114,7 @@ export function parseSitePath(pathname: string): SiteRoute | null {
   if (path === SHOP_PATH) return { page: 'catalogue' };
   if (path === CART_PATH) return { page: 'cart' };
   if (path === CHECKOUT_PATH) return { page: 'checkout' };
+  for (const page of ACCOUNT_PAGES) if (path === ACCOUNT_PATHS[page]) return { page };
   const category = /^\/categorie\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(path);
   if (category && category[1].length <= 80) return { page: 'category', slug: category[1] };
   const product =
@@ -545,6 +566,23 @@ export function shopPageView(
         })
           .slice(0, RELATED_PRODUCTS)
           .map(shop.card),
+      },
+    };
+  }
+
+  if (route.page === 'login') {
+    return {
+      status: 200,
+      title: 'Connexion',
+      description: 'Connectez-vous à votre compte client ou créez-en un.',
+      image: null,
+      indexable: false,
+      section: {
+        id: 'connexion',
+        type: 'login',
+        anchor: 's-connexion',
+        title: 'Connexion',
+        breadcrumbs: [HOME_CRUMB],
       },
     };
   }

@@ -2,11 +2,13 @@
 // the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> search}}`,
 // `{{> shop-dialogs}}` (the search window and the mini-cart), `{{> placeholder}}`,
 // and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
-// `{{> cart-page}}`, `{{> checkout-page}}`, and `{{> icon}}` (decisions `shop-rendering`, `lina-layout-match`,
+// `{{> cart-page}}`, `{{> checkout-page}}`, the customer's `{{> login-page}}`
+// (T080, `account-parts.ts`), and `{{> icon}}` (decisions `shop-rendering`, `lina-layout-match`,
 // `lina-checkout-page`).
 // Templates (and step 37's AI designs) only choose where they go; the markup and the scripts that
 // drive it (`frontend/src/site-runtime/`) are platform code, so visitors' data never meets template
 // code. Only fixed text and escaped values here.
+import { loginPageHtml } from './account-parts.js';
 import { CONTACT_LIMITS } from './contact.js';
 import { siteIconSvg } from './site-icons.js';
 import { siteIllustrationSvg } from './site-illustration.js';
@@ -388,6 +390,7 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
     'shop-sort': (scope: TemplateScope) => shopSortHtml(scope.section?.filters),
     'cart-page': () => cartPageHtml(siteId),
     'checkout-page': () => checkoutPageHtml(siteId),
+    'login-page': (scope: TemplateScope) => loginPageHtml(siteId, scope.section),
     // A platform icon (`site-icons.ts`) named by the current item's `icon` field.
     icon: (scope: TemplateScope) => {
       const item = scope.item;

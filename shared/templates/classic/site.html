@@ -468,6 +468,25 @@
 </section>
 {{/define}}
 
+{{#define login}}
+{{! /connexion (T080), Boutique Lina's login.html: the two cards come from the platform part. }}
+<section class="sf-shoppage sf-authshop" id="{{section.anchor}}">
+  <div class="sf-pageband sf-pageband--crumbs">
+    <div class="sf-container">
+      <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+        <ol class="sf-crumbs__list">
+          {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          <li><span aria-current="page">{{section.title}}</span></li>
+        </ol>
+      </nav>
+    </div>
+  </div>
+  <div class="sf-container sf-authshop__body">
+    {{> login-page}}
+  </div>
+</section>
+{{/define}}
+
 {{#define about}}
 {{! Lina's about.html on its page (picture, eyebrow, heading, text, the first highlight as a quote,
     the others as value cards); on the home page a teaser: the first paragraph and « En savoir plus ». }}

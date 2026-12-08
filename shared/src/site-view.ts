@@ -320,7 +320,11 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
       ? input.infoPage
       : null;
   const home = !input.pageSection && !showcase && !info;
-  const shopPage = Boolean(input.pageSection && input.pageSection.type !== 'notfound');
+  // `/connexion` and `/compte` (T080) are the customer's, not the shop's: « Boutique » isn't current.
+  const accountPage = input.pageSection?.type === 'login' || input.pageSection?.type === 'account';
+  const shopPage = Boolean(
+    input.pageSection && input.pageSection.type !== 'notfound' && !accountPage,
+  );
 
   const shopMenu = input.hasShop ? [...(input.shopMenu ?? [])] : [];
   const nav: { label: string; href: string; current: string; menu: ShopMenuItem[] }[] = [
@@ -352,7 +356,22 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   const whatsappHref = input.socials?.whatsapp ? whatsappLink(input.socials.whatsapp) : null;
 
   let sections: Record<string, unknown>[];
-  if (input.pageSection) {
+  if (input.pageSection && accountPage) {
+    // « Mot de passe oublié ? » and the account's help blocks send the customer to the shop.
+    const email = contact?.email.trim() ?? '';
+    sections = [
+      {
+        ...input.pageSection,
+        shopName: plan.businessName,
+        help: {
+          phone,
+          phoneHref: phoneHref(phone),
+          email,
+          contactHref: links.contact ?? '',
+        },
+      },
+    ];
+  } else if (input.pageSection) {
     sections = [input.pageSection];
   } else if (info === 'legal') {
     const email = contact?.email.trim() ?? '';
@@ -458,7 +477,10 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     announcement: phone || city ? { city, phone, phoneHref: phoneHref(phone) } : null,
     page: {
       home,
-      name: current ?? info ?? (home ? 'home' : shopPage ? 'shop' : 'notfound'),
+      name:
+        current ??
+        info ??
+        (home ? 'home' : accountPage ? 'account' : shopPage ? 'shop' : 'notfound'),
     },
     /** Lina's page band of a showcase or information page (the shop pages draw their own). */
     pageBand: current
