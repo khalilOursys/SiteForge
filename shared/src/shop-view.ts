@@ -9,7 +9,9 @@ import {
   type ShopCategory,
   type ShopProduct,
 } from './catalogue.js';
+import { FAQ_PAGE_PATH } from './faq.js';
 import { formatEuros } from './shop-rules.js';
+import { LEGAL_PAGE_PATH } from './site-legal.js';
 
 /**
  * The pages of a generated site's own sections (decision `showcase-pages`, T082): one per about,
@@ -25,10 +27,24 @@ export const SHOWCASE_PATHS: Record<ShowcasePage, string> = {
   contact: '/contact',
 };
 
+/**
+ * The information pages of every generated site (decision `lina-extra-pages`, T081): the legal page
+ * (on both packs) and the FAQ (only when the plan has questions).
+ */
+export const INFO_PAGES = ['legal', 'faq'] as const;
+export type InfoPage = (typeof INFO_PAGES)[number];
+
+/** The path of each information page. */
+export const INFO_PATHS: Record<InfoPage, string> = {
+  legal: LEGAL_PAGE_PATH,
+  faq: FAQ_PAGE_PATH,
+};
+
 /** The pages of a generated site. The shop's pages (`isShopRoute()`) are Pack 2 only. */
 export type SiteRoute =
   | { page: 'home' }
   | { page: ShowcasePage }
+  | { page: InfoPage }
   | { page: 'catalogue' }
   | { page: 'category'; slug: string }
   | { page: 'product'; id: string }
@@ -53,12 +69,20 @@ export function isShowcaseRoute(route: SiteRoute): route is { page: ShowcasePage
   return (SHOWCASE_PAGES as readonly string[]).includes(route.page);
 }
 
+/** True for an information page's route (`/mentions-legales`, `/faq`). */
+export function isInfoRoute(route: SiteRoute): route is { page: InfoPage } {
+  return (INFO_PAGES as readonly string[]).includes(route.page);
+}
+
 /** A page only a Pack 2 site has. */
-export type ShopRoute = Exclude<SiteRoute, { page: 'home' } | { page: ShowcasePage }>;
+export type ShopRoute = Exclude<
+  SiteRoute,
+  { page: 'home' } | { page: ShowcasePage } | { page: InfoPage }
+>;
 
 /** True for a page only a Pack 2 site has (`/boutique`, a category, a product, the cart…). */
 export function isShopRoute(route: SiteRoute): route is ShopRoute {
-  return route.page !== 'home' && !isShowcaseRoute(route);
+  return route.page !== 'home' && !isShowcaseRoute(route) && !isInfoRoute(route);
 }
 
 /** The route of a path (`/produit/<uuid>`…), or null for a page no site has. */
@@ -66,6 +90,7 @@ export function parseSitePath(pathname: string): SiteRoute | null {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   if (path === '/' || path === '/index.html') return { page: 'home' };
   for (const page of SHOWCASE_PAGES) if (path === SHOWCASE_PATHS[page]) return { page };
+  for (const page of INFO_PAGES) if (path === INFO_PATHS[page]) return { page };
   if (path === SHOP_PATH) return { page: 'catalogue' };
   if (path === CART_PATH) return { page: 'cart' };
   if (path === CHECKOUT_PATH) return { page: 'checkout' };

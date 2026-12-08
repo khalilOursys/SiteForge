@@ -11,6 +11,9 @@
 //   npx tsx e2e/lina-38.ts            → e2e/.output/lina-38/ (open index.html there)
 //   npx tsx e2e/lina-38.ts --themes   → also /boutique in the 10 themes (overflow and axe)
 //   npx tsx e2e/lina-38.ts --pages    → also a showcase site's 4 pages in the 10 themes (part I)
+//   npx tsx e2e/lina-38.ts --info     → also /mentions-legales and /faq in the 10 themes, both packs
+//                                       (part J)
+//   npx tsx e2e/lina-38.ts --only=faq,mentions-legales → only those screens of the main list
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -99,6 +102,8 @@ function shopPlan(theme?: SiteTheme, pack: 'ecommerce' | 'vitrine' = 'ecommerce'
       section.content.imageAlt = 'L’atelier';
     }
   }
+  // Part J: some company fields, the RCS left out to show « à compléter ».
+  plan.legal = { legalForm: 'sarl', siret: '73282932000074', director: 'Claire Morvan' };
   return plan;
 }
 
@@ -259,6 +264,13 @@ const SCREENS: Screen[] = [
   { key: 'a-propos', label: 'À propos', route: { page: 'about' }, reference: 'about' },
   { key: 'services', label: 'Services', route: { page: 'services' } },
   { key: 'contact', label: 'Contact', route: { page: 'contact' }, reference: 'contact' },
+  {
+    key: 'mentions-legales',
+    label: 'Mentions légales',
+    route: { page: 'legal' },
+    reference: 'legal',
+  },
+  { key: 'faq', label: 'FAQ', route: { page: 'faq' }, reference: 'faq' },
 ];
 
 function render(
@@ -398,6 +410,8 @@ function pathOf(route: SiteRoute, search = ''): string {
     about: '/a-propos',
     services: '/services',
     contact: '/contact',
+    legal: '/mentions-legales',
+    faq: '/faq',
     catalogue: '/boutique',
     cart: '/panier',
     checkout: '/commande',
@@ -420,7 +434,11 @@ async function main() {
   const figure = (shot: string) =>
     `<figure><img src="${shot}" alt=""><figcaption>${shot}</figcaption></figure>`;
 
-  for (const screen of SCREENS) {
+  const only = process.argv
+    .find((arg) => arg.startsWith('--only='))
+    ?.slice('--only='.length)
+    .split(',');
+  for (const screen of SCREENS.filter((s) => !only || only.includes(s.key))) {
     const file = path.join(OUT, `${screen.key}.html`);
     writeFileSync(file, render(screen.route, runtime, screen.search));
     const shots: string[] = [];
@@ -548,6 +566,35 @@ async function main() {
     }
     rows.push(
       `<section><h2>Site vitrine : les 4 pages dans les 10 thèmes</h2><div class="row">${shots.map(figure).join('')}</div></section>`,
+    );
+  }
+  if (process.argv.includes('--info')) {
+    const shots: string[] = [];
+    for (const theme of SITE_THEMES) {
+      for (const showcase of [false, true]) {
+        for (const pagePath of ['/mentions-legales', '/faq']) {
+          for (const width of WIDTHS) {
+            const context = await browser.newContext({ viewport: { width, height: 900 } });
+            await serveSite(context, runtime, theme, showcase);
+            const page = await context.newPage();
+            await page.goto(`${ORIGIN}${pagePath}`, { waitUntil: 'networkidle' });
+            await page.evaluate(() => document.fonts.ready);
+            const shot = `info-${showcase ? 'vitrine' : 'boutique'}-${theme}${pagePath.replace('/', '-')}-${width}.png`;
+            // Full pages for one theme, the top of the others (the legal page is long).
+            await page.screenshot({ path: path.join(OUT, shot), fullPage: theme === 'fashion' });
+            shots.push(shot);
+            await audit(
+              page,
+              `${showcase ? 'vitrine' : 'boutique'} ${theme} ${pagePath} @${width}`,
+              failures,
+            );
+            await context.close();
+          }
+        }
+      }
+    }
+    rows.push(
+      `<section><h2>Mentions légales et FAQ dans les 10 thèmes</h2><div class="row">${shots.map(figure).join('')}</div></section>`,
     );
   }
   await browser.close();

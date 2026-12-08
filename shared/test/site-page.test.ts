@@ -14,7 +14,14 @@ import {
 import { SITE_THEMES, type SiteTheme } from '../src/sector.js';
 import type { ShopCatalogue, ShopCategory, ShopProduct } from '../src/catalogue.js';
 import { renderSitePage, sitePath } from '../src/site-page.js';
-import { parseShopFilters, parseSitePath, type SiteRoute } from '../src/shop-view.js';
+import {
+  isInfoRoute,
+  isShopRoute,
+  parseShopFilters,
+  parseSitePath,
+  type SiteRoute,
+} from '../src/shop-view.js';
+import { legalSections, type LegalSection } from '../src/site-legal-text.js';
 import {
   checkSiteTemplate,
   rootSurfaces,
@@ -566,6 +573,179 @@ describe('showcase pages (T082)', () => {
     for (const section of old.pages[0].sections) delete (section as { variant?: string }).variant;
     for (const page of ['home', 'about', 'services', 'contact'] as const) {
       assert.equal(renderSitePage({ plan: old, route: { page } }).status, 200, page);
+    }
+  });
+});
+
+describe('information pages: legal page and FAQ (T081)', () => {
+  const faq = [
+    {
+      topic: 'Commandes',
+      question: 'Comment commander ?',
+      answer: 'En ligne.\n\nOu par téléphone.',
+    },
+    { topic: 'Pains', question: 'Faites-vous du sans gluten ?', answer: 'Sur commande.' },
+    { topic: ' commandes ', question: 'Livrez-vous ?', answer: 'Dans Lyon.' },
+  ];
+  const text = (sections: LegalSection[]) =>
+    JSON.stringify(sections.map((s) => s.articles)).replace(
+      /\{"text":"([^"]*)"(,"(strong|todo)":true)?\}/g,
+      '$1',
+    );
+
+  it('parses and writes the information paths, never shop pages', () => {
+    assert.deepEqual(parseSitePath('/mentions-legales'), { page: 'legal' });
+    assert.deepEqual(parseSitePath('/faq/'), { page: 'faq' });
+    assert.equal(parseSitePath('/mentions-légales'), null);
+    for (const page of ['legal', 'faq'] as const) {
+      assert.deepEqual(parseSitePath(sitePath({ page })), { page });
+      assert.equal(isShopRoute({ page }), false);
+      assert.equal(isInfoRoute({ page }), true);
+    }
+    assert.equal(isInfoRoute({ page: 'contact' }), false);
+  });
+
+  it('builds a showcase site’s legal page: mentions and privacy, « à compléter » when missing', () => {
+    const { html, status } = renderSitePage({
+      plan: plan(),
+      route: { page: 'legal' },
+      origin: 'https://a.siteforge.fr',
+    });
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Informations légales — Les Blés d’Or</title>'));
+    assert.ok(
+      html.includes('<link rel="canonical" href="https://a.siteforge.fr/mentions-legales">'),
+    );
+    const body = bodyOf(html);
+    assert.ok(body.includes('id="mentions"') && body.includes('id="confidentialite"'));
+    assert.ok(!body.includes('id="cgv"') && !body.includes('id="retours"'));
+    assert.ok(body.includes('href="#confidentialite">2. Confidentialité</a>'));
+    // Legal form, SIRET, registration, publication director and host.
+    assert.equal(body.match(/<mark class="sf-legal__todo">à compléter<\/mark>/g)?.length, 5);
+    assert.ok(body.includes('12 rue de la Charité, 69002 Lyon'));
+    assert.ok(!body.includes('class="sf-cta"'));
+    // The footer links to it on every page, the CGV only on Pack 2.
+    const home = bodyOf(renderSitePage({ plan: plan() }).html);
+    assert.ok(home.includes('href="/mentions-legales">Mentions légales</a>'));
+    assert.ok(home.includes('href="/mentions-legales#confidentialite">Confidentialité</a>'));
+    assert.ok(!home.includes('#cgv'));
+  });
+
+  it('adds the terms of sale, delivery and returns on Pack 2, filled from the company fields', () => {
+    const filled = plan({
+      legal: {
+        legalForm: 'sarl',
+        siret: '73282932000074',
+        registration: 'RCS Lyon 732 829 320',
+        vatNumber: 'FR12732829320',
+        director: 'Claire Morvan',
+      },
+    });
+    const body = bodyOf(
+      renderSitePage({ plan: filled, hasShop: true, route: { page: 'legal' } }).html,
+    );
+    for (const id of ['mentions', 'confidentialite', 'cgv', 'livraison', 'retours']) {
+      assert.ok(body.includes(`id="${id}"`), id);
+    }
+    assert.ok(body.includes('732 829 320 00074') && body.includes('FR12732829320'));
+    assert.ok(body.includes('<strong>14 jours</strong>'));
+    assert.ok(body.includes('href="/mentions-legales#cgv">CGV</a>'));
+    // Only the host and the consumer mediator are left to complete.
+    assert.equal(body.match(/sf-legal__todo/g)?.length, 2);
+  });
+
+  it('writes the model text from the details it has, and the accounts once they exist', () => {
+    const micro = legalSections({ name: 'Atelier', legal: { legalForm: 'micro' } });
+    assert.deepEqual(
+      micro.map((s) => s.id),
+      ['mentions', 'confidentialite'],
+    );
+    const mentions = text(micro.slice(0, 1));
+    // An individual business may have no registration; no e-mail: « à compléter ».
+    assert.ok(!mentions.includes('Immatriculation'));
+    assert.ok(mentions.includes('"label":"E-mail","parts":[à compléter]'));
+    assert.ok(!text(micro).includes('Compte client'));
+    const shop = legalSections({ name: 'Atelier', hasShop: true, hasAccounts: true });
+    assert.deepEqual(
+      shop.map((s) => s.number),
+      [1, 2, 3, 4, 5],
+    );
+    assert.ok(text(shop).includes('Compte client'));
+    assert.ok(text(shop).includes('cookie de session'));
+    assert.equal(
+      legalSections({ name: ' ' })[0].articles[0].facts[0].parts[0].text,
+      'l’entreprise',
+    );
+  });
+
+  it('escapes hostile business and company text on the legal page', () => {
+    const hostile = plan({
+      businessName: '<script>x</script>',
+      legal: { director: '<img src=x onerror=alert(1)>', registeredAddress: '"><b>' },
+    });
+    const { html } = renderSitePage({ plan: hostile, hasShop: true, route: { page: 'legal' } });
+    const body = bodyOf(html);
+    assert.ok(
+      !body.includes('<script>x') && !body.includes('<img src=x') && !body.includes('"><b>'),
+    );
+    assert.ok(body.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  });
+
+  it('shows the FAQ page only when the plan has questions, grouped by topic', () => {
+    const none = renderSitePage({ plan: plan(), route: { page: 'faq' } });
+    assert.equal(none.status, 404);
+    assert.ok(!bodyOf(renderSitePage({ plan: plan() }).html).includes('href="/faq"'));
+
+    const withFaq = plan({ faq });
+    const { html, status } = renderSitePage({
+      plan: withFaq,
+      route: { page: 'faq' },
+      origin: 'https://a.siteforge.fr',
+    });
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>Questions fréquentes — Les Blés d’Or</title>'));
+    const body = bodyOf(html);
+    assert.equal(body.match(/<details class="sf-faq__item">/g)?.length, 3);
+    assert.ok(body.includes('data-sf="accordion"'));
+    // « Commandes » and « commandes » are one group, before « Pains ».
+    assert.equal(body.match(/class="sf-faq__group"/g)?.length, 2);
+    assert.ok(body.indexOf('Livrez-vous ?') < body.indexOf('Faites-vous du sans gluten ?'));
+    assert.ok(body.includes('<p>En ligne.</p><p>Ou par téléphone.</p>'));
+    assert.ok(body.includes('href="#faq-2">Pains</a>'));
+    assert.ok(body.includes('Vous ne trouvez pas votre réponse ?'));
+    assert.ok(body.includes('href="/contact">Nous écrire</a>'));
+    assert.ok(!body.includes('class="sf-cta"'));
+    // Linked from the footer of every page.
+    assert.ok(bodyOf(renderSitePage({ plan: withFaq }).html).includes('href="/faq">'));
+    // One topic: no topic links.
+    const one = plan({ faq: faq.slice(0, 1) });
+    assert.ok(
+      !bodyOf(renderSitePage({ plan: one, route: { page: 'faq' } }).html).includes(
+        'sf-faq__topics',
+      ),
+    );
+  });
+
+  it('escapes hostile questions and answers', () => {
+    const hostile = plan({
+      faq: [{ topic: '<b>x</b>', question: '<img src=x>', answer: '</p><script>y</script>' }],
+    });
+    const body = bodyOf(renderSitePage({ plan: hostile, route: { page: 'faq' } }).html);
+    assert.ok(
+      !body.includes('<img src=x>') && !body.includes('<script>y') && !body.includes('<b>x'),
+    );
+  });
+
+  it('renders both pages in every theme', () => {
+    for (const theme of SITE_THEMES) {
+      for (const page of ['legal', 'faq'] as const) {
+        const result = renderSitePage({
+          plan: plan({ theme, faq }),
+          hasShop: true,
+          route: { page },
+        });
+        assert.equal(result.status, 200, `${theme} ${page}`);
+      }
     }
   });
 });

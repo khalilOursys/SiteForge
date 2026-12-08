@@ -656,6 +656,89 @@
 </section>
 {{/define}}
 
+{{#define legal}}
+{{! Lina's legal.html: a table of contents (sticky beside the text from 992 px, above it on small
+    screens), then the numbered sections as bordered cards of articles. The text is the platform's
+    French model (shared/src/site-legal-text.ts); a value still missing shows « à compléter ». }}
+<section class="sf-section sf-legal" id="{{section.anchor}}">
+  <div class="sf-container sf-legal__grid">
+    <aside class="sf-legal__aside">
+      <div class="sf-legal__toc">
+        <p class="sf-legal__toc-title" id="sf-legal-toc">Sommaire</p>
+        <nav aria-labelledby="sf-legal-toc">
+          <ol class="sf-legal__toc-list">
+            {{#each section.sections}}<li><a class="sf-legal__toc-link" href="#{{this.id}}">{{this.number}}. {{this.short}}</a></li>{{/each}}
+          </ol>
+        </nav>
+        {{#if section.email}}
+        <div class="sf-legal__help">
+          <p class="sf-legal__help-label">Une question ?</p>
+          {{#if section.phone}}<a class="sf-legal__help-link sf-legal__help-link--strong" href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{/if}}
+          <a class="sf-legal__help-link" href="mailto:{{section.email}}">{{section.email}}</a>
+        </div>
+        {{/if}}
+      </div>
+    </aside>
+    <div class="sf-legal__body">
+      {{#each section.sections}}
+      <article class="sf-legal__part" id="{{this.id}}" aria-labelledby="sf-legal-{{this.id}}">
+        <h2 class="sf-legal__title" id="sf-legal-{{this.id}}"><span class="sf-legal__num">{{this.number}}.</span> {{this.title}}</h2>
+        {{#each this.articles}}
+        <h3 class="sf-legal__subtitle">{{this.title}}</h3>
+        {{#each this.paragraphs}}<p class="sf-legal__text">{{> legal-text}}</p>{{/each}}
+        {{#if this.facts}}<dl class="sf-legal__facts">{{#each this.facts}}<div class="sf-legal__fact"><dt>{{this.label}}</dt><dd>{{> legal-text}}</dd></div>{{/each}}</dl>{{/if}}
+        {{#if this.list}}<ul class="sf-legal__list">{{#each this.list}}<li>{{> legal-text}}</li>{{/each}}</ul>{{/if}}
+        {{/each}}
+      </article>
+      {{/each}}
+    </div>
+  </div>
+</section>
+{{/define}}
+
+{{#define legal-text}}{{#each this.parts}}{{#if this.todo}}<mark class="sf-legal__todo">{{this.text}}</mark>{{else}}{{#if this.strong}}<strong>{{this.text}}</strong>{{else}}{{this.text}}{{/if}}{{/if}}{{/each}}{{/define}}
+
+{{#define faq}}
+{{! Lina's faq.html: the topics as links (when there are several), each topic a numbered group of
+    native <details> (data-sf="accordion": one open at a time), then « Vous ne trouvez pas votre
+    réponse ? » with the contact page, WhatsApp and the phone. }}
+<section class="sf-section sf-faq" id="{{section.anchor}}">
+  <div class="sf-container sf-faq__inner">
+    {{#if section.topics}}
+    <nav class="sf-faq__topics" aria-label="Thèmes des questions">
+      <ul class="sf-faq__topic-list">
+        {{#each section.groups}}<li><a class="sf-btn sf-btn--outline sf-btn--sm" href="#{{this.anchor}}">{{this.title}}</a></li>{{/each}}
+      </ul>
+    </nav>
+    {{/if}}
+    {{#each section.groups}}
+    <section class="sf-faq__group" id="{{this.anchor}}" aria-labelledby="{{this.anchor}}-title">
+      <h2 class="sf-faq__title" id="{{this.anchor}}-title"><span class="sf-faq__num" aria-hidden="true">{{@number}}</span>{{this.title}}</h2>
+      <div class="sf-accordion sf-faq__list" data-sf="accordion">
+        {{#each this.items}}
+        <details class="sf-faq__item">
+          <summary class="sf-faq__question">{{this.question}}</summary>
+          <div class="sf-faq__answer">
+            {{#each this.paragraphs}}<p>{{this}}</p>{{/each}}
+          </div>
+        </details>
+        {{/each}}
+      </div>
+    </section>
+    {{/each}}
+    <div class="sf-faq__help">
+      <h2 class="sf-faq__help-title">Vous ne trouvez pas votre réponse ?</h2>
+      <p class="sf-faq__help-text">Écrivez-nous ou appelez-nous : nous vous répondons rapidement.</p>
+      <div class="sf-faq__help-actions">
+        {{#if section.contactHref}}<a class="sf-btn sf-btn--solid" href="{{url section.contactHref}}">Nous écrire</a>{{/if}}
+        {{#if section.whatsappHref}}<a class="sf-btn sf-btn--outline" href="{{url section.whatsappHref}}" target="_blank" rel="noopener noreferrer">WhatsApp</a>{{/if}}
+        {{#if section.phone}}<a class="sf-btn sf-btn--outline" href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{/if}}
+      </div>
+    </div>
+  </div>
+</section>
+{{/define}}
+
 {{#define socials}}
 {{! The business's social links as round buttons (decision lina-reassurance-socials); none: nothing. }}
 {{#if socials}}
@@ -699,6 +782,7 @@
         <h2 class="sf-footer__title" id="sf-footer-pages">Informations</h2>
         <ul class="sf-footer__list">
           {{#each nav}}<li><a class="sf-footer__link" href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          {{#each infoLinks}}<li><a class="sf-footer__link" href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
         </ul>
       </nav>
       {{#if contact}}
@@ -715,6 +799,11 @@
     </div>
     <div class="sf-footer__bottom">
       <p>© {{site.year}} {{site.name}}. Tous droits réservés.</p>
+      <nav aria-label="Informations légales">
+        <ul class="sf-footer__legal">
+          {{#each legalLinks}}<li><a class="sf-footer__link" href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+        </ul>
+      </nav>
       {{#if site.domain}}<p>{{site.domain}}</p>{{/if}}
     </div>
   </div>

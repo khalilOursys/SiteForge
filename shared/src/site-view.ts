@@ -3,15 +3,20 @@
 // template shows (navigation, section eyebrows) are here, not in the template, so every template
 // and step 37's custom designs say the same thing. Everything in it is plain data; the template
 // engine escapes it.
+import { faqGroups } from './faq.js';
 import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
 import { DEFAULT_REASSURANCE } from './reassurance.js';
+import { LEGAL_PAGE_PATH } from './site-legal.js';
+import { legalSections } from './site-legal-text.js';
 import { socialLinks, type SiteSocials, whatsappLink } from './socials.js';
 import type { SiteTheme } from './sector.js';
 import {
+  INFO_PATHS,
   SHOP_PATH,
   SHOWCASE_PAGES,
   SHOWCASE_PATHS,
   type CategoryCardView,
+  type InfoPage,
   type ProductCardView,
   type ShopMenuItem,
   type ShowcasePage,
@@ -82,6 +87,13 @@ export interface SiteViewInput {
    */
   page?: ShowcasePage | null;
   /**
+   * An information page (`/mentions-legales`, `/faq`, decision `lina-extra-pages`): its page band,
+   * then the legal text or the questions. The FAQ is ignored when the plan has no questions.
+   */
+  infoPage?: InfoPage | null;
+  /** The shop's customer accounts (part K): the privacy policy covers them. */
+  hasAccounts?: boolean;
+  /**
    * A shop page's section (`shopPageView()`) or the « Page introuvable » one (`notFoundSection()`):
    * the page shows it instead of the plan's sections.
    */
@@ -125,6 +137,19 @@ const PAGE_EYEBROWS: Partial<Record<SectionType, string>> = {
   about: 'Qui sommes-nous',
   services: 'Notre savoir-faire',
 };
+
+/** The page band of each information page. */
+const INFO_BANDS: Record<InfoPage, { label: string; title: string }> = {
+  legal: { label: 'Mentions légales', title: 'Informations légales' },
+  faq: { label: 'FAQ', title: 'Questions fréquentes' },
+};
+
+function infoIntro(page: InfoPage, hasShop: boolean): string {
+  if (page === 'faq') return 'Les réponses aux questions que l’on nous pose le plus souvent.';
+  return hasShop
+    ? 'Mentions légales, protection de vos données, conditions de vente, livraison et retours.'
+    : 'Mentions légales et protection de vos données personnelles.';
+}
 
 /** The band's line under the title, for a business `name`. */
 function pageIntro(page: ShowcasePage, name: string, tagline: string): string {
@@ -286,7 +311,12 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   for (const page of pageSections.keys()) links[page] = SHOWCASE_PATHS[page];
   const showcase = !input.pageSection && input.page ? pageSections.get(input.page) : undefined;
   const current: ShowcasePage | null = showcase ? (input.page ?? null) : null;
-  const home = !input.pageSection && !showcase;
+  const faq = plan.faq ?? [];
+  const info: InfoPage | null =
+    !input.pageSection && !showcase && input.infoPage && (input.infoPage !== 'faq' || faq.length)
+      ? input.infoPage
+      : null;
+  const home = !input.pageSection && !showcase && !info;
   const shopPage = Boolean(input.pageSection && input.pageSection.type !== 'notfound');
 
   const shopMenu = input.hasShop ? [...(input.shopMenu ?? [])] : [];
@@ -310,9 +340,61 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     });
   }
 
+  const contact = pageSections.get('contact')?.content as
+    Extract<PlanSection, { type: 'contact' }>['content'] | undefined;
+  const city = contact ? cityOf(contact.address) : '';
+  const phone = contact?.phone.trim() ?? '';
+  const tagline = plan.tagline?.trim() ?? '';
+  const social = socialLinks(input.socials);
+  const whatsappHref = input.socials?.whatsapp ? whatsappLink(input.socials.whatsapp) : null;
+
   let sections: Record<string, unknown>[];
   if (input.pageSection) {
     sections = [input.pageSection];
+  } else if (info === 'legal') {
+    const email = contact?.email.trim() ?? '';
+    sections = [
+      {
+        id: 'legal',
+        type: 'legal',
+        anchor: 's-legal',
+        sections: legalSections({
+          name: plan.businessName,
+          address: contact?.address,
+          phone,
+          email,
+          legal: plan.legal,
+          hasShop: input.hasShop,
+          hasAccounts: input.hasAccounts,
+        }),
+        phone,
+        phoneHref: phoneHref(phone),
+        email,
+      },
+    ];
+  } else if (info === 'faq') {
+    const groups = faqGroups(faq);
+    sections = [
+      {
+        id: 'faq',
+        type: 'faq',
+        anchor: 's-faq',
+        groups: groups.map((group, index) => ({
+          title: group.title,
+          anchor: `faq-${index + 1}`,
+          items: group.items.map((item) => ({
+            question: item.question,
+            paragraphs: paragraphs(item.answer),
+          })),
+        })),
+        // Lina's topic links, when there is more than one topic.
+        topics: groups.length > 1,
+        contactHref: links.contact ?? '',
+        phone,
+        phoneHref: phoneHref(phone),
+        whatsappHref: whatsappHref ?? '',
+      },
+    ];
   } else if (showcase) {
     sections = [sectionView(showcase, links, false, true)];
   } else {
@@ -341,7 +423,7 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   }
 
   // Lina's dark call-to-action band, on the home, about and services pages (not on contact).
-  if (links.contact && !input.pageSection && current !== 'contact') {
+  if (links.contact && !input.pageSection && !info && current !== 'contact') {
     sections.push({
       ...CTA_SECTION,
       title: 'Un projet, une question ?',
@@ -357,14 +439,6 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     });
   }
 
-  const contact = pageSections.get('contact')?.content as
-    Extract<PlanSection, { type: 'contact' }>['content'] | undefined;
-  const city = contact ? cityOf(contact.address) : '';
-  const phone = contact?.phone.trim() ?? '';
-  const tagline = plan.tagline?.trim() ?? '';
-  const social = socialLinks(input.socials);
-  const whatsappHref = input.socials?.whatsapp ? whatsappLink(input.socials.whatsapp) : null;
-
   return {
     lang: 'fr',
     theme: plan.theme as SiteTheme,
@@ -379,8 +453,11 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     },
     palette: plan.palette,
     announcement: phone || city ? { city, phone, phoneHref: phoneHref(phone) } : null,
-    page: { home, name: current ?? (home ? 'home' : shopPage ? 'shop' : 'notfound') },
-    /** Lina's page band of a showcase page (the shop pages draw their own). */
+    page: {
+      home,
+      name: current ?? info ?? (home ? 'home' : shopPage ? 'shop' : 'notfound'),
+    },
+    /** Lina's page band of a showcase or information page (the shop pages draw their own). */
     pageBand: current
       ? {
           breadcrumbs: [{ label: 'Accueil', href: '/' }],
@@ -388,7 +465,14 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
           title: PAGE_TITLES[current],
           intro: pageIntro(current, plan.businessName, tagline),
         }
-      : null,
+      : info
+        ? {
+            breadcrumbs: [{ label: 'Accueil', href: '/' }],
+            label: INFO_BANDS[info].label,
+            title: INFO_BANDS[info].title,
+            intro: infoIntro(info, Boolean(input.hasShop)),
+          }
+        : null,
     nav,
     shopMenu,
     contact: contact
@@ -415,6 +499,13 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
       whatsappHref && input.socials?.whatsapp
         ? { href: whatsappHref, number: input.socials.whatsapp.trim() }
         : null,
+    /** The footer's links to the FAQ (only with questions) and the legal page's sections. */
+    infoLinks: [...(faq.length ? [{ label: 'Questions fréquentes', href: INFO_PATHS.faq }] : [])],
+    legalLinks: [
+      { label: 'Mentions légales', href: LEGAL_PAGE_PATH },
+      { label: 'Confidentialité', href: `${LEGAL_PAGE_PATH}#confidentialite` },
+      ...(input.hasShop ? [{ label: 'CGV', href: `${LEGAL_PAGE_PATH}#cgv` }] : []),
+    ],
     // The plan's own strip (written by the AI, edited in Step 6), else the sector's fixed set.
     reassurance: [...(plan.reassurance ?? DEFAULT_REASSURANCE[plan.sector])],
     footer: planPage.sections.filter((s) => s.type === 'footer').map((s) => sectionView(s, links)),

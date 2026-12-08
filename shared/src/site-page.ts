@@ -19,6 +19,8 @@ import {
   CHECKOUT_PATH,
   categoryPath,
   DEFAULT_SHOP_FILTERS,
+  INFO_PATHS,
+  isInfoRoute,
   isShopRoute,
   isShowcaseRoute,
   productPath,
@@ -57,7 +59,7 @@ export function siteFontsEntry(theme: SiteTheme): string {
 
 export interface SitePageInput extends Omit<
   SiteViewInput,
-  'shopHome' | 'shopMenu' | 'pageSection' | 'page'
+  'shopHome' | 'shopMenu' | 'pageSection' | 'page' | 'infoPage'
 > {
   /** The site's id, for the contact form's and the shop's routes. */
   siteId?: string;
@@ -103,6 +105,9 @@ export function sitePath(route: SiteRoute): string {
     case 'services':
     case 'contact':
       return SHOWCASE_PATHS[route.page];
+    case 'legal':
+    case 'faq':
+      return INFO_PATHS[route.page];
     case 'catalogue':
       return SHOP_PATH;
     case 'cart':
@@ -146,7 +151,8 @@ function rawText(text: string, element: 'style' | 'script'): string {
 /**
  * Renders a page of a site as a complete HTML document: the home page (with « Explorez par
  * catégorie » and « Nos essentiels » on a Pack 2 site), a showcase page (`/a-propos`, `/services`,
- * `/contact`), a shop page or « Page introuvable » (404). Any plan v2 renders, old
+ * `/contact`), an information page (`/mentions-legales`, and `/faq` when the plan has questions), a
+ * shop page or « Page introuvable » (404). Any plan v2 renders, old
  * snapshots included: `planToTemplateView()` resolves the sector, theme and variants first.
  * Throws only on a broken template, which the unit tests rule out.
  */
@@ -157,18 +163,21 @@ export function renderSitePage(input: SitePageInput): SitePage {
   const planSections = (input.plan.pages[0]?.sections ?? []).map((s) => s.type);
   const missing =
     (isShopRoute(route) && !input.hasShop) ||
-    (isShowcaseRoute(route) && !planSections.includes(route.page));
+    (isShowcaseRoute(route) && !planSections.includes(route.page)) ||
+    (route.page === 'faq' && !input.plan.faq?.length);
   const shopPage: ShopPageView | null =
     !missing && isShopRoute(route)
       ? shopPageView(catalogue, route, input.filters ?? DEFAULT_SHOP_FILTERS, input.now)
       : null;
   const showcase = !missing && isShowcaseRoute(route) ? route.page : null;
+  const info = !missing && isInfoRoute(route) ? route.page : null;
   const view = planToTemplateView({
     ...input,
     shopHome:
       input.hasShop && route.page === 'home' ? shopHomeView(catalogue, input.now) : undefined,
     shopMenu: input.hasShop ? shopMenuView(catalogue) : undefined,
     page: showcase,
+    infoPage: info,
     pageSection: missing ? notFoundSection() : shopPage?.section,
   });
   const theme = view.theme;
@@ -202,6 +211,9 @@ export function renderSitePage(input: SitePageInput): SitePage {
     description = (intro || firstParagraph || view.pageBand.intro)
       .replace(/\s+/g, ' ')
       .slice(0, 160);
+  } else if (info && view.pageBand) {
+    title = `${view.pageBand.title} — ${view.site.name}`;
+    description = view.pageBand.intro;
   }
   const imageSource = shopPage
     ? shopPage.image

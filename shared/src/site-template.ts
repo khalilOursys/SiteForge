@@ -43,7 +43,8 @@ export const REQUIRED_PARTS: readonly PlatformPart[] = [
  * `shop-rendering`): `categories` and `shop` (the home page's « Explorez par catégorie » and
  * « Nos essentiels », Lina's `index.html`), `listing` (`/boutique` and
  * the category pages, decision `lina-layout-match`), `product`, `cart` and `checkout` (`/commande`,
- * decision `lina-checkout-page`; `shopPageView()`).
+ * decision `lina-checkout-page`; `shopPageView()`), and the information pages `legal`
+ * (`/mentions-legales`) and `faq` (decision `lina-extra-pages`).
  */
 export const TEMPLATE_DEFINES: readonly string[] = [
   ...SECTION_TYPES,
@@ -55,13 +56,16 @@ export const TEMPLATE_DEFINES: readonly string[] = [
   'checkout',
   'cta',
   'notfound',
+  'legal',
+  'faq',
 ];
 
 /**
  * Optional defines a template calls itself with `{{> name}}` (template.ts): `product-card`, one
- * product of a grid (inside `{{#each}}`, the item is the card, `productCardView()`).
+ * product of a grid (inside `{{#each}}`, the item is the card, `productCardView()`), `socials`,
+ * and `legal-text`, a paragraph of the legal page (the item has `parts`, « à compléter » marked).
  */
-export const TEMPLATE_FRAGMENTS: readonly string[] = ['product-card', 'socials'];
+export const TEMPLATE_FRAGMENTS: readonly string[] = ['product-card', 'socials', 'legal-text'];
 
 /** Parts a define must hold: without them a visitor couldn't order. */
 export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {
