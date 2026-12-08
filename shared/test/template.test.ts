@@ -155,7 +155,10 @@ describe('blocks', () => {
   });
 
   it('prefers a platform part to a define of the same name, and refuses a looping fragment', () => {
-    assert.equal(render('{{#define cart}}page{{/define}}{{> cart}}', {}, { cart: () => 'btn' }), 'btn');
+    assert.equal(
+      render('{{#define cart}}page{{/define}}{{> cart}}', {}, { cart: () => 'btn' }),
+      'btn',
+    );
     assert.throws(() => render('{{#define a}}{{> a}}{{/define}}{{> a}}', {}), /calls itself/);
   });
 

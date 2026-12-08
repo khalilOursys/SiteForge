@@ -467,9 +467,7 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('<h1 class="sf-pageband__title">Boutique</h1>'));
     assert.ok(html.includes('Affichage de <strong>2 produits</strong>'));
     assert.ok(html.includes(`href="/produit/${P1}"`) && html.includes(`href="/produit/${P2}"`));
-    assert.ok(
-      html.includes('href="/boutique" aria-current="page"><span>Tous les produits</span>'),
-    );
+    assert.ok(html.includes('href="/boutique" aria-current="page"><span>Tous les produits</span>'));
     assert.ok(html.includes('href="/categorie/vetements" aria-current="false"><span>Vêtements'));
     assert.ok(html.includes('href="/categorie/accessoires"'));
     assert.ok(
@@ -506,8 +504,14 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(body.includes('<span class="sf-visually-hidden">Remise </span>-11 %</span>'));
     assert.ok(body.includes('class="sf-product has-alt"'));
     assert.ok(body.includes('src="/api/files/products/b.jpg" alt=""'));
-    assert.ok(body.includes(`data-sf="add-to-cart" data-quick data-site="site-1" data-product="${P1}" data-stock="3"`));
-    assert.ok(body.includes('Ajouter<span class="sf-visually-hidden"> « Robe &lt;lin&gt; » au panier'));
+    assert.ok(
+      body.includes(
+        `data-sf="add-to-cart" data-quick data-site="site-1" data-product="${P1}" data-stock="3"`,
+      ),
+    );
+    assert.ok(
+      body.includes('Ajouter<span class="sf-visually-hidden"> « Robe &lt;lin&gt; » au panier'),
+    );
     assert.ok(!body.includes(`data-quick data-site="site-1" data-product="${P2}"`), 'sold out');
     assert.ok(body.includes('sf-badge--out">Épuisé'));
     assert.ok(body.includes('sf-badge--new">Nouveau'));
@@ -522,7 +526,9 @@ describe('shop pages (Pack 2)', () => {
     );
     const query = '?q=robe%27s&amp;tri=prix-croissant&amp;stock=1';
     assert.ok(html.includes(`href="/categorie/accessoires${query}"`));
-    assert.ok(html.includes(`<a class="sf-chip" href="/boutique${query}"><span>Catégorie : Vêtements`));
+    assert.ok(
+      html.includes(`<a class="sf-chip" href="/boutique${query}"><span>Catégorie : Vêtements`),
+    );
     assert.ok(
       html.includes(
         '<a class="sf-chip" href="/categorie/vetements?tri=prix-croissant&amp;stock=1"><span>Recherche : « robe&#39;s »',
@@ -533,7 +539,9 @@ describe('shop pages (Pack 2)', () => {
         '<a class="sf-chip" href="/categorie/vetements?q=robe%27s&amp;tri=prix-croissant"><span>En stock uniquement',
       ),
     );
-    assert.ok(html.includes('<a class="sf-activefilters__reset" href="/boutique">Tout effacer</a>'));
+    assert.ok(
+      html.includes('<a class="sf-activefilters__reset" href="/boutique">Tout effacer</a>'),
+    );
     assert.ok(html.includes('<option value="prix-croissant" selected>'));
   });
 

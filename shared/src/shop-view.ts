@@ -180,11 +180,14 @@ const plural = (count: number, one: string, many: string) => `${count} ${count >
 export const NEW_PRODUCT_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** A no-break space, so « -20 % » never wraps. */
+const NBSP = String.fromCharCode(0xa0);
+
 /** « -20 % » (rounded, at least 1 %) when the old price is higher, else ''. */
 export function discountLabel(price: number, compareAtPrice: number | null): string {
   if (compareAtPrice === null || !(compareAtPrice > price) || compareAtPrice <= 0) return '';
   const percent = Math.max(1, Math.round(((compareAtPrice - price) / compareAtPrice) * 100));
-  return `-${percent} %`;
+  return `-${percent}${NBSP}%`;
 }
 
 /** Whether a product created at `createdAt` is still « Nouveau » at `now`. */
@@ -312,9 +315,7 @@ function listingPage(
   const without = (change: Partial<ShopFilters>) =>
     `${path}${shopFiltersQuery({ ...filters, ...change })}`;
   const active = [
-    ...(category
-      ? [{ label: `Catégorie : ${category.name}`, href: `${SHOP_PATH}${query}` }]
-      : []),
+    ...(category ? [{ label: `Catégorie : ${category.name}`, href: `${SHOP_PATH}${query}` }] : []),
     ...(filters.q ? [{ label: `Recherche : « ${filters.q} »`, href: without({ q: '' }) }] : []),
     ...(filters.stock ? [{ label: 'En stock uniquement', href: without({ stock: false }) }] : []),
   ];

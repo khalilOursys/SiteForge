@@ -668,13 +668,14 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   await item(page, testInfo, '6.10', async () => {
     await openCategory('Vêtements');
     // The sidebar lists the subcategories under their parent (`.is-sub`), « T-shirts (2) ».
-    const subName = (
-      await v
-        .locator('.sf-catlist__item.is-sub .sf-catlist__link > span:first-child')
-        .filter({ hasText: /T-shirts|Robes/ })
-        .first()
-        .textContent()
-    )?.trim() ?? '';
+    const subName =
+      (
+        await v
+          .locator('.sf-catlist__item.is-sub .sf-catlist__link > span:first-child')
+          .filter({ hasText: /T-shirts|Robes/ })
+          .first()
+          .textContent()
+      )?.trim() ?? '';
     await openShopCategory(v, subName);
     await expect(v.getByRole('heading', { level: 1, name: subName })).toBeVisible();
     const cards = productLinks(v);
@@ -685,6 +686,14 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       await sortBy(sort);
       sorts.push(`${sort}: ${(await names()).length}`);
     }
+    // The search and « En stock uniquement » sit in the sidebar (the « Filtres » drawer under 992 px).
+    const showFilters = async () => {
+      if (!(await v.locator('#sf-filter-q').isVisible())) {
+        await visible(v.getByRole('button', { name: 'Filtres', exact: true })).click();
+      }
+      await expect(v.locator('#sf-filter-q')).toBeVisible();
+    };
+    await showFilters();
     await v.locator('#sf-filter-q').fill('zzzz-introuvable');
     await Promise.all([v.waitForURL(/[?&]q=zzzz/), v.locator('#sf-filter-q').press('Enter')]);
     await expect(
@@ -694,10 +703,8 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(cards.first()).toBeVisible();
     await openShopCategory(v, subName);
     await expect(cards.first()).toBeVisible();
-    // « En stock uniquement » sits in the sidebar (the « Filtres » drawer under 992 px).
-    const stock = v.getByLabel('En stock uniquement');
-    if (!(await stock.isVisible())) await visible(v.getByRole('button', { name: 'Filtres', exact: true })).click();
-    await Promise.all([v.waitForURL(/[?&]stock=1/), stock.check()]);
+    await showFilters();
+    await Promise.all([v.waitForURL(/[?&]stock=1/), v.getByLabel('En stock uniquement').check()]);
     await expect(cards.first()).toBeVisible();
     await v
       .getByRole('navigation', { name: 'Fil d’Ariane' })

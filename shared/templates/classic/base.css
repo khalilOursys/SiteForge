@@ -1581,7 +1581,9 @@ ul.sf-alert {
 .sf-toast .sf-alert {
   max-width: 28rem;
   margin: 0;
-  box-shadow: var(--sf-shadow), 0 8px 30px rgba(0, 0, 0, 0.12);
+  box-shadow:
+    var(--sf-shadow),
+    0 8px 30px rgba(0, 0, 0, 0.12);
   pointer-events: auto;
 }
 

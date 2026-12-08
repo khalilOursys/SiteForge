@@ -125,7 +125,8 @@ export function initAddToCart(form: HTMLElement): void {
   const siteId = form.dataset.site ?? '';
   const productId = form.dataset.product ?? '';
   const stock = Number(form.dataset.stock) || 0;
-  const status = 'quick' in form.dataset ? toast() : form.querySelector<HTMLElement>('.sf-form__status');
+  const status =
+    'quick' in form.dataset ? toast() : form.querySelector<HTMLElement>('.sf-form__status');
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!productId || stock <= 0) {

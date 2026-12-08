@@ -515,7 +515,8 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(home.text).not.toContain('Pièce cachée');
 
     const shop = await page(subdomain, '/boutique').expect(200).expect('Cache-Control', 'no-store');
-    expect(shop.text).toContain('<h1 class="sf-pagehead__title">Boutique</h1>');
+    expect(shop.text).toContain('<h1 class="sf-pageband__title">Boutique</h1>');
+    expect(shop.text).toContain(`href="${productPath}"`);
     expect(shop.text).toContain('href="/categorie/linge-de-table"');
     expect(shop.text).not.toContain('/categorie/reserve');
     expect(shop.headers['content-security-policy']).toContain("default-src 'none'");
