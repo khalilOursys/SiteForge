@@ -415,7 +415,17 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(res.text).toContain(`<title>${name}`);
     expect(res.text).toContain('<meta property="og:title"');
     expect(res.text).toContain(`<link rel="canonical" href="http://${subdomain}.localhost:3000/">`);
-    expect(res.text).toContain(`data-site="${siteId}"`);
+    // Separate pages (T082): the menu links to them; the contact form is on /contact.
+    expect(res.text).toContain('href="/contact" aria-current="false">Contact</a>');
+    expect(res.text).not.toContain(`data-site="${siteId}"`);
+    const contactPage = await page(subdomain, '/contact').expect(200);
+    expect(contactPage.text).toContain(`data-site="${siteId}"`);
+    expect(contactPage.text).toContain(
+      `<link rel="canonical" href="http://${subdomain}.localhost:3000/contact">`,
+    );
+    const aboutPage = await page(subdomain, '/a-propos').expect(200);
+    expect(aboutPage.text).toContain(`<title>À propos — ${name}</title>`);
+    expect(aboutPage.headers['content-security-policy']).toContain("default-src 'none'");
     expect(res.text).toContain('<script type="module" src="/assets/site-runtime-abc123.js">');
     expect(res.text).toMatch(
       /<link rel="stylesheet" href="\/assets\/site-fonts-[a-z]+-abc123.css">/,
@@ -451,7 +461,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     await page(subdomain, '/assets/%2e%2e/.env').expect(404);
     await page(subdomain, '/.env').expect(404).expect(notFound);
     await page(subdomain, '/.vite/manifest.json').expect(404).expect(notFound);
-    await page(subdomain, '/contact').expect(404).expect(notFound);
+    await page(subdomain, '/nous-contacter').expect(404).expect(notFound);
     await page(subdomain, '/public-site.html').expect(404).expect(notFound);
     // A showcase site has no shop pages.
     await page(subdomain, '/boutique').expect(404).expect(notFound);

@@ -4,12 +4,16 @@
 // and step 37's custom designs say the same thing. Everything in it is plain data; the template
 // engine escapes it.
 import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
+import { DEFAULT_REASSURANCE } from './reassurance.js';
 import type { SiteTheme } from './sector.js';
 import {
   SHOP_PATH,
+  SHOWCASE_PAGES,
+  SHOWCASE_PATHS,
   type CategoryCardView,
   type ProductCardView,
   type ShopMenuItem,
+  type ShowcasePage,
 } from './shop-view.js';
 
 /** The template every site uses until step 42 adds a choice (decision `template-folders`). */
@@ -45,6 +49,8 @@ const CATEGORIES_SECTION = {
   title: 'Explorez par catégorie',
   href: SHOP_PATH,
 };
+/** The home page's call-to-action band (Lina's « Prête à composer votre vestiaire idéal ? »). */
+const CTA_SECTION = { id: 'cta', type: 'cta', anchor: 's-cta', eyebrow: 'Parlons-en' };
 const SHOP_SECTION = {
   id: 'selection',
   type: 'shop',
@@ -69,8 +75,14 @@ export interface SiteViewInput {
   /** Pack 2: the level-1 categories of the header's « Boutique » menu and the footer. */
   shopMenu?: readonly ShopMenuItem[];
   /**
-   * A shop page's section (`shopPageView()`): the page shows it instead of the plan's sections,
-   * and the navigation links back to the home page's sections (`/#s-…`).
+   * A showcase page (`/a-propos`, `/services`, `/contact`, decision `showcase-pages`): Lina's page
+   * band, then the plan's section of that type in full. Ignored when the plan has no such section
+   * (`renderSitePage()` shows « Page introuvable » instead).
+   */
+  page?: ShowcasePage | null;
+  /**
+   * A shop page's section (`shopPageView()`) or the « Page introuvable » one (`notFoundSection()`):
+   * the page shows it instead of the plan's sections.
    */
   pageSection?: Record<string, unknown>;
   /** The copyright year (the current one by default; fixed in tests). */
@@ -95,19 +107,75 @@ function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-function sectionView(section: PlanSection, anchors: Partial<Record<SectionType, string>>) {
+/** How many services the home page lists before « Voir toutes nos prestations ». */
+export const HOME_SERVICES = 3;
+
+/** The page band of each showcase page (Lina's `about.html`): its title, the crumb is the nav label. */
+const PAGE_TITLES: Record<ShowcasePage, string> = {
+  about: 'Notre histoire',
+  services: 'Nos prestations',
+  contact: 'Contactez-nous',
+};
+
+/** The eyebrow of a section on its own page, under a band that already has its usual line. */
+const PAGE_EYEBROWS: Partial<Record<SectionType, string>> = {
+  about: 'Qui sommes-nous',
+  services: 'Notre savoir-faire',
+};
+
+/** The band's line under the title, for a business `name`. */
+function pageIntro(page: ShowcasePage, name: string, tagline: string): string {
+  switch (page) {
+    case 'about':
+      return tagline || `Découvrez l’histoire de ${name}.`;
+    case 'services':
+      return `Tout ce que ${name} vous propose.`;
+    case 'contact':
+      return 'Une question, une demande ? Écrivez-nous ou appelez-nous : nous vous répondons rapidement.';
+  }
+}
+
+const isShowcaseType = (type: SectionType): type is ShowcasePage =>
+  (SHOWCASE_PAGES as readonly string[]).includes(type);
+
+/** The « Page introuvable » section of a path the site doesn't have (HTTP 404, in the site's look). */
+export function notFoundSection(): Record<string, unknown> {
+  return {
+    id: 'introuvable',
+    type: 'notfound',
+    anchor: 's-introuvable',
+    title: 'Page introuvable',
+    intro: 'Cette page n’existe pas ou n’existe plus.',
+    breadcrumbs: [{ label: 'Accueil', href: '/' }],
+    homeHref: '/',
+  };
+}
+
+/** Links of the plan's pages, for the hero's buttons and the home page's blocks. */
+interface PageLinks {
+  about?: string;
+  services?: string;
+  contact?: string;
+}
+
+/**
+ * The view of a section. `teaser` is the home page's short version of an about or services
+ * section (first paragraph, first services, a link to its page); on its own page it is whole.
+ */
+function sectionView(section: PlanSection, links: PageLinks, teaser = false, page = false) {
   const base = {
     id: section.id,
     type: section.type,
     variant: section.variant,
     anchor: `s-${section.id}`,
-    eyebrow: SECTION_EYEBROWS[section.type],
-    navLabel: SECTION_NAV_LABELS[section.type],
+    // On its own page the band already says « Notre histoire »…: the section gets another line.
+    eyebrow: (!teaser && page && PAGE_EYEBROWS[section.type]) || SECTION_EYEBROWS[section.type],
+    teaser,
   };
   switch (section.type) {
     case 'hero': {
       const c = section.content;
-      const ctaAnchor = anchors.contact ?? anchors.services ?? '';
+      const ctaHref = links.contact ?? links.services ?? '';
       return {
         ...base,
         title: c.title,
@@ -115,34 +183,41 @@ function sectionView(section: PlanSection, anchors: Partial<Record<SectionType, 
         image: c.image,
         imageAlt: c.imageAlt,
         highlights: c.highlights,
-        ctaLabel: ctaAnchor ? c.ctaLabel || 'Nous contacter' : '',
-        ctaAnchor,
-        moreLabel: anchors.about ? 'Découvrir' : '',
-        moreAnchor: anchors.about ?? '',
+        ctaLabel: ctaHref ? c.ctaLabel || 'Nous contacter' : '',
+        ctaHref,
+        moreLabel: links.about ? 'Découvrir' : '',
+        moreHref: links.about ?? '',
       };
     }
     case 'about': {
       const c = section.content;
+      const all = paragraphs(c.story);
       return {
         ...base,
         title: c.title,
-        paragraphs: paragraphs(c.story),
+        paragraphs: teaser ? all.slice(0, 1) : all,
         image: c.image,
         imageAlt: c.imageAlt,
-        values: c.values,
+        values: teaser ? [] : c.values,
+        // The split layout: the first highlight as a quote, the others as value cards.
+        quote: teaser ? null : (c.values[0] ?? null),
+        cards: teaser ? [] : c.values.slice(1),
+        moreHref: teaser ? (links.about ?? '') : '',
       };
     }
     case 'services': {
       const c = section.content;
+      const items = teaser ? c.items.slice(0, HOME_SERVICES) : c.items;
       return {
         ...base,
         title: c.title,
         intro: c.intro,
-        items: c.items.map((item) => ({
+        items: items.map((item) => ({
           title: item.title,
           description: item.description,
           price: item.priceHint,
         })),
+        moreHref: teaser ? (links.services ?? '') : '',
       };
     }
     case 'contact': {
@@ -164,53 +239,106 @@ function sectionView(section: PlanSection, anchors: Partial<Record<SectionType, 
 }
 
 /**
- * The template view of a plan's page (the first page by default): the site's name, logo and
- * palette, the announcement bar, the navigation, and the sections in order with their variant
- * resolved (plans saved before step 35 have none). Old plans of every v2 shape go through.
+ * The template view of a page of a site (decision `showcase-pages`): the site's name, logo and
+ * palette, the announcement bar, the navigation (Accueil, Boutique on Pack 2, then a page per
+ * about, services and contact section, the current one marked), the page's sections, the
+ * reassurance strip and the footer. The home page has the hero, Pack 2's shop blocks, the about
+ * and services teasers and a call-to-action band; a showcase page has Lina's page band and its
+ * section in full; a shop page has its own section. The sections come from the plan's first page
+ * with their variant resolved (plans saved before step 35 have none). Old plans of every v2 shape
+ * go through.
  */
 export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   const plan = resolvePlanDesign(input.plan);
-  const page = plan.pages.find((p) => p.slug === pageSlug) ?? plan.pages[0];
-  const anchors: Partial<Record<SectionType, string>> = {};
-  for (const section of page.sections) anchors[section.type] ??= `s-${section.id}`;
-  const content = page.sections.filter((s) => s.type !== 'footer');
-  const home = !input.pageSection;
-  const homeSections: Record<string, unknown>[] = content.map((s) => sectionView(s, anchors));
-  // The navigation: one entry per section of the home page, « Boutique » second on a Pack 2 site
-  // (its own page, with the categories' menu). On a shop page the home page's entries lead back
-  // to it.
+  const planPage = plan.pages.find((p) => p.slug === pageSlug) ?? plan.pages[0];
+  const content = planPage.sections.filter((s) => s.type !== 'footer');
+  // The first section of each showcase type has its page.
+  const pageSections = new Map<ShowcasePage, PlanSection>();
+  for (const section of content) {
+    if (isShowcaseType(section.type) && !pageSections.has(section.type)) {
+      pageSections.set(section.type, section);
+    }
+  }
+  const links: PageLinks = {};
+  for (const page of pageSections.keys()) links[page] = SHOWCASE_PATHS[page];
+  const showcase = !input.pageSection && input.page ? pageSections.get(input.page) : undefined;
+  const current: ShowcasePage | null = showcase ? (input.page ?? null) : null;
+  const home = !input.pageSection && !showcase;
+  const shopPage = Boolean(input.pageSection && input.pageSection.type !== 'notfound');
+
   const shopMenu = input.hasShop ? [...(input.shopMenu ?? [])] : [];
-  const nav: { label: string; href: string; current: string; menu: ShopMenuItem[] }[] = homeSections
-    .filter((s) => typeof s.navLabel === 'string' && s.navLabel)
-    .map((s) => ({
-      label: s.navLabel as string,
-      href: `${home ? '' : '/'}#${s.anchor as string}`,
-      current: 'false',
-      menu: [],
-    }));
-  const afterHero = content[0]?.type === 'hero' ? 1 : 0;
+  const nav: { label: string; href: string; current: string; menu: ShopMenuItem[] }[] = [
+    { label: 'Accueil', href: '/', current: home ? 'page' : 'false', menu: [] },
+  ];
   if (input.hasShop) {
-    nav.splice(Math.min(afterHero, nav.length), 0, {
+    nav.push({
       label: 'Boutique',
       href: SHOP_PATH,
-      current: home ? 'false' : 'page',
+      current: shopPage ? 'page' : 'false',
       menu: shopMenu,
     });
   }
-  if (home && input.hasShop && input.shopHome) {
-    const blocks: Record<string, unknown>[] = [];
-    if (input.shopHome.categories.length) {
-      blocks.push({ ...CATEGORIES_SECTION, categories: input.shopHome.categories });
-    }
-    if (input.shopHome.products.length) {
-      blocks.push({ ...SHOP_SECTION, products: input.shopHome.products });
-    }
-    homeSections.splice(afterHero, 0, ...blocks);
+  for (const [page] of pageSections) {
+    nav.push({
+      label: SECTION_NAV_LABELS[page],
+      href: SHOWCASE_PATHS[page],
+      current: page === current ? 'page' : 'false',
+      menu: [],
+    });
   }
-  const sections = input.pageSection ? [input.pageSection] : homeSections;
-  const contact = page.sections.find((s) => s.type === 'contact')?.content;
+
+  let sections: Record<string, unknown>[];
+  if (input.pageSection) {
+    sections = [input.pageSection];
+  } else if (showcase) {
+    sections = [sectionView(showcase, links, false, true)];
+  } else {
+    sections = [];
+    for (const section of content) {
+      if (section.type === 'hero') sections.push(sectionView(section, links));
+      // The home page has a short about and services; contact is on its own page.
+      else if (
+        section.type !== 'contact' &&
+        pageSections.get(section.type as ShowcasePage) === section
+      ) {
+        sections.push(sectionView(section, links, true));
+      }
+    }
+    if (input.hasShop && input.shopHome) {
+      const blocks: Record<string, unknown>[] = [];
+      if (input.shopHome.categories.length) {
+        blocks.push({ ...CATEGORIES_SECTION, categories: input.shopHome.categories });
+      }
+      if (input.shopHome.products.length) {
+        blocks.push({ ...SHOP_SECTION, products: input.shopHome.products });
+      }
+      const afterHero = sections[0]?.type === 'hero' ? 1 : 0;
+      sections.splice(afterHero, 0, ...blocks);
+    }
+  }
+
+  // Lina's dark call-to-action band, on the home, about and services pages (not on contact).
+  if (links.contact && !input.pageSection && current !== 'contact') {
+    sections.push({
+      ...CTA_SECTION,
+      title: 'Un projet, une question ?',
+      intro: `${plan.businessName} vous répond avec plaisir.`,
+      ctaLabel: 'Nous contacter',
+      ctaHref: links.contact,
+      moreLabel: input.hasShop
+        ? 'Découvrir la boutique'
+        : links.services && current !== 'services'
+          ? 'Nos prestations'
+          : '',
+      moreHref: input.hasShop ? SHOP_PATH : (links.services ?? ''),
+    });
+  }
+
+  const contact = pageSections.get('contact')?.content as
+    Extract<PlanSection, { type: 'contact' }>['content'] | undefined;
   const city = contact ? cityOf(contact.address) : '';
   const phone = contact?.phone.trim() ?? '';
+  const tagline = plan.tagline?.trim() ?? '';
 
   return {
     lang: 'fr',
@@ -226,7 +354,16 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     },
     palette: plan.palette,
     announcement: phone || city ? { city, phone, phoneHref: phoneHref(phone) } : null,
-    page: { home },
+    page: { home, name: current ?? (home ? 'home' : shopPage ? 'shop' : 'notfound') },
+    /** Lina's page band of a showcase page (the shop pages draw their own). */
+    pageBand: current
+      ? {
+          breadcrumbs: [{ label: 'Accueil', href: '/' }],
+          label: SECTION_NAV_LABELS[current],
+          title: PAGE_TITLES[current],
+          intro: pageIntro(current, plan.businessName, tagline),
+        }
+      : null,
     nav,
     shopMenu,
     contact: contact
@@ -239,7 +376,8 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
         }
       : null,
     sections,
-    footer: page.sections.filter((s) => s.type === 'footer').map((s) => sectionView(s, anchors)),
+    reassurance: [...DEFAULT_REASSURANCE[plan.sector]],
+    footer: planPage.sections.filter((s) => s.type === 'footer').map((s) => sectionView(s, links)),
   };
 }
 

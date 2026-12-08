@@ -10,6 +10,7 @@
 //
 //   npx tsx e2e/lina-38.ts            → e2e/.output/lina-38/ (open index.html there)
 //   npx tsx e2e/lina-38.ts --themes   → also /boutique in the 10 themes (overflow and axe)
+//   npx tsx e2e/lina-38.ts --pages    → also a showcase site's 4 pages in the 10 themes (part I)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -69,14 +70,14 @@ function runtimeScript(): string {
   }).outputFiles[0].text;
 }
 
-function shopPlan(theme?: SiteTheme): SitePlanV2 {
-  const s = SAMPLES.ecommerce;
+function shopPlan(theme?: SiteTheme, pack: 'ecommerce' | 'vitrine' = 'ecommerce'): SitePlanV2 {
+  const s = SAMPLES[pack];
   const plan = buildStubPlan(
     {
       businessName: s.name,
       activity: s.activity,
       description: s.description,
-      pack: 'ecommerce',
+      pack: pack === 'vitrine' ? 'showcase' : 'ecommerce',
       style: 'editorial',
       palette: STYLE_PALETTES.editorial,
       hasLogo: false,
@@ -91,6 +92,13 @@ function shopPlan(theme?: SiteTheme): SitePlanV2 {
     NOW,
   );
   if (theme) plan.theme = theme;
+  // Screens only: a photo on the about section, as Lina's about page has.
+  for (const section of plan.pages[0].sections) {
+    if (section.type === 'about' && pack === 'ecommerce') {
+      section.content.image = photo('1490481651871-ab68de25d43d', 1000);
+      section.content.imageAlt = 'L’atelier';
+    }
+  }
   return plan;
 }
 
@@ -248,13 +256,22 @@ const SCREENS: Screen[] = [
     order: true,
   },
   { key: 'accueil', label: 'Accueil', route: { page: 'home' }, reference: 'index', menu: true },
+  { key: 'a-propos', label: 'À propos', route: { page: 'about' }, reference: 'about' },
+  { key: 'services', label: 'Services', route: { page: 'services' } },
+  { key: 'contact', label: 'Contact', route: { page: 'contact' }, reference: 'contact' },
 ];
 
-function render(route: SiteRoute, runtime: string, search = '', theme?: SiteTheme): string {
-  const plan = shopPlan(theme);
+function render(
+  route: SiteRoute,
+  runtime: string,
+  search = '',
+  theme?: SiteTheme,
+  showcase = false,
+): string {
+  const plan = shopPlan(theme, showcase ? 'vitrine' : 'ecommerce');
   return renderSitePage({
     plan,
-    hasShop: true,
+    hasShop: !showcase,
     domain: 'maille-et-lin.shop',
     siteId: SITE_ID,
     catalogue: sampleCatalogue(),
@@ -329,7 +346,12 @@ function sampleOrder(): ShopOrder {
 }
 
 /** Serves the site at `ORIGIN` in this context: pages, catalogue, order, fonts. */
-async function serveSite(context: BrowserContext, runtime: string, theme?: SiteTheme) {
+async function serveSite(
+  context: BrowserContext,
+  runtime: string,
+  theme?: SiteTheme,
+  showcase = false,
+) {
   await context.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith('/_nm/')) {
@@ -357,7 +379,7 @@ async function serveSite(context: BrowserContext, runtime: string, theme?: SiteT
     }
     await route.fulfill({
       contentType: 'text/html; charset=utf-8',
-      body: render(pageRoute, runtime, url.search, theme),
+      body: render(pageRoute, runtime, url.search, theme, showcase),
     });
   });
 }
@@ -365,6 +387,9 @@ async function serveSite(context: BrowserContext, runtime: string, theme?: SiteT
 function pathOf(route: SiteRoute, search = ''): string {
   const paths: Record<string, string> = {
     home: '/',
+    about: '/a-propos',
+    services: '/services',
+    contact: '/contact',
     catalogue: '/boutique',
     cart: '/panier',
     checkout: '/commande',
@@ -492,6 +517,29 @@ async function main() {
     }
     rows.push(
       `<section><h2>Les 10 thèmes (/boutique)</h2><div class="row">${shots.map(figure).join('')}</div></section>`,
+    );
+  }
+  if (process.argv.includes('--pages')) {
+    const shots: string[] = [];
+    for (const theme of SITE_THEMES) {
+      for (const pagePath of ['/', '/a-propos', '/services', '/contact']) {
+        for (const width of WIDTHS) {
+          const context = await browser.newContext({ viewport: { width, height: 900 } });
+          await serveSite(context, runtime, theme, true);
+          const page = await context.newPage();
+          await page.goto(`${ORIGIN}${pagePath}`, { waitUntil: 'networkidle' });
+          await page.evaluate(() => document.fonts.ready);
+          const name = pagePath === '/' ? 'accueil' : pagePath.slice(1);
+          const shot = `vitrine-${theme}-${name}-${width}.png`;
+          await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
+          shots.push(shot);
+          await audit(page, `vitrine ${theme} ${pagePath} @${width}`, failures);
+          await context.close();
+        }
+      }
+    }
+    rows.push(
+      `<section><h2>Site vitrine : les 4 pages dans les 10 thèmes</h2><div class="row">${shots.map(figure).join('')}</div></section>`,
     );
   }
   await browser.close();

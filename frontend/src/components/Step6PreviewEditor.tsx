@@ -245,7 +245,8 @@ export function Step6PreviewEditor({
   // Palette text colors are checked against the darkest surface the site draws them on.
   const siteSurface = themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme);
   const [pathname, ...query] = previewPath.split('#')[0].split('?');
-  const route = (hasShop && parseSitePath(pathname)) || { page: 'home' as const };
+  // Every page of the site (decision `showcase-pages`); one it doesn't have shows « Page introuvable ».
+  const route = parseSitePath(pathname) ?? { page: 'home' as const };
   let previewHtml = '';
   try {
     previewHtml = renderSitePage({

@@ -1,12 +1,13 @@
 // The platform's parts of a generated site (step 38, T072, decision `site-design-files`): HTML that
 // the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> placeholder}}`,
 // and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
-// `{{> cart-page}}`, `{{> checkout-page}}` (decisions `shop-rendering`, `lina-layout-match`,
+// `{{> cart-page}}`, `{{> checkout-page}}`, and `{{> icon}}` (decisions `shop-rendering`, `lina-layout-match`,
 // `lina-checkout-page`).
 // Templates (and step 37's AI designs) only choose where they go; the markup and the scripts that
 // drive it (`frontend/src/site-runtime/`) are platform code, so visitors' data never meets template
 // code. Only fixed text and escaped values here.
 import { CONTACT_LIMITS } from './contact.js';
+import { siteIconSvg } from './site-icons.js';
 import { siteIllustrationSvg } from './site-illustration.js';
 import type { SiteTheme } from './sector.js';
 import { CATALOGUE_LIMITS, SHOP_MESSAGES } from './shop-rules.js';
@@ -23,7 +24,8 @@ import { escapeHtml, type TemplateScope } from './template.js';
 export function contactFormHtml(siteId = ''): string {
   const id = (name: string) => `sf-contact-${name}`;
   return `<form class="sf-form" data-sf="contact-form" data-site="${escapeHtml(siteId)}" novalidate>
-  <h3 class="sf-form__title">Écrivez-nous</h3>
+  <h3 class="sf-form__title">Envoyez-nous un message</h3>
+  <p class="sf-form__intro">Remplissez le formulaire ci-dessous : nous vous répondons rapidement.</p>
   <div class="sf-form__grid">
     <div class="sf-field">
       <label for="${id('name')}">Nom</label>
@@ -315,6 +317,11 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
     'shop-sort': (scope: TemplateScope) => shopSortHtml(scope.section?.filters),
     'cart-page': () => cartPageHtml(siteId),
     'checkout-page': () => checkoutPageHtml(siteId),
+    // A platform icon (`site-icons.ts`) named by the current item's `icon` field.
+    icon: (scope: TemplateScope) => {
+      const item = scope.item;
+      return siteIconSvg(item && typeof item === 'object' && 'icon' in item ? item.icon : '');
+    },
     placeholder: (scope: TemplateScope) => {
       const seed = typeof scope.section?.id === 'string' ? scope.section.id : '';
       const item = scope.item;

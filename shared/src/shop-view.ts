@@ -11,9 +11,24 @@ import {
 } from './catalogue.js';
 import { formatEuros } from './shop-rules.js';
 
-/** The pages of a generated site. Showcase sites only have `home`. */
+/**
+ * The pages of a generated site's own sections (decision `showcase-pages`, T082): one per about,
+ * services and contact section of the plan, on both packs. The home page has the rest.
+ */
+export const SHOWCASE_PAGES = ['about', 'services', 'contact'] as const;
+export type ShowcasePage = (typeof SHOWCASE_PAGES)[number];
+
+/** The path of each showcase page. */
+export const SHOWCASE_PATHS: Record<ShowcasePage, string> = {
+  about: '/a-propos',
+  services: '/services',
+  contact: '/contact',
+};
+
+/** The pages of a generated site. The shop's pages (`isShopRoute()`) are Pack 2 only. */
 export type SiteRoute =
   | { page: 'home' }
+  | { page: ShowcasePage }
   | { page: 'catalogue' }
   | { page: 'category'; slug: string }
   | { page: 'product'; id: string }
@@ -33,10 +48,24 @@ export function productPath(id: string): string {
   return `/produit/${id}`;
 }
 
-/** The route of a path (`/produit/<uuid>`…), or null for a page the site doesn't have. */
+/** True for a showcase page's route (`/a-propos`, `/services`, `/contact`). */
+export function isShowcaseRoute(route: SiteRoute): route is { page: ShowcasePage } {
+  return (SHOWCASE_PAGES as readonly string[]).includes(route.page);
+}
+
+/** A page only a Pack 2 site has. */
+export type ShopRoute = Exclude<SiteRoute, { page: 'home' } | { page: ShowcasePage }>;
+
+/** True for a page only a Pack 2 site has (`/boutique`, a category, a product, the cart…). */
+export function isShopRoute(route: SiteRoute): route is ShopRoute {
+  return route.page !== 'home' && !isShowcaseRoute(route);
+}
+
+/** The route of a path (`/produit/<uuid>`…), or null for a page no site has. */
 export function parseSitePath(pathname: string): SiteRoute | null {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
   if (path === '/' || path === '/index.html') return { page: 'home' };
+  for (const page of SHOWCASE_PAGES) if (path === SHOWCASE_PATHS[page]) return { page };
   if (path === SHOP_PATH) return { page: 'catalogue' };
   if (path === CART_PATH) return { page: 'cart' };
   if (path === CHECKOUT_PATH) return { page: 'checkout' };
@@ -465,7 +494,7 @@ export const PRODUCT_INFO = [
  */
 export function shopPageView(
   catalogue: ShopCatalogue,
-  route: Exclude<SiteRoute, { page: 'home' }>,
+  route: ShopRoute,
   filters: ShopFilters = DEFAULT_SHOP_FILTERS,
   now: Date = new Date(),
 ): ShopPageView {

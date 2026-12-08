@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
 import * as sharedAtStart from '@siteforge/shared';
 import {
+  isShopRoute,
   parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
   publicSiteStatusPage,
@@ -107,7 +108,8 @@ async function renderPage(
 /**
  * Dev only (step 13, decision `public-render`): Vite on :3000 also answers for published sites at
  * `http://<sub>.localhost:3000`, as the backend does in production (`backend/src/publishing/
- * public-site-pages.ts`). For a `*.localhost` host, a page of the site (`/`, and a shop's
+ * public-site-pages.ts`). For a `*.localhost` host, a page of the site (`/`, `/a-propos`,
+ * `/services`, `/contact`, and a shop's
  * `/boutique`, `/categorie/…`, `/produit/…`, `/panier`, `/commande`: `parseSitePath()`) asks the backend for the
  * site (`GET /api/public/site`, with the live catalogue) and gets the complete page of
  * `renderSitePage()` (step 38, with the same Content-Security-Policy and status), anything else the
@@ -142,7 +144,7 @@ export function publicSitePagesDev(apiTarget: string): Plugin {
             sendStatusPage(res, site);
             return;
           }
-          if (route.page !== 'home' && site.pack !== 'ecommerce') {
+          if (isShopRoute(route) && site.pack !== 'ecommerce') {
             sendStatusPage(res, 'not-found');
             return;
           }

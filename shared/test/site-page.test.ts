@@ -12,8 +12,8 @@ import {
 } from '../src/plan.js';
 import { SITE_THEMES, type SiteTheme } from '../src/sector.js';
 import type { ShopCatalogue, ShopCategory, ShopProduct } from '../src/catalogue.js';
-import { renderSitePage } from '../src/site-page.js';
-import { parseShopFilters, type SiteRoute } from '../src/shop-view.js';
+import { renderSitePage, sitePath } from '../src/site-page.js';
+import { parseShopFilters, parseSitePath, type SiteRoute } from '../src/shop-view.js';
 import {
   checkSiteTemplate,
   rootSurfaces,
@@ -267,7 +267,10 @@ describe('theme surfaces and contrast', () => {
 describe('renderSitePage', () => {
   it('renders every section variant of the sample plan', () => {
     for (const i of [0, 1]) {
-      const { html } = renderSitePage({ plan: withVariants(plan(), i) });
+      // The home page and the three showcase pages (decision `showcase-pages`).
+      const html = (['home', 'about', 'services', 'contact'] as const)
+        .map((page) => renderSitePage({ plan: withVariants(plan(), i), route: { page } }).html)
+        .join(' ');
       for (const type of SECTION_TYPES) {
         const variant = SECTION_VARIANTS[type][i];
         // The centered hero is the reference's full-bleed banner.
@@ -307,7 +310,13 @@ describe('renderSitePage', () => {
     assert.ok(html.includes('<link rel="stylesheet" href="/assets/fonts-food.css">'));
     assert.ok(html.includes('<link rel="stylesheet" href="/_sf/site.css">'));
     assert.ok(html.includes('<script type="module" src="/assets/site-runtime.js"></script>'));
-    assert.ok(html.includes('data-site="site-1"'));
+    assert.ok(html.includes('data-site="site-1"') === false);
+    const contactPage = renderSitePage({
+      plan: plan(),
+      siteId: 'site-1',
+      route: { page: 'contact' },
+    });
+    assert.ok(contactPage.html.includes('data-site="site-1"'));
     assert.equal(inlineStyles.length, 1);
     assert.match(inlineStyles[0], /^:root\{--sf-primary:#[0-9a-f]{6};/);
     assert.deepEqual(inlineScripts, []);
@@ -371,6 +380,147 @@ describe('renderSitePage', () => {
         const { html } = renderSitePage({ plan: withVariants(plan({ theme }), i), hasShop: true });
         assert.ok(html.includes('</html>'), theme);
       }
+    }
+  });
+});
+
+/** The sample plan with more about text, highlights and services, for the showcase pages. */
+function richPlan(): SitePlanV2 {
+  const copy = plan();
+  for (const section of copy.pages[0].sections) {
+    if (section.type === 'about') {
+      section.content.story = 'Premier paragraphe.\n\nDeuxième paragraphe.';
+      section.content.values = [
+        { title: 'Le goût du vrai', text: 'Le fondateur' },
+        { title: 'Levain', text: 'Naturel' },
+        { title: 'Farines', text: 'Locales' },
+      ];
+    }
+    if (section.type === 'services') {
+      section.content.intro = 'Tout est fait sur place.';
+      section.content.items = ['Baguette', 'Campagne', 'Seigle', 'Brioche'].map((title) => ({
+        title,
+        description: `${title} du jour`,
+        priceHint: '',
+      }));
+    }
+  }
+  return copy;
+}
+
+const bodyOf = (html: string) => html.split('</head>')[1];
+
+describe('showcase pages (T082)', () => {
+  it('parses and writes the showcase paths', () => {
+    assert.deepEqual(parseSitePath('/a-propos'), { page: 'about' });
+    assert.deepEqual(parseSitePath('/services/'), { page: 'services' });
+    assert.deepEqual(parseSitePath('/contact'), { page: 'contact' });
+    assert.equal(parseSitePath('/apropos'), null);
+    for (const page of ['about', 'services', 'contact'] as const) {
+      assert.deepEqual(parseSitePath(sitePath({ page })), { page });
+    }
+  });
+
+  it('builds the home page: hero, teasers, call-to-action band, reassurance strip', () => {
+    const { html, status } = renderSitePage({ plan: richPlan(), origin: 'https://a.siteforge.fr' });
+    const body = bodyOf(html);
+    assert.equal(status, 200);
+    assert.ok(body.includes('<a class="sf-btn sf-btn--solid" href="/contact">Nous contacter</a>'));
+    assert.ok(body.includes('href="/a-propos">Découvrir</a>'));
+    // About teaser: the first paragraph, no highlights, « En savoir plus ».
+    assert.ok(body.includes('Premier paragraphe.') && !body.includes('Deuxième paragraphe.'));
+    assert.ok(!body.includes('Le goût du vrai'));
+    assert.ok(body.includes('href="/a-propos">En savoir plus</a>'));
+    // Services teaser: 3 of 4, and the link to the page.
+    assert.ok(body.includes('>Seigle<') && !body.includes('>Brioche<'));
+    assert.ok(body.includes('href="/services">Voir toutes nos prestations</a>'));
+    // No contact form on the home page; the CTA band leads to it.
+    assert.ok(!body.includes('data-sf="contact-form"'));
+    assert.ok(body.includes('class="sf-cta"'));
+    assert.ok(body.includes('<a class="sf-btn sf-btn--light" href="/contact">Nous contacter</a>'));
+    assert.ok(body.includes('href="/services">Nos prestations</a>'));
+    // The food sector's reassurance strip, before the footer.
+    assert.ok(body.includes('class="sf-reassure"'));
+    assert.ok(body.includes('>Produits frais</h3>'));
+    assert.ok(body.indexOf('class="sf-reassure"') < body.indexOf('<footer'));
+    // The menu: pages, not anchors; Accueil is the current page.
+    assert.ok(body.includes('<a class="sf-nav__link" href="/" aria-current="page">Accueil</a>'));
+    assert.ok(body.includes('<a class="sf-nav__link" href="/contact" aria-current="false">'));
+    assert.ok(!body.includes('href="#s-') && !body.includes('href="/#s-'));
+    assert.ok(html.includes('<link rel="canonical" href="https://a.siteforge.fr/">'));
+  });
+
+  it('builds the about page as Lina’s: band, story, quote and value cards', () => {
+    const { html, status } = renderSitePage({
+      plan: richPlan(),
+      route: { page: 'about' },
+      origin: 'https://a.siteforge.fr',
+    });
+    const body = bodyOf(html);
+    assert.equal(status, 200);
+    assert.ok(html.includes('<title>À propos — Les Blés d’Or</title>'));
+    assert.ok(html.includes('<meta name="description" content="Premier paragraphe.">'));
+    assert.ok(html.includes('<link rel="canonical" href="https://a.siteforge.fr/a-propos">'));
+    assert.ok(body.includes('<h1 class="sf-pageband__title">Notre histoire</h1>'));
+    assert.ok(body.includes('<li><span aria-current="page">À propos</span></li>'));
+    assert.ok(body.includes('href="/a-propos" aria-current="page">À propos</a>'));
+    assert.ok(body.includes('Deuxième paragraphe.'));
+    assert.ok(body.includes('<p class="sf-quote__text">Le goût du vrai</p>'));
+    assert.ok(body.includes('<h3 class="sf-valuecard__title">Levain</h3>'));
+    assert.ok(!body.includes('En savoir plus'));
+    // The band says « Notre histoire », the section another line; the CTA band closes the page.
+    assert.ok(body.includes('<p class="sf-eyebrow">Qui sommes-nous</p>'));
+    assert.ok(body.includes('class="sf-cta"'));
+    assert.ok(!body.includes('class="sf-hero'));
+    assert.equal(body.match(/<h1/g)?.length, 1);
+  });
+
+  it('builds the services and contact pages with their whole section', () => {
+    const services = bodyOf(renderSitePage({ plan: richPlan(), route: { page: 'services' } }).html);
+    assert.ok(services.includes('<h1 class="sf-pageband__title">Nos prestations</h1>'));
+    assert.ok(services.includes('>Brioche<'));
+    assert.ok(!services.includes('Voir toutes nos prestations'));
+    const contact = renderSitePage({ plan: richPlan(), route: { page: 'contact' }, siteId: 's1' });
+    const body = bodyOf(contact.html);
+    assert.ok(contact.html.includes('<title>Contact — Les Blés d’Or</title>'));
+    assert.ok(body.includes('data-sf="contact-form"'));
+    assert.ok(body.includes('Envoyez-nous un message'));
+    assert.ok(body.includes('href="tel:0478123456"'));
+    assert.ok(body.includes('href="/contact" aria-current="page">Contact</a>'));
+    assert.ok(!body.includes('class="sf-cta"'));
+  });
+
+  it('answers 404 « Page introuvable » for a page the plan has no section for', () => {
+    const noServices = plan();
+    noServices.pages[0].sections = noServices.pages[0].sections.filter(
+      (s) => s.type !== 'services',
+    );
+    const { html, status } = renderSitePage({
+      plan: noServices,
+      route: { page: 'services' },
+      origin: 'https://a.siteforge.fr',
+    });
+    assert.equal(status, 404);
+    assert.ok(html.includes('<title>Page introuvable — Les Blés d’Or</title>'));
+    assert.ok(html.includes('<meta name="robots" content="noindex">'));
+    assert.ok(!html.includes('rel="canonical"'));
+    assert.ok(html.includes('href="/">Retour à l’accueil</a>'));
+    assert.ok(!html.includes('href="/services"'));
+    const home = renderSitePage({ plan: noServices }).html;
+    assert.ok(!home.includes('href="/services"'));
+    assert.ok(home.includes('href="/a-propos"'));
+  });
+
+  it('renders the pages of an old plan and escapes hostile text in the band', () => {
+    const hostile = plan({ businessName: '<script>x</script>', tagline: '"><img src=x>' });
+    for (const page of ['home', 'about', 'services', 'contact'] as const) {
+      const { html } = renderSitePage({ plan: hostile, route: { page } });
+      assert.ok(!bodyOf(html).includes('<script>x') && !html.includes('<img src=x>'), page);
+    }
+    const old = plan({ sector: undefined, theme: undefined });
+    for (const section of old.pages[0].sections) delete (section as { variant?: string }).variant;
+    for (const page of ['home', 'about', 'services', 'contact'] as const) {
+      assert.equal(renderSitePage({ plan: old, route: { page } }).status, 200, page);
     }
   });
 });
@@ -463,7 +613,8 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(
       html.includes('<a class="sf-nav__link" href="/boutique" aria-current="false">Boutique'),
     );
-    assert.ok(html.includes('href="#s-about"'));
+    assert.ok(html.includes('<a class="sf-nav__link" href="/a-propos" aria-current="false">'));
+    assert.ok(html.includes('<a class="sf-nav__link" href="/" aria-current="page">Accueil'));
     assert.ok(html.includes('href="/panier" data-sf="cart" data-site="site-1"'));
     assert.ok(html.includes('<link rel="canonical" href="https://boutique.siteforge.fr/">'));
   });
@@ -544,7 +695,7 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(!html.includes('cachee'));
     assert.ok(html.includes('Tous les produits affichés'));
     assert.ok(html.includes('<li><a href="/">Accueil</a></li>'));
-    assert.ok(html.includes('href="/#s-about"'));
+    assert.ok(html.includes('href="/a-propos"'));
     assert.ok(html.includes('aria-current="page">Boutique'));
     assert.ok(
       html.includes('<link rel="canonical" href="https://boutique.siteforge.fr/boutique">'),
@@ -702,9 +853,10 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('<meta name="robots" content="noindex">'));
   });
 
-  it('renders the home page for a showcase site whatever the route', () => {
+  it('renders « Page introuvable » (404) for a shop page of a showcase site', () => {
     const { html, status } = renderSitePage({ plan: plan(), route: { page: 'cart' }, catalogue });
-    assert.equal(status, 200);
+    assert.equal(status, 404);
+    assert.ok(html.includes('<h1 class="sf-pageband__title">Page introuvable</h1>'));
     assert.ok(!html.split('</head>')[1].includes('data-sf="cart-page"'));
     assert.ok(!html.includes('/boutique'));
   });

@@ -23,6 +23,7 @@ export const PLATFORM_PARTS = [
   'shop-sort',
   'cart-page',
   'checkout-page',
+  'icon',
 ] as const;
 export type PlatformPart = (typeof PLATFORM_PARTS)[number];
 
@@ -52,6 +53,8 @@ export const TEMPLATE_DEFINES: readonly string[] = [
   'product',
   'cart',
   'checkout',
+  'cta',
+  'notfound',
 ];
 
 /**

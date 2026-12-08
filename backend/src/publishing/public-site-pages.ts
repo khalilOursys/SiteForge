@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { HttpException, Logger } from '@nestjs/common';
 import {
   DEFAULT_TEMPLATE,
+  isShopRoute,
   parseShopFilters,
   parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
@@ -53,7 +54,8 @@ function pageHeaders(res: Response): void {
  * decision `standard-templates-html`), as an Express middleware in front of the API: for a request
  * whose host is `<sub>.<base>` and whose path is outside `/api`,
  * - `/` (or `/index.html`) and, for a Pack 2 shop, `/boutique`, `/categorie/<slug>`,
- *   `/produit/<id>`, `/panier` and `/commande` (`parseSitePath()`, decision `shop-rendering`): resolve the host
+ *   `/produit/<id>`, `/panier` and `/commande`, and on both packs `/a-propos`, `/services`, `/contact`
+ *   (`parseSitePath()`, decision `shop-rendering`): resolve the host
  *   first; a published site gets the page's **complete HTML**, `renderSitePage()` (shared) on its
  *   snapshot and, for a shop, its live catalogue (prices and stock of now; a category's filters from
  *   the query string), with a strict Content-Security-Policy, the template's CSS linked from
@@ -125,7 +127,7 @@ export function publicSitePages(
           return;
         }
         const hasShop = resolved.site.pack === 'ecommerce';
-        if (route.page !== 'home' && !hasShop) {
+        if (isShopRoute(route) && !hasShop) {
           sendStatusPage(res, 'not-found');
           return;
         }

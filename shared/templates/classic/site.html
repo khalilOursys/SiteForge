@@ -90,7 +90,37 @@
 </div>
 
 <main id="sf-main" tabindex="-1">
+{{#if pageBand}}
+<div class="sf-pageband sf-pageband--center">
+  <div class="sf-container">
+    <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+      <ol class="sf-crumbs__list">
+        {{#each pageBand.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+        <li><span aria-current="page">{{pageBand.label}}</span></li>
+      </ol>
+    </nav>
+    <h1 class="sf-pageband__title">{{pageBand.title}}</h1>
+    {{#if pageBand.intro}}<p class="sf-pageband__intro">{{pageBand.intro}}</p>{{/if}}
+  </div>
+</div>
+{{/if}}
 {{> sections}}
+{{#if reassurance}}
+<section class="sf-reassure" aria-labelledby="sf-reassure-title">
+  <h2 class="sf-visually-hidden" id="sf-reassure-title">Nos engagements</h2>
+  <ul class="sf-container sf-reassure__list">
+    {{#each reassurance}}
+    <li class="sf-reassure__item">
+      {{> icon}}
+      <div>
+        <h3 class="sf-reassure__title">{{this.title}}</h3>
+        {{#if this.text}}<p class="sf-reassure__text">{{this.text}}</p>{{/if}}
+      </div>
+    </li>
+    {{/each}}
+  </ul>
+</section>
+{{/if}}
 </main>
 
 {{> footer}}
@@ -108,8 +138,8 @@
       <h1 class="sf-hero__title">{{section.title}}</h1>
       {{#if section.subtitle}}<p class="sf-hero__lead">{{section.subtitle}}</p>{{/if}}
       <div class="sf-hero__actions">
-        {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="#{{section.ctaAnchor}}">{{section.ctaLabel}}</a>{{/if}}
-        {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="#{{section.moreAnchor}}">{{section.moreLabel}}</a>{{/if}}
+        {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url section.ctaHref}}">{{section.ctaLabel}}</a>{{/if}}
+        {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">{{section.moreLabel}}</a>{{/if}}
       </div>
     </div>
     <div class="sf-hero__media sf-media">
@@ -128,8 +158,8 @@
     <h1 class="sf-hero__title">{{section.title}}</h1>
     {{#if section.subtitle}}<p class="sf-hero__lead">{{section.subtitle}}</p>{{/if}}
     <div class="sf-hero__actions">
-      {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="#{{section.ctaAnchor}}">{{section.ctaLabel}}</a>{{/if}}
-      {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="#{{section.moreAnchor}}">{{section.moreLabel}}</a>{{/if}}
+      {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url section.ctaHref}}">{{section.ctaLabel}}</a>{{/if}}
+      {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">{{section.moreLabel}}</a>{{/if}}
     </div>
   </div>
 </section>
@@ -437,8 +467,10 @@
 {{/define}}
 
 {{#define about}}
+{{! Lina's about.html on its page (picture, eyebrow, heading, text, the first highlight as a quote,
+    the others as value cards); on the home page a teaser: the first paragraph and « En savoir plus ». }}
 {{#variant split}}
-<section class="sf-section sf-about sf-about--split" id="{{section.anchor}}">
+<section class="sf-section sf-about sf-about--split{{#if section.teaser}} sf-about--teaser{{/if}}" id="{{section.anchor}}">
   <div class="sf-container sf-about__grid">
     <div class="sf-about__media sf-media">
       {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
@@ -447,31 +479,43 @@
       <p class="sf-eyebrow">{{section.eyebrow}}</p>
       <h2 class="sf-title">{{section.title}}</h2>
       <div class="sf-prose">{{#each section.paragraphs}}<p>{{this}}</p>{{/each}}</div>
-      {{#if section.values}}
-      <ul class="sf-values">
-        {{#each section.values}}
-        <li class="sf-value{{#if @first}} sf-value--quote{{/if}}">
-          <h3 class="sf-value__title">{{this.title}}</h3>
-          {{#if this.text}}<p class="sf-value__text">{{this.text}}</p>{{/if}}
+      {{#if section.quote}}
+      <blockquote class="sf-quote">
+        <p class="sf-quote__text">{{section.quote.title}}</p>
+        {{#if section.quote.text}}<p class="sf-quote__cite">{{section.quote.text}}</p>{{/if}}
+      </blockquote>
+      {{/if}}
+      {{#if section.cards}}
+      <ul class="sf-valuecards">
+        {{#each section.cards}}
+        <li class="sf-valuecard">
+          <h3 class="sf-valuecard__title">{{this.title}}</h3>
+          {{#if this.text}}<p class="sf-valuecard__text">{{this.text}}</p>{{/if}}
         </li>
         {{/each}}
       </ul>
       {{/if}}
+      {{#if section.moreHref}}<p class="sf-about__more"><a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">En savoir plus</a></p>{{/if}}
     </div>
   </div>
 </section>
 {{/variant}}
 {{#variant stacked}}
-<section class="sf-section sf-about sf-about--stacked" id="{{section.anchor}}">
+<section class="sf-section sf-about sf-about--stacked{{#if section.teaser}} sf-about--teaser{{/if}}" id="{{section.anchor}}">
   <div class="sf-container">
     <div class="sf-heading sf-heading--center">
       <p class="sf-eyebrow">{{section.eyebrow}}</p>
       <h2 class="sf-title">{{section.title}}</h2>
     </div>
     <div class="sf-prose sf-prose--center">{{#each section.paragraphs}}<p>{{this}}</p>{{/each}}</div>
+    {{#if section.moreHref}}<p class="sf-about__more sf-about__more--center"><a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">En savoir plus</a></p>{{/if}}
+    {{#if section.teaser}}{{#if section.image}}
+    <div class="sf-about__wide sf-media"><img src="{{url section.image}}" alt="{{section.imageAlt}}"></div>
+    {{/if}}{{else}}
     <div class="sf-about__wide sf-media">
       {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
     </div>
+    {{/if}}
     {{#if section.values}}
     <ul class="sf-tiles">
       {{#each section.values}}
@@ -521,49 +565,87 @@
       {{/each}}
     </ul>
     {{/variant}}
+    {{#if section.moreHref}}<p class="sf-services__more"><a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">Voir toutes nos prestations</a></p>{{/if}}
   </div>
 </section>
 {{/define}}
 
 {{#define contact}}
+{{! Lina's contact.html: a centred heading, the details as cards with an icon box, the form in a
+    card (side by side from 992 px in split, one under the other in stacked). }}
 <section class="sf-section sf-contact sf-contact--{{section.variant}}" id="{{section.anchor}}">
-  <div class="sf-container sf-contact__grid">
-    <div class="sf-contact__info">
-      <div class="sf-heading{{#variant stacked}} sf-heading--center{{/variant}}">
-        <p class="sf-eyebrow">{{section.eyebrow}}</p>
-        <h2 class="sf-title">{{section.title}}</h2>
-        {{#if section.intro}}<p class="sf-heading__intro">{{section.intro}}</p>{{/if}}
-      </div>
+  <div class="sf-container">
+    <div class="sf-heading sf-heading--center">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title">{{section.title}}</h2>
+      {{#if section.intro}}<p class="sf-heading__intro">{{section.intro}}</p>{{/if}}
+    </div>
+    <div class="sf-contact__grid">
       <ul class="sf-details">
+        {{#if section.phone}}
+        <li class="sf-detail">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">Téléphone</span><a class="sf-detail__value" href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{#if section.hours}}<span class="sf-detail__note">{{section.hours}}</span>{{/if}}</span>
+        </li>
+        {{/if}}
+        {{#if section.email}}
+        <li class="sf-detail">
+          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></span>
+          <span class="sf-detail__body"><span class="sf-detail__label">E-mail</span><a class="sf-detail__value" href="mailto:{{section.email}}">{{section.email}}</a><span class="sf-detail__note">Nous répondons à chaque message.</span></span>
+        </li>
+        {{/if}}
         {{#if section.address}}
         <li class="sf-detail">
           <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
           <span class="sf-detail__body"><span class="sf-detail__label">Adresse</span><span class="sf-detail__value">{{section.address}}</span></span>
         </li>
         {{/if}}
-        {{#if section.phone}}
-        <li class="sf-detail">
-          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
-          <span class="sf-detail__body"><span class="sf-detail__label">Téléphone</span><a class="sf-detail__value" href="tel:{{section.phoneHref}}">{{section.phone}}</a></span>
-        </li>
-        {{/if}}
-        {{#if section.email}}
-        <li class="sf-detail">
-          <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></span>
-          <span class="sf-detail__body"><span class="sf-detail__label">E-mail</span><a class="sf-detail__value" href="mailto:{{section.email}}">{{section.email}}</a></span>
-        </li>
-        {{/if}}
-        {{#if section.hours}}
+        {{#if section.hours}}{{#if section.phone}}{{else}}
         <li class="sf-detail">
           <span class="sf-detail__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
           <span class="sf-detail__body"><span class="sf-detail__label">Horaires</span><span class="sf-detail__value">{{section.hours}}</span></span>
         </li>
-        {{/if}}
+        {{/if}}{{/if}}
       </ul>
+      <div class="sf-contact__form">
+        {{> contact-form}}
+      </div>
     </div>
-    <div class="sf-contact__form">
-      {{> contact-form}}
+  </div>
+</section>
+{{/define}}
+
+{{#define cta}}
+{{! The home page's call-to-action band, as Lina's dark « Prête à composer votre vestiaire idéal ? ». }}
+<section class="sf-cta" id="{{section.anchor}}">
+  <div class="sf-container sf-cta__inner">
+    <p class="sf-eyebrow sf-cta__eyebrow">{{section.eyebrow}}</p>
+    <h2 class="sf-cta__title">{{section.title}}</h2>
+    {{#if section.intro}}<p class="sf-cta__text">{{section.intro}}</p>{{/if}}
+    <div class="sf-cta__actions">
+      <a class="sf-btn sf-btn--light" href="{{url section.ctaHref}}">{{section.ctaLabel}}</a>
+      {{#if section.moreLabel}}<a class="sf-btn sf-btn--ghost" href="{{url section.moreHref}}">{{section.moreLabel}}</a>{{/if}}
     </div>
+  </div>
+</section>
+{{/define}}
+
+{{#define notfound}}
+<section class="sf-notfound" id="{{section.anchor}}">
+  <div class="sf-pageband sf-pageband--center">
+    <div class="sf-container">
+      <nav class="sf-crumbs" aria-label="Fil d’Ariane">
+        <ol class="sf-crumbs__list">
+          {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+          <li><span aria-current="page">{{section.title}}</span></li>
+        </ol>
+      </nav>
+      <h1 class="sf-pageband__title">{{section.title}}</h1>
+      <p class="sf-pageband__intro">{{section.intro}}</p>
+    </div>
+  </div>
+  <div class="sf-container sf-notfound__body">
+    <a class="sf-btn sf-btn--solid" href="{{url section.homeHref}}">Retour à l’accueil</a>
   </div>
 </section>
 {{/define}}

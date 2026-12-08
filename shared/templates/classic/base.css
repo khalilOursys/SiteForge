@@ -1249,8 +1249,9 @@ main:focus {
   align-items: flex-start;
   gap: 1rem;
   padding: 1.25rem;
+  border: 1px solid var(--sf-border);
   border-radius: var(--sf-radius);
-  background: var(--sf-surface-deep);
+  background: var(--sf-surface-alt);
 }
 
 .sf-detail__icon {
@@ -1258,8 +1259,9 @@ main:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sf-border);
   border-radius: var(--sf-radius);
   background: var(--sf-surface);
   color: var(--sf-ink);
@@ -1333,19 +1335,254 @@ a.sf-detail__value {
   margin-inline: auto;
 }
 
+/* Lina's contact.html: the details as cards beside the form (split) or above it (stacked). */
+.sf-detail__note {
+  margin-top: 0.15rem;
+  font-size: 0.875rem;
+  color: var(--sf-ink-muted);
+}
+
+/* ---------------------------------------------------------------- Showcase pages (T082) */
+/* Lina's page band on /a-propos, /services, /contact and the 404: centred crumbs, title, line. */
+.sf-pageband--center {
+  padding-block: clamp(2.5rem, 6vw, 4rem);
+  text-align: center;
+}
+
+.sf-pageband--center .sf-crumbs__list {
+  justify-content: center;
+}
+
+.sf-pageband--center .sf-pageband__title {
+  font-size: clamp(2rem, 4.4vw, 3rem);
+}
+
+.sf-pageband--center .sf-pageband__intro {
+  max-width: 40rem;
+  margin: 0.75rem auto 0;
+  font-size: 1rem;
+}
+
+/* The about page's first highlight as a quote, the others as value cards (Lina's about.html). */
+.sf-quote {
+  margin-block: 1.75rem;
+  padding: 0.25rem 0 0.25rem 1.5rem;
+  border-left: 2px solid var(--sf-ink);
+}
+
+.sf-quote__text {
+  font-family: var(--sf-font-heading);
+  font-size: 1.25rem;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--sf-ink);
+}
+
+.sf-quote__text::before {
+  content: '« ';
+}
+
+.sf-quote__text::after {
+  content: ' »';
+}
+
+.sf-quote__cite {
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sf-ink-muted);
+}
+
+.sf-valuecards {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 576px) {
+  .sf-valuecards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sf-valuecard {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+  background: var(--sf-surface);
+}
+
+.sf-valuecard__title {
+  font-family: var(--sf-font-body);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+
+.sf-valuecard__text {
+  font-size: 0.875rem;
+  color: var(--sf-ink-muted);
+}
+
+.sf-about__more,
+.sf-services__more {
+  margin-top: 2rem;
+}
+
+.sf-about__more--center,
+.sf-services__more {
+  text-align: center;
+}
+
+/* The home page's call-to-action band: the theme's dark band, never the palette's colours. */
+.sf-cta {
+  padding-block: clamp(3.5rem, 7vw, 5.5rem);
+  background: var(--sf-band);
+  color: var(--sf-on-band);
+  text-align: center;
+}
+
+.sf-cta__inner {
+  max-width: 46rem;
+}
+
+.sf .sf-cta__eyebrow {
+  color: var(--sf-on-band);
+  opacity: 0.85;
+}
+
+.sf-cta__title {
+  font-family: var(--sf-font-heading);
+  font-weight: var(--sf-display-weight);
+  letter-spacing: var(--sf-heading-tracking);
+  font-size: clamp(1.875rem, 4vw, 2.75rem);
+  line-height: 1.15;
+  color: var(--sf-on-band);
+}
+
+.sf-cta__text {
+  margin-top: 1rem;
+  color: var(--sf-on-band);
+  opacity: 0.85;
+}
+
+.sf-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.sf .sf-btn--light {
+  background: var(--sf-on-band);
+  border-color: var(--sf-on-band);
+  color: var(--sf-band);
+}
+
+.sf .sf-btn--ghost {
+  background: transparent;
+  border-color: var(--sf-on-band);
+  color: var(--sf-on-band);
+}
+
+.sf .sf-btn--light:hover {
+  background: transparent;
+  color: var(--sf-on-band);
+}
+
+.sf .sf-btn--ghost:hover {
+  background: var(--sf-on-band);
+  color: var(--sf-band);
+}
+
+.sf-cta .sf-btn:focus-visible {
+  outline-color: var(--sf-on-band);
+}
+
+/* The reassurance strip before the footer (Lina's « Livraison 24-48h… »): 2 per row, 4 from 992 px. */
+.sf-reassure {
+  padding-block: 2rem;
+  border-top: 1px solid var(--sf-border);
+  background: var(--sf-surface-alt);
+}
+
+.sf-reassure__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+}
+
+@media (min-width: 992px) {
+  .sf-reassure__list {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+}
+
+.sf-reassure__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .sf-reassure__item {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+  }
+}
+
+.sf-reassure__item .sf-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--sf-ink);
+}
+
+.sf-reassure__title {
+  font-family: var(--sf-font-body);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sf-ink);
+}
+
+.sf-reassure__text {
+  font-size: 0.8125rem;
+  color: var(--sf-ink-muted);
+}
+
+/* « Page introuvable » (404) in the site's look. */
+.sf-notfound__body {
+  padding-block: 2.5rem var(--sf-space);
+  text-align: center;
+}
+
 /* The platform's contact form ({{> contact-form}}) */
 .sf-form {
   padding: clamp(1.5rem, 4vw, 3rem);
   border: 1px solid var(--sf-border);
   border-radius: var(--sf-radius);
   background: var(--sf-surface);
+  box-shadow: var(--sf-shadow);
 }
 
 .sf-form__title {
   font-family: var(--sf-font-heading);
   font-weight: var(--sf-heading-weight);
   font-size: 1.375rem;
+  margin-bottom: 0.4rem;
+}
+
+.sf-form__intro {
   margin-bottom: 1.5rem;
+  font-size: 0.9375rem;
+  color: var(--sf-ink-muted);
 }
 
 .sf-form__grid {
