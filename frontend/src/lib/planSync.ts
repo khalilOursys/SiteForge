@@ -1,4 +1,6 @@
 import {
+  BRAND_MESSAGES,
+  brandsSchema,
   FAQ_MESSAGES,
   faqSchema,
   LEGAL_FIELD_LABELS,
@@ -12,6 +14,7 @@ import {
   type FaqItem,
   type PlanSection,
   type ReassuranceItem,
+  type SiteBrand,
   type SiteLegalInfo,
   type SitePalette,
   type SitePlanV2,
@@ -40,6 +43,8 @@ export interface PlanChanges {
   faq?: FaqItem[] | null;
   /** The legal page's company details (step 38, T081), as typed; null clears them. */
   legal?: SiteLegalInfo | null;
+  /** The partner brands of a shop's home page (step 38); null removes them. Absent: unchanged. */
+  brands?: SiteBrand[] | null;
   /** Sections whose content or layout (`variant`, step 35) changed. */
   sections: PlanSection[];
 }
@@ -52,6 +57,7 @@ export function hasChanges(changes: PlanChanges): boolean {
     changes.reassurance !== undefined ||
     changes.faq !== undefined ||
     changes.legal !== undefined ||
+    changes.brands !== undefined ||
     changes.sections.length > 0,
   );
 }
@@ -92,6 +98,9 @@ export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
   }
   if (!sameJson(saved.legal ?? null, local.legal ?? null)) {
     changes.legal = local.legal ? { ...local.legal } : null;
+  }
+  if (!sameJson(saved.brands ?? null, local.brands ?? null)) {
+    changes.brands = local.brands?.length ? structuredClone(local.brands) : null;
   }
 
   const savedById = new Map(allSections(saved).map((s) => [s.id, s]));
@@ -141,6 +150,11 @@ export function localValidationError(changes: PlanChanges): string | null {
       if (error) return `${LEGAL_FIELD_LABELS[field]} : ${error}`;
     }
   }
+  if (changes.brands && !brandsSchema.safeParse(changes.brands).success) {
+    return changes.brands.some((brand) => !brand.name.trim())
+      ? BRAND_MESSAGES.incomplete
+      : BRAND_MESSAGES.invalid;
+  }
   for (const section of changes.sections) {
     if (!sectionContentSchemas[section.type].safeParse(section.content).success) {
       return 'Un champ obligatoire de la section est vide ou un texte est trop long.';
@@ -160,6 +174,7 @@ export function applySaved(
     reassurance?: ReassuranceItem[] | null;
     faq?: FaqItem[] | null;
     legal?: SiteLegalInfo | null;
+    brands?: SiteBrand[] | null;
     sections?: PlanSection[];
   },
 ): SitePlanV2 {
@@ -172,6 +187,8 @@ export function applySaved(
   else if (done.faq) next.faq = structuredClone(done.faq);
   if (done.legal === null) delete next.legal;
   else if (done.legal) next.legal = { ...done.legal };
+  if (done.brands === null) delete next.brands;
+  else if (done.brands) next.brands = structuredClone(done.brands);
   if (done.name !== undefined) next.businessName = done.name;
   if (done.tagline !== undefined) next.tagline = done.tagline;
   if (done.sections?.length) {

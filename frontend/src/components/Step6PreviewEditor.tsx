@@ -14,6 +14,7 @@ import {
   siteTemplate,
   themeContrastSurface,
   type PlanSection,
+  type SiteBrand,
 } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
@@ -30,6 +31,7 @@ import {
 } from '../lib/palette';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { BrandsEditor } from './BrandsEditor';
 import { FaqEditor } from './FaqEditor';
 import { LegalInfoEditor } from './LegalInfoEditor';
 import { ReassuranceEditor } from './ReassuranceEditor';
@@ -52,6 +54,9 @@ const REASSURANCE_LABEL = 'Bandeau de réassurance';
 /** The picker's entry for the FAQ (step 38, T081). */
 const FAQ_KEY = 'faq';
 const FAQ_LABEL = 'Questions fréquentes (FAQ)';
+/** The picker's entry for a shop's partner brands (step 38, decision `lina-home-blocks`). */
+const BRANDS_KEY = 'brands';
+const BRANDS_LABEL = 'Marques partenaires';
 
 const STYLE_NAMES: Record<StylePreset, string> = {
   moderne: 'Moderne',
@@ -289,6 +294,7 @@ export function Step6PreviewEditor({
   // The reassurance strip (step 38) is edited from the same picker as the sections.
   const editingReassurance = editedSectionId === REASSURANCE_KEY;
   const editingFaq = editedSectionId === FAQ_KEY;
+  const editingBrands = hasShop && editedSectionId === BRANDS_KEY;
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
   const about = findSection(plan, 'about');
@@ -301,7 +307,11 @@ export function Step6PreviewEditor({
         ? plan.faq
           ? FAQ_PAGE_PATH
           : '/'
-        : sectionPagePath(plan, id);
+        : id === BRANDS_KEY
+          ? plan.brands?.length
+            ? '/#s-brands'
+            : '/'
+          : sectionPagePath(plan, id);
 
   /** Picking a section in « Section à modifier » opens its page in the frame, scrolled to it. */
   const pickSection = (id: string) => {
@@ -345,6 +355,41 @@ export function Step6PreviewEditor({
       onToast('Image enregistrée et mise à jour dans l’aperçu.', 'success');
     } catch (err) {
       onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de l’image.'), 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+
+  /** Sets the partner brands (none: removed from the plan), showing the home page. */
+  const setBrands = (brands: SiteBrand[]) => {
+    const target = brands.length ? '/#s-brands' : '/';
+    if (pathname !== '/') onPreviewPathChange(target);
+    updatePlan((d) => {
+      if (brands.length) d.brands = brands;
+      else delete d.brands;
+    });
+  };
+
+  const handleBrandImageUpload = async (index: number, e: ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    const localError = checkImageFile(file);
+    if (localError) {
+      onToast(localError, 'error');
+      input.value = '';
+      return;
+    }
+    try {
+      const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
+      updatePlan((d) => {
+        const brand = d.brands?.[index];
+        if (brand) brand.image = url;
+      });
+      if (pathname !== '/') onPreviewPathChange('/#s-brands');
+      onToast('Photo enregistrée et mise à jour dans l’aperçu.', 'success');
+    } catch (err) {
+      onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de la photo.'), 'error');
     } finally {
       input.value = '';
     }
@@ -628,7 +673,9 @@ export function Step6PreviewEditor({
                           ? REASSURANCE_KEY
                           : editingFaq
                             ? FAQ_KEY
-                            : editedSection.id
+                            : editingBrands
+                              ? BRANDS_KEY
+                              : editedSection.id
                       }
                       onChange={(e) => pickSection(e.target.value)}
                       className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
@@ -644,9 +691,23 @@ export function Step6PreviewEditor({
                       <option value={FAQ_KEY}>
                         {sections.length + 2}. {FAQ_LABEL}
                       </option>
+                      {hasShop && (
+                        <option value={BRANDS_KEY}>
+                          {sections.length + 3}. {BRANDS_LABEL}
+                        </option>
+                      )}
                     </select>
                   </div>
-                  {editingFaq ? (
+                  {editingBrands ? (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">{BRANDS_LABEL}</h2>
+                      <BrandsEditor
+                        brands={plan.brands ?? []}
+                        onChange={setBrands}
+                        onUpload={(index, e) => void handleBrandImageUpload(index, e)}
+                      />
+                    </>
+                  ) : editingFaq ? (
                     <>
                       <h2 className="text-sm font-bold text-slate-900">{FAQ_LABEL}</h2>
                       <FaqEditor

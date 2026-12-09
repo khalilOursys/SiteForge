@@ -3,6 +3,7 @@ import type {
   PlanSection,
   FaqItem,
   ReassuranceItem,
+  SiteBrand,
   SiteLegalInfo,
   SitePalette,
   SitePlanV2,
@@ -12,6 +13,7 @@ import {
   ApiError,
   fetchSitePlan,
   updateSectionContent,
+  updateSiteBrands,
   updateSite,
   updateSitePalette,
   updateSiteFaq,
@@ -66,6 +68,7 @@ type SavedParts = {
   reassurance?: ReassuranceItem[] | null;
   faq?: FaqItem[] | null;
   legal?: SiteLegalInfo | null;
+  brands?: SiteBrand[] | null;
   sections: PlanSection[];
 };
 
@@ -102,6 +105,10 @@ async function sendChanges(
       // Kept as typed (not the API's normalised copy), so the next diff compares like with like.
       await updateSiteLegal(siteId, changes.legal);
       done.legal = changes.legal;
+    }
+    if (changes.brands !== undefined) {
+      await updateSiteBrands(siteId, changes.brands);
+      done.brands = changes.brands;
     }
     for (const section of changes.sections) {
       await updateSectionContent(siteId, section);

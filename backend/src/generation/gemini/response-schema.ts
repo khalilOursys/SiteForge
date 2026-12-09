@@ -273,8 +273,9 @@ export function completeGeminiPlan(
     : output.pages;
 
   // The theme is the client's choice (Step 6): the plan follows the sector until they pick one.
-  // The legal details are the owner's (step 38): a model that writes some anyway is ignored.
-  const { theme: _theme, legal: _legal, reassurance, faq, ...rest } = output;
+  // The legal details and the partner brands are the owner's (step 38): a model that writes some
+  // anyway is ignored.
+  const { theme: _theme, legal: _legal, brands: _brands, reassurance, faq, ...rest } = output;
   return {
     ...rest,
     ...completeReassurance(reassurance),

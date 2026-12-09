@@ -3,7 +3,13 @@ import { utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { FAQ_MESSAGES, findSection, LEGAL_MESSAGES, type SitePlanV2 } from '@siteforge/shared';
+import {
+  BRAND_MESSAGES,
+  FAQ_MESSAGES,
+  findSection,
+  LEGAL_MESSAGES,
+  type SitePlanV2,
+} from '@siteforge/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -19,6 +25,7 @@ import {
   SECTION_NOT_FOUND_MESSAGE,
 } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { snapshotFiles, takeSnapshot } from '../src/publishing/published-snapshot';
 import { MESSAGES } from '../src/sites/dto';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
@@ -514,6 +521,91 @@ describe('Plan editing (e2e)', () => {
       .send({ legal: null })
       .expect(404);
     await request(server).patch(`/api/sites/${siteId}/legal`).send({ legal: null }).expect(401);
+  });
+
+  it('saves the partner brands, keeps their photos, refuses bad ones (step 38, lina-home-blocks)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie);
+    const server = app.getHttpServer();
+    const files = app.get(FilesService);
+    const photo = await files.saveImage('images', siteId, 'png', Buffer.from('fake image bytes'));
+    try {
+      const brands = [
+        {
+          name: 'Maison Carthage',
+          text: 'Maroquinerie cuir',
+          place: 'Lyon',
+          image: `${FILES_URL_PREFIX}${photo}`,
+          imageAlt: 'Atelier de maroquinerie',
+        },
+        { name: 'Sahel', text: '', place: '', image: '', imageAlt: '' },
+      ];
+      const set = await request(server)
+        .patch(`/api/sites/${siteId}/brands`)
+        .set('Cookie', cookie)
+        .send({ brands: [{ ...brands[0], extra: 'dropped' }, brands[1]] })
+        .expect(200);
+      expect(set.body).toEqual({ brands });
+      const saved = (await plans.loadPlan(siteId))!;
+      expect(saved.brands).toEqual(brands);
+
+      // The published snapshot keeps the photo on disk; so does the draft once it is old.
+      expect(
+        snapshotFiles(
+          takeSnapshot(await prisma.site.findUniqueOrThrow({ where: { id: siteId } }), saved),
+          files.pathFromUrl.bind(files),
+        ),
+      ).toContain(photo);
+      const longAgo = new Date(Date.now() - ORPHAN_IMAGE_MIN_AGE_MS - 60_000);
+      await utimes(path.join(files.root, photo), longAgo, longAgo);
+      await request(server)
+        .patch(`/api/sites/${siteId}/brands`)
+        .set('Cookie', cookie)
+        .send({ brands })
+        .expect(200);
+      expect((await files.listSiteFolder('images', siteId)).map((f) => f.path)).toEqual([photo]);
+
+      // A new generation replaces the plan but keeps the owner's brands.
+      await plans.savePlan(siteId, v2Sample());
+      expect((await plans.loadPlan(siteId))!.brands).toEqual(brands);
+
+      const many = Array.from({ length: 11 }, (_, i) => ({ ...brands[1], name: `Marque ${i}` }));
+      for (const body of [
+        { brands: many },
+        { brands: [{ ...brands[1], name: '  ' }] },
+        { brands: [{ ...brands[1], text: 'x'.repeat(81) }] },
+        { brands: [] },
+        { brands: 'Sahel' },
+        {},
+      ]) {
+        const bad = await request(server)
+          .patch(`/api/sites/${siteId}/brands`)
+          .set('Cookie', cookie)
+          .send(body)
+          .expect(400);
+        expect(bad.body.message[0]).toBe(BRAND_MESSAGES.invalid);
+      }
+      expect((await plans.loadPlan(siteId))!.brands).toEqual(brands);
+
+      // Null removes them; the photo nothing shows any more goes with the orphans.
+      await request(server)
+        .patch(`/api/sites/${siteId}/brands`)
+        .set('Cookie', cookie)
+        .send({ brands: null })
+        .expect(200, { brands: null });
+      expect((await plans.loadPlan(siteId))!.brands).toBeUndefined();
+      expect(await files.listSiteFolder('images', siteId)).toEqual([]);
+
+      const other = await newClient();
+      await request(server)
+        .patch(`/api/sites/${siteId}/brands`)
+        .set('Cookie', other)
+        .send({ brands: null })
+        .expect(404);
+      await request(server).patch(`/api/sites/${siteId}/brands`).send({ brands: null }).expect(401);
+    } finally {
+      await files.removeSiteFiles(siteId);
+    }
   });
 
   it('saves the tagline through PATCH /api/sites/:id', async () => {

@@ -57,6 +57,8 @@ export const TEMPLATE_DEFINES: readonly string[] = [
   ...SECTION_TYPES,
   'categories',
   'shop',
+  'arrivals',
+  'brands',
   'listing',
   'product',
   'cart',

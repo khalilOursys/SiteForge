@@ -46,6 +46,7 @@
 }
 
 .sf-card,
+.sf-brand,
 .sf-tile {
   box-shadow: var(--sf-shadow);
   border-color: transparent;

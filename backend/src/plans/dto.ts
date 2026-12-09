@@ -1,5 +1,5 @@
 import { IsArray, IsIn, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
-import { FAQ_MESSAGES, LEGAL_MESSAGES, SITE_THEMES } from '@siteforge/shared';
+import { BRAND_MESSAGES, FAQ_MESSAGES, LEGAL_MESSAGES, SITE_THEMES } from '@siteforge/shared';
 import {
   INVALID_REASSURANCE_MESSAGE,
   INVALID_SECTION_MESSAGE,
@@ -56,4 +56,14 @@ export class UpdateLegalDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsObject({ message: LEGAL_MESSAGES.invalid })
   legal: Record<string, unknown> | null;
+}
+
+/**
+ * `PATCH /api/sites/:id/brands` (step 38, decision `lina-home-blocks`): 1–10 partner brands, or
+ * null for none. Checked with the shared Zod schema in `PlanService.updateBrands()`.
+ */
+export class UpdateBrandsDto {
+  @ValidateIf((_dto, value) => value !== null)
+  @IsArray({ message: BRAND_MESSAGES.invalid })
+  brands: unknown[] | null;
 }

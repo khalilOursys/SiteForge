@@ -2,7 +2,7 @@
 // `site-design-files`): the only script on a generated page. Templates never carry JavaScript; they
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
 // dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
-// (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `search`, `cart`,
+// (part B; dots in part N), `tabs` (part N), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `search`, `cart`,
 // `mini-cart` (part J), `quick-view` (part M), `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page`
 // (parts E and H, `shop.ts`), and the customer's `login-page` and `account-page` (part L, `account.ts`). In the
 // Step 6 preview (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the
@@ -204,35 +204,132 @@ function initDropdown(block: HTMLElement): void {
 /**
  * `data-sf="slider"`: a row of cards (`[data-sf-track]`, native scroll with snap points, so swipe
  * works) with previous / next buttons (`[data-sf-prev]`, `[data-sf-next]`) that move one card and
- * are disabled at the ends. Without this script the row still scrolls.
+ * are disabled at the ends, and dots (`[data-sf-dots]`, filled here: one per screenful, the current
+ * one marked). Arrows and dots hide when everything fits. Without this script the row still
+ * scrolls (the arrows are hidden by the CSS). A slider in a hidden tab panel updates when it shows.
  */
 function initSlider(slider: HTMLElement): void {
   const track = slider.querySelector<HTMLElement>('[data-sf-track]');
   const prev = slider.querySelector<HTMLButtonElement>('[data-sf-prev]');
   const next = slider.querySelector<HTMLButtonElement>('[data-sf-next]');
+  const nav = slider.querySelector<HTMLElement>('.sf-slider__nav');
+  const dots = slider.querySelector<HTMLElement>('[data-sf-dots]');
   if (!track) return;
+  const behavior = (): ScrollBehavior => (reducedMotion() ? 'auto' : 'smooth');
 
   const step = () => {
     const card = track.firstElementChild as HTMLElement | null;
     const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
     return card ? card.getBoundingClientRect().width + gap : track.clientWidth;
   };
+  const pageCount = () =>
+    track.clientWidth > 0 ? Math.max(1, Math.ceil((track.scrollWidth - 2) / track.clientWidth)) : 1;
+  const currentPage = (count: number) => {
+    const max = track.scrollWidth - track.clientWidth;
+    if (track.scrollLeft >= max - 2) return count - 1;
+    return Math.min(count - 1, Math.round(track.scrollLeft / Math.max(1, track.clientWidth)));
+  };
+  const renderDots = (count: number) => {
+    if (!dots) return;
+    if (dots.childElementCount !== count) {
+      dots.replaceChildren(
+        ...Array.from({ length: count }, (_, index) => {
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'sf-slider__dot';
+          dot.setAttribute('aria-label', `Page ${index + 1} sur ${count}`);
+          dot.addEventListener('click', () => {
+            const max = track.scrollWidth - track.clientWidth;
+            track.scrollTo({
+              left: Math.min(max, index * track.clientWidth),
+              behavior: behavior(),
+            });
+          });
+          return dot;
+        }),
+      );
+    }
+    dots.hidden = count <= 1;
+    const current = currentPage(count);
+    Array.from(dots.children).forEach((dot, index) => {
+      if (index === current) dot.setAttribute('aria-current', 'true');
+      else dot.removeAttribute('aria-current');
+    });
+  };
   const update = () => {
     const max = track.scrollWidth - track.clientWidth - 2;
     if (prev) prev.disabled = track.scrollLeft <= 2;
     if (next) next.disabled = track.scrollLeft >= max;
-    if (slider.querySelector('.sf-slider__nav') instanceof HTMLElement) {
-      (slider.querySelector('.sf-slider__nav') as HTMLElement).hidden = max <= 0;
-    }
+    if (nav) nav.hidden = max <= 0;
+    renderDots(max <= 0 ? 1 : pageCount());
   };
   const move = (direction: 1 | -1) =>
-    track.scrollBy({ left: direction * step(), behavior: reducedMotion() ? 'auto' : 'smooth' });
+    track.scrollBy({ left: direction * step(), behavior: behavior() });
 
   prev?.addEventListener('click', () => move(-1));
   next?.addEventListener('click', () => move(1));
   track.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe(track);
+  else window.addEventListener('resize', update);
   update();
+}
+
+/**
+ * `data-sf="tabs"`: tabs (`[data-sf-tablist]` of `role="tab"` buttons, each with `aria-controls`)
+ * over panels. The list is hidden in the HTML, so a page without this script shows every panel one
+ * under the other; here the list shows, the panels get their roles and only the selected one shows.
+ * Arrow keys, Home and End move between tabs and select them (automatic activation).
+ */
+function initTabs(root: HTMLElement): void {
+  const list = root.querySelector<HTMLElement>('[data-sf-tablist]');
+  if (!list) return;
+  const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const panels = tabs.map((tab) =>
+    document.getElementById(tab.getAttribute('aria-controls') ?? ''),
+  );
+  if (tabs.length < 2 || panels.some((panel) => !panel)) return;
+
+  const select = (index: number, focus: boolean) => {
+    tabs.forEach((tab, i) => {
+      const selected = i === index;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      (panels[i] as HTMLElement).hidden = !selected;
+    });
+    if (focus) tabs[index].focus();
+  };
+  panels.forEach((panel, i) => {
+    panel?.setAttribute('role', 'tabpanel');
+    panel?.setAttribute('aria-labelledby', tabs[i].id);
+  });
+  list.hidden = false;
+  select(
+    Math.max(
+      0,
+      tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true'),
+    ),
+    false,
+  );
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => select(index, false));
+    tab.addEventListener('keydown', (event) => {
+      const last = tabs.length - 1;
+      const target =
+        event.key === 'ArrowRight'
+          ? (index + 1) % tabs.length
+          : event.key === 'ArrowLeft'
+            ? (index - 1 + tabs.length) % tabs.length
+            : event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? last
+                : -1;
+      if (target < 0) return;
+      event.preventDefault();
+      select(target, true);
+    });
+  });
 }
 
 /**
@@ -384,6 +481,7 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   drawer: initMenu,
   dropdown: initDropdown,
   slider: initSlider,
+  tabs: initTabs,
   reveal: initReveal,
   accordion: initAccordion,
   'contact-form': initContactForm,

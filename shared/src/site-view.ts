@@ -3,6 +3,7 @@
 // template shows (navigation, section eyebrows) are here, not in the template, so every template
 // and step 37's custom designs say the same thing. Everything in it is plain data; the template
 // engine escapes it.
+import { brandInitials } from './brands.js';
 import { faqGroups } from './faq.js';
 import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
 import { DEFAULT_REASSURANCE } from './reassurance.js';
@@ -15,6 +16,7 @@ import {
   SHOP_PATH,
   SHOWCASE_PAGES,
   SHOWCASE_PATHS,
+  type ArrivalsTabView,
   type CategoryCardView,
   type InfoPage,
   type ProductCardView,
@@ -57,6 +59,28 @@ const CATEGORIES_SECTION = {
 };
 /** The home page's call-to-action band (Lina's « Prête à composer votre vestiaire idéal ? »). */
 const CTA_SECTION = { id: 'cta', type: 'cta', anchor: 's-cta', eyebrow: 'Parlons-en' };
+/**
+ * Pack 2's « Nouveautés par rayon » (Lina's 7.5, decision `lina-home-blocks`): in place of the
+ * home page's about teaser, one tab per level-1 category with its newest products.
+ */
+const ARRIVALS_SECTION = {
+  id: 'arrivals',
+  type: 'arrivals',
+  anchor: 's-arrivals',
+  eyebrow: 'Nouveautés récentes',
+  title: 'Les dernières arrivées par rayon',
+};
+/**
+ * Pack 2's partner brands carousel (Lina's 7.8 « Nos maisons partenaires »): in place of the home
+ * page's call-to-action band, when the owner entered brands in Step 6.
+ */
+const BRANDS_SECTION = {
+  id: 'brands',
+  type: 'brands',
+  anchor: 's-brands',
+  eyebrow: 'Nos maisons partenaires',
+  title: 'Les marques que nous avons choisies',
+};
 const SHOP_SECTION = {
   id: 'selection',
   type: 'shop',
@@ -76,8 +100,15 @@ export interface SiteViewInput {
   domain?: string | null;
   /** Pack 2: the header shows the cart and « Boutique ». */
   hasShop?: boolean;
-  /** Pack 2, home page: the category cards and the « Nos essentiels » products (none: no block). */
-  shopHome?: { categories: readonly CategoryCardView[]; products: readonly ProductCardView[] };
+  /**
+   * Pack 2, home page: the category cards, the « Nos essentiels » products and the « Nouveautés par
+   * rayon » tabs (each empty: no block).
+   */
+  shopHome?: {
+    categories: readonly CategoryCardView[];
+    products: readonly ProductCardView[];
+    arrivals?: readonly ArrivalsTabView[];
+  };
   /** Pack 2: the level-1 categories of the header's « Boutique » menu and the footer. */
   shopMenu?: readonly ShopMenuItem[];
   /**
@@ -421,8 +452,22 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     sections = [sectionView(showcase, links, false, true)];
   } else {
     sections = [];
+    // Pack 2 (decision `lina-home-blocks`): « Nouveautés par rayon » takes the about teaser's place
+    // (the teaser stays while no product shows).
+    const tabs = (input.hasShop && input.shopHome?.arrivals) || [];
+    const arrivals = tabs.length
+      ? {
+          ...ARRIVALS_SECTION,
+          intro: `Les derniers produits arrivés chez ${plan.businessName}, rayon par rayon.`,
+          tabs: tabs.length > 1,
+          categories: tabs,
+        }
+      : null;
     for (const section of content) {
       if (section.type === 'hero') sections.push(sectionView(section, links));
+      else if (section.type === 'about' && arrivals) {
+        if (pageSections.get('about') === section) sections.push(arrivals);
+      }
       // The home page has a short about and services; contact is on its own page.
       else if (
         section.type !== 'contact' &&
@@ -431,6 +476,8 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
         sections.push(sectionView(section, links, true));
       }
     }
+    // A plan without an about section still shows the tabs, after the shop's blocks.
+    if (arrivals && !pageSections.has('about')) sections.push(arrivals);
     if (input.hasShop && input.shopHome) {
       const blocks: Record<string, unknown>[] = [];
       if (input.shopHome.categories.length) {
@@ -444,8 +491,24 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
     }
   }
 
+  // Pack 2's home page: the partner brands carousel in the band's place, when there are brands.
+  const brands = home && input.hasShop ? (plan.brands ?? []) : [];
+  if (brands.length) {
+    sections.push({
+      ...BRANDS_SECTION,
+      intro: `Les créateurs et les maisons que ${plan.businessName} vous fait découvrir.`,
+      brands: brands.map((brand) => ({
+        name: brand.name,
+        text: brand.text,
+        place: brand.place,
+        image: brand.image,
+        imageAlt: brand.imageAlt.trim() || brand.name,
+        initials: brandInitials(brand.name),
+      })),
+    });
+  }
   // Lina's dark call-to-action band, on the home, about and services pages (not on contact).
-  if (links.contact && !input.pageSection && !info && current !== 'contact') {
+  else if (links.contact && !input.pageSection && !info && current !== 'contact') {
     sections.push({
       ...CTA_SECTION,
       title: 'Un projet, une question ?',

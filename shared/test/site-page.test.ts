@@ -14,9 +14,11 @@ import {
 import { SITE_THEMES, type SiteTheme } from '../src/sector.js';
 import type { ShopCatalogue, ShopCategory, ShopProduct } from '../src/catalogue.js';
 import { renderSitePage, sitePath } from '../src/site-page.js';
+import { brandInitials } from '../src/brands.js';
 import {
   isInfoRoute,
   isShopRoute,
+  shopHomeView,
   parseShopFilters,
   parseSitePath,
   type SiteRoute,
@@ -1444,6 +1446,215 @@ describe('shop pages (Pack 2)', () => {
         const { html } = shopPage(route, { plan: plan({ theme }) });
         assert.ok(html.includes(`data-theme="${theme}"`) && html.includes('</html>'));
       }
+    }
+  });
+});
+
+describe('Pack 2 home: « Nouveautés par rayon » and partner brands (decision lina-home-blocks)', () => {
+  const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
+  const category = (id: string, name: string, extra: Partial<ShopCategory> = {}): ShopCategory => ({
+    id,
+    parentId: null,
+    name,
+    description: '',
+    imageUrl: null,
+    imageAlt: '',
+    position: 0,
+    visible: true,
+    createdAt: at(0),
+    updatedAt: at(0),
+    ...extra,
+  });
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const product = (
+    n: number,
+    categoryId: string,
+    extra: Partial<ShopProduct> = {},
+  ): ShopProduct => ({
+    id: uuid(n),
+    categoryId,
+    name: `Produit ${n}`,
+    description: '',
+    price: 10,
+    compareAtPrice: null,
+    stock: 2,
+    status: 'active',
+    images: [],
+    createdAt: at(n),
+    updatedAt: at(n),
+    ...extra,
+  });
+  // Femme (with its subcategory Robes): 12 products, the newest in Robes; Homme: 2; Hidden: 1.
+  const catalogue: ShopCatalogue = {
+    categories: [
+      category('femme', 'Femme'),
+      category('robes', 'Robes', { parentId: 'femme' }),
+      category('homme', 'Homme <b>', { position: 1 }),
+      category('vide', 'Vide', { position: 2 }),
+      category('cache', 'Cachée', { position: 3, visible: false }),
+    ],
+    products: [
+      ...Array.from({ length: 11 }, (_, i) => product(i + 1, 'femme')),
+      product(40, 'robes', { name: 'Robe la plus récente', stock: 0 }),
+      product(41, 'femme', { status: 'draft', name: 'Brouillon' }),
+      product(20, 'homme'),
+      product(21, 'homme', { name: 'Chemise' }),
+      product(30, 'cache', { name: 'Produit caché' }),
+    ],
+  };
+  const now = new Date('2026-02-01T00:00:00.000Z');
+  const home = (extra: Partial<Parameters<typeof renderSitePage>[0]> = {}) =>
+    renderSitePage({
+      plan: plan({ theme: 'fashion' }),
+      hasShop: true,
+      siteId: 'site-1',
+      catalogue,
+      now,
+      ...extra,
+    }).html.split('</head>')[1];
+  const brands = [
+    {
+      name: 'Maison <Carthage>',
+      text: 'Maroquinerie & cuir',
+      place: 'Lyon',
+      image: '/api/files/images/b.jpg',
+      imageAlt: '',
+    },
+    { name: 'sahel', text: '', place: '', image: '', imageAlt: '' },
+  ];
+
+  it('gives one tab per level-1 category with products, 10 newest each, subcategories in', () => {
+    const { arrivals } = shopHomeView(catalogue, now);
+    assert.deepEqual(
+      arrivals.map((tab) => [tab.name, tab.count, tab.label, tab.selected]),
+      [
+        ['Femme', 10, '10 nouveautés Femme', true],
+        ['Homme <b>', 2, '2 nouveautés Homme <b>', false],
+      ],
+    );
+    const femme = arrivals[0].products.map((p) => p.name);
+    // Newest first, the subcategory's product included, out of stock kept, the draft left out.
+    assert.equal(femme[0], 'Robe la plus récente');
+    assert.deepEqual(femme.slice(1, 4), ['Produit 11', 'Produit 10', 'Produit 9']);
+    assert.ok(!femme.includes('Produit 2') && !femme.includes('Brouillon'));
+    assert.equal(arrivals[1].products[0].name, 'Chemise');
+    assert.equal(arrivals[0].tabId, 'sf-arrivals-femme-tab');
+    assert.equal(arrivals[0].panelId, 'sf-arrivals-femme-panel');
+    assert.equal(
+      shopHomeView({ categories: catalogue.categories, products: [] }).arrivals.length,
+      0,
+    );
+  });
+
+  it('shows the tabs and panels in place of the about teaser, escaped', () => {
+    const body = home();
+    assert.ok(body.includes('>Les dernières arrivées par rayon</h2>'));
+    assert.ok(!body.includes('sf-about--teaser'));
+    assert.ok(
+      body.includes('role="tablist" aria-labelledby="s-arrivals-title" data-sf-tablist hidden'),
+    );
+    assert.ok(
+      body.includes(
+        'role="tab" id="sf-arrivals-femme-tab" aria-controls="sf-arrivals-femme-panel" aria-selected="true">Femme <span class="sf-tab__count">10</span>',
+      ),
+    );
+    assert.ok(body.includes('aria-selected="false">Homme &lt;b&gt; <span'));
+    assert.ok(
+      body.includes(
+        '<div class="sf-arrivals__panel" id="sf-arrivals-homme-b-panel" data-sf-tabpanel>',
+      ),
+    );
+    assert.ok(body.includes('>2 nouveautés Homme &lt;b&gt;</p>'));
+    assert.ok(!body.includes('<b>'));
+    // Each panel: a slider of product cards (quick view and quick add), arrows and dots.
+    const panel = body.slice(
+      body.indexOf('id="sf-arrivals-femme-panel"'),
+      body.indexOf('id="sf-arrivals-homme-b-panel"'),
+    );
+    assert.equal(panel.split('<li class="sf-product').length - 1, 10);
+    assert.ok(panel.includes('data-sf="slider"') && panel.includes('data-sf-track'));
+    assert.ok(panel.includes('aria-label="Produits précédents"') && panel.includes('data-sf-dots'));
+    assert.ok(panel.includes('data-sf-quick-view') && panel.includes('data-sf="add-to-cart"'));
+    assert.ok(panel.includes('href="/categorie/femme">Tout le rayon Femme</a>'));
+    assert.ok(!body.includes('Produit caché'));
+    // After the shop's blocks, before the services teaser.
+    assert.ok(body.indexOf('>Nos essentiels<') < body.indexOf('id="s-arrivals"'));
+  });
+
+  it('has no tabs for one category, and no section without products', () => {
+    const one = home({
+      catalogue: {
+        ...catalogue,
+        products: catalogue.products.filter((p) => p.categoryId === 'homme'),
+      },
+    });
+    assert.ok(one.includes('id="s-arrivals"') && !one.includes('role="tablist"'));
+    assert.ok(one.includes('id="sf-arrivals-homme-b-panel"'));
+    const none = home({ catalogue: { ...catalogue, products: [] } });
+    assert.ok(!none.includes('id="s-arrivals"'));
+    // The about teaser stays while no product shows.
+    assert.ok(none.includes('sf-about--teaser'));
+  });
+
+  it('shows the partner brands in place of the call-to-action band, escaped', () => {
+    const without = home();
+    assert.ok(!without.includes('id="s-brands"') && without.includes('class="sf-cta"'));
+    const body = home({ plan: plan({ theme: 'fashion', brands }) });
+    assert.ok(!body.includes('class="sf-cta"'));
+    assert.ok(body.includes('>Nos maisons partenaires</p>'));
+    const block = body.slice(body.indexOf('id="s-brands"'), body.indexOf('class="sf-reassure"'));
+    assert.equal(block.split('<li class="sf-brand">').length - 1, 2);
+    assert.ok(block.includes('>Maison &lt;Carthage&gt;</h3>') && !block.includes('<Carthage>'));
+    // The photo's alt falls back to the brand's name; no photo: the palette placeholder.
+    assert.ok(block.includes('src="/api/files/images/b.jpg" alt="Maison &lt;Carthage&gt;"'));
+    assert.ok(block.includes('sf-ph'));
+    assert.ok(
+      block.includes('aria-hidden="true">MC</span>') &&
+        block.includes('aria-hidden="true">SA</span>'),
+    );
+    assert.ok(
+      block.includes('>Maroquinerie &amp; cuir</p>') &&
+        block.includes('class="sf-brand__place">Lyon</p>'),
+    );
+    assert.ok(!block.includes('<a '));
+    assert.ok(block.includes('aria-label="Marques suivantes"') && block.includes('tabindex="0"'));
+    // Only on the home page: the about page keeps its band.
+    const about = renderSitePage({
+      plan: plan({ theme: 'fashion', brands }),
+      hasShop: true,
+      catalogue,
+      route: { page: 'about' },
+      now,
+    }).html;
+    assert.ok(!about.includes('id="s-brands"') && about.includes('class="sf-cta"'));
+  });
+
+  it('keeps the teaser and the band on a showcase site, brands or not', () => {
+    const body = renderSitePage({ plan: plan({ brands }), catalogue, now }).html;
+    assert.ok(body.includes('sf-about--teaser') && body.includes('class="sf-cta"'));
+    assert.ok(!body.includes('id="s-arrivals"') && !body.includes('id="s-brands"'));
+  });
+
+  it('checks the brands: up to 10, a name each, never asked of the AI; old plans parse', () => {
+    assert.ok(sitePlanSchema.safeParse(plan()).success);
+    assert.ok(sitePlanSchema.safeParse(plan({ brands })).success);
+    const many = Array.from({ length: 11 }, (_, i) => ({ ...brands[1], name: `M${i}` }));
+    assert.ok(!sitePlanSchema.safeParse(plan({ brands: many })).success);
+    assert.ok(!sitePlanSchema.safeParse(plan({ brands: [{ ...brands[1], name: '  ' }] })).success);
+    assert.ok(
+      !sitePlanSchema.safeParse(plan({ brands: [{ ...brands[1], place: 'x'.repeat(41) }] }))
+        .success,
+    );
+    assert.ok(!JSON.stringify(planJsonSchema).includes('"brands"'));
+    assert.equal(brandInitials('Maison Carthage'), 'MC');
+    assert.equal(brandInitials('élan'), 'ÉL');
+    assert.equal(brandInitials('  '), '');
+  });
+
+  it('renders both blocks in every theme', () => {
+    for (const theme of SITE_THEMES) {
+      const body = home({ plan: plan({ theme, brands }) });
+      assert.ok(body.includes('id="s-arrivals"') && body.includes('id="s-brands"'), theme);
     }
   });
 });

@@ -20,6 +20,7 @@ export * from './site-illustration.js';
 export * from './reassurance.js';
 export * from './socials.js';
 export * from './faq.js';
+export * from './brands.js';
 export * from './site-legal.js';
 export * from './site-icons.js';
 export * from './site-parts.js';

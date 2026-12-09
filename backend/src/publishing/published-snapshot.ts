@@ -34,6 +34,14 @@ export function sectionImageOf(content: unknown): string | null {
   return typeof image === 'string' && image ? image : null;
 }
 
+/** The photo URLs of stored partner brands (`site.brands` or `plan.brands`), skipping bad items. */
+export function brandImagesOf(brands: unknown): string[] {
+  if (!Array.isArray(brands)) return [];
+  return brands
+    .map((brand) => (brand as { image?: unknown } | null)?.image)
+    .filter((image): image is string => typeof image === 'string' && image !== '');
+}
+
 /** A stored snapshot, re-validated; null when absent or unreadable. */
 export function readSnapshot(value: unknown): PublishedSnapshot | null {
   if (!value || typeof value !== 'object') return null;
@@ -73,7 +81,8 @@ export function takeSnapshot(
 }
 
 /**
- * Stored files a snapshot shows: its logo and its sections' images, as paths relative to DATA_DIR.
+ * Stored files a snapshot shows: its logo, its sections' images and its partner brands' photos, as
+ * paths relative to DATA_DIR.
  * `pathFromUrl` is `FilesService.pathFromUrl` (foreign URLs give null and are skipped).
  */
 export function snapshotFiles(
@@ -88,6 +97,10 @@ export function snapshotFiles(
       const path = pathFromUrl(sectionImageOf(section.content));
       if (path) paths.add(path);
     }
+  }
+  for (const url of brandImagesOf(snapshot.plan.brands)) {
+    const path = pathFromUrl(url);
+    if (path) paths.add(path);
   }
   return paths;
 }

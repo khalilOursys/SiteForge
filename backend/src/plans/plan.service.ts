@@ -7,6 +7,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  BRAND_MESSAGES,
+  brandsSchema,
   detectSector,
   faqSchema,
   FAQ_MESSAGES,
@@ -32,6 +34,7 @@ import {
   type PlanSection,
   type ReassuranceItem,
   type SectionType,
+  type SiteBrand,
   type SiteLegalInfo,
   type SitePlanV2,
   type SiteTheme,
@@ -40,6 +43,7 @@ import { Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  brandImagesOf,
   isPublishedFile,
   readSnapshot,
   sectionImageOf,
@@ -127,7 +131,7 @@ export class PlanService {
           theme: plan.theme ?? null,
           reassurance: plan.reassurance ?? Prisma.DbNull,
           faq: plan.faq ?? Prisma.DbNull,
-          // `legal` is the owner's (Step 6), not the generator's: a new plan keeps it.
+          // `legal` and `brands` are the owner's (Step 6), not the generator's: a new plan keeps them.
           planMeta: plan.meta ?? Prisma.DbNull,
         },
       });
@@ -252,12 +256,19 @@ export class PlanService {
     if (old.length === 0) return;
     const [sections, site] = await Promise.all([
       this.prisma.section.findMany({ where: { page: { siteId } }, select: { content: true } }),
-      this.prisma.site.findUnique({ where: { id: siteId }, select: { publishedSnapshot: true } }),
+      this.prisma.site.findUnique({
+        where: { id: siteId },
+        select: { publishedSnapshot: true, brands: true },
+      }),
     ]);
     const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
     const used = snapshotFiles(readSnapshot(site?.publishedSnapshot), pathFromUrl);
-    for (const section of sections) {
-      const path = pathFromUrl(sectionImageOf(section.content));
+    // The draft's section images and partner brand photos (step 38, decision `lina-home-blocks`).
+    for (const url of [
+      ...sections.map((section) => sectionImageOf(section.content)),
+      ...brandImagesOf(site?.brands),
+    ]) {
+      const path = pathFromUrl(url);
       if (path) used.add(path);
     }
     for (const file of old) {
@@ -344,6 +355,34 @@ export class PlanService {
   }
 
   /**
+   * Sets the partner brands of a shop's home page from Step 6 (step 38, decision
+   * `lina-home-blocks`): 1–10 brands checked by the shared `brandsSchema`, or null for none (no
+   * carousel). Saved in the draft (a published site changes at the next « Republier »). A photo no
+   * brand, section or the published site uses any more is deleted with the other orphan images.
+   * 400 with the French message first. Returns the brands saved.
+   */
+  async updateBrands(siteId: string, input: unknown): Promise<SiteBrand[] | null> {
+    let brands: SiteBrand[] | null = null;
+    if (input !== null) {
+      const parsed = brandsSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [BRAND_MESSAGES.invalid, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      brands = parsed.data;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { brands: brands ?? Prisma.DbNull },
+    });
+    await this.removeOrphanSectionImages(siteId);
+    return brands;
+  }
+
+  /**
    * Sets the company details of the legal page from Step 6 (step 38, T081): each field a string
    * (empty: « à compléter »), normalised by `normalizeLegalInfo()` then checked by the shared
    * `legalInfoSchema`; null clears them all. Saved in the draft. 400 with one French message per
@@ -423,6 +462,8 @@ export class PlanService {
       // Null before step 38 or without questions (no FAQ page then).
       ...(site.faq ? { faq: site.faq } : {}),
       ...(site.legal ? { legal: site.legal } : {}),
+      // Null before step 38's part N or without brands (no carousel then).
+      ...(site.brands ? { brands: site.brands } : {}),
       ...(site.planMeta ? { meta: site.planMeta as unknown as PlanMeta } : {}),
       pages: site.pages.map((page) => ({
         slug: page.slug,

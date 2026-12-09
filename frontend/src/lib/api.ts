@@ -21,6 +21,7 @@ import {
   type SitePlanV2,
   type FaqItem,
   type ReassuranceItem,
+  type SiteBrand,
   type SiteLegalInfo,
   type SiteTheme,
 } from '@siteforge/shared';
@@ -552,6 +553,18 @@ export function updateSiteLegal(siteId: string, legal: SiteLegalInfo | null) {
     'PATCH',
     `/sites/${encodeURIComponent(siteId)}/legal`,
     { legal },
+  );
+}
+
+/**
+ * The partner brands of a shop's home page from Step 6 (step 38, decision `lina-home-blocks`):
+ * 1–10 brands, or null for none.
+ */
+export function updateSiteBrands(siteId: string, brands: SiteBrand[] | null) {
+  return apiRequest<{ brands: SiteBrand[] | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/brands`,
+    { brands },
   );
 }
 

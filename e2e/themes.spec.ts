@@ -157,6 +157,40 @@ test('every shop page in the 10 themes', async ({ page, context }, testInfo) => 
     expect(res.status(), await res.text()).toBe(201);
     productId ||= ((await res.json()) as { id: string }).id;
   }
+  // Part N (decision `lina-home-blocks`): « Nouveautés par rayon » with two tabs and a first
+  // panel wider than the page (arrows and dots), and the partner brands carousel.
+  const accessories = await api.post(`/api/sites/${site.id}/categories`, {
+    data: { name: 'Accessoires' },
+  });
+  expect(accessories.status(), await accessories.text()).toBe(201);
+  const accessoriesId = ((await accessories.json()) as { id: string }).id;
+  for (const [name, inCategory] of [
+    ['Veste en coton biologique', categoryId],
+    ['Pantalon large en lin', categoryId],
+    ['Chemise rayée à col officier', categoryId],
+    ['Sac cabas en toile', accessoriesId],
+  ] as const) {
+    const res = await api.post(`/api/sites/${site.id}/products`, {
+      data: { name, categoryId: inCategory, price: 49, stock: 4 },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+  const brands = await api.patch(`/api/sites/${site.id}/brands`, {
+    data: {
+      brands: [
+        { name: 'Maison Carthage', text: 'Maroquinerie en cuir pleine fleur', place: 'Lyon' },
+        { name: 'Atelier du Lin', text: 'Lin lavé tissé en France', place: 'Roubaix' },
+        { name: 'Sahel', text: '', place: '' },
+        { name: 'Tissages de la Loire', text: 'Laines et cotons', place: 'Nantes' },
+        {
+          name: 'Les Ateliers Réunis du Grand Ouest',
+          text: 'Chaussures cousues main',
+          place: 'Saint-Germain-en-Laye',
+        },
+      ].map((brand) => ({ image: '', imageAlt: '', ...brand })),
+    },
+  });
+  expect(brands.status(), await brands.text()).toBe(200);
 
   const customer = {
     firstName: 'Léa',
@@ -194,7 +228,14 @@ test('every shop page in the 10 themes', async ({ page, context }, testInfo) => 
 
     await page.goto(publicUrl);
     await expect(page.locator(`body[data-theme="${theme}"]`)).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Accessoires/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Maison Carthage' })).toBeVisible();
     await auditScreen(page, testInfo, screen('accueil'));
+    if (theme === SITE_THEMES[0]) {
+      await page.getByRole('tab', { name: /Accessoires/ }).click();
+      await expect(page.getByText('1 nouveauté Accessoires')).toBeVisible();
+      await auditScreen(page, testInfo, screen('accueil-onglet'));
+    }
     await page.goto(at('/boutique'));
     await expect(page.locator('.sf-product__name a').first()).toBeVisible();
     await auditScreen(page, testInfo, screen('boutique'));

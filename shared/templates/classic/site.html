@@ -225,6 +225,80 @@
 </section>
 {{/define}}
 
+{{#define arrivals}}
+{{! Pack 2's « Nouveautés par rayon » (Lina's 7.5): one tab per level-1 category (the runtime's  }}
+{{! tabs; without the script the tab list stays hidden and the panels show one under the other), }}
+{{! each panel a slider of the category's newest products.                                       }}
+<section class="sf-section sf-arrivals" id="{{section.anchor}}">
+  <div class="sf-container" data-sf="tabs">
+    <div class="sf-heading sf-heading--center">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title" id="{{section.anchor}}-title">{{section.title}}</h2>
+      <p class="sf-heading__intro">{{section.intro}}</p>
+      {{#if section.tabs}}
+      <div class="sf-tabs" role="tablist" aria-labelledby="{{section.anchor}}-title" data-sf-tablist hidden>
+        {{#each section.categories}}<button class="sf-tab" type="button" role="tab" id="{{this.tabId}}" aria-controls="{{this.panelId}}" aria-selected="{{#if this.selected}}true{{else}}false{{/if}}">{{this.name}} <span class="sf-tab__count">{{this.count}}</span></button>{{/each}}
+      </div>
+      {{/if}}
+    </div>
+    {{#each section.categories}}
+    <div class="sf-arrivals__panel" id="{{this.panelId}}" data-sf-tabpanel>
+      <div class="sf-slider" data-sf="slider">
+        <div class="sf-slider__head">
+          <p class="sf-arrivals__label">{{this.label}}</p>
+          <div class="sf-slider__nav">
+            <button class="sf-slider__btn" type="button" data-sf-prev aria-label="Produits précédents"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button class="sf-slider__btn" type="button" data-sf-next aria-label="Produits suivants"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </div>
+        <ul class="sf-products sf-slider__track" data-sf-track>
+          {{#each this.products}}{{> product-card}}{{/each}}
+        </ul>
+        <div class="sf-slider__dots" data-sf-dots></div>
+      </div>
+      <p class="sf-arrivals__more"><a class="sf-btn sf-btn--outline" href="{{url this.href}}">Tout le rayon {{this.name}}</a></p>
+    </div>
+    {{/each}}
+  </div>
+</section>
+{{/define}}
+
+{{#define brands}}
+{{! Pack 2's partner brands (Lina's 7.8 « Nos maisons partenaires »), entered in Step 6: a slider }}
+{{! of cards (photo or the palette placeholder, initials, name, line, place). No link.          }}
+<section class="sf-section sf-brands" id="{{section.anchor}}">
+  <div class="sf-container sf-slider" data-sf="slider">
+    <div class="sf-heading sf-heading--row">
+      <div>
+        <p class="sf-eyebrow">{{section.eyebrow}}</p>
+        <h2 class="sf-title" id="{{section.anchor}}-title">{{section.title}}</h2>
+        <p class="sf-heading__intro">{{section.intro}}</p>
+      </div>
+      <div class="sf-slider__nav">
+        <button class="sf-slider__btn" type="button" data-sf-prev aria-label="Marques précédentes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="sf-slider__btn" type="button" data-sf-next aria-label="Marques suivantes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+    </div>
+    <ul class="sf-slider__track sf-brands__track" data-sf-track tabindex="0" aria-labelledby="{{section.anchor}}-title">
+      {{#each section.brands}}
+      <li class="sf-brand">
+        <div class="sf-brand__media sf-media">
+          {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{else}}{{> placeholder}}{{/if}}
+        </div>
+        <div class="sf-brand__body">
+          <span class="sf-brand__badge" aria-hidden="true">{{this.initials}}</span>
+          <h3 class="sf-brand__name">{{this.name}}</h3>
+          {{#if this.text}}<p class="sf-brand__text">{{this.text}}</p>{{/if}}
+          {{#if this.place}}<p class="sf-brand__place">{{this.place}}</p>{{/if}}
+        </div>
+      </li>
+      {{/each}}
+    </ul>
+    <div class="sf-slider__dots" data-sf-dots></div>
+  </div>
+</section>
+{{/define}}
+
 {{! ======================================================================================== }}
 {{! Shop pages (Pack 2, decision shop-rendering): one define per page; the cart, the order   }}
 {{! and the filters are platform parts.                                                      }}

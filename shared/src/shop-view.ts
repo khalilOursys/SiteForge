@@ -372,15 +372,41 @@ export interface CategoryCardView {
   image: string;
 }
 
+/** How many products each tab of « Nouveautés par rayon » shows (Lina's « 10 dernières pièces »). */
+export const ARRIVALS_PER_CATEGORY = 10;
+
+/** A tab of the home page's « Nouveautés par rayon » (decision `lina-home-blocks`). */
+export interface ArrivalsTabView {
+  name: string;
+  /** The category's page (« Voir tout le rayon »). */
+  href: string;
+  /** The tab's and its panel's ids (`sf-arrivals-<slug>-tab` / `-panel`). */
+  tabId: string;
+  panelId: string;
+  /** The count pill: how many products the panel shows. */
+  count: number;
+  /** « 3 nouveautés Femme ». */
+  label: string;
+  /** The first tab is open. */
+  selected: boolean;
+  products: ProductCardView[];
+}
+
+/** What `shopHomeView()` gives the home page of a Pack 2 site. */
+export interface ShopHomeView {
+  categories: CategoryCardView[];
+  products: ProductCardView[];
+  /** « Nouveautés par rayon »: one tab per level-1 category with visible products; [] for none. */
+  arrivals: ArrivalsTabView[];
+}
+
 /**
  * The home page's shop blocks of a Pack 2 site, as Lina's `index.html` (decision
- * `lina-layout-match`): « Explorez par catégorie » (the level-1 categories that show) and
- * « Nos essentiels » (the newest products, in stock first).
+ * `lina-layout-match`): « Explorez par catégorie » (the level-1 categories that show),
+ * « Nos essentiels » (the newest products, in stock first) and « Nouveautés par rayon » (decision
+ * `lina-home-blocks`: per level-1 category, its subcategories included, the newest products).
  */
-export function shopHomeView(
-  catalogue: ShopCatalogue,
-  now: Date = new Date(),
-): { categories: CategoryCardView[]; products: ProductCardView[] } {
+export function shopHomeView(catalogue: ShopCatalogue, now: Date = new Date()): ShopHomeView {
   const shop = shopIndex(catalogue, now);
   const newest = filterShopProducts(shop.visible.products, DEFAULT_SHOP_FILTERS);
   const categories = shop.level1.map((category) => {
@@ -401,7 +427,30 @@ export function shopHomeView(
     ...newest.filter((p) => p.stock > 0),
     ...newest.filter((p) => !(p.stock > 0)),
   ];
-  return { categories, products: inStockFirst.slice(0, HOME_PRODUCTS).map(shop.card) };
+  const arrivals = shop.level1.flatMap((category) => {
+    const inside = new Set(shop.productsIn(category).map((p) => p.id));
+    const products = newest.filter((p) => inside.has(p.id)).slice(0, ARRIVALS_PER_CATEGORY);
+    if (!products.length) return [];
+    const slug = shop.slugs.get(category.id) ?? category.id;
+    return [
+      {
+        name: category.name,
+        href: shop.href(category),
+        tabId: `sf-arrivals-${slug}-tab`,
+        panelId: `sf-arrivals-${slug}-panel`,
+        count: products.length,
+        label: `${plural(products.length, 'nouveauté', 'nouveautés')} ${category.name}`,
+        selected: false,
+        products: products.map(shop.card),
+      },
+    ];
+  });
+  if (arrivals[0]) arrivals[0].selected = true;
+  return {
+    categories,
+    products: inStockFirst.slice(0, HOME_PRODUCTS).map(shop.card),
+    arrivals,
+  };
 }
 
 /** One shop page: the section the template renders, and what the page's head says. */

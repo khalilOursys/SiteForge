@@ -50,6 +50,7 @@
 }
 
 .sf-card,
+.sf-brand,
 .sf-tile,
 .sf-feature {
   border-top: 3px solid var(--sf-ink);

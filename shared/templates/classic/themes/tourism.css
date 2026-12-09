@@ -63,6 +63,7 @@
 
 .sf-feature,
 .sf-card,
+.sf-brand,
 .sf-tile,
 .sf-form {
   box-shadow: var(--sf-shadow);

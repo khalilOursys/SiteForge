@@ -159,6 +159,10 @@ model Site {
   /// The owner's company details for the legal page (step 38, T081): `SiteLegalInfo`, checked by
   /// the shared `legalInfoSchema`. Never written by the generation. Null: all « à compléter ».
   legal       Json?
+  /// The partner brands of a shop's home page (step 38, decision `lina-home-blocks`): 1–10
+  /// `SiteBrand` `{ name, text, place, image, imageAlt }`, checked by the shared `brandsSchema`.
+  /// Entered in Step 6, never by the generation. Null: no brands carousel.
+  brands      Json?
 
   /// Path of the uploaded logo in file storage (not a data URL).
   logoPath          String?   @map("logo_path")

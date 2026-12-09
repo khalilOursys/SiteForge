@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
 import type {
   FaqItem,
+  SiteBrand,
   PlanSection,
   ReassuranceItem,
   SiteLegalInfo,
@@ -11,6 +12,7 @@ import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { SitesService } from '../sites/sites.service';
 import {
+  UpdateBrandsDto,
   UpdateFaqDto,
   UpdateLegalDto,
   UpdateReassuranceDto,
@@ -123,5 +125,21 @@ export class PlansController {
   ): Promise<{ legal: SiteLegalInfo | null }> {
     const site = await this.sites.findOwned(client.id, id);
     return { legal: await this.plans.updateLegal(site.id, dto.legal) };
+  }
+
+  /**
+   * `{ brands }` (step 38, decision `lina-home-blocks`): the partner brands of a shop's home page,
+   * 1–10 `{ name, text, place, image, imageAlt }` (`image` uploaded through `POST
+   * /api/sites/:id/images`, or ''), or null for none. Saved in the draft. 200 `{ brands }` as
+   * saved; 400 invalid brands (French message first); 404 site.
+   */
+  @Patch('brands')
+  async updateBrands(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateBrandsDto,
+  ): Promise<{ brands: SiteBrand[] | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { brands: await this.plans.updateBrands(site.id, dto.brands) };
   }
 }

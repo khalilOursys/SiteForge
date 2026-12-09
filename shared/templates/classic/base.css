@@ -2477,6 +2477,312 @@ ul.sf-alert {
   text-align: center;
 }
 
+/* Sliders (data-sf="slider"): a row of cards with native scroll and snap points (swipe works),
+   4 cards at 992 px and up, 2 from 576 px, 1.2 on phones; round 44 px arrows (hidden without the
+   script and when everything fits) and dots filled by the script. Step 38 part N. */
+.sf .sf-slider__track {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 1rem) / 1.2);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-block: 4px;
+  list-style: none;
+}
+
+.sf-slider__track::-webkit-scrollbar {
+  display: none;
+}
+
+.sf-slider__track > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.sf .sf-slider__track:focus-visible {
+  outline-offset: 2px;
+}
+
+@media (min-width: 576px) {
+  .sf .sf-slider__track {
+    grid-auto-columns: calc((100% - 1.5rem) / 2);
+    gap: 1.5rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf .sf-slider__track {
+    grid-auto-columns: calc((100% - 3 * 1.5rem) / 4);
+  }
+}
+
+.sf-slider__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.sf-slider__nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.sf-slider__nav[hidden],
+html:not(.sf-js) .sf-slider__nav {
+  display: none;
+}
+
+.sf-slider__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--sf-border);
+  border-radius: 50%;
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.sf-slider__btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sf-slider__btn:hover:not(:disabled) {
+  border-color: var(--sf-ink);
+  background: var(--sf-ink);
+  color: var(--sf-surface);
+}
+
+.sf-slider__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sf-slider__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+
+.sf-slider__dots[hidden] {
+  display: none;
+}
+
+.sf-slider__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.sf-slider__dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--sf-ink-muted);
+  opacity: 0.45;
+  transition:
+    width 0.3s var(--sf-ease),
+    opacity 0.3s ease;
+}
+
+.sf-slider__dot[aria-current='true']::before {
+  width: 24px;
+  background: var(--sf-ink);
+  opacity: 1;
+}
+
+/* « Nouveautés par rayon » (define arrivals, Lina's 7.5): tabs with a count pill over one slider
+   per category; without the script the tab list stays hidden and the panels stack. */
+.sf .sf-arrivals {
+  background: var(--sf-surface-alt);
+}
+
+.sf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.sf-tabs[hidden] {
+  display: none;
+}
+
+.sf-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-button);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: var(--sf-button-case);
+  letter-spacing: var(--sf-button-tracking);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.sf-tab:hover {
+  border-color: var(--sf-ink);
+}
+
+.sf-tab[aria-selected='true'] {
+  border-color: var(--sf-primary);
+  background: var(--sf-primary);
+  color: var(--sf-on-primary);
+}
+
+.sf-tab__count {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--sf-surface-deep);
+  color: var(--sf-ink);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+
+.sf-tab[aria-selected='true'] .sf-tab__count {
+  background: var(--sf-surface);
+}
+
+.sf-arrivals__panel[hidden] {
+  display: none;
+}
+
+.sf-arrivals__panel + .sf-arrivals__panel {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.sf-arrivals__label {
+  padding: 0.5rem 1rem;
+  border-radius: var(--sf-radius);
+  background: var(--sf-band);
+  color: var(--sf-on-band);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sf-arrivals__more {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+/* Partner brands (define brands, Lina's 7.8 « Nos maisons partenaires »): photo cards with a
+   round badge of initials, the brand's line and its place as a pill. */
+.sf-brands .sf-heading--row {
+  align-items: flex-end;
+}
+
+.sf-brand {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+  background: var(--sf-surface);
+  transition: box-shadow 0.3s ease;
+}
+
+.sf-brand:hover {
+  box-shadow: var(--sf-shadow);
+}
+
+.sf .sf-brand__media {
+  aspect-ratio: 4 / 3;
+  border-radius: 0;
+}
+
+.sf-brand__body {
+  position: relative;
+  flex: 1;
+  padding: 2rem 1.125rem 1.25rem;
+}
+
+.sf-brand__badge {
+  position: absolute;
+  top: -1.375rem;
+  left: 1.125rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 3px solid var(--sf-surface);
+  border-radius: 50%;
+  background: var(--sf-primary);
+  color: var(--sf-on-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.sf-brand__name {
+  font-family: var(--sf-font-heading);
+  font-weight: var(--sf-heading-weight);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  color: var(--sf-ink);
+}
+
+.sf-brand__text {
+  margin-top: 0.25rem;
+  color: var(--sf-ink-muted);
+  font-size: 0.875rem;
+}
+
+.sf-brand__place {
+  display: inline-block;
+  margin-top: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--sf-surface-deep);
+  color: var(--sf-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 /* A product listing (define listing: the whole shop and the categories), as Lina’s category.html:
    page band, toolbar, filter sidebar (a drawer under 992 px), active filters, 3-column grid. */
 .sf .sf-listing {

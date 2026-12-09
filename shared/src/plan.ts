@@ -2,6 +2,7 @@
 // The Zod schemas are the single source of truth: the TypeScript types are inferred from them,
 // the backend validates with them, and `planJsonSchema` is what the AI is asked to produce.
 import { z } from 'zod';
+import { BRAND_LIMITS, type SiteBrand } from './brands.js';
 import { FAQ_LIMITS, type FaqItem } from './faq.js';
 import { REASSURANCE_ICONS, REASSURANCE_LIMITS, type ReassuranceItem } from './reassurance.js';
 import {
@@ -135,6 +136,20 @@ export const faqItemSchema = z.object({
 }) satisfies z.ZodType<FaqItem>;
 
 export const faqSchema = z.array(faqItemSchema).min(FAQ_LIMITS.minItems).max(FAQ_LIMITS.maxItems);
+
+/**
+ * One partner brand of a shop site's home page (step 38, decision `lina-home-blocks`), entered by
+ * the owner in Step 6: a name, a short line, a place and an optional photo (URL, with its alt).
+ */
+export const brandSchema = z.object({
+  name: requiredText(BRAND_LIMITS.name),
+  text: optionalText(BRAND_LIMITS.text),
+  place: optionalText(BRAND_LIMITS.place),
+  image: optionalText(BRAND_LIMITS.image),
+  imageAlt: optionalText(BRAND_LIMITS.imageAlt),
+}) satisfies z.ZodType<SiteBrand>;
+
+export const brandsSchema = z.array(brandSchema).min(1).max(BRAND_LIMITS.maxItems);
 
 /**
  * The company details of the legal page (step 38, T081), as `normalizeLegalInfo()` stores them:
@@ -290,6 +305,11 @@ const planObjectSchema = z.object({
    * the AI. Absent: every one shows « à compléter ».
    */
   legal: legalInfoSchema.optional(),
+  /**
+   * The partner brands of a shop's home page (step 38, decision `lina-home-blocks`), entered in
+   * Step 6, never by the AI. Absent: no carousel (older plans, or no brand).
+   */
+  brands: brandsSchema.optional(),
   meta: planMetaSchema.optional(),
   pages: z.array(pageSchema).min(1).max(20),
 });
@@ -371,14 +391,14 @@ export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionT
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds, nor
  * `theme`, which follows the sector. Unlike stored plans, the AI must give the `sector` and each
  * section's `variant` (step 35), and the `reassurance` strip and the `faq` (step 38). The `legal`
- * details are the owner's, never the AI's.
+ * details and the partner `brands` are the owner's, never the AI's.
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the
  * answer with `sitePlanSchema`.
  * Zod writes the section union as `oneOf`; it becomes `anyOf`, which Gemini's structured output
  * supports. The branches can't overlap (each has its own `type` const), so the meaning is equal.
  */
 export const planJsonSchema = z.toJSONSchema(
-  planObjectSchema.omit({ meta: true, theme: true, legal: true }),
+  planObjectSchema.omit({ meta: true, theme: true, legal: true, brands: true }),
   {
     override: (ctx) => {
       const schema = ctx.jsonSchema;
