@@ -169,7 +169,7 @@ export function JournalPage({ params }: { params: URLSearchParams }) {
                           {entry.client && entry.clientId ? (
                             <AdminLink
                               href={adminHref(`/clients/${entry.clientId}`)}
-                              className="inline-flex min-h-11 items-center font-semibold [overflow-wrap:anywhere] text-slate-900 hover:underline"
+                              className="inline-flex min-h-11 min-w-11 items-center font-semibold [overflow-wrap:anywhere] text-slate-900 hover:underline"
                             >
                               {shown.main}
                             </AdminLink>

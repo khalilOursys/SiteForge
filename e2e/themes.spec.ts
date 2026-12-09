@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { SECTION_VARIANTS, SITE_THEMES, TERMS_VERSION, type SectionType } from '@siteforge/shared';
+import {
+  SECTION_VARIANTS,
+  SHOP_PRIVACY_VERSION,
+  SITE_THEMES,
+  TERMS_VERSION,
+  type SectionType,
+} from '@siteforge/shared';
 import { E2E_PASSWORD, PALE_PRIMARY, SAMPLES, auditScreen, e2eEmail } from './flows';
 
 // Step 35 (T070), step 38 (T072): the sample vitrine site in each of the 10 themes of the template
@@ -96,4 +102,135 @@ test('every site theme, both layouts', async ({ page, context }, testInfo) => {
       await auditScreen(page, testInfo, `t-${theme}-${set + 1}`);
     }
   }
+});
+
+// Step 38 (T072, T080): a Pack 2 shop's pages in each of the 10 themes: home, listing, product,
+// cart, order form, `/connexion` (logged out) and `/compte` (logged in, its orders tab), audited
+// like the sample sites (`t-shop-<theme>-<page>`: overflow, targets, no serious or critical axe).
+test('every shop page in the 10 themes', async ({ page, context }, testInfo) => {
+  test.setTimeout(20 * 60_000);
+  await context.setExtraHTTPHeaders({
+    'X-Forwarded-For': `10.38.${testInfo.project.name.length}.${Date.now() % 250}`,
+  });
+  const api = page.request;
+  const sample = SAMPLES.ecommerce;
+  const reg = await api.post('/api/auth/register', {
+    data: {
+      name: sample.owner,
+      email: e2eEmail(testInfo, 'ecommerce').replace('@', '-shop-themes@'),
+      password: E2E_PASSWORD,
+      acceptTerms: true,
+      termsVersion: TERMS_VERSION,
+    },
+  });
+  expect(reg.status(), await reg.text()).toBe(201);
+  const site = (await (await api.post('/api/sites', { data: { pack: 'ecommerce' } })).json()) as {
+    id: string;
+  };
+  const info = await api.patch(`/api/sites/${site.id}`, {
+    data: {
+      name: sample.name,
+      activity: sample.activity,
+      description: sample.description,
+      email: sample.email,
+      phone: sample.phone,
+      city: sample.city,
+    },
+  });
+  expect(info.status(), await info.text()).toBe(200);
+  const gen = await api.post('/api/generate-site', { data: { siteId: site.id } });
+  expect(gen.status(), await gen.text()).toBe(200);
+  const category = await api.post(`/api/sites/${site.id}/categories`, {
+    data: { name: 'Vêtements' },
+  });
+  expect(category.status(), await category.text()).toBe(201);
+  const categoryId = ((await category.json()) as { id: string }).id;
+  let productId = '';
+  for (const [name, price, compareAtPrice, stock] of [
+    ['Chemise en lin naturel', 59, 75, 6],
+    ['Pull en laine mérinos', 89, null, 3],
+    ['Écharpe à motifs tissés à la main, édition limitée', 35, null, 0],
+  ] as const) {
+    const res = await api.post(`/api/sites/${site.id}/products`, {
+      data: { name, categoryId, price, stock, ...(compareAtPrice ? { compareAtPrice } : {}) },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    productId ||= ((await res.json()) as { id: string }).id;
+  }
+
+  const customer = {
+    firstName: 'Léa',
+    lastName: 'Martin',
+    email: `lea.${Date.now().toString(36)}@exemple.fr`,
+    phone: '06 98 76 54 32',
+    password: 'Lea-Boutique-2026',
+  };
+  /**
+   * A customer account route, called with `fetch` from the site's page (same origin, so the
+   * host-only `sf_customer` cookie lands on the site's host; Node can't resolve `*.localhost`).
+   */
+  const account = (route: string, data?: object) =>
+    page.evaluate(
+      async ([url, body]) => {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        return { status: res.status, text: await res.text() };
+      },
+      [`/api/public/sites/${site.id}/account/${route}`, data ?? null] as const,
+    );
+  for (const theme of SITE_THEMES) {
+    const themeRes = await api.patch(`/api/sites/${site.id}/theme`, { data: { theme } });
+    expect(themeRes.status(), await themeRes.text()).toBe(200);
+    const pub = await api.post(`/api/sites/${site.id}/publish`);
+    expect(pub.status(), await pub.text()).toBeLessThan(300);
+    const { publicUrl } = (await (await api.get(`/api/sites/${site.id}`)).json()) as {
+      publicUrl: string;
+    };
+    const at = (pathname: string) => new URL(pathname, publicUrl).href;
+    const screen = (name: string) => `t-shop-${theme}-${name}`;
+
+    await page.goto(publicUrl);
+    await expect(page.locator(`body[data-theme="${theme}"]`)).toBeVisible();
+    await auditScreen(page, testInfo, screen('accueil'));
+    await page.goto(at('/boutique'));
+    await expect(page.locator('.sf-product__name a').first()).toBeVisible();
+    await auditScreen(page, testInfo, screen('boutique'));
+    await page.goto(at(`/produit/${productId}`));
+    if (theme === SITE_THEMES[0]) {
+      await page.getByRole('button', { name: 'Ajouter au panier' }).click();
+      await expect(page.getByText('Article ajouté au panier.')).toBeVisible();
+    }
+    await auditScreen(page, testInfo, screen('produit'));
+    await page.goto(at('/panier'));
+    await expect(page.getByRole('heading', { name: 'Résumé de la commande' })).toBeVisible();
+    await auditScreen(page, testInfo, screen('panier'));
+
+    // Logged out: /connexion. Then logged in: /commande pre-filled, /compte and its orders.
+    expect((await account('logout')).status).toBe(204);
+    await page.goto(at('/connexion'));
+    await expect(page.getByRole('heading', { level: 1, name: 'Connexion' })).toBeVisible();
+    await auditScreen(page, testInfo, screen('connexion'));
+    const login =
+      theme === SITE_THEMES[0]
+        ? await account('signup', {
+            ...customer,
+            acceptPrivacy: true,
+            privacyVersion: SHOP_PRIVACY_VERSION,
+          })
+        : await account('login', { email: customer.email, password: customer.password });
+    expect(login.status, login.text).toBeLessThan(300);
+    await page.goto(at('/commande'));
+    await expect(page.locator('[data-sf-checkout-member]')).toBeVisible();
+    await auditScreen(page, testInfo, screen('commande'));
+    await page.goto(at('/compte'));
+    await expect(page.getByRole('heading', { level: 1, name: /^Bonjour/ })).toBeVisible();
+    await auditScreen(page, testInfo, screen('compte'));
+    await page.getByRole('tab', { name: /Détails du compte/ }).click();
+    await expect(page.locator('#sf-details-email')).toHaveValue(customer.email);
+    await auditScreen(page, testInfo, screen('compte-details'));
+  }
+  await account('logout');
 });

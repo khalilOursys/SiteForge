@@ -558,3 +558,12 @@ Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/che
 - **Résultat obtenu :** La fin de l’e-mail et le « ? » sont coupés au bord droit du dialogue (« …@siteforge.t »). Le titre `h2` de `frontend/src/admin/ConfirmDialog.tsx` a `break-words`, mais il est un élément flex sans `min-w-0`, donc il ne rétrécit pas et ne coupe pas le mot.
 - **Critères d'acceptation :** Le titre a `min-w-0` et `[overflow-wrap:anywhere]` (ou équivalent) ; un e-mail de 254 caractères reste entièrement lisible dans les quatre dialogues, aux deux tailles.
 - **Dépendances :** T075
+
+### T083 : Lien d’un nom court trop étroit dans « Suppressions en cours » et le journal du panneau d’administration
+- **Phase :** MVP | **Priorité :** Souhaitable | **Estimation :** 0.05 jours | **Statut :** Terminé
+- **Gravité :** Mineure (point 11.12, aux deux tailles ; trouvé par l’étape 38 le 2026-12-09)
+- **Étapes :** Supprimer un site nommé « test » (sans sous-domaine), puis ouvrir `/admin` (« Vue d’ensemble »).
+- **Résultat attendu :** Le lien du nom, dans « Suppressions en cours », est une cible d’au moins 44 × 44 px, quelle que soit la longueur du nom.
+- **Résultat obtenu :** Le lien mesure 24 × 44 px (`c11-vue-ensemble : cible 24×44 « test »`) : il a `min-h-11` mais aucune largeur minimale (`frontend/src/admin/OverviewPage.tsx`) ; même motif pour le nom de la cible dans le journal (`JournalPage.tsx`).
+- **Critères d'acceptation :** Les deux liens ont `min-w-11` ; 11.12 repasse à 0 cible sous 44 px avec un nom de 4 caractères dans la base.
+- **Dépendances :** T075

@@ -688,6 +688,42 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     return 'onglet Mentions légales → /mentions-legales, pied « CGV » → #cgv, sommaire → #confidentialite, pied « Questions fréquentes » → /faq (accordéon), choix FAQ depuis l’accueil → /faq, édition d’une question visible';
   });
 
+  await item(page, testInfo, '5.6e', async () => {
+    // The customer account pages in the Step 6 frame (step 38, T080): sample data, no API call.
+    await goToStep(page, /Aperçu/);
+    const calls: string[] = [];
+    const onRequest = (r: { url(): string }) => {
+      if (r.url().includes('/api/public/')) calls.push(r.url());
+    };
+    page.on('request', onRequest);
+    try {
+      // Before the runtime starts, a native link would load the builder in the frame.
+      await expect(preview.locator('html.sf-js')).toBeAttached();
+      await preview.owner().scrollIntoViewIfNeeded();
+      await visible(preview.getByRole('link', { name: 'Mon compte' })).click();
+      await expect(preview.getByRole('heading', { level: 1, name: /^Bonjour,/ })).toBeVisible();
+      await expect(
+        preview.getByText('Aperçu : les comptes clients fonctionnent sur le site publié.').first(),
+      ).toBeVisible();
+      const ordersTab = preview.getByRole('tab', { name: /Mes commandes/ });
+      await ordersTab.click();
+      await expect(ordersTab).toHaveAttribute('aria-selected', 'true');
+      await expect(preview.locator('[data-sf-orders-rows] tr').first()).toBeVisible();
+      await visible(preview.getByRole('button', { name: 'Déconnexion' })).click();
+      await expect(preview.getByRole('heading', { level: 1, name: 'Connexion' })).toBeVisible();
+      await preview.locator('#sf-login-email').fill('client@exemple.fr');
+      await preview.locator('#sf-login-password').fill('un-mot-de-passe');
+      await preview.getByRole('button', { name: 'Se connecter' }).click();
+      await expect(
+        preview.getByText('Aperçu : les comptes clients fonctionnent sur le site publié.').first(),
+      ).toBeVisible();
+      expect(calls, 'aucun appel aux routes publiques depuis l’aperçu').toEqual([]);
+    } finally {
+      page.off('request', onRequest);
+    }
+    return 'icône « Mon compte » → /compte « Bonjour, … » avec les données d’exemple et l’avis « Aperçu : … » ; onglet « Mes commandes » ; « Déconnexion » → /connexion ; connexion → avis d’aperçu ; aucun appel à /api/public/';
+  });
+
   // --- 8.1, 8.2 Publication ---
   let publicUrl = '';
   await item(page, testInfo, '8.2', async () => {
@@ -1050,6 +1086,237 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     return `409 « ${body.message} », aucune commande créée (via l’API : l’interface plafonne la quantité au stock)`;
   });
 
+  // --- 7.7 to 7.10: shop customer accounts (step 38, T080), in a visitor context of their own ---
+  const shopper = await newVisitor(browser, testInfo);
+  const c = shopper.page;
+  const customer = {
+    firstName: 'Léa',
+    lastName: 'Martin',
+    email: `lea.martin.${Date.now().toString(36)}@exemple.fr`,
+    phone: '06 98 76 54 32',
+    password: 'Lea-Boutique-2026',
+  };
+  const at = (pathname: string) => new URL(pathname, publicUrl).href;
+  const logoutButton = () => visible(c.getByRole('button', { name: 'Déconnexion', exact: true }));
+  const statusText = (form: string) =>
+    c.locator(`${form} .sf-form__status`).filter({ visible: true }).first();
+
+  await item(page, testInfo, '7.7', async () => {
+    await c.goto(publicUrl);
+    await visible(c.getByRole('link', { name: 'Mon compte' })).click();
+    await expect(c).toHaveURL(/\/connexion\?retour=%2Fcompte$/);
+    await expect(c.getByRole('heading', { level: 1, name: 'Connexion' })).toBeVisible();
+    await expect(c.getByRole('heading', { level: 2, name: 'Créer un compte' })).toBeVisible();
+    await c.locator('#sf-signup-firstName').fill(customer.firstName);
+    await c.locator('#sf-signup-lastName').fill(customer.lastName);
+    await c.locator('#sf-signup-email').fill(customer.email);
+    await c.locator('#sf-signup-phone').fill(customer.phone);
+    await c.locator('#sf-signup-password').fill(customer.password);
+    // The password's show/hide button.
+    const reveal = c.locator('#sf-signup button[aria-controls="sf-signup-password"]');
+    await expect(reveal).toHaveAccessibleName('Afficher le mot de passe');
+    await reveal.click();
+    await expect(c.locator('#sf-signup-password')).toHaveAttribute('type', 'text');
+    await expect(reveal).toHaveAccessibleName('Masquer le mot de passe');
+    await reveal.click();
+    await expect(c.locator('#sf-signup-password')).toHaveAttribute('type', 'password');
+    // The privacy consent is required.
+    await c.getByRole('button', { name: 'Créer mon compte' }).click();
+    await expect(statusText('[data-sf-signup-form]')).toContainText('confidentialité');
+    await expect(c).toHaveURL(/\/connexion/);
+    await c.locator('#sf-signup-acceptPrivacy').check();
+    await c.getByRole('button', { name: 'Créer mon compte' }).click();
+    await expect(c).toHaveURL(/\/compte(#.*)?$/);
+    await expect(
+      c.getByRole('heading', { level: 1, name: `Bonjour, ${customer.firstName}` }),
+    ).toBeVisible();
+    const cookie = (await shopper.ctx.cookies()).find((k) => k.name === 'sf_customer');
+    expect(cookie?.httpOnly, 'cookie sf_customer httpOnly').toBe(true);
+    expect(cookie?.sameSite).toBe('Lax');
+    const [row] = await db<{ password_hash: string; privacy_version: string }>(
+      'SELECT password_hash, privacy_version FROM client_boutique WHERE site_id = $1 AND email = $2',
+      [siteId, customer.email],
+    );
+    expect(row.password_hash).toMatch(/^\$argon2id\$/);
+    return `consentement exigé ; compte créé → /compte « Bonjour, ${customer.firstName} » ; cookie sf_customer (${cookie?.domain}, httpOnly, Lax) ; hachage Argon2id ; version ${row.privacy_version}`;
+  });
+
+  await item(page, testInfo, '7.8', async () => {
+    // Tabs: the arrow keys move the selection, the address is saved, the details are filled in.
+    const dashboard = c.getByRole('tab', { name: /Tableau de bord/ });
+    const orders = c.getByRole('tab', { name: /Mes commandes/ });
+    await expect(dashboard).toHaveAttribute('aria-selected', 'true');
+    await dashboard.focus();
+    await c.keyboard.press('ArrowRight');
+    await expect(orders).toHaveAttribute('aria-selected', 'true');
+    await expect(orders).toBeFocused();
+    await expect(c).toHaveURL(/\/compte#commandes$/);
+    await expect(
+      c.getByText('Vous n’avez pas encore passé de commande avec ce compte.'),
+    ).toBeVisible();
+    await c.getByRole('tab', { name: /Adresses de livraison/ }).click();
+    await c.getByRole('button', { name: /Ajouter une adresse|Modifier/ }).click();
+    await c.locator('#sf-address-address').fill('8 place du Commerce');
+    await c.locator('#sf-address-postalCode').fill('4400');
+    await c.locator('#sf-address-city').fill('Nantes');
+    await c.getByRole('button', { name: 'Enregistrer l’adresse' }).click();
+    await expect(c.locator('#sf-address-postalCode')).toHaveAttribute('aria-invalid', 'true');
+    await c.locator('#sf-address-postalCode').fill('44000');
+    await c.getByRole('button', { name: 'Enregistrer l’adresse' }).click();
+    await expect(c.getByText('Votre adresse de livraison est enregistrée.')).toBeVisible();
+    await expect(c.locator('[data-sf-address-view]')).toContainText('8 place du Commerce');
+    await c.getByRole('tab', { name: /Détails du compte/ }).click();
+    await expect(c.locator('#sf-details-email')).toHaveValue(customer.email);
+    await expect(c.locator('#sf-details-phone')).toHaveValue(customer.phone);
+    const overflow = await c.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow, 'pas de défilement horizontal').toBe(false);
+    await c.reload();
+    await expect(c.getByRole('tab', { name: /Détails du compte/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    return 'flèche droite → « Mes commandes » (#commandes, aucune commande) ; code postal « 4400 » refusé, adresse enregistrée ; détails remplis ; onglet gardé au rechargement ; pas de défilement horizontal';
+  });
+
+  let memberRef = '';
+  await item(page, testInfo, '7.9', async () => {
+    // Logged out: /compte sends to /connexion, a wrong password is refused.
+    await logoutButton().click();
+    await expect(c).toHaveURL(/\/connexion/);
+    await c.goto(at('/compte'));
+    await expect(c).toHaveURL(/\/connexion\?retour=%2Fcompte$/);
+    // A guest at /commande: « Déjà client ? Se connecter », back to /commande after login.
+    const [prod] = await db<{ id: string }>(
+      'SELECT id FROM produit WHERE site_id = $1 AND name = $2',
+      [siteId, productName],
+    );
+    await c.goto(at(`/produit/${prod.id}`));
+    await c.getByRole('button', { name: 'Ajouter au panier' }).click();
+    await expect(cartLink(c, /^Panier \(1\)/)).toBeVisible();
+    await c.goto(at('/commande'));
+    const login = c.locator('[data-sf-checkout-guest]').getByRole('link', { name: 'Se connecter' });
+    await expect(login).toHaveAttribute('href', '/connexion?retour=%2Fcommande');
+    await login.click();
+    await expect(c).toHaveURL(/\/connexion\?retour=%2Fcommande$/);
+    await c.locator('#sf-login-email').fill(customer.email);
+    await c.locator('#sf-login-password').fill('pas-le-bon-mot');
+    await c.getByRole('button', { name: 'Se connecter' }).click();
+    await expect(statusText('[data-sf-login-form]')).toContainText(
+      'Adresse e-mail ou mot de passe incorrect.',
+    );
+    await c.locator('#sf-login-password').fill(customer.password);
+    await c.getByRole('button', { name: 'Se connecter' }).click();
+    await expect(c).toHaveURL(/\/commande$/);
+    // Logged in: the member box and the fields filled from the account and its address.
+    await expect(c.locator('[data-sf-checkout-member]')).toBeVisible();
+    await expect(c.locator('[data-sf-checkout-member]')).toContainText(customer.firstName);
+    await expect(c.locator('[data-sf-checkout-guest]')).toBeHidden();
+    await expect(c.locator('#sf-order-name')).toHaveValue(
+      `${customer.firstName} ${customer.lastName}`,
+    );
+    await expect(c.locator('#sf-order-email')).toHaveValue(customer.email);
+    await expect(c.locator('#sf-order-address')).toHaveValue('8 place du Commerce');
+    await expect(c.locator('#sf-order-postalCode')).toHaveValue('44000');
+    await expect(c.locator('#sf-order-city')).toHaveValue('Nantes');
+    await c.getByRole('button', { name: 'Valider la commande' }).click();
+    await expect(
+      c.getByRole('heading', { name: 'Merci, votre commande est enregistrée' }),
+    ).toBeVisible();
+    memberRef = (await c.locator('.sf-confirm__facts dd').first().innerText()).trim();
+    await c.getByRole('link', { name: 'Voir mes commandes' }).click();
+    await expect(c).toHaveURL(/\/compte#commandes$/);
+    await expect(c.getByRole('tab', { name: /Mes commandes/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const rowEl = c.locator('[data-sf-orders-rows] tr').filter({ hasText: memberRef });
+    await expect(rowEl).toBeVisible();
+    await rowEl.getByRole('button', { name: /Détail/ }).click();
+    await expect(c.locator('[data-sf-order-detail]')).toContainText(productName);
+    // The database: this order is linked to the account, 7.4's guest order to no one.
+    const linked = await db<{ reference: string; customer: string | null }>(
+      `SELECT o.reference, k.email AS customer FROM commande o
+         LEFT JOIN client_boutique k ON k.id = o.customer_id
+        WHERE o.site_id = $1 ORDER BY o.created_at`,
+      [siteId],
+    );
+    expect(linked.find((o) => o.reference === memberRef)?.customer).toBe(customer.email);
+    expect(linked.filter((o) => o.reference !== memberRef).every((o) => o.customer === null)).toBe(
+      true,
+    );
+    return `déconnexion → /connexion ; /compte → /connexion?retour=%2Fcompte ; « Se connecter » depuis /commande → retour à /commande, champs pré-remplis (adresse comprise) ; commande ${memberRef} dans « Mes commandes » avec son détail ; liée au compte, la commande invitée (7.4) à personne`;
+  });
+
+  await item(page, testInfo, '7.10', async () => {
+    // The owner sets a temporary password in Step 7 « Clients ».
+    await goToStep(page, /Catalogue/);
+    await page.getByRole('tab', { name: /^Clients/ }).click();
+    const list = page.getByRole('list', { name: 'Clients de la boutique' });
+    const entry = list.getByRole('listitem').filter({ hasText: customer.email });
+    await expect(entry).toContainText(`${customer.firstName} ${customer.lastName}`);
+    await expect(entry).toContainText('1 commande');
+    await entry
+      .getByRole('button', {
+        name: `Mot de passe temporaire pour ${customer.firstName} ${customer.lastName}`,
+      })
+      .click();
+    await page.getByRole('button', { name: 'Créer le mot de passe' }).click();
+    const code = page.getByLabel('Mot de passe temporaire', { exact: true });
+    await expect(code).toBeVisible();
+    const temporary = (await code.innerText()).trim();
+    expect(temporary).toHaveLength(12);
+    await expect(entry).toContainText('Mot de passe temporaire à changer');
+    // The customer's session ended: /compte sends to /connexion.
+    await c.goto(at('/compte'));
+    await expect(c).toHaveURL(/\/connexion\?retour=%2Fcompte$/);
+    // Logging in with it asks for a new password, the temporary one filled in.
+    await c.locator('#sf-login-email').fill(customer.email);
+    await c.locator('#sf-login-password').fill(temporary);
+    await c.getByRole('button', { name: 'Se connecter' }).click();
+    await expect(
+      c.getByRole('heading', { name: 'Choisissez un nouveau mot de passe' }),
+    ).toBeVisible();
+    await expect(c.locator('#sf-change-currentPassword')).toHaveValue(temporary);
+    customer.password = 'Lea-Nouveau-2026';
+    await c.locator('#sf-change-newPassword').fill(customer.password);
+    await c.getByRole('button', { name: 'Enregistrer et continuer' }).click();
+    await expect(c).toHaveURL(/\/compte(#.*)?$/);
+    await expect(
+      c.getByRole('heading', { level: 1, name: `Bonjour, ${customer.firstName}` }),
+    ).toBeVisible();
+    const [flag] = await db<{ must_change_password: boolean }>(
+      'SELECT must_change_password FROM client_boutique WHERE site_id = $1 AND email = $2',
+      [siteId, customer.email],
+    );
+    expect(flag.must_change_password).toBe(false);
+
+    // The customer deletes the account: the order stays for the shop, unlinked.
+    await c.getByRole('tab', { name: /Détails du compte/ }).click();
+    await c.getByRole('button', { name: 'Supprimer mon compte' }).click();
+    const dialog = c.getByRole('dialog', { name: /Supprimer/ });
+    await dialog.locator('#sf-delete-password').fill(customer.password);
+    await dialog.getByRole('button', { name: 'Supprimer définitivement' }).click();
+    await expect(
+      c.getByText(
+        'Votre compte est supprimé. Vos commandes restent chez la boutique, sans lien avec un compte.',
+      ),
+    ).toBeVisible();
+    const gone = await db('SELECT 1 FROM client_boutique WHERE site_id = $1 AND email = $2', [
+      siteId,
+      customer.email,
+    ]);
+    expect(gone.length).toBe(0);
+    const [kept] = await db<{ customer_id: string | null }>(
+      'SELECT customer_id FROM commande WHERE site_id = $1 AND reference = $2',
+      [siteId, memberRef],
+    );
+    expect(kept.customer_id).toBeNull();
+    await shopper.ctx.close();
+    return `mot de passe temporaire (12 caractères) affiché une fois, badge « à changer », session du client fermée ; connexion → « Choisissez un nouveau mot de passe » pré-rempli → /compte ; compte supprimé, commande ${memberRef} gardée sans lien`;
+  });
+
   // --- 8.4 to 8.6 ---
   await item(page, testInfo, '8.4', async () => {
     const edited = `${newTitle} (v2)`;
@@ -1140,8 +1407,9 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     for (const src of new Set(srcs)) expect((await pb.request.get(src)).status(), src).toBe(200);
     await goToStep(pb, /Catalogue/);
     await expect(pb.getByRole('tab', { name: /^Produits \([1-9]/ })).toBeVisible();
-    await expect(pb.getByRole('tab', { name: /^Commandes \(1\)/ })).toBeVisible();
-    return `${new Set(srcs).size} images servies (logo, sections) ; catalogue et commande présents`;
+    // 7.4's guest order and 7.9's order placed with a customer account (step 38).
+    await expect(pb.getByRole('tab', { name: /^Commandes \(2\)/ })).toBeVisible();
+    return `${new Set(srcs).size} images servies (logo, sections) ; catalogue et les 2 commandes présents`;
   });
 
   await item(page, testInfo, '2.3', async () => {
