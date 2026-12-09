@@ -28,10 +28,17 @@ export interface PublishedSnapshot {
   socials?: SiteSocials;
 }
 
-/** The content's `image` (hero and about sections), else null. */
-export function sectionImageOf(content: unknown): string | null {
-  const image = (content as { image?: unknown } | null)?.image;
-  return typeof image === 'string' && image ? image : null;
+/**
+ * The content's pictures: its `image` (hero and about sections) and its hero slides' (step 38,
+ * decision `lina-hero-slides`), skipping empty values and bad items.
+ */
+export function sectionImagesOf(content: unknown): string[] {
+  const record = content as { image?: unknown; extraSlides?: unknown } | null;
+  const slides = Array.isArray(record?.extraSlides) ? (record.extraSlides as unknown[]) : [];
+  return [
+    record?.image,
+    ...slides.map((slide) => (slide as { image?: unknown } | null)?.image),
+  ].filter((image): image is string => typeof image === 'string' && image !== '');
 }
 
 /** The photo URLs of stored partner brands (`site.brands` or `plan.brands`), skipping bad items. */
@@ -94,8 +101,10 @@ export function snapshotFiles(
   if (snapshot.logoPath) paths.add(snapshot.logoPath);
   for (const page of snapshot.plan.pages) {
     for (const section of page.sections) {
-      const path = pathFromUrl(sectionImageOf(section.content));
-      if (path) paths.add(path);
+      for (const url of sectionImagesOf(section.content)) {
+        const path = pathFromUrl(url);
+        if (path) paths.add(path);
+      }
     }
   }
   for (const url of brandImagesOf(snapshot.plan.brands)) {

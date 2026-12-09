@@ -53,19 +53,24 @@ const LOGGED_ISSUES = 5;
 const IMAGE_ALT_MAX = 250;
 
 /**
- * Gives the hero and about sections a text alternative when the generator left it blank (step 18,
+ * Gives the hero (each slide) and about sections a text alternative when the generator left it blank (step 18,
  * T025): the section title, plus the business name. The prompt asks for one, but the schema allows
  * an empty string, so this is the guarantee. Mutates and returns `plan`.
  */
 export function fillMissingImageAlts(plan: SitePlanV2, businessName: string): SitePlanV2 {
+  const name = businessName.trim();
+  const fill = (picture: { title: string; imageAlt: string }) => {
+    if (picture.imageAlt.trim()) return;
+    const title = picture.title.trim();
+    const alt = name && !title.includes(name) ? `${title} — ${name}` : title;
+    picture.imageAlt = alt.slice(0, IMAGE_ALT_MAX);
+  };
   for (const type of IMAGE_SECTION_TYPES) {
     const section = findSection(plan, type);
-    if (!section || section.content.imageAlt.trim()) continue;
-    const title = section.content.title.trim();
-    const name = businessName.trim();
-    const alt = name && !title.includes(name) ? `${title} — ${name}` : title;
-    section.content.imageAlt = alt.slice(0, IMAGE_ALT_MAX);
+    if (section) fill(section.content);
   }
+  // The hero's slides 2 and 3 (step 38, decision `lina-hero-slides`).
+  findSection(plan, 'hero')?.content.extraSlides?.forEach(fill);
   return plan;
 }
 

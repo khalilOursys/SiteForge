@@ -46,7 +46,7 @@ import {
   brandImagesOf,
   isPublishedFile,
   readSnapshot,
-  sectionImageOf,
+  sectionImagesOf,
   snapshotFiles,
 } from '../publishing/published-snapshot';
 
@@ -219,19 +219,25 @@ export class PlanService {
       }),
       this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
     ]);
-    // A replaced or removed section image uploaded to this site (step 12) is deleted from disk,
-    // unless the published snapshot still shows it (step 13; deleted at the next publication).
+    // A replaced or removed section image uploaded to this site (step 12; a hero slide's too, step
+    // 38) is deleted from disk, unless the published snapshot still shows it (step 13; deleted at
+    // the next publication).
     const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
-    const previous = pathFromUrl(sectionImageOf(section.content));
-    if (
-      previous?.includes(`/${siteId.toLowerCase()}/`) &&
-      previous !== pathFromUrl(sectionImageOf(content))
-    ) {
+    const kept = new Set(sectionImagesOf(content).map(pathFromUrl));
+    const dropped = sectionImagesOf(section.content)
+      .map(pathFromUrl)
+      .filter(
+        (path): path is string => !!path?.includes(`/${siteId.toLowerCase()}/`) && !kept.has(path),
+      );
+    if (dropped.length > 0) {
       const site = await this.prisma.site.findUnique({
         where: { id: siteId },
         select: { publishedSnapshot: true },
       });
-      if (!site || !isPublishedFile(site, previous, pathFromUrl)) await this.files.remove(previous);
+      for (const previous of new Set(dropped)) {
+        if (!site || !isPublishedFile(site, previous, pathFromUrl))
+          await this.files.remove(previous);
+      }
     }
     await this.removeOrphanSectionImages(siteId);
     return {
@@ -265,7 +271,7 @@ export class PlanService {
     const used = snapshotFiles(readSnapshot(site?.publishedSnapshot), pathFromUrl);
     // The draft's section images and partner brand photos (step 38, decision `lina-home-blocks`).
     for (const url of [
-      ...sections.map((section) => sectionImageOf(section.content)),
+      ...sections.flatMap((section) => sectionImagesOf(section.content)),
       ...brandImagesOf(site?.brands),
     ]) {
       const path = pathFromUrl(url);

@@ -5,7 +5,13 @@
 // engine escapes it.
 import { brandInitials } from './brands.js';
 import { faqGroups } from './faq.js';
-import { resolvePlanDesign, type PlanSection, type SectionType, type SitePlanV2 } from './plan.js';
+import {
+  heroSlides,
+  resolvePlanDesign,
+  type PlanSection,
+  type SectionType,
+  type SitePlanV2,
+} from './plan.js';
 import { DEFAULT_REASSURANCE } from './reassurance.js';
 import { LEGAL_PAGE_PATH } from './site-legal.js';
 import { legalSections } from './site-legal-text.js';
@@ -258,17 +264,29 @@ function sectionView(section: PlanSection, links: PageLinks, teaser = false, pag
     case 'hero': {
       const c = section.content;
       const ctaHref = links.contact ?? links.services ?? '';
-      return {
-        ...base,
-        title: c.title,
-        subtitle: c.subtitle,
-        image: c.image,
-        imageAlt: c.imageAlt,
-        highlights: c.highlights,
-        ctaLabel: ctaHref ? c.ctaLabel || 'Nous contacter' : '',
+      // Lina's carousel (decision `lina-hero-slides`): 1 to 3 slides, each with both buttons.
+      // Slide 1's title is the page's h1, the others h2.
+      const all = heroSlides(c);
+      const slides = all.map((slide, index) => ({
+        title: slide.title,
+        subtitle: slide.subtitle,
+        image: slide.image,
+        imageAlt: slide.imageAlt,
+        ctaLabel: ctaHref ? slide.ctaLabel || 'Nous contacter' : '',
         ctaHref,
         moreLabel: links.about ? 'Découvrir' : '',
         moreHref: links.about ?? '',
+        first: index === 0,
+        // The first picture is the page's largest one: never lazy.
+        loading: index === 0 ? 'eager' : 'lazy',
+        label: `Diapositive ${index + 1} sur ${all.length}`,
+      }));
+      return {
+        ...base,
+        ...slides[0],
+        slides,
+        multiple: slides.length > 1,
+        highlights: c.highlights,
       };
     }
     case 'about': {

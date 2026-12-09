@@ -20,6 +20,8 @@ import {
   buildGeminiFaqSchema,
   buildGeminiResponseSchema,
   completeFaq,
+  completeGeminiPlan,
+  completeHeroSlides,
   completeReassurance,
   contactAddress,
   geminiResponseSchema,
@@ -83,6 +85,15 @@ describe('geminiResponseSchema (T027)', () => {
       'title',
     ]);
     expect(branch('hero').properties.content.properties).toHaveProperty('imageAlt');
+    // The hero's 2 extra slides (step 38): asked for, without a picture.
+    const heroContent = branch('hero').properties.content;
+    expect(heroContent.required).toContain('extraSlides');
+    expect(Object.keys(heroContent.properties.extraSlides.items!.properties).sort()).toEqual([
+      'ctaLabel',
+      'imageAlt',
+      'subtitle',
+      'title',
+    ]);
   });
 
   it('has no array bounds (Gemini: « too many states for serving »), the prompt states them', () => {
@@ -218,6 +229,66 @@ describe('buildGeminiPrompt (T027)', () => {
     for (const style of STYLE_PRESETS) {
       expect(buildGeminiPrompt({ ...INPUT, style })).toContain(suggestedVariants(style));
     }
+  });
+});
+
+describe('hero slides (step 38, decision `lina-hero-slides`)', () => {
+  const slide = {
+    title: 'Nos pains au levain',
+    subtitle: 'Cuits sur place.',
+    ctaLabel: 'Voir',
+    imageAlt: 'Pains',
+  };
+
+  it('keeps the valid slides, at most 2, without a picture', () => {
+    const slides = [
+      { ...slide, image: 'https://example.com/x.jpg' },
+      { ...slide, title: 'Deux' },
+      { ...slide, title: 'Trois' },
+    ];
+    expect(completeHeroSlides(slides)).toEqual({
+      extraSlides: [
+        { ...slide, image: '' },
+        { ...slide, title: 'Deux', image: '' },
+      ],
+    });
+  });
+
+  it('drops blank titles and bad items, fills missing texts, leaves the field out when none is left', () => {
+    expect(completeHeroSlides([{ title: 'Seule' }, { ...slide, title: ' ' }, 'x', null])).toEqual({
+      extraSlides: [{ title: 'Seule', subtitle: '', ctaLabel: '', image: '', imageAlt: '' }],
+    });
+    expect(completeHeroSlides([{ ...slide, title: '' }])).toEqual({});
+    expect(completeHeroSlides(undefined)).toEqual({});
+  });
+
+  it('is applied to the hero by completeGeminiPlan, French typography included', () => {
+    const plan = completeGeminiPlan(
+      {
+        pages: [
+          {
+            sections: [
+              {
+                type: 'hero',
+                variant: 'split',
+                content: { title: 'Accueil', extraSlides: [{ ...slide, title: "L'atelier" }] },
+              },
+            ],
+          },
+        ],
+      },
+      INPUT,
+      { generatedAt: '2026-12-09T00:00:00.000Z', source: 'test' },
+    ) as { pages: { sections: { content: { image: string; extraSlides?: unknown[] } }[] }[] };
+    const content = plan.pages[0].sections[0].content;
+    expect(content.image).toBe('');
+    expect(content.extraSlides).toEqual([{ ...slide, title: 'L’atelier', image: '' }]);
+  });
+
+  it('asks the model for 2 extra slides', () => {
+    expect(GEMINI_SYSTEM_INSTRUCTION).toContain(
+      'extraSlides contient exactement 2 autres diapositives',
+    );
   });
 });
 

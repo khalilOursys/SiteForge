@@ -2,6 +2,9 @@ import {
   FAQ_LIMITS,
   faqItemSchema,
   type FaqItem,
+  HERO_SLIDES_MAX,
+  heroSlideSchema,
+  type HeroSlide,
   HOME_PAGE,
   isSector,
   PLAN_VERSION,
@@ -36,6 +39,8 @@ export const SERVER_CONTENT_FIELDS: Readonly<Partial<Record<SectionType, readonl
   about: ['image'],
   contact: ['address', 'phone', 'email'],
 };
+/** Fields of the hero's extra slides set by the server (step 38): no picture either. */
+export const SERVER_SLIDE_FIELDS = ['image'] as const;
 
 type JsonObject = Record<string, unknown>;
 
@@ -109,6 +114,13 @@ export function buildGeminiResponseSchema(source: unknown = planJsonSchema): Jso
     removeProperties(branch, SERVER_SECTION_FIELDS, `section ${type}`);
     const content = objectAt(properties.content, `section ${type}.content`);
     removeProperties(content, SERVER_CONTENT_FIELDS[type as SectionType] ?? [], `${type}.content`);
+    if (type === 'hero') {
+      const slides = objectAt(
+        objectAt(content.properties, 'hero.content.properties').extraSlides,
+        'hero.content.extraSlides',
+      );
+      removeProperties(objectAt(slides.items, 'extraSlides.items'), SERVER_SLIDE_FIELDS, 'slide');
+    }
   }
   const missing = SECTION_TYPES.filter((type) => !seen.has(type));
   if (missing.length > 0) {
@@ -151,7 +163,11 @@ export function contactAddress(contact: GenerationInput['contact']): string {
 
 function completeContent(type: unknown, content: unknown, input: GenerationInput): unknown {
   if (!isObject(content)) return content;
-  if (type === 'hero' || type === 'about') return { ...content, image: '' };
+  if (type === 'hero') {
+    const { extraSlides, ...rest } = content;
+    return { ...rest, image: '', ...completeHeroSlides(extraSlides) };
+  }
+  if (type === 'about') return { ...content, image: '' };
   if (type === 'contact') {
     return {
       ...content,
@@ -175,6 +191,25 @@ function completeVariant(type: unknown, variant: unknown): { variant?: string } 
       variant: typeof variant === 'string' ? variant : undefined,
     }),
   };
+}
+
+/**
+ * The hero's slides 2 and 3 the model wrote (step 38, decision `lina-hero-slides`), cleaned like
+ * the strip: the valid slides are kept (non-blank title, lengths within the limits), at most 2,
+ * without a picture (the owner adds them). Fewer than asked is not worth a retry: the hero then
+ * has 1 or 2 slides.
+ */
+export function completeHeroSlides(value: unknown): { extraSlides?: HeroSlide[] } {
+  if (!Array.isArray(value)) return {};
+  const slides = value
+    .map((slide) =>
+      heroSlideSchema.safeParse(
+        isObject(slide) ? { subtitle: '', ctaLabel: '', imageAlt: '', ...slide, image: '' } : slide,
+      ),
+    )
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .slice(0, HERO_SLIDES_MAX - 1);
+  return slides.length > 0 ? { extraSlides: slides } : {};
 }
 
 /**

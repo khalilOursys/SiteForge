@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import {
+  type HeroContent,
   isValidSubdomain,
   subdomainFromHost,
   subdomainSlug,
@@ -10,6 +11,7 @@ import { parseSitesBaseUrl, SitesUrlService } from '../sites/sites-url.service';
 import {
   isPubliclyReachable,
   readSnapshot,
+  sectionImagesOf,
   snapshotFiles,
   snapshotsDiffer,
   takeSnapshot,
@@ -125,6 +127,30 @@ describe('published snapshot', () => {
       'images/s/1.png',
       'logos/s/l.png',
     ]);
+  });
+
+  it('lists the hero slides’ pictures too (step 38, decision `lina-hero-slides`)', () => {
+    const plan = v2Sample();
+    const hero = plan.pages[0].sections.find((s) => s.type === 'hero')!;
+    const content = hero.content as HeroContent;
+    content.image = '';
+    content.extraSlides = [
+      {
+        title: 'Deux',
+        subtitle: '',
+        ctaLabel: '',
+        image: '/api/files/images/s/2.png',
+        imageAlt: 'A',
+      },
+      { title: 'Trois', subtitle: '', ctaLabel: '', image: '', imageAlt: '' },
+    ];
+    const snapshot = takeSnapshot({ logoPath: null, logoAlt: null, fullDomain: null }, plan);
+    expect([...snapshotFiles(snapshot, pathFromUrl)]).toEqual(['images/s/2.png']);
+    expect(sectionImagesOf(content)).toEqual(['/api/files/images/s/2.png']);
+    expect(
+      sectionImagesOf({ image: 'x', extraSlides: [null, { image: 3 }, { image: 'y' }] }),
+    ).toEqual(['x', 'y']);
+    expect(sectionImagesOf(null)).toEqual([]);
   });
 
   it('keeps the social links, and leaves them out when there are none (step 38, T082)', () => {

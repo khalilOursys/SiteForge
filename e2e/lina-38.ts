@@ -103,6 +103,17 @@ function shopPlan(theme?: SiteTheme, pack: 'ecommerce' | 'vitrine' = 'ecommerce'
       section.content.imageAlt = 'L’atelier';
     }
   }
+  // Part Q: photos on the hero's slides 1 and 2; slide 3 keeps the theme's background.
+  for (const section of plan.pages[0].sections) {
+    if (section.type !== 'hero') continue;
+    section.content.image = photo('1441986300917-64674bd600d8', 1600);
+    section.content.imageAlt = 'La boutique';
+    const second = section.content.extraSlides?.[0];
+    if (second) {
+      second.image = photo('1445205170230-053b83016050', 1600);
+      second.imageAlt = 'Des pièces en lin';
+    }
+  }
   // Part J: some company fields, the RCS left out to show « à compléter ».
   plan.legal = { legalForm: 'sarl', siret: '73282932000074', director: 'Claire Morvan' };
   // Part N: partner brands on a shop's home page (one without a photo: the palette placeholder).
@@ -234,7 +245,7 @@ interface Screen {
   /** Fills and sends the order form, then shoots the confirmation. */
   order?: boolean;
   /** Opens a window of the page, shot in the viewport (ours and the reference's). */
-  overlay?: 'search' | 'mini-cart' | 'quick-view' | 'quick-add' | 'added';
+  overlay?: 'search' | 'mini-cart' | 'quick-view' | 'quick-add' | 'added' | 'hero';
   /** The account routes answer as a logged-in customer (else 401). */
   loggedIn?: boolean;
 }
@@ -282,6 +293,13 @@ const SCREENS: Screen[] = [
     order: true,
   },
   { key: 'accueil', label: 'Accueil', route: { page: 'home' }, reference: 'index', menu: true },
+  {
+    key: 'hero',
+    label: 'Carrousel d’accueil, diapositive 2 (part Q)',
+    route: { page: 'home' },
+    reference: 'index',
+    overlay: 'hero',
+  },
   { key: 'a-propos', label: 'À propos', route: { page: 'about' }, reference: 'about' },
   { key: 'services', label: 'Services', route: { page: 'services' } },
   { key: 'contact', label: 'Contact', route: { page: 'contact' }, reference: 'contact' },
@@ -366,6 +384,10 @@ async function openReferenceOverlay(page: Page, overlay: NonNullable<Screen['ove
         document.getElementById('searchModal') as Element,
       ).show();
     });
+  } else if (overlay === 'hero') {
+    await page.evaluate(() =>
+      (document.querySelector('#heroCarousel .carousel-control-next') as HTMLElement).click(),
+    );
   } else if (overlay === 'quick-view') {
     await page.evaluate(() => (document.querySelector('.btn-quick-view') as HTMLElement).click());
   } else if (overlay === 'quick-add') {
@@ -394,6 +416,12 @@ async function openReferenceOverlay(page: Page, overlay: NonNullable<Screen['ove
 
 /** Opens the same window on our page, with the platform script. */
 async function openOverlay(page: Page, overlay: NonNullable<Screen['overlay']>) {
+  if (overlay === 'hero') {
+    // The hero carousel (decision `lina-hero-slides`): slide 2, then the frame settles.
+    await page.getByRole('button', { name: 'Diapositive suivante' }).click();
+    await page.waitForTimeout(900);
+    return;
+  }
   if (overlay === 'search') {
     await page.getByRole('link', { name: 'Rechercher un article' }).first().click();
   } else if (overlay === 'mini-cart') {

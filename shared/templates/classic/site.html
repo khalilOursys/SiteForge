@@ -133,40 +133,27 @@
 {{! ======================================================================================== }}
 
 {{#define hero}}
-{{#variant split}}
-<section class="sf-hero sf-hero--split" id="{{section.anchor}}">
-  <div class="sf-hero__grid">
-    <div class="sf-hero__text">
-      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
-      <h1 class="sf-hero__title">{{section.title}}</h1>
-      {{#if section.subtitle}}<p class="sf-hero__lead">{{section.subtitle}}</p>{{/if}}
-      <div class="sf-hero__actions">
-        {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url section.ctaHref}}">{{section.ctaLabel}}</a>{{/if}}
-        {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">{{section.moreLabel}}</a>{{/if}}
-      </div>
+{{! Lina's hero carousel (decision `lina-hero-slides`): 1 to 3 slides, each a fragment hero-slide }}
+{{! in the section's variant. Several: a native scroll-snap track (swipe works without the       }}
+{{! script) that the runtime's slider drives with round arrows and bar dots, looping.            }}
+<section class="sf-hero sf-hero--{{section.variant}}" id="{{section.anchor}}">
+  {{#if section.multiple}}
+  <div class="sf-slider sf-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
+    <div class="sf-slider__track sf-hero__track" data-sf-track>
+      {{#each section.slides}}
+      <div class="sf-hero__slide" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
+      {{/each}}
     </div>
-    <div class="sf-hero__media sf-media">
-      {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
+    <div class="sf-slider__nav sf-hero__nav">
+      <button class="sf-slider__btn sf-hero__arrow sf-hero__arrow--prev" type="button" data-sf-prev aria-label="Diapositive précédente"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
+      <button class="sf-slider__btn sf-hero__arrow sf-hero__arrow--next" type="button" data-sf-next aria-label="Diapositive suivante"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
+    <div class="sf-slider__dots sf-hero__dots" data-sf-dots></div>
   </div>
+  {{else}}
+  {{#each section.slides}}{{> hero-slide}}{{/each}}
+  {{/if}}
 </section>
-{{/variant}}
-{{#variant centered}}
-<section class="sf-hero sf-hero--banner{{#if section.image}} sf-hero--photo{{/if}}" id="{{section.anchor}}">
-  <div class="sf-hero__bg">
-    {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
-  </div>
-  <div class="sf-container sf-hero__content">
-    {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
-    <h1 class="sf-hero__title">{{section.title}}</h1>
-    {{#if section.subtitle}}<p class="sf-hero__lead">{{section.subtitle}}</p>{{/if}}
-    <div class="sf-hero__actions">
-      {{#if section.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url section.ctaHref}}">{{section.ctaLabel}}</a>{{/if}}
-      {{#if section.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">{{section.moreLabel}}</a>{{/if}}
-    </div>
-  </div>
-</section>
-{{/variant}}
 {{#if section.highlights}}
 <div class="sf-features">
   <h2 class="sf-visually-hidden">Nos points forts</h2>
@@ -181,6 +168,43 @@
   </ul>
 </div>
 {{/if}}
+{{/define}}
+
+{{#define hero-slide}}
+{{! One hero slide, in the scope of section.slides' item: the split layout (text and photo) or  }}
+{{! the banner (text over the photo, or over the theme's motif without one).                   }}
+{{#variant split}}
+<div class="sf-hero__grid">
+  <div class="sf-hero__text">
+    {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+    {{#if this.first}}<h1 class="sf-hero__title">{{this.title}}</h1>{{else}}<h2 class="sf-hero__title">{{this.title}}</h2>{{/if}}
+    {{#if this.subtitle}}<p class="sf-hero__lead">{{this.subtitle}}</p>{{/if}}
+    <div class="sf-hero__actions">
+      {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+      {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+    </div>
+  </div>
+  <div class="sf-hero__media sf-media">
+    {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
+  </div>
+</div>
+{{/variant}}
+{{#variant centered}}
+<div class="sf-hero__banner{{#if this.image}} sf-hero--photo{{/if}}">
+  <div class="sf-hero__bg">
+    {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
+  </div>
+  <div class="sf-container sf-hero__content">
+    {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+    {{#if this.first}}<h1 class="sf-hero__title">{{this.title}}</h1>{{else}}<h2 class="sf-hero__title">{{this.title}}</h2>{{/if}}
+    {{#if this.subtitle}}<p class="sf-hero__lead">{{this.subtitle}}</p>{{/if}}
+    <div class="sf-hero__actions">
+      {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+      {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+    </div>
+  </div>
+</div>
+{{/variant}}
 {{/define}}
 
 {{#define categories}}

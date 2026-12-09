@@ -2,6 +2,7 @@ import {
   DEFAULT_REASSURANCE,
   detectSector,
   findSection,
+  heroSlides,
   PACK_TYPES,
   SECTORS,
   sitePlanSchema,
@@ -131,6 +132,19 @@ describe('StubGenerator (T009)', () => {
       const plan = buildStubPlan(input({ activity, description: 'Une entreprise.' }), new Date());
       expect(plan.reassurance).toEqual(DEFAULT_REASSURANCE[plan.sector!]);
       expect(plan.reassurance).not.toBe(DEFAULT_REASSURANCE[plan.sector!]);
+    }
+  });
+
+  it('writes 3 hero slides, each with its alt, for every sector (step 38)', () => {
+    for (const activity of Object.values(SECTOR_SAMPLES)) {
+      const plan = buildStubPlan(input({ activity, description: 'Une entreprise.' }), new Date());
+      const hero = findSection(plan, 'hero')!;
+      expect(heroSlides(hero.content)).toHaveLength(3);
+      for (const slide of hero.content.extraSlides ?? []) {
+        expect(slide.title.trim()).not.toBe('');
+        expect(slide.imageAlt.trim()).not.toBe('');
+        expect(slide.image).toBe('');
+      }
     }
   });
 

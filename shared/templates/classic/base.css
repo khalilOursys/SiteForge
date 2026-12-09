@@ -1222,8 +1222,8 @@ main:focus {
   }
 }
 
-/* ---------------------------------------------------------------- Hero: banner (centered) */
-.sf-hero--banner {
+/* ---------------------------------------------------------------- Hero: banner (centered), per slide */
+.sf-hero__banner {
   position: relative;
   display: flex;
   align-items: center;
@@ -1250,17 +1250,17 @@ main:focus {
   padding-block: 4rem;
 }
 
-.sf-hero--banner .sf-hero__title,
-.sf-hero--banner .sf-hero__lead {
+.sf-hero__banner .sf-hero__title,
+.sf-hero__banner .sf-hero__lead {
   max-width: 40rem;
 }
 
 /* Without a photo: the motif, faded, under dark text. */
-.sf-hero--banner:not(.sf-hero--photo) .sf-hero__bg {
+.sf-hero__banner:not(.sf-hero--photo) .sf-hero__bg {
   opacity: 0.55;
 }
 
-.sf-hero--banner:not(.sf-hero--photo) .sf-hero__content {
+.sf-hero__banner:not(.sf-hero--photo) .sf-hero__content {
   text-shadow: 0 0 24px var(--sf-surface-alt);
 }
 
@@ -1309,7 +1309,7 @@ main:focus {
 }
 
 @media (min-width: 768px) {
-  .sf-hero--banner {
+  .sf-hero__banner {
     min-height: min(75vh, 720px);
   }
 
@@ -1320,6 +1320,155 @@ main:focus {
       rgba(18, 18, 18, 0.45) 50%,
       rgba(18, 18, 18, 0.2) 100%
     );
+  }
+}
+
+/* ---------------------------------------------------------------- Hero: carousel (2 or 3 slides)
+   Lina's #heroCarousel (decision `lina-hero-slides`): one slide per view on the slider's native
+   scroll-snap track, round white arrows on the sides (at the bottom on phones, clear of the text)
+   and bar dots on a dark pill, readable over a photo and over the theme's motif alike. */
+.sf-hero__slider {
+  position: relative;
+}
+
+.sf .sf-hero .sf-hero__track {
+  grid-auto-columns: 100%;
+  gap: 0;
+  padding-block: 0;
+}
+
+.sf-hero__track > .sf-hero__slide {
+  display: flex;
+  flex-direction: column;
+}
+
+.sf-hero__slide > * {
+  flex: 1 1 auto;
+}
+
+.sf-hero__nav {
+  display: contents;
+}
+
+.sf .sf-hero__arrow {
+  position: absolute;
+  bottom: 0.75rem;
+  z-index: 3;
+  border-color: rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  color: #121212;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.sf .sf-hero__arrow:hover:not(:disabled) {
+  border-color: #121212;
+  background: #121212;
+  color: #ffffff;
+}
+
+.sf-hero__arrow--prev {
+  left: 0.75rem;
+}
+
+.sf-hero__arrow--next {
+  right: 0.75rem;
+}
+
+.sf .sf-hero__dots {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  z-index: 3;
+  margin: 0;
+  padding-inline: 0.25rem;
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.6);
+  transform: translateX(-50%);
+}
+
+.sf-hero__dots:empty {
+  display: none;
+}
+
+.sf-hero__dots .sf-slider__dot {
+  width: 40px;
+}
+
+.sf-hero__dots .sf-slider__dot::before {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff;
+  opacity: 0.5;
+}
+
+.sf-hero__dots .sf-slider__dot[aria-current='true'] {
+  width: 56px;
+}
+
+.sf-hero__dots .sf-slider__dot[aria-current='true']::before {
+  width: 40px;
+  background: #ffffff;
+  opacity: 1;
+}
+
+/* Room under the text for the arrows and the dots. */
+.sf-hero__slider .sf-hero__text,
+.sf-hero__slider .sf-hero__content {
+  padding-bottom: 5rem;
+}
+
+@media (min-width: 768px) {
+  .sf .sf-hero__arrow {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .sf-hero__arrow--prev {
+    left: 1rem;
+  }
+
+  .sf-hero__arrow--next {
+    right: 1rem;
+  }
+
+  .sf .sf-hero__dots {
+    bottom: 1.5rem;
+  }
+
+  .sf-hero__slider .sf-hero__text,
+  .sf-hero__slider .sf-hero__content {
+    padding-inline-start: max(4.5rem, 6vw);
+  }
+
+  .sf-hero__slider .sf-hero__content {
+    padding-inline-end: 4.5rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf .sf-hero__arrow {
+    width: 52px;
+    height: 52px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  }
+
+  .sf-hero__arrow--prev {
+    left: 2rem;
+  }
+
+  .sf-hero__arrow--next {
+    right: 2rem;
+  }
+
+  .sf-hero__slider .sf-hero__text,
+  .sf-hero__slider .sf-hero__content {
+    padding-inline-start: max(6rem, 6vw);
+  }
+
+  .sf-hero__slider .sf-hero__content {
+    padding-inline-end: 6rem;
   }
 }
 

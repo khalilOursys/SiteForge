@@ -179,6 +179,24 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(refused.body.message).toEqual([PUBLISH_MESSAGES.imageAltRequired]);
 
     about.content.imageAlt = 'L’équipe devant la boutique';
+    // A hero slide's picture needs one too (step 38, decision `lina-hero-slides`).
+    const hero = plan.pages[0].sections.find((s) => s.type === 'hero') as Extract<
+      PlanSection,
+      { type: 'hero' }
+    >;
+    const slide = {
+      title: 'Nos bouquets',
+      subtitle: '',
+      ctaLabel: '',
+      image: 'https://example.com/bouquet.jpg',
+      imageAlt: '',
+    };
+    hero.content.extraSlides = [slide];
+    await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
+    const slideRefused = await publish(cookie, siteId).expect(400);
+    expect(slideRefused.body.message).toEqual([PUBLISH_MESSAGES.imageAltRequired]);
+
+    hero.content.extraSlides = [{ ...slide, imageAlt: 'Un bouquet de pivoines' }];
     await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
     await publish(cookie, siteId).expect(200);
   }, 30_000);

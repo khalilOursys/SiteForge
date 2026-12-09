@@ -4,6 +4,8 @@ import { describe, it } from 'node:test';
 import { TEMPLATE_FILES } from '../src/generated/templates.js';
 import { contrastRatio, PALETTE_MIN_CONTRAST } from '../src/palette.js';
 import {
+  heroSlides,
+  missingImageAlts,
   planJsonSchema,
   SECTION_TYPES,
   SECTION_VARIANTS,
@@ -296,9 +298,7 @@ describe('renderSitePage', () => {
         .join(' ');
       for (const type of SECTION_TYPES) {
         const variant = SECTION_VARIANTS[type][i];
-        // The centered hero is the reference's full-bleed banner.
-        const modifier = type === 'hero' && variant === 'centered' ? 'banner' : variant;
-        assert.ok(html.includes(`sf-${type}--${modifier}`), `${type} ${variant}`);
+        assert.ok(html.includes(`sf-${type}--${variant}`), `${type} ${variant}`);
       }
       // Every section, the footer included, carries its anchor (navigation and the checklist).
       for (const section of plan().pages[0].sections) {
@@ -1685,6 +1685,87 @@ describe('Pack 2 home: « Nouveautés par rayon » and partner brands (decision 
     for (const theme of SITE_THEMES) {
       const body = home({ plan: plan({ theme, brands }) });
       assert.ok(body.includes('id="s-arrivals"') && body.includes('id="s-brands"'), theme);
+    }
+  });
+});
+
+describe('hero slides (decision `lina-hero-slides`)', () => {
+  const slides = [
+    {
+      title: 'Des farines <b>locales</b>',
+      subtitle: 'Moulues à moins de 50 km.',
+      ctaLabel: '',
+      image: '/api/files/sites/s1/ble.jpg',
+      imageAlt: 'Un champ de blé',
+    },
+    { title: 'Commandez vos gâteaux', subtitle: '', ctaLabel: 'Écrire', image: '', imageAlt: '' },
+  ];
+  /** The sample plan with the hero's `extraSlides` and variant. */
+  function withSlides(extraSlides: unknown[] | undefined, variant: 'split' | 'centered' = 'split') {
+    const copy = plan();
+    const hero = copy.pages[0].sections[0] as { variant?: string; content: object };
+    hero.variant = variant;
+    hero.content = { ...hero.content, extraSlides };
+    return copy;
+  }
+  /** The hero section's HTML of the home page. */
+  function heroHtml(source: SitePlanV2): string {
+    const html = renderSitePage({ plan: source }).html;
+    const start = html.indexOf('<section class="sf-hero');
+    return html.slice(start, html.indexOf('</section>', start));
+  }
+
+  it('keeps one slide without arrows nor dots for old plans and an empty list', () => {
+    for (const source of [plan(), withSlides([])]) {
+      const hero = heroHtml(source);
+      assert.ok(!hero.includes('data-sf="slider"') && !hero.includes('Diapositive'));
+      assert.equal(hero.match(/<h1 /g)?.length, 1);
+      assert.ok(hero.includes('alt="Pains sur une étagère" loading="eager"'));
+    }
+  });
+
+  it('renders 3 slides as a looping carousel in both variants', () => {
+    for (const variant of ['split', 'centered'] as const) {
+      const hero = heroHtml(withSlides(slides, variant));
+      assert.ok(hero.includes('data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive"'));
+      assert.equal(hero.match(/class="sf-hero__slide"/g)?.length, 3, variant);
+      assert.ok(hero.includes('aria-label="Diapositive 3 sur 3"'), variant);
+      assert.equal(hero.match(/<h1 /g)?.length, 1, variant);
+      assert.equal(hero.match(/<h2 class="sf-hero__title"/g)?.length, 2, variant);
+      // Text escaped; a slide without a picture shows the theme's placeholder.
+      assert.ok(hero.includes('Des farines &lt;b&gt;locales&lt;/b&gt;'), variant);
+      assert.ok(hero.includes('alt="Un champ de blé" loading="lazy"'), variant);
+      assert.ok(hero.includes('sf-ph'), variant);
+      // Every slide links to the contact page; a blank button text gets the default one.
+      assert.equal(hero.match(/href="\/contact"/g)?.length, 3, variant);
+      assert.ok(hero.includes('>Nous contacter</a>') && hero.includes('>Écrire</a>'), variant);
+    }
+    assert.ok(heroHtml(withSlides(slides, 'centered')).includes('sf-hero__banner sf-hero--photo'));
+  });
+
+  it('checks the slides: at most 2 more, a title each; the AI must write them', () => {
+    assert.ok(sitePlanSchema.safeParse(withSlides(slides)).success);
+    assert.ok(!sitePlanSchema.safeParse(withSlides([...slides, slides[1]])).success);
+    assert.ok(!sitePlanSchema.safeParse(withSlides([{ ...slides[1], title: ' ' }])).success);
+    const hero = JSON.stringify(planJsonSchema).match(/"required":\[[^\]]*"extraSlides"[^\]]*\]/);
+    assert.ok(hero, 'extraSlides is required from the AI');
+    const parsed = sitePlanSchema.parse(withSlides(slides));
+    const content = parsed.pages[0].sections[0].content as Parameters<typeof heroSlides>[0];
+    assert.deepEqual(
+      heroSlides(content).map((slide) => slide.title),
+      ['Le bon pain du quartier', slides[0].title, slides[1].title],
+    );
+  });
+
+  it('asks for the alt of every slide picture before publishing', () => {
+    assert.deepEqual(missingImageAlts(withSlides(slides)), []);
+    assert.deepEqual(missingImageAlts(withSlides([{ ...slides[0], imageAlt: ' ' }])), ['hero']);
+  });
+
+  it('renders 3 slides in every theme', () => {
+    for (const theme of SITE_THEMES) {
+      const source = { ...withSlides(slides), theme };
+      assert.equal(heroHtml(source).match(/class="sf-hero__slide"/g)?.length, 3, theme);
     }
   });
 });

@@ -215,6 +215,9 @@ function initDropdown(block: HTMLElement): void {
  * are disabled at the ends, and dots (`[data-sf-dots]`, filled here: one per screenful, the current
  * one marked). Arrows and dots hide when everything fits. Without this script the row still
  * scrolls (the arrows are hidden by the CSS). A slider in a hidden tab panel updates when it shows.
+ * The hero's carousel (step 38, decision `lina-hero-slides`) adds `data-sf-loop` (the arrows go
+ * round from the last slide to the first and back, never disabled) and `data-sf-dot-label`
+ * (« Diapositive 2 sur 3 » instead of « Page 2 sur 3 »).
  */
 function initSlider(slider: HTMLElement): void {
   const track = slider.querySelector<HTMLElement>('[data-sf-track]');
@@ -224,6 +227,8 @@ function initSlider(slider: HTMLElement): void {
   const dots = slider.querySelector<HTMLElement>('[data-sf-dots]');
   if (!track) return;
   const behavior = (): ScrollBehavior => (reducedMotion() ? 'auto' : 'smooth');
+  const loop = slider.hasAttribute('data-sf-loop');
+  const dotLabel = slider.getAttribute('data-sf-dot-label') || 'Page';
 
   const step = () => {
     const card = track.firstElementChild as HTMLElement | null;
@@ -245,7 +250,7 @@ function initSlider(slider: HTMLElement): void {
           const dot = document.createElement('button');
           dot.type = 'button';
           dot.className = 'sf-slider__dot';
-          dot.setAttribute('aria-label', `Page ${index + 1} sur ${count}`);
+          dot.setAttribute('aria-label', `${dotLabel} ${index + 1} sur ${count}`);
           dot.addEventListener('click', () => {
             const max = track.scrollWidth - track.clientWidth;
             track.scrollTo({
@@ -266,13 +271,21 @@ function initSlider(slider: HTMLElement): void {
   };
   const update = () => {
     const max = track.scrollWidth - track.clientWidth - 2;
-    if (prev) prev.disabled = track.scrollLeft <= 2;
-    if (next) next.disabled = track.scrollLeft >= max;
+    if (prev) prev.disabled = !loop && track.scrollLeft <= 2;
+    if (next) next.disabled = !loop && track.scrollLeft >= max;
     if (nav) nav.hidden = max <= 0;
     renderDots(max <= 0 ? 1 : pageCount());
   };
-  const move = (direction: 1 | -1) =>
-    track.scrollBy({ left: direction * step(), behavior: behavior() });
+  const move = (direction: 1 | -1) => {
+    const max = track.scrollWidth - track.clientWidth;
+    if (loop && direction === 1 && track.scrollLeft >= max - 2) {
+      track.scrollTo({ left: 0, behavior: behavior() });
+    } else if (loop && direction === -1 && track.scrollLeft <= 2) {
+      track.scrollTo({ left: max, behavior: behavior() });
+    } else {
+      track.scrollBy({ left: direction * step(), behavior: behavior() });
+    }
+  };
 
   prev?.addEventListener('click', () => move(-1));
   next?.addEventListener('click', () => move(1));

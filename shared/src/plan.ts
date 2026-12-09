@@ -171,6 +171,21 @@ export const legalInfoSchema = z.object({
 // Section contents: the fields of the old fixed plan (`pages.accueil`, `pages.apropos`…),
 // moved into their section. `image` is a URL, or empty when the section has no picture.
 
+/** The hero's slides (step 38, decision `lina-hero-slides`): its own fields, then 0 to 2 more. */
+export const HERO_SLIDES_MAX = 3;
+
+/**
+ * A hero slide after the first (step 38, decision `lina-hero-slides`): the same fields as the
+ * hero's own, which stay slide 1, so plans saved before have one slide as they are.
+ */
+export const heroSlideSchema = z.object({
+  title: requiredText(160),
+  subtitle: optionalText(400),
+  ctaLabel: optionalText(60),
+  image: optionalText(2048),
+  imageAlt: optionalText(250),
+});
+
 export const heroContentSchema = z.object({
   title: requiredText(160),
   subtitle: optionalText(400),
@@ -178,6 +193,11 @@ export const heroContentSchema = z.object({
   image: optionalText(2048),
   imageAlt: optionalText(250),
   highlights: z.array(highlightSchema).min(1).max(6),
+  /** Slides 2 and 3; absent or empty: one slide. Written by the AI, edited in Step 6. */
+  extraSlides: z
+    .array(heroSlideSchema)
+    .max(HERO_SLIDES_MAX - 1)
+    .optional(),
 });
 
 export const aboutContentSchema = z.object({
@@ -344,6 +364,7 @@ export type SitePalette = z.infer<typeof paletteSchema>;
 export type SiteHighlight = z.infer<typeof highlightSchema>;
 export type SiteServiceItem = z.infer<typeof serviceItemSchema>;
 export type HeroContent = z.infer<typeof heroContentSchema>;
+export type HeroSlide = z.infer<typeof heroSlideSchema>;
 export type AboutContent = z.infer<typeof aboutContentSchema>;
 export type ServicesContent = z.infer<typeof servicesContentSchema>;
 export type ContactContent = z.infer<typeof contactContentSchema>;
@@ -380,11 +401,25 @@ export type ImageSectionType = (typeof IMAGE_SECTION_TYPES)[number];
  */
 export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionType[] {
   const missing: ImageSectionType[] = [];
-  for (const type of IMAGE_SECTION_TYPES) {
-    const section = findSection(plan, type);
-    if (section?.content.image.trim() && !section.content.imageAlt.trim()) missing.push(type);
-  }
+  const lacksAlt = (picture: { image: string; imageAlt: string }) =>
+    picture.image.trim() !== '' && !picture.imageAlt.trim();
+  const hero = findSection(plan, 'hero');
+  if (hero && heroSlides(hero.content).some(lacksAlt)) missing.push('hero');
+  const about = findSection(plan, 'about');
+  if (about && lacksAlt(about.content)) missing.push('about');
   return missing;
+}
+
+/**
+ * The hero's slides in order (step 38, decision `lina-hero-slides`): its own fields as slide 1,
+ * then `extraSlides`, never more than `HERO_SLIDES_MAX`.
+ */
+export function heroSlides(content: HeroContent): HeroSlide[] {
+  const { title, subtitle, ctaLabel, image, imageAlt } = content;
+  return [{ title, subtitle, ctaLabel, image, imageAlt }, ...(content.extraSlides ?? [])].slice(
+    0,
+    HERO_SLIDES_MAX,
+  );
 }
 
 /**
@@ -418,6 +453,8 @@ export const planJsonSchema = z.toJSONSchema(
         required('faq');
       }
       if ('content' in properties) required('variant');
+      // The hero's content: the AI writes 3 slides (step 38, decision `lina-hero-slides`).
+      if ('extraSlides' in properties) required('extraSlides');
     },
   },
 );
