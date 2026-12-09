@@ -52,7 +52,7 @@
         <span class="sf-visually-hidden">Appeler le {{contact.phone}}</span>
       </a>
       {{/if}}
-      {{#if site.shop}}{{> search}}{{> cart}}{{/if}}
+      {{#if site.shop}}{{> search}}{{> account-link}}{{> cart}}{{/if}}
     </div>
   </div>
 </header>
@@ -80,6 +80,7 @@
       </li>
       {{else}}<li><a class="sf-menu__link" href="{{url this.href}}" aria-current="{{this.current}}">{{this.label}}</a></li>{{/if}}{{/each}}
     </ul>
+    {{#if site.shop}}<a class="sf-btn sf-btn--solid sf-menu__account" href="/compte">Mon compte</a>{{/if}}
     {{#if contact}}
     <div class="sf-menu__contact">
       {{#if contact.phone}}<a href="tel:{{contact.phoneHref}}">{{contact.phone}}</a>{{/if}}

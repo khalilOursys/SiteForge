@@ -6,15 +6,19 @@
 // account.ts`) checks the session, sends the forms to `/api/public/sites/<id>/account/…` and
 // writes the customer's data with `textContent` only. Only fixed text and escaped values here.
 import {
+  ACCOUNT_ORDERS_PATH,
+  ACCOUNT_PATH,
   ACCOUNT_TABS,
   ACCOUNT_TEXTS,
   CUSTOMER_LIMITS,
   CUSTOMER_MESSAGES,
+  LOGIN_PATH,
+  RETURN_PARAM,
   SHOP_PRIVACY_PATH,
   SHOP_PRIVACY_VERSION,
   type AccountTab,
 } from './customer-rules.js';
-import { SHOP_PATH } from './shop-view.js';
+import { CHECKOUT_PATH, SHOP_PATH } from './shop-view.js';
 import { escapeHtml } from './template.js';
 
 const FORGOT_ID = 'sf-forgot';
@@ -27,6 +31,37 @@ const PHONE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 const MAIL_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>';
+
+const USER_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
+/**
+ * The Pack 2 header's account link (Boutique Lina's « Mon compte client »), to `/compte`. The
+ * page is the same for everyone (no session read server-side): the runtime shows « Mon compte »
+ * to a logged-in customer and sends a visitor on to `/connexion?retour=/compte`.
+ */
+export function accountLinkHtml(): string {
+  return `<a class="sf-icon-btn sf-header__account" href="${ACCOUNT_PATH}">
+  ${USER_ICON}
+  <span class="sf-visually-hidden">Mon compte</span>
+</a>`;
+}
+
+/** The order page's login link: `/connexion?retour=/commande`. */
+export const CHECKOUT_LOGIN_HREF = `${LOGIN_PATH}?${RETURN_PARAM}=${encodeURIComponent(CHECKOUT_PATH)}`;
+
+/**
+ * The account box at the top of `/commande` (decision `customer-account-optional`): « Déjà
+ * client ? Se connecter » for a visitor (the guest form stays), swapped by the runtime for « Vous
+ * commandez avec votre compte » when a customer is logged in (the form is then pre-filled).
+ */
+export function checkoutAccountHtml(): string {
+  return `<div class="sf-checkout-account" data-sf-checkout-account>
+      ${USER_ICON}
+      <p data-sf-checkout-guest>Déjà client ? <a class="sf-textlink" href="${CHECKOUT_LOGIN_HREF}">Se connecter</a> pour retrouver vos coordonnées et suivre la commande dans « Mes commandes ». Vous pouvez aussi commander sans compte.</p>
+      <p data-sf-checkout-member hidden>Vous commandez avec votre compte <strong data-sf-checkout-name></strong> : vos coordonnées sont remplies, la commande apparaîtra dans <a class="sf-textlink" href="${ACCOUNT_ORDERS_PATH}">« Mes commandes »</a>.</p>
+    </div>`;
+}
 
 /** The shop's contact details, for « Mot de passe oublié ? » and the account's help blocks. */
 export interface AccountHelp {

@@ -1340,6 +1340,27 @@ describe('shop pages (Pack 2)', () => {
     }
   });
 
+  it('puts the account link in a shop’s header and menu, never on a showcase site', () => {
+    const { html } = shopPage({ page: 'catalogue' });
+    const body = bodyOf(html);
+    assert.ok(/<a class="sf-icon-btn sf-header__account" href="\/compte">/.test(body));
+    assert.ok(body.includes('<span class="sf-visually-hidden">Mon compte</span>'));
+    assert.ok(body.includes('<a class="sf-btn sf-btn--solid sf-menu__account" href="/compte">'));
+    const showcase = bodyOf(renderSitePage({ plan: plan() }).html);
+    assert.ok(!showcase.includes('sf-header__account') && !showcase.includes('sf-menu__account'));
+  });
+
+  it('offers « Déjà client ? Se connecter » on /commande and keeps the guest form', () => {
+    const body = bodyOf(shopPage({ page: 'checkout' }).html);
+    assert.ok(body.includes('data-sf-checkout-account'));
+    assert.ok(body.includes('href="/connexion?retour=%2Fcommande">Se connecter</a>'));
+    assert.ok(/<p data-sf-checkout-member hidden>/.test(body));
+    assert.ok(body.includes('href="/compte#commandes"'));
+    for (const field of ['name', 'email', 'phone', 'address', 'postalCode', 'city']) {
+      assert.ok(body.includes(`name="${field}"`), field);
+    }
+  });
+
   it('renders « Page introuvable » (404) for /connexion on a showcase site', () => {
     const { status, html } = renderSitePage({ plan: plan(), route: { page: 'login' } });
     assert.equal(status, 404);

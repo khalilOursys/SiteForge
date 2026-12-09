@@ -5,7 +5,8 @@
 // filters, the cart page, the order page (`POST /api/public/sites/<id>/orders`, which recomputes
 // prices and checks the stock). Visitor
 // data is written with `textContent` only. In the Step 6 preview nothing is ordered.
-import type { ShopCatalogue, ShopOrder, ShopProduct } from '@siteforge/shared';
+import type { ShopCatalogue, ShopCustomerAccount, ShopOrder, ShopProduct } from '@siteforge/shared';
+import { ACCOUNT_ORDERS_PATH } from '@siteforge/shared/customer-rules';
 import {
   CART_STORAGE_KEY,
   CATALOGUE_MESSAGES,
@@ -31,6 +32,7 @@ import {
   previewNavigate,
   showStatus,
 } from './common';
+import { accountFetch } from './account';
 
 const CART_EVENT = 'sf-cart-change';
 const CART_PATH = '/panier';
@@ -681,7 +683,7 @@ export function initMiniCart(root: HTMLElement): void {
 }
 
 /** The confirmation (Boutique Lina's confirmation.html), drawn from the order the API returned. */
-function confirmationOf(order: ShopOrder): HTMLElement[] {
+function confirmationOf(order: ShopOrder, member: boolean): HTMLElement[] {
   const card = el('div', 'sf-card sf-confirm__card');
   const hero = el('div', 'sf-confirm__hero');
   const mark = el('span', 'sf-confirm__mark');
@@ -808,7 +810,14 @@ function confirmationOf(order: ShopOrder): HTMLElement[] {
   const print = el('button', 'sf-btn sf-btn--outline', 'Imprimer le récapitulatif');
   print.type = 'button';
   print.addEventListener('click', () => window.print());
-  actions.append(more, print);
+  actions.append(more);
+  if (member) {
+    // Placed while logged in: the order is in the customer's « Mes commandes » (T080).
+    const mine = el('a', 'sf-btn sf-btn--outline', 'Voir mes commandes');
+    mine.href = ACCOUNT_ORDERS_PATH;
+    actions.append(mine);
+  }
+  actions.append(print);
   return [card, facts, details, who, actions];
 }
 
@@ -830,6 +839,8 @@ export function initCheckoutPage(root: HTMLElement): void {
   if (!loading || !body || !form || !linesBox || !confirmBox) return;
   const cart = liveCartOf(siteId);
   let done = false;
+  // The logged-in customer (decision `customer-account-optional`), or null for a guest.
+  let member: ShopCustomerAccount | null = null;
 
   const render = () => {
     const lines = cart.lines();
@@ -878,7 +889,7 @@ export function initCheckoutPage(root: HTMLElement): void {
     done = true;
     body.hidden = true;
     loading.hidden = true;
-    confirmBox.replaceChildren(...confirmationOf(order));
+    confirmBox.replaceChildren(...confirmationOf(order, member !== null));
     confirmBox.hidden = false;
     confirmBox.focus();
     window.scrollTo({ top: 0 });
@@ -944,4 +955,46 @@ export function initCheckoutPage(root: HTMLElement): void {
     if (!cart.state.writing && !done && cart.state.products.size) render();
   });
   void load();
+  if (!isPreview()) void loadMember(root, form, siteId).then((account) => (member = account));
+}
+
+/**
+ * On `/commande`, a logged-in customer of this shop (`GET …/account/me`): « Déjà client ? Se
+ * connecter » becomes « Vous commandez avec votre compte », and the empty fields are filled from
+ * the account and its saved address (the customer can still change them for this order). A
+ * visitor, a failed call or an account waiting for its new password keeps the guest form.
+ */
+async function loadMember(
+  root: HTMLElement,
+  form: HTMLFormElement,
+  siteId: string,
+): Promise<ShopCustomerAccount | null> {
+  let account: ShopCustomerAccount;
+  try {
+    const response = await accountFetch(siteId, '/me');
+    if (!response.ok) return null;
+    account = (await response.json()) as ShopCustomerAccount;
+  } catch {
+    return null;
+  }
+  if (account.mustChangePassword) return null;
+  const values: Partial<Record<OrderField, string>> = {
+    name: `${account.firstName} ${account.lastName}`.trim(),
+    email: account.email,
+    phone: account.phone,
+    address: account.address?.address,
+    postalCode: account.address?.postalCode,
+    city: account.address?.city,
+  };
+  for (const [field, value] of Object.entries(values)) {
+    const input = form.elements.namedItem(field);
+    if (value && input instanceof HTMLInputElement && !input.value) input.value = value;
+  }
+  const guest = root.querySelector<HTMLElement>('[data-sf-checkout-guest]');
+  const memberBox = root.querySelector<HTMLElement>('[data-sf-checkout-member]');
+  const name = root.querySelector<HTMLElement>('[data-sf-checkout-name]');
+  if (name) name.textContent = `${account.firstName} ${account.lastName}`.trim();
+  if (guest) guest.hidden = true;
+  if (memberBox) memberBox.hidden = false;
+  return account;
 }

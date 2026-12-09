@@ -17,6 +17,7 @@ export const PLATFORM_PARTS = [
   'contact-form',
   'cart',
   'search',
+  'account-link',
   'shop-dialogs',
   'placeholder',
   'add-to-cart',

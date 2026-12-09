@@ -740,6 +740,23 @@ main:focus {
   overflow-wrap: anywhere;
 }
 
+/* Pack 2: « Mon compte » at the bottom of the menu (Boutique Lina's « Connexion / S'inscrire »). */
+.sf-menu__account {
+  margin: auto 1.5rem 1.5rem;
+}
+
+.sf-menu__account + .sf-menu__contact {
+  margin-top: 0;
+}
+
+/* Pack 2 header on phones: search, account and cart as in Boutique Lina; the phone stays in the
+   menu, so the call button gives way below 480 px. */
+@media (max-width: 479.98px) {
+  .sf-header__actions:has(.sf-header__account) .sf-header__call {
+    display: none;
+  }
+}
+
 /* ------------------------------------------- Search window and mini-cart (Pack 2, `shop-dialogs`) */
 /* The same overlay as the menu: the search window drops from the top, the mini-cart slides in from
    the right (Boutique Lina's search modal and « Mon panier » offcanvas). */
@@ -3440,6 +3457,39 @@ html:not(.sf-js) .sf-qty__btn {
   height: 22px;
   margin-top: 0.1rem;
   color: var(--sf-ink);
+}
+
+/* « Déjà client ? Se connecter » / « Vous commandez avec votre compte » (T080). */
+.sf-checkout-account {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-bottom: 1.5rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px dashed var(--sf-border);
+  border-radius: var(--sf-radius);
+  color: var(--sf-ink-muted);
+}
+
+.sf-checkout-account svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--sf-ink);
+}
+
+.sf-checkout-account p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.sf-checkout-account strong {
+  color: var(--sf-ink);
+}
+
+.sf-checkout-account .sf-textlink {
+  display: inline;
+  min-height: 0;
 }
 
 .sf-checkoutpage__grid {

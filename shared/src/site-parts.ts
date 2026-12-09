@@ -8,7 +8,12 @@
 // Templates (and step 37's AI designs) only choose where they go; the markup and the scripts that
 // drive it (`frontend/src/site-runtime/`) are platform code, so visitors' data never meets template
 // code. Only fixed text and escaped values here.
-import { accountPageHtml, loginPageHtml } from './account-parts.js';
+import {
+  accountLinkHtml,
+  accountPageHtml,
+  checkoutAccountHtml,
+  loginPageHtml,
+} from './account-parts.js';
 import { CONTACT_LIMITS } from './contact.js';
 import { siteIconSvg } from './site-icons.js';
 import { siteIllustrationSvg } from './site-illustration.js';
@@ -333,6 +338,7 @@ export function checkoutPageHtml(siteId = ''): string {
   <noscript><p class="sf-alert sf-alert--info">La commande a besoin de JavaScript : activez-le dans votre navigateur pour commander.</p></noscript>
   <div class="sf-checkoutpage__body" data-sf-checkout hidden>
     <div class="sf-notice">${TRUCK_ICON}<p><strong>Commande sans paiement en ligne.</strong> Remplissez vos coordonnées : l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement.</p></div>
+    ${checkoutAccountHtml()}
     <div class="sf-checkoutpage__grid">
       <form class="sf-order" id="sf-order" data-sf-order novalidate>
       <section class="sf-card" aria-labelledby="sf-order-step-1">
@@ -383,6 +389,7 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
     'contact-form': () => contactFormHtml(siteId),
     cart: () => cartButtonHtml(siteId),
     search: () => searchButtonHtml(),
+    'account-link': () => accountLinkHtml(),
     'shop-dialogs': () => shopDialogsHtml(siteId),
     'add-to-cart': (scope: TemplateScope) => addToCartHtml(siteId, scope.section?.product),
     'quick-add': (scope: TemplateScope) => quickAddHtml(siteId, scope.item),
