@@ -278,9 +278,25 @@ export function isNewProduct(createdAt: string, now: Date = new Date()): boolean
   return age >= -DAY_MS && age < NEW_PRODUCT_DAYS * DAY_MS;
 }
 
+/** How long the quick view's description (« Aperçu », `summary`) is at most, in characters. */
+export const QUICK_VIEW_SUMMARY_MAX = 220;
+
+/**
+ * A product description shortened for the quick view: spaces collapsed, cut at a word boundary
+ * under `max` characters with « … ».
+ */
+export function shortDescription(text: string, max = QUICK_VIEW_SUMMARY_MAX): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?-]+$/, '')}…`;
+}
+
 /**
  * What the template shows of a product in a grid (decision `lina-layout-match`): badges
- * « -NN % », « Nouveau » and « Épuisé », the second picture shown on hover, the quick add.
+ * « -NN % », « Nouveau » and « Épuisé », the second picture shown on hover, the quick add, and
+ * what the « Aperçu » dialog shows (`summary`, decision `lina-quick-view`).
  */
 export function productCardView(product: ShopProduct, categoryName = '', now: Date = new Date()) {
   const [image, second] = product.images;
@@ -302,6 +318,7 @@ export function productCardView(product: ShopProduct, categoryName = '', now: Da
     image: image?.url ?? '',
     imageAlt: image ? image.alt || product.name : '',
     image2: image && second ? second.url : '',
+    summary: shortDescription(product.description ?? ''),
   };
 }
 

@@ -541,6 +541,12 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     ).toBeVisible();
     const product = preview.locator('.sf-product__name a').first();
     const name = (await product.innerText()).trim();
+    // Part M (decision lina-quick-view): the card's « Aperçu » opens its window in the frame too.
+    await visible(preview.getByRole('button', { name: `Aperçu de « ${name} »` })).click();
+    const quick = preview.getByRole('dialog', { name });
+    await expect(quick.getByRole('button', { name: 'Fermer l’aperçu' })).toBeFocused();
+    await quick.getByRole('button', { name: 'Fermer l’aperçu' }).click();
+    await expect(quick).toBeHidden();
     await product.click();
     await expect(preview.getByRole('heading', { level: 1, name })).toBeVisible();
     await preview.getByRole('button', { name: 'Ajouter au panier' }).click();
@@ -960,6 +966,42 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await openCartPage(v);
     await expect(v).toHaveURL(/\/panier$/);
     return `sous-total ${unit.toFixed(2)} → ${(unit * 2).toFixed(2)} → ${unit.toFixed(2)} € ; Échap rend le focus ; « Voir le panier » → /panier`;
+  });
+
+  await item(page, testInfo, '7.1d', async () => {
+    // The cards' « Aperçu » (decision lina-quick-view), in another visitor's browser so the cart
+    // of 7.2 keeps its count.
+    const other = await newVisitor(browser, testInfo);
+    const q = other.page;
+    try {
+      await q.goto(new URL('/boutique', publicUrl).href);
+      const open = visible(q.getByRole('button', { name: `Aperçu de « ${productName} »` }));
+      await open.click();
+      const dialog = q.getByRole('dialog', { name: productName });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Fermer l’aperçu' })).toBeFocused();
+      await expect(dialog.locator('.sf-quickview__price > span').first()).not.toBeEmpty();
+      await q.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(open).toBeFocused();
+      await open.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Augmenter la quantité' }).click();
+      await expect(dialog.getByLabel('Quantité')).toHaveValue('2');
+      await dialog.getByRole('button', { name: 'Ajouter au panier' }).click();
+      await expect(dialog.getByText('Article ajouté au panier.')).toBeVisible();
+      await expect(cartLink(q, /^Panier \(2\)/)).toBeAttached();
+      const overflow = await q.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow, 'pas de défilement horizontal').toBe(false);
+      await dialog.getByRole('link', { name: /Voir tous les détails du produit/ }).click();
+      await expect(q).toHaveURL(/\/produit\/[0-9a-f-]{36}$/);
+      await expect(q.getByRole('heading', { level: 1, name: productName })).toBeVisible();
+      return `« Aperçu de « ${productName} » » : Échap rend le focus ; 2 ajoutés → « Panier (2) » ; « Voir tous les détails » → fiche produit`;
+    } finally {
+      await other.ctx.close();
+    }
   });
 
   await item(page, testInfo, '7.2', async () => {

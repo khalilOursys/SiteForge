@@ -239,7 +239,7 @@
       {{#if this.isNew}}<span class="sf-badge sf-badge--new">Nouveau</span>{{/if}}
       {{#if this.inStock}}{{else}}<span class="sf-badge sf-badge--out">Épuisé</span>{{/if}}
     </div>
-    {{#if this.inStock}}<div class="sf-product__actions">{{> quick-add}}</div>{{/if}}
+    <div class="sf-product__actions">{{> quick-view}}{{> quick-add}}</div>
   </div>
   <div class="sf-product__body">
     {{#if this.category}}<p class="sf-product__category">{{this.category}}</p>{{/if}}

@@ -1,7 +1,8 @@
 // The Pack 2 shop of the generated sites, in the platform script (step 38 part E, decisions
 // `shop-rendering` and `cart-storage`): the pages are server HTML (`shared/src/shop-view.ts`); this
 // file adds the visitor's cart (in this browser, one per site, key `CART_STORAGE_KEY`), the header's
-// cart count, the slide-out mini-cart (part J), « Ajouter au panier », the product gallery, the
+// cart count, the slide-out mini-cart (part J), « Ajouter au panier », the cards' quick view
+// (part M), the product gallery, the
 // filters, the cart page, the order page (`POST /api/public/sites/<id>/orders`, which recomputes
 // prices and checks the stock). Visitor
 // data is written with `textContent` only. In the Step 6 preview nothing is ordered.
@@ -9,6 +10,7 @@ import type { ShopCatalogue, ShopCustomerAccount, ShopOrder, ShopProduct } from 
 import { ACCOUNT_ORDERS_PATH } from '@siteforge/shared/customer-rules';
 import {
   CART_STORAGE_KEY,
+  CATALOGUE_LIMITS,
   CATALOGUE_MESSAGES,
   cartCount,
   cartWithAdded,
@@ -126,8 +128,6 @@ function toast(): HTMLElement {
 export function initAddToCart(form: HTMLElement): void {
   if (!(form instanceof HTMLFormElement)) return;
   const siteId = form.dataset.site ?? '';
-  const productId = form.dataset.product ?? '';
-  const stock = Number(form.dataset.stock) || 0;
   const status =
     'quick' in form.dataset ? toast() : form.querySelector<HTMLElement>('.sf-form__status');
   // The product page's − / + buttons, within 1 and the field's max.
@@ -155,6 +155,9 @@ export function initAddToCart(form: HTMLElement): void {
   }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    // Read on each submit: the quick view's form changes product when it opens.
+    const productId = form.dataset.product ?? '';
+    const stock = Number(form.dataset.stock) || 0;
     const buyNow =
       event.submitter instanceof HTMLElement && event.submitter.hasAttribute('data-sf-buy-now');
     if (!productId || stock <= 0) {
@@ -201,6 +204,96 @@ export function initGallery(gallery: HTMLElement): void {
       }
     });
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quick view
+
+/**
+ * `data-sf="quick-view"` (the panel of the `sf-quickview` window, `quickViewDialogHtml()`): turns
+ * every card's « Aperçu » link (`[data-sf-quick-view]`, the product page without this script) into
+ * a button that fills the window from its `data-qv-*` attributes (`textContent` and attributes
+ * only) and opens it through the window's `data-sf="menu"` (`sf-show`): focus trap, Escape, focus
+ * back to the button. Its form is the page's usual `add-to-cart` with the product set here.
+ */
+export function initQuickView(panel: HTMLElement): void {
+  const menu = panel.parentElement;
+  if (!menu) return;
+  const part = <T extends HTMLElement = HTMLElement>(name: string) =>
+    panel.querySelector<T>(`[data-sf-qv="${name}"]`);
+  const form = panel.querySelector<HTMLFormElement>('form[data-sf="add-to-cart"]');
+  const quantity = form?.elements.namedItem('quantity');
+  const setText = (name: string, value: string) => {
+    const node = part(name);
+    if (node) node.textContent = value;
+  };
+  const show = (name: string, visible: boolean) => {
+    const node = part(name);
+    if (node) node.hidden = !visible;
+  };
+
+  const fill = (button: HTMLElement) => {
+    const data = button.dataset;
+    const stock = Math.max(0, Math.floor(Number(data.qvStock)) || 0);
+    const image = part<HTMLImageElement>('image');
+    const src = safeImage(data.qvImage);
+    if (image) {
+      if (src) image.src = src;
+      else image.removeAttribute('src');
+      image.alt = src ? (data.qvAlt ?? '') : '';
+      image.hidden = !src;
+      // No picture: a copy of the card's illustration (platform SVG), as on the card.
+      image.parentElement?.querySelector(':scope > .sf-ph')?.remove();
+      const art = src ? null : button.closest('.sf-product')?.querySelector('.sf-ph');
+      if (art) image.after(art.cloneNode(true));
+    }
+    setText('category', data.qvCategory ?? '');
+    show('category', Boolean(data.qvCategory));
+    setText('name', data.qvName ?? '');
+    setText('price', data.qvPrice ?? '');
+    setText('compare', data.qvCompare ?? '');
+    show('old', Boolean(data.qvCompare));
+    panel.classList.toggle('is-sale', Boolean(data.qvCompare));
+    setText('discount', data.qvDiscount ?? '');
+    show('sale', Boolean(data.qvDiscount));
+    show('new', data.qvNew === '1');
+    show('out', stock <= 0);
+    setText('summary', data.qvSummary ?? '');
+    show('summary', Boolean(data.qvSummary));
+    setText('stock-label', stock > 0 ? 'En stock' : 'Rupture de stock');
+    part('stock')?.classList.toggle('is-out', stock <= 0);
+    const link = part<HTMLAnchorElement>('link');
+    const href = `/produit/${encodeURIComponent(data.qvId ?? '')}`;
+    if (link) link.href = href;
+    if (form) {
+      form.dataset.product = data.qvId ?? '';
+      form.dataset.stock = String(stock);
+      form.hidden = stock <= 0;
+      form.querySelector('.sf-form__status')?.replaceChildren();
+      if (quantity instanceof HTMLInputElement) {
+        quantity.max = String(Math.max(1, Math.min(stock, CATALOGUE_LIMITS.orderQuantityMax)));
+        quantity.value = '1';
+        // The stepper's − / + follow the new bounds (`initAddToCart` listens to `input`).
+        quantity.dispatchEvent(new Event('input'));
+      }
+    }
+  };
+
+  document.querySelectorAll<HTMLAnchorElement>('a[data-sf-quick-view]').forEach((link) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = link.className;
+    for (const [key, value] of Object.entries(link.dataset)) {
+      if (value !== undefined) button.dataset[key] = value;
+    }
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.append(...Array.from(link.childNodes));
+    link.replaceWith(button);
+    button.addEventListener('click', () => {
+      fill(button);
+      menu.dispatchEvent(new CustomEvent('sf-show', { detail: button }));
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

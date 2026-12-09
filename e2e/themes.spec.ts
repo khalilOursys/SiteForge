@@ -6,7 +6,7 @@ import {
   TERMS_VERSION,
   type SectionType,
 } from '@siteforge/shared';
-import { E2E_PASSWORD, PALE_PRIMARY, SAMPLES, auditScreen, e2eEmail } from './flows';
+import { E2E_PASSWORD, PALE_PRIMARY, SAMPLES, auditScreen, e2eEmail, visible } from './flows';
 
 // Step 35 (T070), step 38 (T072): the sample vitrine site in each of the 10 themes of the template
 // « classic » (the server-rendered page), with both layouts of every section (first variants, then
@@ -198,6 +198,14 @@ test('every shop page in the 10 themes', async ({ page, context }, testInfo) => 
     await page.goto(at('/boutique'));
     await expect(page.locator('.sf-product__name a').first()).toBeVisible();
     await auditScreen(page, testInfo, screen('boutique'));
+    await visible(
+      page.getByRole('button', { name: 'Aperçu de « Chemise en lin naturel »' }),
+    ).click();
+    const quickView = page.getByRole('dialog', { name: 'Chemise en lin naturel' });
+    await expect(quickView.getByRole('button', { name: 'Fermer l’aperçu' })).toBeFocused();
+    await auditScreen(page, testInfo, screen('apercu'));
+    await page.keyboard.press('Escape');
+    await expect(quickView).toBeHidden();
     await page.goto(at(`/produit/${productId}`));
     if (theme === SITE_THEMES[0]) {
       await page.getByRole('button', { name: 'Ajouter au panier' }).click();

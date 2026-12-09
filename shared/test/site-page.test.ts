@@ -1122,7 +1122,63 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(body.includes('sf-badge--out">Épuisé'));
     assert.ok(body.includes('sf-badge--new">Nouveau'));
     const later = shopPage({ page: 'catalogue' }, { now: new Date('2026-03-01T00:00:00.000Z') });
-    assert.ok(!later.html.split('</head>')[1].includes('sf-badge--new'));
+    assert.ok(!later.html.split('</head>')[1].includes('sf-badge--new">Nouveau'));
+  });
+
+  it('gives every card an « Aperçu » with the quick view’s data, escaped (decision lina-quick-view)', () => {
+    const hostile: ShopCatalogue = {
+      ...catalogue,
+      products: catalogue.products.map((p) =>
+        p.id === P1
+          ? {
+              ...p,
+              description: `Lin "lavé" <script>alert(1)</script> & coupe droite. ${'Très doux. '.repeat(40)}`,
+              images: [{ id: 'i1', url: '/api/files/products/a.jpg', alt: 'Robe <b>portée</b>' }],
+            }
+          : p,
+      ),
+    };
+    for (const route of [{ page: 'catalogue' }, { page: 'home' }] as SiteRoute[]) {
+      const body = shopPage(route, { catalogue: hostile }).html.split('</head>')[1];
+      const view = body.match(
+        new RegExp(`<a class="sf-quickview-btn" href="/produit/${P1}"[^>]*>`),
+      );
+      assert.ok(view, `${route.page}: quick view link`);
+      const link = view[0];
+      assert.ok(link.includes(' data-sf-quick-view '));
+      assert.ok(link.includes('data-qv-name="Robe &lt;lin&gt;"'));
+      assert.ok(link.includes('data-qv-category="Robes"'));
+      assert.ok(link.includes('data-qv-discount="-11'));
+      assert.ok(link.includes('data-qv-new="1"') && link.includes('data-qv-stock="3"'));
+      assert.ok(link.includes('data-qv-image="/api/files/products/a.jpg"'));
+      assert.ok(link.includes('data-qv-alt="Robe &lt;b&gt;portée&lt;/b&gt;"'));
+      assert.ok(link.includes('data-qv-summary="Lin &quot;lavé&quot; &lt;script&gt;'));
+      const summary = /data-qv-summary="([^"]*)"/.exec(link)?.[1] ?? '';
+      assert.ok(summary.endsWith('…') && summary.length < 260, 'short description');
+      assert.ok(!body.includes('<script>alert'));
+      assert.ok(
+        body.includes('Aperçu</span><span class="sf-visually-hidden"> de « Robe &lt;lin&gt; »'),
+      );
+    }
+    // A sold-out card keeps « Aperçu » (with its stock at 0) and has no quick add.
+    const body = shopPage({ page: 'catalogue' }).html.split('</head>')[1];
+    const soldOut = body.match(
+      new RegExp(`<a class="sf-quickview-btn" href="/produit/${P2}"[^>]*>`),
+    );
+    assert.ok(soldOut?.[0].includes('data-qv-stock="0"'));
+    assert.ok(!body.includes(`data-quick data-site="site-1" data-product="${P2}"`));
+    // One empty dialog per page, its form the usual add-to-cart with its own field id.
+    assert.equal(body.split('id="sf-quickview"').length, 2);
+    assert.ok(body.includes('data-sf="quick-view"') && body.includes('id="sf-qv-qty"'));
+    const product = shopPage({ page: 'product', id: P1 }).html;
+    assert.equal(product.split('id="sf-quickview"').length, 2);
+    assert.equal(
+      product.split('id="sf-buy-qty"').length,
+      2,
+      'the product page keeps its own field',
+    );
+    // Showcase sites (no shop) have no quick view.
+    assert.ok(!renderSitePage({ plan: plan() }).html.split('</head>')[1].includes('sf-quickview'));
   });
 
   it('lists the active filters, each removable, and keeps them across categories', () => {

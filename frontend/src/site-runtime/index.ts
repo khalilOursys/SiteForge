@@ -3,7 +3,7 @@
 // ask for behaviour with `data-sf` attributes, and this file gives it. Vanilla TypeScript, no
 // dependency but the shared contact rules (no zod, so it stays small). `header`, `menu`, `slider`
 // (part B), `reveal`, `accordion`, `contact-form` (part C), and the Pack 2 shop's `search`, `cart`,
-// `mini-cart` (part J), `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page`
+// `mini-cart` (part J), `quick-view` (part M), `add-to-cart`, `gallery`, `shop-filters`, `cart-page`, `checkout-page`
 // (parts E and H, `shop.ts`), and the customer's `login-page` and `account-page` (part L, `account.ts`). In the
 // Step 6 preview (`<meta name="sf-mode" content="preview">`) nothing is sent, and links ask the
 // builder to show the page (`previewNavigate`) instead of leaving the frame.
@@ -28,6 +28,7 @@ import {
   initCheckoutPage,
   initGallery,
   initMiniCart,
+  initQuickView,
   initShopFilters,
 } from './shop';
 
@@ -54,7 +55,8 @@ function initHeader(header: HTMLElement): void {
  * `/panier` without this script): it then opens the panel instead of following the link. The
  * focus goes to `[data-sf-autofocus]` if the panel has one. `data-sf-any-width` (the search window
  * and the mini-cart) keeps the panel open when the window grows past the mobile menu's width. The
- * panel fires `sf-open` when it opens.
+ * panel fires `sf-open` when it opens. Other code opens it by firing `sf-show` on it with the
+ * button to give the focus back to as `detail` (the product cards' « Aperçu »).
  */
 function initMenu(menu: HTMLElement): void {
   const drawer = menu.dataset.sf === 'drawer';
@@ -120,6 +122,10 @@ function initMenu(menu: HTMLElement): void {
       event.preventDefault();
       open(button);
     });
+  });
+  menu.addEventListener('sf-show', (event) => {
+    const button = (event as CustomEvent<unknown>).detail;
+    if (button instanceof HTMLElement) open(button);
   });
   menu.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
@@ -384,6 +390,7 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   search: initSearch,
   cart: initCartButton,
   'mini-cart': initMiniCart,
+  'quick-view': initQuickView,
   'add-to-cart': initAddToCart,
   gallery: initGallery,
   'shop-filters': initShopFilters,

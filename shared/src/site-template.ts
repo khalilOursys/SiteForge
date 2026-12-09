@@ -22,6 +22,7 @@ export const PLATFORM_PARTS = [
   'placeholder',
   'add-to-cart',
   'quick-add',
+  'quick-view',
   'shop-filters',
   'shop-sort',
   'cart-page',

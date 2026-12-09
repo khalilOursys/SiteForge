@@ -115,6 +115,15 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page).toHaveURL(/\/boutique$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();
   await auditScreen(page, testInfo, 'e11-boutique');
+  // Part M (decision `lina-quick-view`): a card's « Aperçu » opens the quick view dialog.
+  const quickView = visible(page.getByRole('button', { name: /^Aperçu de / }));
+  await quickView.click();
+  const quickDialog = page.locator('#sf-quickview [role="dialog"]');
+  await expect(quickDialog.getByRole('button', { name: 'Fermer l’aperçu' })).toBeFocused();
+  await auditScreen(page, testInfo, 'e11b-apercu');
+  await page.keyboard.press('Escape');
+  await expect(quickDialog).toBeHidden();
+  await expect(quickView).toBeFocused();
 
   await openShopCategory(page, 'Vêtements');
   await expect(page).toHaveURL(/\/categorie\/vetements$/);

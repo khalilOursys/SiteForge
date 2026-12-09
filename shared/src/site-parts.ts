@@ -1,7 +1,7 @@
 // The platform's parts of a generated site (step 38, T072, decision `site-design-files`): HTML that
 // the platform inserts where a template writes `{{> contact-form}}`, `{{> cart}}`, `{{> search}}`,
 // `{{> shop-dialogs}}` (the search window and the mini-cart), `{{> placeholder}}`,
-// and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
+// and on the shop pages `{{> add-to-cart}}`, `{{> quick-add}}`, `{{> quick-view}}`, `{{> shop-filters}}`, `{{> shop-sort}}`,
 // `{{> cart-page}}`, `{{> checkout-page}}`, the customer's `{{> login-page}}` and `{{> account-page}}`
 // (T080, `account-parts.ts`), and `{{> icon}}` (decisions `shop-rendering`, `lina-layout-match`,
 // `lina-checkout-page`).
@@ -80,11 +80,14 @@ export function cartButtonHtml(siteId = ''): string {
 
 const SEARCH_ID = 'sf-search';
 const MINI_CART_ID = 'sf-minicart';
+const QUICK_VIEW_ID = 'sf-quickview';
 
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
 const CLOSE_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const EYE_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 /**
  * The header's search button (Pack 2, Boutique Lina's search window): with the script it opens
@@ -98,10 +101,11 @@ export function searchButtonHtml(): string {
 }
 
 /**
- * The Pack 2 header's two windows, placed after the header (`data-sf="menu"`, any width): the
+ * The Pack 2 header's windows, placed after the header (`data-sf="menu"`, any width): the
  * search window, a GET form to `/boutique?q=` (`data-sf="search"` keeps it in the Step 6 preview),
- * and the slide-out mini-cart (`data-sf="mini-cart"`), drawn by the runtime from the visitor's cart
- * and the live catalogue, with « Voir le panier » and « Commander ».
+ * the slide-out mini-cart (`data-sf="mini-cart"`), drawn by the runtime from the visitor's cart
+ * and the live catalogue, with « Voir le panier » and « Commander », and the product cards' quick
+ * view (`quickViewDialogHtml()`).
  */
 export function shopDialogsHtml(siteId = ''): string {
   return `<div class="sf-menu sf-menu--search" id="${SEARCH_ID}" data-sf="menu" data-sf-any-width hidden>
@@ -138,6 +142,54 @@ export function shopDialogsHtml(siteId = ''): string {
         <a class="sf-btn sf-btn--outline" href="${CART_PATH}">Voir le panier</a>
         <a class="sf-btn sf-btn--solid" href="${CHECKOUT_PATH}">Commander</a>
       </div>
+    </div>
+  </div>
+</div>
+${quickViewDialogHtml(siteId)}`;
+}
+
+/**
+ * The product cards' quick view (Boutique Lina's `#quickViewModal`, decision `lina-quick-view`):
+ * one empty dialog per page, which the runtime (`data-sf="quick-view"`) fills from the « Aperçu »
+ * button's data with `textContent` and attributes only. Its purchase form is the same
+ * `data-sf="add-to-cart"` as the product page's (its product and stock set on opening), with its
+ * own field id since a product page has both. No SKU, sizes, colours or « Paiement à la
+ * livraison » (decision `lina-layout-match`).
+ */
+export function quickViewDialogHtml(siteId = ''): string {
+  return `<div class="sf-menu sf-menu--quickview" id="${QUICK_VIEW_ID}" data-sf="menu" data-sf-any-width hidden>
+  <div class="sf-menu__panel sf-quickview" role="dialog" aria-modal="true" aria-labelledby="sf-quickview-title" data-sf="quick-view">
+    <button class="sf-icon-btn sf-quickview__close" type="button" data-sf-close>
+      ${CLOSE_ICON}
+      <span class="sf-visually-hidden">Fermer l’aperçu</span>
+    </button>
+    <div class="sf-quickview__media sf-media">
+      <img class="sf-quickview__img" data-sf-qv="image" alt="" hidden>
+      <div class="sf-product__badges">
+        <span class="sf-badge sf-badge--sale" data-sf-qv="sale" hidden><span class="sf-visually-hidden">Remise </span><span data-sf-qv="discount"></span></span>
+        <span class="sf-badge sf-badge--new" data-sf-qv="new" hidden>Nouveau</span>
+        <span class="sf-badge sf-badge--out" data-sf-qv="out" hidden>Épuisé</span>
+      </div>
+    </div>
+    <div class="sf-quickview__body">
+      <p class="sf-quickview__category" data-sf-qv="category"></p>
+      <h2 class="sf-quickview__title" id="sf-quickview-title" data-sf-qv="name"></h2>
+      <p class="sf-quickview__price"><span data-sf-qv="price"></span> <s class="sf-product__old" data-sf-qv="old" hidden><span class="sf-visually-hidden">au lieu de </span><span data-sf-qv="compare"></span></s></p>
+      <p class="sf-quickview__desc" data-sf-qv="summary"></p>
+      <p class="sf-quickview__stock" data-sf-qv="stock"><span class="sf-pdp__dot" aria-hidden="true"></span><span data-sf-qv="stock-label"></span></p>
+      <form class="sf-buy sf-quickview__buy" data-sf="add-to-cart" data-site="${escapeHtml(siteId)}" data-product="" data-stock="0" novalidate>
+        <div class="sf-buy__row">
+          <div class="sf-qty">
+            <label class="sf-visually-hidden" for="sf-qv-qty">Quantité</label>
+            <button class="sf-qty__btn" type="button" data-sf-qty="-1" aria-controls="sf-qv-qty"><span aria-hidden="true">−</span><span class="sf-visually-hidden">Diminuer la quantité</span></button>
+            <input class="sf-qty__input" id="sf-qv-qty" name="quantity" type="number" inputmode="numeric" min="1" max="1" value="1">
+            <button class="sf-qty__btn" type="button" data-sf-qty="1" aria-controls="sf-qv-qty"><span aria-hidden="true">+</span><span class="sf-visually-hidden">Augmenter la quantité</span></button>
+          </div>
+          <button class="sf-btn sf-btn--solid sf-buy__submit" type="submit">Ajouter au panier</button>
+        </div>
+        <div class="sf-form__status" role="status" aria-live="polite"></div>
+      </form>
+      <p class="sf-quickview__more"><a data-sf-qv="link" href="${SHOP_PATH}">Voir tous les détails du produit <span aria-hidden="true">→</span></a></p>
     </div>
   </div>
 </div>`;
@@ -189,6 +241,36 @@ export function quickAddHtml(siteId: string, product: unknown): string {
   return `<form class="sf-quickadd" data-sf="add-to-cart" data-quick data-site="${escapeHtml(siteId)}" data-product="${escapeHtml(id)}" data-stock="${stock}" novalidate>
   <button class="sf-quickadd__btn" type="submit"><span aria-hidden="true">+&nbsp;</span>Ajouter<span class="sf-visually-hidden"> « ${escapeHtml(name)} » au panier</span></button>
 </form>`;
+}
+
+/**
+ * A product card's « Aperçu » (Boutique Lina's quick view, decision `lina-quick-view`): a link to
+ * the product page, which the runtime turns into a button opening the page's quick view dialog.
+ * It carries what the dialog shows, escaped here (the card's view, `productCardView()`). On every
+ * card, sold-out ones too.
+ */
+export function quickViewHtml(product: unknown): string {
+  const p = (product ?? {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof p[key] === 'string' ? (p[key] as string) : '');
+  const id = text('id');
+  const href = text('href');
+  if (!id || !href.startsWith('/')) return '';
+  const stock = typeof p.stock === 'number' && p.stock > 0 ? Math.floor(p.stock) : 0;
+  const data: [string, string][] = [
+    ['id', id],
+    ['name', text('name')],
+    ['category', text('category')],
+    ['price', text('price')],
+    ['compare', text('compareAt')],
+    ['discount', text('discount')],
+    ['new', p.isNew === true ? '1' : ''],
+    ['stock', String(stock)],
+    ['image', text('image')],
+    ['alt', text('imageAlt')],
+    ['summary', text('summary')],
+  ];
+  const attrs = data.map(([key, value]) => ` data-qv-${key}="${escapeHtml(value)}"`).join('');
+  return `<a class="sf-quickview-btn" href="${escapeHtml(href)}" data-sf-quick-view${attrs}>${EYE_ICON}<span class="sf-quickview-btn__text">Aperçu</span><span class="sf-visually-hidden"> de « ${escapeHtml(text('name'))} »</span></a>`;
 }
 
 /** The id of a listing's filter form; the sort select joins it with `form="…"`. */
@@ -393,6 +475,7 @@ export function sitePartials(theme: SiteTheme, siteId = '') {
     'shop-dialogs': () => shopDialogsHtml(siteId),
     'add-to-cart': (scope: TemplateScope) => addToCartHtml(siteId, scope.section?.product),
     'quick-add': (scope: TemplateScope) => quickAddHtml(siteId, scope.item),
+    'quick-view': (scope: TemplateScope) => quickViewHtml(scope.item),
     'shop-filters': (scope: TemplateScope) => shopFiltersHtml(scope.section?.filters),
     'shop-sort': (scope: TemplateScope) => shopSortHtml(scope.section?.filters),
     'cart-page': () => cartPageHtml(siteId),
