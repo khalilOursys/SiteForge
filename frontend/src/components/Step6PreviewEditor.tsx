@@ -4,6 +4,8 @@ import {
   DEFAULT_TEMPLATE,
   FAQ_PAGE_PATH,
   findSection,
+  heroSlideAnchor,
+  heroSlides,
   LEGAL_PAGE_PATH,
   parseShopFilters,
   parseSitePath,
@@ -13,6 +15,7 @@ import {
   sectionPagePath,
   siteTemplate,
   themeContrastSurface,
+  updateHeroSlide,
   type PlanSection,
   type SiteBrand,
 } from '@siteforge/shared';
@@ -330,14 +333,35 @@ export function Step6PreviewEditor({
     });
   };
 
-  /** Image of the hero or about section (the two sections that have one). */
-  const setSectionImage = (id: string, patch: { image?: string; imageAlt?: string }) => {
-    updateSection(id, (d) => {
-      if (d.type === 'hero' || d.type === 'about') Object.assign(d.content, patch);
-    });
+  /**
+   * Shows the hero's slide `index` in the frame (decision `lina-hero-slides`): its anchor in the
+   * carousel, which the frame scrolls to after each reload; the hero's own anchor for slide 1 of a
+   * single-slide hero (no carousel, no slide anchors).
+   */
+  const showHeroSlide = (index: number) => {
+    if (!hero) return;
+    const single = index === 0 && heroSlides(hero.content).length === 1;
+    const path = single ? sectionPagePath(plan, hero.id) : `/#${heroSlideAnchor(hero.id, index)}`;
+    if (path !== previewPath) onPreviewPathChange(path);
   };
 
-  const handleSectionImageUpload = async (sectionId: string, e: ChangeEvent<HTMLInputElement>) => {
+  /**
+   * Image of the hero or about section (the two sections that have one); `slide` is the hero's
+   * slide (0: its own fields).
+   */
+  const setSectionImage = (id: string, patch: { image?: string; imageAlt?: string }, slide = 0) => {
+    updateSection(id, (d) => {
+      if (d.type === 'hero') updateHeroSlide(d.content, slide, patch);
+      else if (d.type === 'about') Object.assign(d.content, patch);
+    });
+    if (id === hero?.id) showHeroSlide(slide);
+  };
+
+  const handleSectionImageUpload = async (
+    sectionId: string,
+    e: ChangeEvent<HTMLInputElement>,
+    slide = 0,
+  ) => {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
@@ -351,7 +375,7 @@ export function Step6PreviewEditor({
       // Stored on the API (step 12); the section then holds its URL, which the autosave sends
       // at once. Until then the indicator says « Enregistrement… » (T069).
       const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
-      setSectionImage(sectionId, { image: url });
+      setSectionImage(sectionId, { image: url }, slide);
       onToast('Image enregistrée et mise à jour dans l’aperçu.', 'success');
     } catch (err) {
       onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de l’image.'), 'error');
@@ -758,6 +782,7 @@ export function Step6PreviewEditor({
                         key={editedSection.id}
                         section={editedSection}
                         onEdit={(mutate) => updateSection(editedSection.id, mutate)}
+                        onShowSlide={showHeroSlide}
                       />
                     </>
                   )}
@@ -784,17 +809,24 @@ export function Step6PreviewEditor({
               <p className="text-xs text-slate-500">
                 Formats acceptés : PNG, JPG ou SVG (2 Mo max). Ajoutez toujours un texte alternatif.
               </p>
-              {hero && (
-                <SectionImageField
-                  idPrefix="img-hero"
-                  label="Image principale (Accueil)"
-                  sectionName="Accueil"
-                  image={hero.content.image}
-                  imageAlt={hero.content.imageAlt}
-                  onUpload={(e) => handleSectionImageUpload(hero.id, e)}
-                  onChange={(patch) => setSectionImage(hero.id, patch)}
-                />
-              )}
+              {/* One picture per slide of the hero (decision `lina-hero-slides`). */}
+              {hero &&
+                heroSlides(hero.content).map((slide, idx) => (
+                  <SectionImageField
+                    key={`img-hero-${idx}`}
+                    idPrefix={idx === 0 ? 'img-hero' : `img-hero-${idx + 1}`}
+                    label={
+                      idx === 0
+                        ? 'Image principale (Accueil)'
+                        : `Image de la diapositive ${idx + 1} (Accueil)`
+                    }
+                    sectionName={idx === 0 ? 'Accueil' : `Accueil, diapositive ${idx + 1}`}
+                    image={slide.image}
+                    imageAlt={slide.imageAlt}
+                    onUpload={(e) => handleSectionImageUpload(hero.id, e, idx)}
+                    onChange={(patch) => setSectionImage(hero.id, patch, idx)}
+                  />
+                ))}
 
               {hero && about && <hr className="border-slate-200" />}
 

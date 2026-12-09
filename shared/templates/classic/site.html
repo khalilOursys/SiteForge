@@ -141,7 +141,7 @@
   <div class="sf-slider sf-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
     <div class="sf-slider__track sf-hero__track" data-sf-track>
       {{#each section.slides}}
-      <div class="sf-hero__slide" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
+      <div class="sf-hero__slide" id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
       {{/each}}
     </div>
     <div class="sf-slider__nav sf-hero__nav">

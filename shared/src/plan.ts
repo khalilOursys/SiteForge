@@ -422,6 +422,55 @@ export function heroSlides(content: HeroContent): HeroSlide[] {
   );
 }
 
+/** What a slide's fields can be changed to (Step 6). */
+export type HeroSlidePatch = Partial<HeroSlide>;
+
+/**
+ * Changes slide `index` (0: the hero's own fields) of the hero's content in place (Step 6, decision
+ * `lina-hero-slides`). An index past the last slide changes nothing.
+ */
+export function updateHeroSlide(content: HeroContent, index: number, patch: HeroSlidePatch): void {
+  if (index === 0) {
+    Object.assign(content, pickSlideFields(patch));
+    return;
+  }
+  const slide = content.extraSlides?.[index - 1];
+  if (slide) Object.assign(slide, pickSlideFields(patch));
+}
+
+/** Adds an empty slide (title « Nouvelle diapositive ») unless the hero has 3; returns its index. */
+export function addHeroSlide(content: HeroContent): number | null {
+  const count = heroSlides(content).length;
+  if (count >= HERO_SLIDES_MAX) return null;
+  content.extraSlides = [
+    ...(content.extraSlides ?? []),
+    { title: 'Nouvelle diapositive', subtitle: '', ctaLabel: '', image: '', imageAlt: '' },
+  ];
+  return count;
+}
+
+/**
+ * Removes slide `index` unless it is the last one left. Removing slide 1 moves slide 2 into the
+ * hero's own fields. The highlights stay. Returns whether a slide was removed.
+ */
+export function removeHeroSlide(content: HeroContent, index: number): boolean {
+  const slides = heroSlides(content);
+  if (slides.length <= 1 || index < 0 || index >= slides.length) return false;
+  const rest = slides.filter((_, i) => i !== index);
+  Object.assign(content, rest[0]);
+  if (rest.length > 1) content.extraSlides = rest.slice(1);
+  else delete content.extraSlides;
+  return true;
+}
+
+function pickSlideFields(patch: HeroSlidePatch): HeroSlidePatch {
+  const fields: HeroSlidePatch = {};
+  for (const key of ['title', 'subtitle', 'ctaLabel', 'image', 'imageAlt'] as const) {
+    if (patch[key] !== undefined) fields[key] = patch[key];
+  }
+  return fields;
+}
+
 /**
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds, nor
  * `theme`, which follows the sector. Unlike stored plans, the AI must give the `sector` and each

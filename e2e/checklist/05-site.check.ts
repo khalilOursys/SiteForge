@@ -6,6 +6,7 @@ import {
   type Browser,
   type BrowserContext,
   type FrameLocator,
+  type Locator,
   type Page,
   type TestInfo,
 } from '@playwright/test';
@@ -789,6 +790,55 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       })
       .toContain('Atelier du Lin');
     return '« Marques partenaires » → « + Ajouter une marque » → « Atelier du Lin » (AD, Roubaix) enregistré ; le cadre montre le carrousel à la place du bandeau « Un projet, une question ? »';
+  });
+
+  const slideTitle = `Retouches offertes ${Date.now().toString(36)}`;
+  /** How far a hero slide is from its carousel's left edge (0: the slide shown). */
+  const slideOffset = (slide: Locator) =>
+    slide.evaluate((el) =>
+      Math.abs(
+        el.getBoundingClientRect().left - (el.parentElement?.getBoundingClientRect().left ?? 0),
+      ),
+    );
+  await item(page, testInfo, '5.6h', async () => {
+    // Part Q (decision lina-hero-slides): the stub writes 3 slides; Step 6 deletes one (the
+    // carousel shows 2), deletes down to 1 (no arrows), adds them back and edits slide 2, which
+    // the frame shows. Published by 8.2, checked by 5.6i.
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    await page.locator('#ed-section').selectOption({ index: 0 });
+    const slideGroup = (n: number, count: number) =>
+      page.getByRole('group', { name: `Diapositive ${n} sur ${count}` });
+    await expect(slideGroup(3, 3)).toBeVisible();
+    const slides = preview.locator('.sf-hero__slide');
+    await expect(slides).toHaveCount(3);
+    await page.getByRole('button', { name: 'Supprimer la diapositive 3' }).click();
+    await expect(slideGroup(2, 2)).toBeVisible();
+    await expect(slides).toHaveCount(2);
+    await page.getByRole('button', { name: 'Supprimer la diapositive 2' }).click();
+    await expect(slideGroup(1, 1)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Supprimer la diapositive/ })).toHaveCount(0);
+    await expect(preview.locator('.sf-hero')).toBeVisible();
+    await expect(slides).toHaveCount(0);
+    await expect(preview.getByRole('button', { name: 'Diapositive suivante' })).toHaveCount(0);
+    await expect(preview.getByRole('heading', { level: 1, name: newTitle })).toBeVisible();
+    const add = page.getByRole('button', { name: '+ Ajouter une diapositive' });
+    await add.click();
+    await add.click();
+    await expect(slideGroup(3, 3)).toBeVisible();
+    await expect(add).toHaveCount(0);
+    await slideGroup(2, 3).getByLabel('Diapositive 2 — Titre').fill(slideTitle);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    // The frame shows slide 2 (its anchor, scrolled into the carousel after the reload). Not
+    // `toBeInViewport`: in the narrow frame the split slide's photo comes first, the title below.
+    const second = preview.locator('.sf-hero__slide').nth(1);
+    await expect(second.getByRole('heading', { level: 2, name: slideTitle })).toBeAttached();
+    await expect.poll(() => slideOffset(second)).toBeLessThan(2);
+    await expect(preview.locator('.sf-hero__slide').nth(2)).toContainText('Nouvelle diapositive');
+    await expect
+      .poll(async () => await (await page.request.get(`/api/sites/${siteId}/plan`)).text())
+      .toContain(slideTitle);
+    return `3 → 2 → 1 diapositive (pas de flèches) → 3 ; la diapositive 2 « ${slideTitle} » enregistrée et montrée dans le cadre`;
   });
 
   // --- 8.1, 8.2 Publication ---
@@ -1611,6 +1661,38 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       for (const id of created) await page.request.delete(`/api/sites/${siteId}/products/${id}`);
       await page.request.delete(`/api/sites/${siteId}/categories/${categoryId}`);
     }
+  });
+
+  await item(page, testInfo, '5.6i', async () => {
+    // Part Q (decision lina-hero-slides): the published home's carousel, as edited by 5.6h.
+    await v.goto(publicUrl);
+    await expect(v.locator('html.sf-js')).toBeAttached();
+    const carousel = v.getByRole('region', { name: 'À la une' });
+    const slides = carousel.locator('.sf-hero__slide');
+    await expect(slides).toHaveCount(3);
+    // 8.4 added « (v2) » to the title (republished): only its start is checked.
+    await expect(v.getByRole('heading', { level: 1 })).toContainText(newTitle);
+    const next = carousel.getByRole('button', { name: 'Diapositive suivante' });
+    const prev = carousel.getByRole('button', { name: 'Diapositive précédente' });
+    const dot = (n: number) => carousel.getByRole('button', { name: `Diapositive ${n} sur 3` });
+    await expect(dot(1)).toHaveAttribute('aria-current', 'true');
+    await next.click();
+    await expect(dot(2)).toHaveAttribute('aria-current', 'true');
+    await expect(slides.nth(1).getByRole('heading', { level: 2 })).toHaveText(slideTitle);
+    await expect.poll(() => slideOffset(slides.nth(1))).toBeLessThan(2);
+    await dot(3).click();
+    await expect(dot(3)).toHaveAttribute('aria-current', 'true');
+    // The arrows go round: never disabled.
+    await expect(next).toBeEnabled();
+    await next.click();
+    await expect(dot(1)).toHaveAttribute('aria-current', 'true');
+    await prev.click();
+    await expect(dot(3)).toHaveAttribute('aria-current', 'true');
+    const snap = await carousel
+      .locator('[data-sf-track]')
+      .evaluate((el) => getComputedStyle(el).scrollSnapType);
+    expect(snap, 'défilement au doigt calé sur les diapositives').toContain('x');
+    return `3 diapositives : « suivante » → 2 (« ${slideTitle} »), point 3, « suivante » revient à 1, « précédente » va à 3 ; un seul h1`;
   });
 
   // --- 2. Deux navigateurs (B = new context, same account) ---

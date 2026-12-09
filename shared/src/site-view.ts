@@ -239,6 +239,11 @@ export function notFoundSection(): Record<string, unknown> {
   };
 }
 
+/** The id of hero slide `index` (0-based) in the page: `s-<section id>-<n>`, from 1. */
+export function heroSlideAnchor(sectionId: string, index: number): string {
+  return `s-${sectionId}-${index + 1}`;
+}
+
 /** Links of the plan's pages, for the hero's buttons and the home page's blocks. */
 interface PageLinks {
   about?: string;
@@ -277,13 +282,17 @@ function sectionView(section: PlanSection, links: PageLinks, teaser = false, pag
         moreLabel: links.about ? 'Découvrir' : '',
         moreHref: links.about ?? '',
         first: index === 0,
+        // The Step 6 frame scrolls to the slide being edited (`/#s-<id>-2`).
+        anchor: heroSlideAnchor(section.id, index),
         // The first picture is the page's largest one: never lazy.
         loading: index === 0 ? 'eager' : 'lazy',
         label: `Diapositive ${index + 1} sur ${all.length}`,
       }));
       return {
-        ...base,
+        // Slide 1's fields on the section (the page's description reads its subtitle), under the
+        // section's own (its anchor is the section's, not the slide's).
         ...slides[0],
+        ...base,
         slides,
         multiple: slides.length > 1,
         highlights: c.highlights,

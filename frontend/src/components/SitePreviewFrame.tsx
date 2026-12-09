@@ -14,7 +14,14 @@ const PREVIEW_NAVIGATE = 'sf-preview-navigate';
 function scrollToAnchor(frame: HTMLIFrameElement | null, path: string): boolean {
   const anchor = path.split('#')[1];
   const el = anchor ? frame?.contentDocument?.getElementById(anchor) : null;
-  el?.scrollIntoView({ behavior: 'instant', block: 'start' });
+  if (el) {
+    // From a same-origin frame, scrollIntoView also scrolls the builder's page: put it back, or
+    // focusing a field that shows its section (a hero slide, step 38) moves the page under the
+    // pointer between the press and the release, and the click is lost.
+    const { scrollX, scrollY } = window;
+    el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+  }
   if (anchor && !el && frame?.contentWindow) {
     try {
       // Only the fragment of `about:srcdoc` changes: no navigation away from the page.
@@ -24,6 +31,20 @@ function scrollToAnchor(frame: HTMLIFrameElement | null, path: string): boolean 
     }
   }
   return Boolean(el);
+}
+
+/**
+ * Scrolls the slider track holding the anchor of `path` to it (a hero slide, `/#s-<id>-2`, step 38
+ * decision `lina-hero-slides`): each edit reloads the frame, whose tracks start at their first
+ * slide, so the slide being edited would otherwise slip out of view.
+ */
+function revealInTrack(frame: HTMLIFrameElement | null, path: string): void {
+  const anchor = path.split('#')[1];
+  const el = anchor ? frame?.contentDocument?.getElementById(anchor) : null;
+  const track = el?.closest<HTMLElement>('[data-sf-track]');
+  if (!el || !track) return;
+  const left = el.getBoundingClientRect().left - track.getBoundingClientRect().left;
+  track.scrollTo({ left: track.scrollLeft + left, behavior: 'instant' });
 }
 
 /**
@@ -98,6 +119,7 @@ export function SitePreviewFrame({
     if (!scrollToAnchor(frameRef.current, shown.path)) {
       frameRef.current?.contentWindow?.scrollTo({ top: 0, behavior: 'instant' });
     }
+    revealInTrack(frameRef.current, shown.path);
   }, [shown]);
 
   /** A reload: a new page opens at its anchor (or top), an edited one where the visitor was. */
@@ -107,11 +129,13 @@ export function SitePreviewFrame({
       loadedPathRef.current = shown.path;
       scrollRef.current = 0;
       scrollToAnchor(frame, shown.path);
+      revealInTrack(frame, shown.path);
       return;
     }
     if (scrollRef.current > 0) {
       frame?.contentWindow?.scrollTo({ top: scrollRef.current, behavior: 'instant' });
     }
+    revealInTrack(frame, shown.path);
   };
 
   return (

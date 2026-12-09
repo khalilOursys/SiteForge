@@ -4,8 +4,12 @@ import { describe, it } from 'node:test';
 import { TEMPLATE_FILES } from '../src/generated/templates.js';
 import { contrastRatio, PALETTE_MIN_CONTRAST } from '../src/palette.js';
 import {
+  addHeroSlide,
+  heroContentSchema,
   heroSlides,
   missingImageAlts,
+  removeHeroSlide,
+  updateHeroSlide,
   planJsonSchema,
   SECTION_TYPES,
   SECTION_VARIANTS,
@@ -1729,6 +1733,7 @@ describe('hero slides (decision `lina-hero-slides`)', () => {
       const hero = heroHtml(withSlides(slides, variant));
       assert.ok(hero.includes('data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive"'));
       assert.equal(hero.match(/class="sf-hero__slide"/g)?.length, 3, variant);
+      assert.ok(hero.includes('id="s-hero-3" role="group"'), variant);
       assert.ok(hero.includes('aria-label="Diapositive 3 sur 3"'), variant);
       assert.equal(hero.match(/<h1 /g)?.length, 1, variant);
       assert.equal(hero.match(/<h2 class="sf-hero__title"/g)?.length, 2, variant);
@@ -1755,6 +1760,28 @@ describe('hero slides (decision `lina-hero-slides`)', () => {
       heroSlides(content).map((slide) => slide.title),
       ['Le bon pain du quartier', slides[0].title, slides[1].title],
     );
+  });
+
+  it('edits, adds and removes slides as Step 6 does', () => {
+    const content = structuredClone(withSlides(slides).pages[0].sections[0].content) as Parameters<
+      typeof heroSlides
+    >[0];
+    const titles = () => heroSlides(content).map((slide) => slide.title);
+    assert.equal(addHeroSlide(content), null);
+    updateHeroSlide(content, 2, { title: 'Trois', image: '/api/files/x.png' });
+    updateHeroSlide(content, 5, { title: 'Ignoré' });
+    assert.deepEqual(titles(), ['Le bon pain du quartier', slides[0].title, 'Trois']);
+    // Removing slide 1 moves slide 2 up; the highlights stay.
+    assert.ok(removeHeroSlide(content, 0));
+    assert.deepEqual(titles(), [slides[0].title, 'Trois']);
+    assert.equal(content.image, slides[0].image);
+    assert.equal(content.highlights.length, 1);
+    assert.ok(removeHeroSlide(content, 1));
+    assert.equal(content.extraSlides, undefined);
+    assert.ok(!removeHeroSlide(content, 0));
+    assert.equal(addHeroSlide(content), 1);
+    assert.deepEqual(titles(), [slides[0].title, 'Nouvelle diapositive']);
+    assert.ok(heroContentSchema.safeParse(content).success);
   });
 
   it('asks for the alt of every slide picture before publishing', () => {
