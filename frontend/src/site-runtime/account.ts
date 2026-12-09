@@ -244,7 +244,11 @@ export function initLoginPage(root: HTMLElement): void {
   });
 
   // Already logged in: on to the page asked for, or the forced password change.
-  if (preview || !siteId) return;
+  if (preview) {
+    showStatus(notice, 'info', [ACCOUNT_TEXTS.preview]);
+    return;
+  }
+  if (!siteId) return;
   void (async () => {
     try {
       const response = await accountFetch(siteId, '/me');
@@ -398,7 +402,8 @@ export function initAccountPage(root: HTMLElement): void {
     });
     if (id === 'commandes') showList();
     const hash = id === ACCOUNT_TABS[0].id ? '' : `#${id}`;
-    if (window.location.hash !== hash) {
+    // Not in the preview: an `about:srcdoc` page can't rewrite its address (SecurityError).
+    if (!preview && window.location.hash !== hash) {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
     }
   };

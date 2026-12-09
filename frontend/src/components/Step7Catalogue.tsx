@@ -8,6 +8,7 @@ import {
 } from '@siteforge/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { ShopCustomerSummary } from '@siteforge/shared';
 import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
 import {
   addProductImage,
@@ -20,6 +21,7 @@ import {
   deleteProductImage,
   fetchCatalogue,
   fetchOrders,
+  fetchShopCustomers,
   reorderCategories,
   reorderProductImages,
   updateCategory,
@@ -38,6 +40,7 @@ import {
   PRODUCT_STATUS_LABELS,
 } from '../lib/storefront';
 import { MotionBlock } from './MotionBlock';
+import { ShopCustomersPanel } from './ShopCustomersPanel';
 
 interface Step7CatalogueProps {
   site: SiteProject;
@@ -91,7 +94,7 @@ export function Step7Catalogue({
   onToast,
   onConfirmAction,
 }: Step7CatalogueProps) {
-  const [tab, setTab] = useState<'categories' | 'produits' | 'commandes'>('categories');
+  const [tab, setTab] = useState<'categories' | 'produits' | 'commandes' | 'clients'>('categories');
   const [busy, setBusy] = useState(false);
 
   // Category form state
@@ -132,6 +135,38 @@ export function Step7Catalogue({
       cancelled = true;
     };
   }, [tab, siteId, onPatchSite]);
+
+  // The « Clients » tab (step 38, T080): the shop's customer accounts, fetched when it opens.
+  const [customers, setCustomers] = useState<{
+    siteId: string;
+    list: ShopCustomerSummary[];
+  } | null>(null);
+  const [customersError, setCustomersError] = useState<{ siteId: string; message: string } | null>(
+    null,
+  );
+  const [customersLoad, setCustomersLoad] = useState(0);
+  useEffect(() => {
+    if (tab !== 'clients') return;
+    let cancelled = false;
+    fetchShopCustomers(siteId)
+      .then((list) => {
+        if (cancelled) return;
+        setCustomers({ siteId, list });
+        setCustomersError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setCustomersError({
+            siteId,
+            message: apiErrorMessage(err, 'La liste des clients n’a pas pu être chargée.'),
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, siteId, customersLoad]);
+  const shopCustomers = customers?.siteId === siteId ? customers.list : null;
 
   if (site.pack !== 'ecommerce') {
     return (
@@ -608,7 +643,7 @@ export function Step7Catalogue({
 
       <MotionBlock delay={0.04} className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1"
+          className="inline-flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-1"
           role="tablist"
         >
           {(
@@ -616,6 +651,10 @@ export function Step7Catalogue({
               { id: 'categories', label: `Catégories (${site.categories.length})` },
               { id: 'produits', label: `Produits (${site.products.length})` },
               { id: 'commandes', label: `Commandes (${site.orders.length})` },
+              {
+                id: 'clients',
+                label: shopCustomers ? `Clients (${shopCustomers.length})` : 'Clients',
+              },
             ] as const
           ).map((t) => (
             <button
@@ -1407,6 +1446,30 @@ export function Step7Catalogue({
               ))
           )}
         </div>
+      )}
+
+      {tab === 'clients' && (
+        <ShopCustomersPanel
+          siteId={siteId}
+          customers={shopCustomers}
+          loadError={customersError?.siteId === siteId ? customersError.message : null}
+          onRetry={() => {
+            setCustomersError(null);
+            setCustomersLoad((n) => n + 1);
+          }}
+          onCustomerChanged={(changed) =>
+            setCustomers((current) =>
+              current && current.siteId === siteId
+                ? {
+                    siteId,
+                    list: current.list.map((c) => (c.id === changed.id ? changed : c)),
+                  }
+                : current,
+            )
+          }
+          onToast={onToast}
+          onConfirmAction={onConfirmAction}
+        />
       )}
 
       <MotionBlock

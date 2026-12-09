@@ -6,11 +6,23 @@ const RENDER_DELAY_MS = 150;
 /** The platform script's message asking for another page of the site (`site-runtime/common.ts`). */
 const PREVIEW_NAVIGATE = 'sf-preview-navigate';
 
-/** Scrolls the frame to the anchor of `path` (`/#s-about`); false when it has none. */
+/**
+ * Scrolls the frame to the anchor of `path` (`/#s-about`); false when it has none. An anchor that
+ * is no element's id is a state the page's script reads from its hash (« Mon compte »'s tab,
+ * `/compte#commandes`): it becomes the frame's hash, whose `hashchange` the script follows.
+ */
 function scrollToAnchor(frame: HTMLIFrameElement | null, path: string): boolean {
   const anchor = path.split('#')[1];
   const el = anchor ? frame?.contentDocument?.getElementById(anchor) : null;
   el?.scrollIntoView({ behavior: 'instant', block: 'start' });
+  if (anchor && !el && frame?.contentWindow) {
+    try {
+      // Only the fragment of `about:srcdoc` changes: no navigation away from the page.
+      frame.contentWindow.location.hash = anchor;
+    } catch {
+      // The tab stays the default one.
+    }
+  }
   return Boolean(el);
 }
 

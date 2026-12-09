@@ -13,6 +13,8 @@ import {
   type ProductUpdateInput,
   type ShopCatalogue,
   type ShopCategory,
+  type ShopCustomerSummary,
+  type ShopCustomerTemporaryPassword,
   type ShopOrder,
   type ShopProduct,
   type SitePalette,
@@ -463,6 +465,28 @@ export function deleteProductImage(siteId: string, productId: string, imageId: s
 /** The shop's orders, newest first. */
 export function fetchOrders(siteId: string) {
   return apiRequest<ShopOrder[]>('GET', `${sitePath(siteId)}/orders`);
+}
+
+/* The shop's customer accounts (step 38, T080): the owner's « Clients » list in Step 7. */
+
+/** The shop's customers, newest first (never a password hash). */
+export function fetchShopCustomers(siteId: string) {
+  return apiRequest<ShopCustomerSummary[]>('GET', `${sitePath(siteId)}/customers`);
+}
+
+/**
+ * Sets a temporary password for a customer who forgot theirs (decision `customer-password-reset`):
+ * returned once, the customer must change it at the next login and their sessions end.
+ */
+export async function setShopCustomerTemporaryPassword(
+  siteId: string,
+  customerId: string,
+): Promise<string> {
+  const res = await apiRequest<ShopCustomerTemporaryPassword>(
+    'POST',
+    `${sitePath(siteId)}/customers/${encodeURIComponent(customerId)}/temporary-password`,
+  );
+  return res.temporaryPassword;
 }
 
 /* Plan editing (step 08): the Step 6 editor autosaves through these. */
