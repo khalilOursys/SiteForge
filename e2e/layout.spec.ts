@@ -155,6 +155,17 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await page.keyboard.press('Escape');
   await expect(quickDialog).toBeHidden();
   await expect(quickView).toBeFocused();
+  // Part P (decision `lina-quick-add`): a card's « + Ajouter » opens « Choix des options ».
+  const firstCard = page.locator('ul.sf-products > li.sf-product').first();
+  await firstCard.hover();
+  const quickAdd = firstCard.getByRole('button', { name: /^Ajouter « / });
+  await quickAdd.click();
+  const chooser = page.getByRole('dialog', { name: 'Choix des options' });
+  await expect(chooser.getByRole('button', { name: 'Ajouter au panier' })).toBeVisible();
+  await auditScreen(page, testInfo, 'e11c-ajout-rapide');
+  await page.keyboard.press('Escape');
+  await expect(chooser).toBeHidden();
+  await expect(quickAdd).toBeFocused();
 
   await openShopCategory(page, 'Vêtements');
   await expect(page).toHaveURL(/\/categorie\/vetements$/);
@@ -166,12 +177,17 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page.getByRole('button', { name: 'Ajouter au panier' })).toBeVisible();
   await auditScreen(page, testInfo, 'e12-produit');
 
-  await page.getByRole('button', { name: 'Ajouter au panier' }).click();
-  await expect(page.getByText('Article ajouté au panier.')).toBeVisible();
-  // T081: the cart icon opens the slide-out mini-cart (− / + change the quantity there).
+  const addButton = page.getByRole('button', { name: 'Ajouter au panier' });
+  await addButton.click();
+  // Decision `lina-quick-add`: the add opens the slide-out mini-cart, as Lina's.
+  const miniCart = page.getByRole('dialog', { name: 'Mon panier' });
+  await expect(miniCart.getByRole('link', { name: 'Voir le panier' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(miniCart).toBeHidden();
+  await expect(addButton).toBeFocused();
+  // T081: the cart icon opens it too (− / + change the quantity there).
   const cartButton = visible(page.getByRole('link', { name: /^Panier \(1\)/ }));
   await cartButton.click();
-  const miniCart = page.getByRole('dialog', { name: 'Mon panier' });
   await expect(miniCart.getByRole('link', { name: 'Voir le panier' })).toBeVisible();
   await expect(miniCart.getByText(/Sous-total/)).toBeVisible();
   await auditScreen(page, testInfo, 'e12b-mini-panier');

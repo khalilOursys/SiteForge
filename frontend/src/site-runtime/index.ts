@@ -28,6 +28,7 @@ import {
   initCheckoutPage,
   initGallery,
   initMiniCart,
+  initQuickAdd,
   initQuickView,
   initShopFilters,
 } from './shop';
@@ -126,6 +127,13 @@ function initMenu(menu: HTMLElement): void {
   menu.addEventListener('sf-show', (event) => {
     const button = (event as CustomEvent<unknown>).detail;
     if (button instanceof HTMLElement) open(button);
+  });
+  // `sf-hide` (decision `lina-quick-add`): closes without moving the focus and tells who opened
+  // it (`detail.opener`), so the next window (the mini-cart after an add) gives the focus back there.
+  menu.addEventListener('sf-hide', (event) => {
+    const detail = (event as CustomEvent<unknown>).detail;
+    if (detail && typeof detail === 'object') (detail as { opener?: unknown }).opener = opener;
+    close(false);
   });
   menu.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
@@ -489,6 +497,7 @@ const INITS: Record<string, (el: HTMLElement) => void> = {
   cart: initCartButton,
   'mini-cart': initMiniCart,
   'quick-view': initQuickView,
+  'quick-add': initQuickAdd,
   'add-to-cart': initAddToCart,
   gallery: initGallery,
   'shop-filters': initShopFilters,

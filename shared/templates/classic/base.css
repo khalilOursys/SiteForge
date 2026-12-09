@@ -905,6 +905,91 @@ main:focus {
   }
 }
 
+/* The cards' « + Ajouter » window (`quickAddDialogHtml()`, Lina's `#quickAddModal` « Choix des
+   options », decision `lina-quick-add`): a small centred window, the product on one row, then the
+   quantity and « Ajouter au panier » full width. */
+.sf-menu--quickadd .sf-menu__panel {
+  inset: 0;
+  width: min(400px, calc(100% - 2rem));
+  height: fit-content;
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+  box-shadow: var(--sf-shadow);
+  opacity: 0;
+  transform: translateY(1rem);
+  transition:
+    opacity 0.2s var(--sf-ease),
+    transform 0.2s var(--sf-ease);
+}
+
+.sf-menu--quickadd.is-open .sf-menu__panel {
+  opacity: 1;
+}
+
+.sf-quickaddwin__product {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 0 1.5rem;
+  padding: 1.25rem 0 1rem;
+  border-bottom: 1px solid var(--sf-border);
+}
+
+.sf .sf-quickaddwin__thumb {
+  flex: none;
+  width: 56px;
+  aspect-ratio: 3 / 4;
+  border-radius: calc(var(--sf-radius) / 2);
+  overflow: hidden;
+}
+
+.sf-quickaddwin__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sf-quickaddwin__info {
+  min-width: 0;
+}
+
+.sf-quickaddwin__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sf-quickaddwin__price {
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+.sf-quickaddwin.is-sale .sf-quickaddwin__price > span:first-child {
+  color: var(--sf-primary);
+}
+
+.sf-quickaddwin__buy {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+.sf-quickaddwin__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.sf-quickaddwin__buy .sf-qty {
+  justify-self: start;
+}
+
+.sf-quickaddwin__buy .sf-buy__submit {
+  width: 100%;
+}
+
 .sf-menu--end .sf-menu__panel {
   inset: 0 0 0 auto;
   width: min(420px, 92vw);

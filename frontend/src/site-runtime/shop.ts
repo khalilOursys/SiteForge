@@ -122,12 +122,39 @@ function toast(): HTMLElement {
 }
 
 /**
- * `data-sf="add-to-cart"`: a product page's quantity form, or (`data-quick`) a card's quick
- * « + Ajouter » of one article, whose result shows in the page's toast.
+ * After an add (decision `lina-quick-add`, Boutique Lina's `openMiniCart()`): the window the form
+ * sits in (quick view, « Choix des options ») closes and the header's mini-cart opens, the focus
+ * going back to that window's opener (else the button that added) when the mini-cart closes.
+ * False when the page has no mini-cart.
+ */
+function openMiniCart(form: HTMLFormElement, submitter: HTMLElement | null): boolean {
+  const mini = document.querySelector('[data-sf="mini-cart"]')?.closest<HTMLElement>('.sf-menu');
+  if (!mini) return false;
+  let back: HTMLElement | null =
+    submitter ?? form.querySelector<HTMLElement>('button[type="submit"]');
+  const host = form.closest<HTMLElement>('.sf-menu');
+  if (host && host !== mini) {
+    const detail: { opener?: unknown } = {};
+    host.dispatchEvent(new CustomEvent('sf-hide', { detail }));
+    if (detail.opener instanceof HTMLElement) back = detail.opener;
+  }
+  mini.dispatchEvent(new CustomEvent('sf-show', { detail: back ?? document.body }));
+  return true;
+}
+
+/**
+ * `data-sf="add-to-cart"`: a product page's quantity form, the quick view's and the « Choix des
+ * options » window's, or (`data-quick`) a card's « + Ajouter », which opens that window (else adds
+ * one article and reports in the page's toast). A successful add opens the mini-cart.
  */
 export function initAddToCart(form: HTMLElement): void {
   if (!(form instanceof HTMLFormElement)) return;
   const siteId = form.dataset.site ?? '';
+  const quick = 'quick' in form.dataset;
+  // « + Ajouter » opens the « Choix des options » window when the page has one.
+  if (quick && document.querySelector('[data-sf="quick-add"]')) {
+    form.querySelector('button[type="submit"]')?.setAttribute('aria-haspopup', 'dialog');
+  }
   const status =
     'quick' in form.dataset ? toast() : form.querySelector<HTMLElement>('.sf-form__status');
   // The product page's − / + buttons, within 1 and the field's max.
@@ -155,11 +182,16 @@ export function initAddToCart(form: HTMLElement): void {
   }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
+    const chooser = quick ? document.querySelector<HTMLElement>('[data-sf="quick-add"]') : null;
+    if (chooser) {
+      chooser.dispatchEvent(new CustomEvent('sf-quick-add', { detail: { form, submitter } }));
+      return;
+    }
     // Read on each submit: the quick view's form changes product when it opens.
     const productId = form.dataset.product ?? '';
     const stock = Number(form.dataset.stock) || 0;
-    const buyNow =
-      event.submitter instanceof HTMLElement && event.submitter.hasAttribute('data-sf-buy-now');
+    const buyNow = submitter?.hasAttribute('data-sf-buy-now') ?? false;
     if (!productId || stock <= 0) {
       showStatus(status, 'error', [SHOP_MESSAGES.outOfStock]);
       return;
@@ -178,6 +210,11 @@ export function initAddToCart(form: HTMLElement): void {
       if (isPreview()) previewNavigate(CHECKOUT_PATH);
       else window.location.assign(CHECKOUT_PATH);
       return;
+    }
+    // Capped by the stock: the message stays where the visitor is, to be read.
+    if (!capped) {
+      status?.replaceChildren();
+      if (openMiniCart(form, submitter)) return;
     }
     showStatus(
       status,
@@ -293,6 +330,60 @@ export function initQuickView(panel: HTMLElement): void {
       fill(button);
       menu.dispatchEvent(new CustomEvent('sf-show', { detail: button }));
     });
+  });
+}
+
+/**
+ * `data-sf="quick-add"` (the panel of the « Choix des options » window, `quickAddDialogHtml()`,
+ * decision `lina-quick-add`): a card's « + Ajouter » (`sf-quick-add` from `initAddToCart`) fills it
+ * from the card form's `data-qa-*` (`textContent` and attributes only; the card's illustration
+ * when there is no picture) and opens it through its `data-sf="menu"`, the focus going back to
+ * « + Ajouter ». Its form is the page's usual `add-to-cart` with the product set here.
+ */
+export function initQuickAdd(panel: HTMLElement): void {
+  const menu = panel.parentElement;
+  const form = panel.querySelector<HTMLFormElement>('form[data-sf="add-to-cart"]');
+  if (!menu || !form) return;
+  const part = <T extends HTMLElement = HTMLElement>(name: string) =>
+    panel.querySelector<T>(`[data-sf-qa="${name}"]`);
+  const setText = (name: string, value: string) => {
+    const node = part(name);
+    if (node) node.textContent = value;
+  };
+  const quantity = form.elements.namedItem('quantity');
+
+  panel.addEventListener('sf-quick-add', (event) => {
+    const { form: card, submitter } = (
+      event as CustomEvent<{ form: HTMLFormElement; submitter: HTMLElement | null }>
+    ).detail;
+    const data = card.dataset;
+    const stock = Math.max(0, Math.floor(Number(data.stock)) || 0);
+    const image = part<HTMLImageElement>('image');
+    const src = safeImage(data.qaImage);
+    if (image) {
+      if (src) image.src = src;
+      else image.removeAttribute('src');
+      image.hidden = !src;
+      image.parentElement?.querySelector(':scope > .sf-ph')?.remove();
+      const art = src ? null : card.closest('.sf-product')?.querySelector('.sf-ph');
+      if (art) image.after(art.cloneNode(true));
+    }
+    setText('name', data.qaName ?? '');
+    setText('price', data.qaPrice ?? '');
+    setText('compare', data.qaCompare ?? '');
+    const old = part('old');
+    if (old) old.hidden = !data.qaCompare;
+    panel.classList.toggle('is-sale', Boolean(data.qaCompare));
+    form.dataset.product = data.product ?? '';
+    form.dataset.stock = String(stock);
+    form.querySelector('.sf-form__status')?.replaceChildren();
+    if (quantity instanceof HTMLInputElement) {
+      quantity.max = String(Math.max(1, Math.min(stock, CATALOGUE_LIMITS.orderQuantityMax)));
+      quantity.value = '1';
+      quantity.dispatchEvent(new Event('input'));
+    }
+    const opener = submitter ?? card.querySelector<HTMLElement>('button[type="submit"]') ?? card;
+    menu.dispatchEvent(new CustomEvent('sf-show', { detail: opener }));
   });
 }
 

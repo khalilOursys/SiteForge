@@ -1183,6 +1183,36 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(!renderSitePage({ plan: plan() }).html.split('</head>')[1].includes('sf-quickview'));
   });
 
+  it('gives the cards’ « + Ajouter » the « Choix des options » window’s data (decision lina-quick-add)', () => {
+    const hostile: ShopCatalogue = {
+      ...catalogue,
+      products: catalogue.products.map((p) =>
+        p.id === P1
+          ? { ...p, images: [{ id: 'i1', url: '/api/files/products/a"b.jpg', alt: 'x' }] }
+          : p,
+      ),
+    };
+    for (const route of [{ page: 'catalogue' }, { page: 'home' }] as SiteRoute[]) {
+      const body = shopPage(route, { catalogue: hostile }).html.split('</head>')[1];
+      const form = body.match(
+        new RegExp(`<form class="sf-quickadd"[^>]*data-product="${P1}"[^>]*>`),
+      );
+      assert.ok(form, `${route.page}: quick add form`);
+      assert.ok(form[0].includes('data-qa-name="Robe &lt;lin&gt;"'));
+      assert.ok(form[0].includes('data-qa-price="') && form[0].includes('data-qa-compare="'));
+      assert.ok(form[0].includes('data-qa-image="/api/files/products/a&quot;b.jpg"'));
+      assert.ok(form[0].includes('data-stock="3"'));
+    }
+    // One empty window per shop page, with its own quantity field; none on showcase sites.
+    const body = shopPage({ page: 'catalogue' }).html.split('</head>')[1];
+    assert.equal(body.split('id="sf-quickadd"').length, 2);
+    assert.ok(body.includes('data-sf="quick-add"') && body.includes('id="sf-qa-qty"'));
+    assert.ok(body.includes('id="sf-quickadd-title">Choix des options</p>'));
+    const product = shopPage({ page: 'product', id: P1 }).html;
+    assert.equal(product.split('id="sf-quickadd"').length, 2);
+    assert.ok(!renderSitePage({ plan: plan() }).html.split('</head>')[1].includes('sf-quickadd"'));
+  });
+
   it('lists the active filters, each removable, and keeps them across categories', () => {
     const { html } = shopPage(
       { page: 'category', slug: 'vetements' },

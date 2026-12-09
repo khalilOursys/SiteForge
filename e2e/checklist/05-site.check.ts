@@ -122,6 +122,27 @@ const cartLink = (root: Page, name: RegExp = /^Panier/) =>
   visible(root.getByRole('link', { name }));
 
 /**
+ * After an add the slide-out « Mon panier » opens with the product (decision `lina-quick-add`, as
+ * Lina's `openMiniCart()`); Escape shuts it, the focus going back to where the add began.
+ */
+async function miniCartAfterAdd(
+  root: Page | FrameLocator,
+  productName: string,
+  quantity: number,
+): Promise<void> {
+  // An off-screen Step 6 frame gets no requestAnimationFrame in Chromium, and the panel slides in
+  // on the next frame (same gotcha as `siteMenu()`): bring the frame into view first.
+  if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();
+  const miniCart = root.getByRole('dialog', { name: 'Mon panier' });
+  await expect(miniCart.getByText(productName, { exact: true })).toBeVisible();
+  await expect(miniCart.getByLabel(`Quantité : ${quantity}`, { exact: true })).toBeVisible();
+  // Escape on its close button (in the Step 6 frame at 375 px the builder's sticky header covers
+  // the frame's top, so a click there would land on the header).
+  await miniCart.getByRole('button', { name: 'Fermer le panier' }).press('Escape');
+  await expect(miniCart).toBeHidden();
+}
+
+/**
  * The cart page from the header (T081): the cart icon opens the slide-out « Mon panier », whose
  * « Voir le panier » leads to `/panier`.
  */
@@ -550,7 +571,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await product.click();
     await expect(preview.getByRole('heading', { level: 1, name })).toBeVisible();
     await preview.getByRole('button', { name: 'Ajouter au panier' }).click();
-    await expect(preview.getByText('Article ajouté au panier.')).toBeVisible();
+    await miniCartAfterAdd(preview, name, 1);
     await expect(visible(preview.getByRole('link', { name: /^Panier \(1\)/ }))).toBeVisible();
     await openCartPage(preview);
     await expect(preview.getByRole('heading', { level: 1, name: 'Votre panier' })).toBeVisible();
@@ -960,7 +981,9 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     const stockText = await v.getByText(/En stock \(\d+ disponibles?\)/).innerText();
     stockBefore = Number(stockText.match(/\d+/)?.[0]);
     await v.getByRole('button', { name: 'Ajouter au panier' }).click();
-    await expect(v.getByText('Article ajouté au panier.')).toBeVisible();
+    // Decision `lina-quick-add`: the mini-cart opens on its own, the focus comes back after.
+    await miniCartAfterAdd(v, productName, 1);
+    await expect(v.getByRole('button', { name: 'Ajouter au panier' })).toBeFocused();
     await expect(cartLink(v, /^Panier \(1\)/)).toBeVisible();
     return `${productName} : ${priceText}, stock ${stockBefore}`;
   });
@@ -1029,16 +1052,58 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       await dialog.getByRole('button', { name: 'Augmenter la quantité' }).click();
       await expect(dialog.getByLabel('Quantité')).toHaveValue('2');
       await dialog.getByRole('button', { name: 'Ajouter au panier' }).click();
-      await expect(dialog.getByText('Article ajouté au panier.')).toBeVisible();
+      // Decision `lina-quick-add`: the quick view closes and the mini-cart opens with the line.
+      await expect(dialog).toBeHidden();
+      await miniCartAfterAdd(q, productName, 2);
+      await expect(open).toBeFocused();
       await expect(cartLink(q, /^Panier \(2\)/)).toBeAttached();
       const overflow = await q.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       );
       expect(overflow, 'pas de défilement horizontal').toBe(false);
+      await open.click();
       await dialog.getByRole('link', { name: /Voir tous les détails du produit/ }).click();
       await expect(q).toHaveURL(/\/produit\/[0-9a-f-]{36}$/);
       await expect(q.getByRole('heading', { level: 1, name: productName })).toBeVisible();
-      return `« Aperçu de « ${productName} » » : Échap rend le focus ; 2 ajoutés → « Panier (2) » ; « Voir tous les détails » → fiche produit`;
+      return `« Aperçu de « ${productName} » » : Échap rend le focus ; 2 ajoutés → mini-panier ouvert, « Panier (2) » ; « Voir tous les détails » → fiche produit`;
+    } finally {
+      await other.ctx.close();
+    }
+  });
+
+  await item(page, testInfo, '7.1e', async () => {
+    // A card's « + Ajouter » (decision lina-quick-add): the « Choix des options » window, then
+    // the mini-cart; in another visitor's browser so the cart of 7.2 keeps its count.
+    const other = await newVisitor(browser, testInfo);
+    const q = other.page;
+    try {
+      await q.goto(new URL('/boutique', publicUrl).href);
+      const card = q.locator('li.sf-product', { has: q.getByText(productName, { exact: true }) });
+      await card.hover();
+      const add = card.getByRole('button', { name: `Ajouter « ${productName} » au panier` });
+      await expect(add).toHaveAttribute('aria-haspopup', 'dialog');
+      await add.click();
+      const dialog = q.getByRole('dialog', { name: 'Choix des options' });
+      await expect(dialog.getByText(productName, { exact: true })).toBeVisible();
+      await expect(dialog.locator('.sf-quickaddwin__price > span').first()).not.toBeEmpty();
+      await expect(dialog.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+      await q.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(add).toBeFocused();
+      expect(await q.evaluate(() => localStorage.length), 'rien d’ajouté avant de valider').toBe(0);
+      await add.click();
+      await dialog.getByRole('button', { name: 'Augmenter la quantité' }).click();
+      await expect(dialog.getByLabel('Quantité')).toHaveValue('2');
+      const overflow = await q.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow, 'pas de défilement horizontal').toBe(false);
+      await dialog.getByRole('button', { name: 'Ajouter au panier' }).click();
+      await expect(dialog).toBeHidden();
+      await miniCartAfterAdd(q, productName, 2);
+      await expect(add).toBeFocused();
+      await expect(cartLink(q, /^Panier \(2\)/)).toBeAttached();
+      return `« + Ajouter » → « Choix des options » (${productName}, prix), Échap rend le focus, rien d’ajouté ; quantité 2 → « Ajouter au panier » → mini-panier ouvert avec la ligne ×2, « Panier (2) », focus rendu à « + Ajouter »`;
     } finally {
       await other.ctx.close();
     }

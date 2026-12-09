@@ -234,7 +234,7 @@ interface Screen {
   /** Fills and sends the order form, then shoots the confirmation. */
   order?: boolean;
   /** Opens a window of the page, shot in the viewport (ours and the reference's). */
-  overlay?: 'search' | 'mini-cart' | 'quick-view';
+  overlay?: 'search' | 'mini-cart' | 'quick-view' | 'quick-add' | 'added';
   /** The account routes answer as a logged-in customer (else 401). */
   loggedIn?: boolean;
 }
@@ -315,6 +315,20 @@ const SCREENS: Screen[] = [
     overlay: 'quick-view',
   },
   {
+    key: 'ajout-rapide',
+    label: '« + Ajouter » : choix des options',
+    route: { page: 'catalogue' },
+    reference: 'category',
+    overlay: 'quick-add',
+  },
+  {
+    key: 'ajout-mini-panier',
+    label: 'Après l’ajout : le mini-panier s’ouvre',
+    route: { page: 'catalogue' },
+    reference: 'category',
+    overlay: 'added',
+  },
+  {
     key: 'connexion',
     label: 'Connexion / Créer un compte',
     route: { page: 'login' },
@@ -354,6 +368,8 @@ async function openReferenceOverlay(page: Page, overlay: NonNullable<Screen['ove
     });
   } else if (overlay === 'quick-view') {
     await page.evaluate(() => (document.querySelector('.btn-quick-view') as HTMLElement).click());
+  } else if (overlay === 'quick-add') {
+    await page.evaluate(() => (document.querySelector('.btn-quick-add') as HTMLElement).click());
   } else {
     // Lina's quick add asks for a size and colour first (« Choix des options »).
     await page.evaluate(() => (document.querySelector('.btn-quick-add') as HTMLElement).click());
@@ -382,6 +398,17 @@ async function openOverlay(page: Page, overlay: NonNullable<Screen['overlay']>) 
     await page.getByRole('link', { name: 'Rechercher un article' }).first().click();
   } else if (overlay === 'mini-cart') {
     await page.locator('header a.sf-cart').first().click();
+  } else if (overlay === 'quick-add' || overlay === 'added') {
+    // The « Choix des options » window (decision `lina-quick-add`); « added » sends it with 2.
+    const card = page.locator('ul.sf-products > li.sf-product').first();
+    await card.hover();
+    await card.getByRole('button', { name: /^Ajouter/ }).click();
+    if (overlay === 'added') {
+      const window = page.getByRole('dialog', { name: 'Choix des options' });
+      await window.getByRole('button', { name: 'Augmenter la quantité' }).click();
+      await window.getByRole('button', { name: 'Ajouter au panier' }).click();
+      await page.getByRole('dialog', { name: 'Mon panier' }).waitFor();
+    }
   } else {
     const card = page.locator('ul.sf-products > li.sf-product').first();
     await card.hover();

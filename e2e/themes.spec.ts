@@ -247,10 +247,27 @@ test('every shop page in the 10 themes', async ({ page, context }, testInfo) => 
     await auditScreen(page, testInfo, screen('apercu'));
     await page.keyboard.press('Escape');
     await expect(quickView).toBeHidden();
+    // Decision `lina-quick-add`: the cards' « + Ajouter » window in every theme.
+    const card = page.locator('li.sf-product', {
+      has: page.getByText('Chemise en lin naturel', { exact: true }),
+    });
+    await card.hover();
+    await card
+      .getByRole('button', { name: 'Ajouter « Chemise en lin naturel » au panier' })
+      .click();
+    const chooser = page.getByRole('dialog', { name: 'Choix des options' });
+    await expect(chooser.getByRole('button', { name: 'Fermer', exact: true })).toBeFocused();
+    await auditScreen(page, testInfo, screen('ajout-rapide'));
+    await page.keyboard.press('Escape');
+    await expect(chooser).toBeHidden();
     await page.goto(at(`/produit/${productId}`));
     if (theme === SITE_THEMES[0]) {
       await page.getByRole('button', { name: 'Ajouter au panier' }).click();
-      await expect(page.getByText('Article ajouté au panier.')).toBeVisible();
+      // The add opens the mini-cart (decision `lina-quick-add`).
+      const miniCart = page.getByRole('dialog', { name: 'Mon panier' });
+      await expect(miniCart.getByRole('link', { name: 'Voir le panier' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(miniCart).toBeHidden();
     }
     await auditScreen(page, testInfo, screen('produit'));
     await page.goto(at('/panier'));

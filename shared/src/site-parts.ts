@@ -81,6 +81,7 @@ export function cartButtonHtml(siteId = ''): string {
 const SEARCH_ID = 'sf-search';
 const MINI_CART_ID = 'sf-minicart';
 const QUICK_VIEW_ID = 'sf-quickview';
+const QUICK_ADD_ID = 'sf-quickadd';
 
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>';
@@ -105,7 +106,7 @@ export function searchButtonHtml(): string {
  * search window, a GET form to `/boutique?q=` (`data-sf="search"` keeps it in the Step 6 preview),
  * the slide-out mini-cart (`data-sf="mini-cart"`), drawn by the runtime from the visitor's cart
  * and the live catalogue, with « Voir le panier » and « Commander », and the product cards' quick
- * view (`quickViewDialogHtml()`).
+ * view (`quickViewDialogHtml()`) and quick add (`quickAddDialogHtml()`).
  */
 export function shopDialogsHtml(siteId = ''): string {
   return `<div class="sf-menu sf-menu--search" id="${SEARCH_ID}" data-sf="menu" data-sf-any-width hidden>
@@ -145,7 +146,46 @@ export function shopDialogsHtml(siteId = ''): string {
     </div>
   </div>
 </div>
-${quickViewDialogHtml(siteId)}`;
+${quickViewDialogHtml(siteId)}
+${quickAddDialogHtml(siteId)}`;
+}
+
+/**
+ * The product cards' « + Ajouter » window (Boutique Lina's `#quickAddModal` « Choix des options »,
+ * decision `lina-quick-add`): one empty dialog per page, which the runtime (`data-sf="quick-add"`)
+ * fills from the card's quick add form (`data-qa-*`, `textContent` and attributes only) when its
+ * « + Ajouter » is pressed: thumbnail, name, price, quantity bounded by the stock and « Ajouter au
+ * panier » through the usual `data-sf="add-to-cart"`. No sizes or colours (no such data).
+ */
+export function quickAddDialogHtml(siteId = ''): string {
+  return `<div class="sf-menu sf-menu--quickadd" id="${QUICK_ADD_ID}" data-sf="menu" data-sf-any-width hidden>
+  <div class="sf-menu__panel sf-quickaddwin" role="dialog" aria-modal="true" aria-labelledby="sf-quickadd-title" data-sf="quick-add">
+    <div class="sf-menu__head">
+      <p class="sf-menu__title" id="sf-quickadd-title">Choix des options</p>
+      <button class="sf-icon-btn" type="button" data-sf-close>
+        ${CLOSE_ICON}
+        <span class="sf-visually-hidden">Fermer</span>
+      </button>
+    </div>
+    <div class="sf-quickaddwin__product">
+      <div class="sf-quickaddwin__thumb sf-media"><img data-sf-qa="image" alt="" hidden></div>
+      <div class="sf-quickaddwin__info">
+        <p class="sf-quickaddwin__name" data-sf-qa="name"></p>
+        <p class="sf-quickaddwin__price"><span data-sf-qa="price"></span> <s class="sf-product__old" data-sf-qa="old" hidden><span class="sf-visually-hidden">au lieu de </span><span data-sf-qa="compare"></span></s></p>
+      </div>
+    </div>
+    <form class="sf-buy sf-quickaddwin__buy" data-sf="add-to-cart" data-site="${escapeHtml(siteId)}" data-product="" data-stock="0" novalidate>
+      <label class="sf-quickaddwin__label" for="sf-qa-qty">Quantité</label>
+      <div class="sf-qty">
+        <button class="sf-qty__btn" type="button" data-sf-qty="-1" aria-controls="sf-qa-qty"><span aria-hidden="true">−</span><span class="sf-visually-hidden">Diminuer la quantité</span></button>
+        <input class="sf-qty__input" id="sf-qa-qty" name="quantity" type="number" inputmode="numeric" min="1" max="1" value="1">
+        <button class="sf-qty__btn" type="button" data-sf-qty="1" aria-controls="sf-qa-qty"><span aria-hidden="true">+</span><span class="sf-visually-hidden">Augmenter la quantité</span></button>
+      </div>
+      <button class="sf-btn sf-btn--solid sf-buy__submit" type="submit">Ajouter au panier</button>
+      <div class="sf-form__status" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+</div>`;
 }
 
 /**
@@ -228,17 +268,27 @@ export function addToCartHtml(siteId: string, product: unknown): string {
 }
 
 /**
- * A product card's quick « + Ajouter » (Boutique Lina's quick add): one article into the cart,
- * through the same `data-sf="add-to-cart"` behaviour; the result shows in the page's toast.
- * Only for a product in stock (the template leaves it out otherwise).
+ * A product card's « + Ajouter » (Boutique Lina's quick add): the runtime opens the page's
+ * « Choix des options » window (`quickAddDialogHtml()`, decision `lina-quick-add`) filled from the
+ * `data-qa-*` attributes (the card's view, escaped here); without that window it adds one article
+ * through the same `data-sf="add-to-cart"` behaviour. Only for a product in stock (the template
+ * leaves it out otherwise).
  */
 export function quickAddHtml(siteId: string, product: unknown): string {
-  const p = (product ?? {}) as { id?: unknown; stock?: unknown; name?: unknown };
-  const id = typeof p.id === 'string' ? p.id : '';
+  const p = (product ?? {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof p[key] === 'string' ? (p[key] as string) : '');
+  const id = text('id');
   const stock = typeof p.stock === 'number' && p.stock > 0 ? Math.floor(p.stock) : 0;
-  const name = typeof p.name === 'string' ? p.name : '';
+  const name = text('name');
   if (!id || !stock) return '';
-  return `<form class="sf-quickadd" data-sf="add-to-cart" data-quick data-site="${escapeHtml(siteId)}" data-product="${escapeHtml(id)}" data-stock="${stock}" novalidate>
+  const data: [string, string][] = [
+    ['name', name],
+    ['price', text('price')],
+    ['compare', text('compareAt')],
+    ['image', text('image')],
+  ];
+  const attrs = data.map(([key, value]) => ` data-qa-${key}="${escapeHtml(value)}"`).join('');
+  return `<form class="sf-quickadd" data-sf="add-to-cart" data-quick data-site="${escapeHtml(siteId)}" data-product="${escapeHtml(id)}" data-stock="${stock}"${attrs} novalidate>
   <button class="sf-quickadd__btn" type="submit"><span aria-hidden="true">+&nbsp;</span>Ajouter<span class="sf-visually-hidden"> « ${escapeHtml(name)} » au panier</span></button>
 </form>`;
 }
