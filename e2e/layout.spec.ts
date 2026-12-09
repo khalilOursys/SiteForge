@@ -89,6 +89,37 @@ test('e-commerce : créateur, catalogue, boutique, produit, panier et commande',
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await auditScreen(page, testInfo, 'e10-site-public');
 
+  // Part N (decision `lina-home-blocks`): « Nouveautés par rayon » on the second tab, and the
+  // partner brands carousel (set through the API, then republished) in place of the band.
+  const sites = (await (await page.request.get('/api/sites')).json()) as { id: string }[];
+  const siteId = sites[0].id;
+  const brands = await page.request.patch(`/api/sites/${siteId}/brands`, {
+    data: {
+      brands: [
+        { name: 'Atelier du Lin', text: 'Lin lavé tissé en France', place: 'Roubaix' },
+        { name: 'Maison Carthage', text: 'Maroquinerie en cuir pleine fleur', place: 'Lyon' },
+        { name: 'Tissages de la Loire', text: 'Laines et cotons', place: 'Nantes' },
+        { name: 'Sahel', text: '', place: '' },
+        { name: 'Les Ateliers Réunis', text: 'Chaussures cousues main', place: 'Romans' },
+      ].map((brand) => ({ image: '', imageAlt: '', ...brand })),
+    },
+  });
+  expect(brands.status(), await brands.text()).toBe(200);
+  const republish = await page.request.post(`/api/sites/${siteId}/publish`);
+  expect(republish.status(), await republish.text()).toBeLessThan(300);
+  await page.goto(publicUrl);
+  await expect(page.locator('html.sf-js')).toBeAttached();
+  const arrivalTabs = page.locator('#s-arrivals').getByRole('tab');
+  if ((await arrivalTabs.count()) > 1) {
+    await arrivalTabs.nth(1).click();
+    await expect(arrivalTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  }
+  await expect(
+    page.getByRole('heading', { level: 3, name: 'Maison Carthage', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('#s-cta')).toHaveCount(0);
+  await auditScreen(page, testInfo, 'e10c-accueil-nouveautes-marques');
+
   // T081: the header's search window (focus in the field, Escape closes it and gives the focus
   // back), then a search on /boutique?q=.
   const productName = (await page.locator('.sf-product__name a').first().innerText()).trim();

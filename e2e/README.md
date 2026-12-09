@@ -66,7 +66,7 @@ npx playwright test e2e/wizard-steps.spec.ts   # ~3 min par taille
 
 ## Liste de vérification complète (étape 19, T029)
 
-`e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (107 points ; le point
+`e2e/checklist/*.check.ts` déroule la liste `docs/qa/checklist-backend.md` (109 points ; le point
 10.4, qui demande le vrai Gemini, se vérifie à part) aux deux tailles et enregistre un résultat par
 point dans `e2e/.output/checklist/<projet>.json`, sans s’arrêter au premier échec (capture d’écran
 de chaque échec à côté).

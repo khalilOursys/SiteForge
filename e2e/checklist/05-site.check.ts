@@ -730,6 +730,46 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     return 'icône « Mon compte » → /compte « Bonjour, … » avec les données d’exemple et l’avis « Aperçu : … » ; onglet « Mes commandes » ; « Déconnexion » → /connexion ; connexion → avis d’aperçu ; aucun appel à /api/public/';
   });
 
+  await item(page, testInfo, '5.6f', async () => {
+    // Part N (decision lina-home-blocks): a partner brand added in Step 6 takes the place of the
+    // home page's « Un projet, une question ? » band; published by 8.2, checked by 5.6g.
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    const picker = page.locator('#ed-section');
+    const brandsValue = await picker
+      .locator('option')
+      .filter({ hasText: /^\d+\. Marques partenaires$/ })
+      .first()
+      .getAttribute('value');
+    await picker.selectOption(brandsValue ?? '');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Marques partenaires' }),
+    ).toBeVisible();
+    await expect(preview.locator('#s-arrivals')).toBeAttached();
+    await expect(preview.locator('#s-cta')).toBeAttached();
+    await expect(preview.locator('#s-brands')).toHaveCount(0);
+    await page.getByRole('button', { name: '+ Ajouter une marque' }).click();
+    const group = page.getByRole('group', { name: 'Marque 1' });
+    await group.getByLabel(/^Nom/).fill('Atelier du Lin');
+    await group.getByLabel(/^Phrase courte/).fill('Lin lavé tissé en France');
+    await group.getByLabel(/^Ville ou lieu/).fill('Roubaix');
+    await expect(saveState(page)).toHaveText('Enregistré');
+    const card = preview.locator('#s-brands .sf-brand');
+    await expect(card.getByRole('heading', { level: 3, name: 'Atelier du Lin' })).toBeVisible();
+    await expect(card.locator('.sf-brand__badge')).toHaveText('AD');
+    await expect(card.locator('.sf-brand__place')).toHaveText('Roubaix');
+    await expect(preview.locator('#s-cta')).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const [row] = await db<{ brands: unknown }>('SELECT brands FROM site WHERE id = $1', [
+          siteId,
+        ]);
+        return JSON.stringify(row?.brands ?? null);
+      })
+      .toContain('Atelier du Lin');
+    return '« Marques partenaires » → « + Ajouter une marque » → « Atelier du Lin » (AD, Roubaix) enregistré ; le cadre montre le carrousel à la place du bandeau « Un projet, une question ? »';
+  });
+
   // --- 8.1, 8.2 Publication ---
   let publicUrl = '';
   await item(page, testInfo, '8.2', async () => {
@@ -1405,6 +1445,107 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     const cookies = await visitor.ctx.cookies();
     expect(cookies.find((c) => c.name === 'sf_session')).toBeUndefined();
     return 'panier, commande (7.1–7.4) et contact (8.5) faits sans compte';
+  });
+
+  await item(page, testInfo, '5.6g', async () => {
+    // Part N (decision lina-home-blocks): « Nouveautés par rayon » and the partner brands on the
+    // published home. A level-1 category of 5 products (more than one screenful at both widths,
+    // so the slider's arrows show) is added for the item and removed after it.
+    const created: string[] = [];
+    const cat = await page.request.post(`/api/sites/${siteId}/categories`, {
+      data: { name: 'Linge de table', visible: true },
+    });
+    expect(cat.status(), await cat.text()).toBe(201);
+    const categoryId = ((await cat.json()) as { id: string }).id;
+    try {
+      for (const name of ['Nappe', 'Serviettes', 'Chemin de table', 'Torchons', 'Sets de table']) {
+        const res = await page.request.post(`/api/sites/${siteId}/products`, {
+          data: { name: `${name} en lin`, categoryId, price: 29, stock: 5 },
+        });
+        expect(res.status(), await res.text()).toBe(201);
+        created.push(((await res.json()) as { id: string }).id);
+      }
+      await v.goto(publicUrl);
+      await expect(v.locator('html.sf-js')).toBeAttached();
+      const arrivals = v.locator('#s-arrivals');
+      await expect(arrivals.getByRole('heading', { level: 2 })).toBeVisible();
+      // Pack 2: no « À propos » teaser and no call-to-action band on the home page.
+      await expect(v.locator('#s-cta')).toHaveCount(0);
+      const tabs = arrivals.getByRole('tab');
+      // textContent, not innerText: some themes set the tabs in capitals (text-transform).
+      const names = (await tabs.allTextContents()).map((t) => t.replace(/\s+\d+\s*$/, '').trim());
+      expect(names.length, 'un onglet par rayon de premier niveau').toBeGreaterThanOrEqual(2);
+      expect(names, 'le rayon ajouté pour ce point').toContain('Linge de table');
+      const shownPanels = arrivals.locator('[role="tabpanel"]:visible');
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+      await expect(shownPanels).toHaveCount(1);
+
+      // Mouse: the new category's tab, its count and its newest product first.
+      const table = arrivals.getByRole('tab', { name: /^Linge de table/ });
+      await table.click();
+      await expect(table).toHaveAttribute('aria-selected', 'true');
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'false');
+      await expect(table.locator('.sf-tab__count')).toHaveText('5');
+      await expect(shownPanels).toHaveCount(1);
+      const panel = arrivals.getByRole('tabpanel', { name: /^Linge de table/ });
+      await expect(panel).toBeVisible();
+      await expect(panel.getByText('5 nouveautés Linge de table')).toBeVisible();
+      await expect(panel.locator('.sf-product__name').first()).toHaveText('Sets de table en lin');
+
+      // Keyboard: arrows, Home and End move the focus and the selection.
+      const index = names.indexOf('Linge de table');
+      await v.keyboard.press('ArrowRight');
+      const afterRight = tabs.nth((index + 1) % names.length);
+      await expect(afterRight).toBeFocused();
+      await expect(afterRight).toHaveAttribute('aria-selected', 'true');
+      await v.keyboard.press('Home');
+      await expect(tabs.first()).toBeFocused();
+      await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+      await v.keyboard.press('End');
+      await expect(tabs.last()).toBeFocused();
+      await v.keyboard.press('ArrowLeft');
+      await expect(tabs.nth(names.length - 2)).toHaveAttribute('aria-selected', 'true');
+      await expect(shownPanels).toHaveCount(1);
+
+      // Slider: « Produits suivants » to the end, then back; the dots follow.
+      await table.click();
+      const prev = panel.getByRole('button', { name: 'Produits précédents' });
+      const next = panel.getByRole('button', { name: 'Produits suivants' });
+      const dots = panel.locator('.sf-slider__dot');
+      await expect(next).toBeVisible();
+      await expect(prev).toBeDisabled();
+      await expect(next).toBeEnabled();
+      const dotCount = await dots.count();
+      expect(dotCount, 'plus d’un écran de produits').toBeGreaterThan(1);
+      await expect(dots.first()).toHaveAttribute('aria-current', 'true');
+      for (let i = 0; i < 8 && (await next.isEnabled()); i += 1) {
+        await next.click();
+        await v.waitForTimeout(400);
+      }
+      await expect(next).toBeDisabled();
+      await expect(prev).toBeEnabled();
+      await expect(dots.last()).toHaveAttribute('aria-current', 'true');
+      await prev.click();
+      await expect(next).toBeEnabled();
+      // A dot brings the first screenful back.
+      await dots.first().click();
+      await expect(prev).toBeDisabled();
+      await expect(dots.first()).toHaveAttribute('aria-current', 'true');
+      const snap = await panel
+        .locator('[data-sf-track]')
+        .evaluate((el) => getComputedStyle(el).scrollSnapType);
+      expect(snap, 'défilement au doigt calé sur les cartes').toContain('x');
+
+      // The brand added in Step 6 (5.6f), published by 8.2.
+      const brand = v.locator('#s-brands .sf-brand');
+      await expect(brand.getByRole('heading', { level: 3, name: 'Atelier du Lin' })).toBeVisible();
+      await expect(brand.getByText('Lin lavé tissé en France')).toBeVisible();
+      await expect(brand.locator('.sf-brand__place')).toHaveText('Roubaix');
+      return `${names.length} onglets (${names.join(', ')}) : souris, →, Début, Fin, ← ; un seul panneau visible ; « Linge de table » 5, le plus récent d’abord ; ${dotCount} points, flèches désactivées aux bouts ; marque « Atelier du Lin » publiée, pas de bandeau « Un projet, une question ? »`;
+    } finally {
+      for (const id of created) await page.request.delete(`/api/sites/${siteId}/products/${id}`);
+      await page.request.delete(`/api/sites/${siteId}/categories/${categoryId}`);
+    }
   });
 
   // --- 2. Deux navigateurs (B = new context, same account) ---
