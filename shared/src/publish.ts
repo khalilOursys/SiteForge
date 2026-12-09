@@ -1,6 +1,7 @@
 // Publishing on a subdomain (step 13, T021–T023): subdomain rules and the public site's shape.
 import type { ShopCatalogue } from './catalogue.js';
 import type { SitePlanV2 } from './plan.js';
+import type { SiteSocials } from './socials.js';
 
 /**
  * Words that are never given to a site as its subdomain (decision `subdomain-naming`): the
@@ -135,6 +136,8 @@ export interface PublicSite {
   publishedAt: string;
   /** Pack 2 only; null for a showcase site. */
   catalogue: ShopCatalogue | null;
+  /** The business's social links (step 38, T082); null when none or in an older snapshot. */
+  socials: SiteSocials | null;
 }
 
 /** Why a `<sub>.<base>` address shows no site: nothing published there, or a server problem. */

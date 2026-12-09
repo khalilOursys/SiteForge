@@ -187,7 +187,7 @@ function OverviewContent({
                       <Badge tone="slate">{row.kind === 'site' ? 'Site' : 'Compte'}</Badge>
                       <AdminLink
                         href={adminHref(`/clients/${row.clientId}`)}
-                        className="inline-flex min-h-11 items-center font-semibold [overflow-wrap:anywhere] text-slate-900 hover:underline"
+                        className="inline-flex min-h-11 min-w-11 items-center font-semibold [overflow-wrap:anywhere] text-slate-900 hover:underline"
                       >
                         {row.kind === 'site' ? (row.subdomain ?? row.name) : row.email}
                       </AdminLink>

@@ -5,8 +5,19 @@ import {
   type GenerateContentResponse,
 } from '@google/genai';
 import type { GenerationInput, SiteGenerator } from '../generation.types';
-import { buildGeminiPrompt, GEMINI_SYSTEM_INSTRUCTION } from './prompt';
-import { completeGeminiPlan, geminiResponseSchema } from './response-schema';
+import {
+  buildFaqPrompt,
+  buildGeminiPrompt,
+  GEMINI_FAQ_INSTRUCTION,
+  GEMINI_SYSTEM_INSTRUCTION,
+} from './prompt';
+import {
+  completeFaq,
+  completeGeminiPlan,
+  geminiFaqSchema,
+  geminiResponseSchema,
+  polishStrings,
+} from './response-schema';
 
 export const GEMINI_SOURCE_PREFIX = 'gemini';
 /** Used when `GEMINI_MODEL` is unset (decision `gemini-model`). */
@@ -108,16 +119,50 @@ export class GeminiGenerator implements SiteGenerator {
   ) {}
 
   async generate(input: GenerationInput): Promise<unknown> {
+    const output = await this.request(
+      buildGeminiPrompt(input),
+      GEMINI_SYSTEM_INSTRUCTION,
+      geminiResponseSchema,
+    );
+    if (!output || typeof output !== 'object' || Array.isArray(output)) return output;
+
+    return completeGeminiPlan(output as Record<string, unknown>, input, {
+      generatedAt: new Date().toISOString(),
+      source: `${GEMINI_SOURCE_PREFIX}:${this.model}`,
+    });
+  }
+
+  /**
+   * A FAQ draft alone (step 38, T081): `{ faq }` with the strings polished and the invalid
+   * questions dropped (`completeFaq()`); anything else is returned as is, for the service to refuse.
+   */
+  async generateFaq(input: GenerationInput): Promise<unknown> {
+    const output = await this.request(
+      buildFaqPrompt(input),
+      GEMINI_FAQ_INSTRUCTION,
+      geminiFaqSchema,
+    );
+    if (!output || typeof output !== 'object' || Array.isArray(output)) return output;
+    const { faq } = polishStrings(output) as { faq?: unknown };
+    return completeFaq(faq);
+  }
+
+  /** One structured-output call: the parsed JSON, or the raw text when it isn't JSON. */
+  private async request(
+    contents: string,
+    systemInstruction: string,
+    responseJsonSchema: Record<string, unknown>,
+  ): Promise<unknown> {
     const started = Date.now();
     let response: GenerateContentResponse;
     try {
       response = await this.client.models.generateContent({
         model: this.model,
-        contents: buildGeminiPrompt(input),
+        contents,
         config: {
-          systemInstruction: GEMINI_SYSTEM_INSTRUCTION,
+          systemInstruction,
           responseMimeType: 'application/json',
-          responseJsonSchema: geminiResponseSchema,
+          responseJsonSchema,
           maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
           httpOptions: { timeout: this.timeoutMs },
         },
@@ -143,18 +188,11 @@ export class GeminiGenerator implements SiteGenerator {
 
     const text = response.text;
     if (!text) throw new GeneratorError('Gemini returned no text');
-    let output: unknown;
     try {
-      output = JSON.parse(text);
+      return JSON.parse(text) as unknown;
     } catch {
       return text; // not JSON: validation rejects it and the service retries
     }
-    if (!output || typeof output !== 'object' || Array.isArray(output)) return output;
-
-    return completeGeminiPlan(output as Record<string, unknown>, input, {
-      generatedAt: new Date().toISOString(),
-      source: `${GEMINI_SOURCE_PREFIX}:${this.model}`,
-    });
   }
 
   /** Token counts and latency only: never the prompt or the answer. */

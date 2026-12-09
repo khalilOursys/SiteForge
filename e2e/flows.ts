@@ -1,7 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+  type Request,
+  type TestInfo,
+} from '@playwright/test';
 
 /** Every account of a run ends with this domain; the global teardown deletes them. */
 export const E2E_EMAIL_DOMAIN = 'siteforge.test';
@@ -70,6 +77,28 @@ export function e2eEmail(testInfo: TestInfo, pack: SamplePack): string {
 /** The first visible element of a locator (the header has a desktop and a mobile nav). */
 export const visible = (locator: Locator): Locator => locator.filter({ visible: true }).first();
 
+/**
+ * Step 38 (decision `lina-layout-match`): opens a category from a shop listing's « Catégories »
+ * sidebar, a drawer opened by « Filtres » under 992 px. The link reads « Vêtements (6) ».
+ */
+export async function openShopCategory(root: Page | FrameLocator, name: string): Promise<void> {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const link = root
+    .getByRole('navigation', { name: 'Catégories' })
+    .getByRole('link', { name: new RegExp(`^${escaped} \\(\\d+\\)$`) });
+  // An off-screen frame gets no animation frames in Chromium, and the drawer opens in one.
+  if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();
+  // The Step 6 frame is rewritten after a navigation or an edit: retry if the drawer went away.
+  await expect(async () => {
+    if (!(await link.isVisible())) {
+      await visible(root.getByRole('button', { name: 'Filtres', exact: true })).click({
+        timeout: 5000,
+      });
+    }
+    await link.click({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 /** What `auditScreen` measures on one screen. */
 export interface ScreenAudit {
   project: string;
@@ -115,13 +144,51 @@ export async function runAxe(page: Page): Promise<AxeViolation[]> {
   }));
 }
 
+const pendingRequests = new WeakMap<Page, Set<Request>>();
+
+/** The page's requests still in flight, tracked from the first call on that page. */
+function trackRequests(page: Page): Set<Request> {
+  let pending = pendingRequests.get(page);
+  if (!pending) {
+    const set = new Set<Request>();
+    page.on('request', (request) => set.add(request));
+    page.on('requestfinished', (request) => set.delete(request));
+    page.on('requestfailed', (request) => set.delete(request));
+    pendingRequests.set(page, set);
+    pending = set;
+  }
+  return pending;
+}
+
+/**
+ * Waits for the network to be idle: Playwright's `networkidle`, or 500 ms without a request in
+ * flight, whichever comes first (at most 15 s). Since step 38 the Step 6 preview is an
+ * `<iframe srcdoc>` rewritten on each edit; once that frame is gone (the next wizard step),
+ * Playwright's `networkidle` can stay unresolved with no request at all until the next navigation.
+ */
+export async function networkSettled(page: Page): Promise<void> {
+  const pending = trackRequests(page);
+  let done = false;
+  const quiet = (async () => {
+    const start = Date.now();
+    let quietSince = Date.now();
+    while (!done && Date.now() - start < 15_000) {
+      if (pending.size > 0) quietSince = Date.now();
+      else if (Date.now() - quietSince >= 500) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  })();
+  await Promise.race([page.waitForLoadState('networkidle').catch(() => undefined), quiet]);
+  done = true;
+}
+
 /**
  * Screenshots the full page into e2e/.output/screens/<project>/<screen>.png and records the
  * mobile layout checks (overflow, tap targets, tiny text) in <screen>.json next to it. A page wider
  * than the viewport fails the test (soft, so every screen of the flow is still captured).
  */
 export async function auditScreen(page: Page, testInfo: TestInfo, screen: string): Promise<void> {
-  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await networkSettled(page);
   // Scroll the whole page once so the « whileInView » animations run, then settle at the top.
   await page.evaluate(async () => {
     const step = Math.max(200, Math.round(window.innerHeight * 0.6));
@@ -341,6 +408,12 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await page.locator('#rbiz-email').fill(sample.email);
   await page.locator('#rbiz-phone').fill(sample.phone);
   await page.locator('#rbiz-city').fill(sample.city);
+  if (pack === 'vitrine') {
+    // Social links (step 38, T082): a bare address gets its https://, a 06 number its wa.me link.
+    await page.locator('#rbiz-instagram').fill('instagram.com/lesblesdor');
+    await page.locator('#rbiz-facebook').fill('https://www.facebook.com/lesblesdor');
+    await page.locator('#rbiz-whatsapp').fill('06 12 34 56 78');
+  }
   await auditScreen(page, testInfo, `${prefix}04-activite`);
   await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
 
@@ -352,6 +425,13 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await auditScreen(page, testInfo, `${prefix}05-generation`);
   await page.getByRole('button', { name: 'Ouvrir l’aperçu en direct →' }).click();
 }
+
+/**
+ * The Step 6 preview (step 38): the published page's HTML in an `<iframe srcdoc>`, for both packs
+ * (a Pack 2 shop's pages too: its links ask the builder to show them in the frame).
+ */
+export const sitePreview = (page: Page): FrameLocator =>
+  page.frameLocator('iframe[title^="Aperçu du site"]');
 
 /** A primary color too pale for white text (1.5:1), typed in the vitrine's Step 6. */
 export const PALE_PRIMARY = '#facc15';
@@ -381,11 +461,11 @@ export async function finishAndPublish(
     // site keeps its look, for the before/after comparison of step 36).
     await page.getByRole('tab', { name: 'Design' }).click();
     await page.locator('label', { hasText: 'Beauté et bien-être' }).click();
-    await expect(page.locator('[data-site-theme="beauty"]')).toBeVisible();
+    await expect(sitePreview(page).locator('body[data-theme="beauty"]')).toBeVisible();
     await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
     await auditScreen(page, testInfo, `${prefix}06-design`);
     await page.locator('label', { hasText: 'Recommandé' }).click();
-    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
+    await expect(sitePreview(page).locator('body[data-theme="food"]')).toBeVisible();
     await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
   }
   await auditScreen(page, testInfo, `${prefix}06-apercu`);

@@ -1,14 +1,29 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import type { PlanSection, SitePlanV2, SiteTheme } from '@siteforge/shared';
+import type {
+  FaqItem,
+  SiteBrand,
+  PlanSection,
+  ReassuranceItem,
+  SiteLegalInfo,
+  SitePlanV2,
+  SiteTheme,
+} from '@siteforge/shared';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { SitesService } from '../sites/sites.service';
-import { UpdateSectionDto, UpdateThemeDto } from './dto';
+import {
+  UpdateBrandsDto,
+  UpdateFaqDto,
+  UpdateLegalDto,
+  UpdateReassuranceDto,
+  UpdateSectionDto,
+  UpdateThemeDto,
+} from './dto';
 import { INVALID_SECTION_MESSAGE, PlanService } from './plan.service';
 
 /**
  * The plan of one of the logged-in client's sites (step 08): read it, and edit a section's content
- * and layout variant, or the site's theme (step 35), from the Step 6 editor. Another client's site answers 404, as in `SitesController`.
+ * and layout variant, or the site's theme (step 35) and reassurance strip (step 38), from the Step 6 editor. Another client's site answers 404, as in `SitesController`.
  */
 @Controller('sites/:id')
 export class PlansController {
@@ -63,5 +78,68 @@ export class PlansController {
   ): Promise<{ theme: SiteTheme }> {
     const site = await this.sites.findOwned(client.id, id);
     return { theme: await this.plans.updateTheme(site.id, dto.theme) };
+  }
+
+  /**
+   * `{ reassurance }` (step 38, T082): the strip's 3–4 items `{ icon, title, text }`, or null for
+   * the sector's fixed set. Saved in the draft. 200 `{ reassurance }` as saved; 400 invalid strip
+   * (French message first); 404 site.
+   */
+  @Patch('reassurance')
+  async updateReassurance(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateReassuranceDto,
+  ): Promise<{ reassurance: ReassuranceItem[] | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { reassurance: await this.plans.updateReassurance(site.id, dto.reassurance) };
+  }
+
+  /**
+   * `{ faq }` (step 38, T081): the FAQ's 1–12 questions `{ topic, question, answer }`, or null to
+   * remove the FAQ page. Saved in the draft. 200 `{ faq }` as saved; 400 invalid FAQ (French
+   * message first); 404 site.
+   */
+  @Patch('faq')
+  async updateFaq(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateFaqDto,
+  ): Promise<{ faq: FaqItem[] | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { faq: await this.plans.updateFaq(site.id, dto.faq) };
+  }
+
+  /**
+   * `{ legal }` (step 38, T081): the legal page's company details `{ legalForm, siret,
+   * registration, vatNumber, director, registeredAddress }` (strings, each optional, empty for
+   * « à compléter »), or null to clear them. Saved in the draft. 200 `{ legal }` as saved
+   * (normalised, empty fields left out, null when none); 400 one French message per bad field;
+   * 404 site.
+   */
+  @Patch('legal')
+  async updateLegal(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateLegalDto,
+  ): Promise<{ legal: SiteLegalInfo | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { legal: await this.plans.updateLegal(site.id, dto.legal) };
+  }
+
+  /**
+   * `{ brands }` (step 38, decision `lina-home-blocks`): the partner brands of a shop's home page,
+   * 1–10 `{ name, text, place, image, imageAlt }` (`image` uploaded through `POST
+   * /api/sites/:id/images`, or ''), or null for none. Saved in the draft. 200 `{ brands }` as
+   * saved; 400 invalid brands (French message first); 404 site.
+   */
+  @Patch('brands')
+  async updateBrands(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: UpdateBrandsDto,
+  ): Promise<{ brands: SiteBrand[] | null }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { brands: await this.plans.updateBrands(site.id, dto.brands) };
   }
 }

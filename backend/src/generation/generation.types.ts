@@ -32,6 +32,11 @@ export interface SiteGenerator {
   /** Short name for logs and `meta.source` (`stub`, `gemini`). */
   readonly name: string;
   generate(input: GenerationInput): Promise<unknown>;
+  /**
+   * A FAQ draft alone (step 38, T081), for a site generated without one: raw output too, expected
+   * `{ faq: [...] }`, cleaned and checked by `GenerationService.draftFaq()`.
+   */
+  generateFaq(input: GenerationInput): Promise<unknown>;
 }
 
 /** Nest injection token of the active `SiteGenerator` (picked in `generation.provider.ts`). */

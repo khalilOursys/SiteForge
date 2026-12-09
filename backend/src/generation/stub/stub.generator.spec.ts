@@ -1,6 +1,8 @@
 import {
+  DEFAULT_REASSURANCE,
   detectSector,
   findSection,
+  heroSlides,
   PACK_TYPES,
   SECTORS,
   sitePlanSchema,
@@ -10,6 +12,7 @@ import {
 } from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
 import { sectorTemplate } from './sector-templates';
+import { buildStubFaq } from './stub-faq';
 import { buildStubPlan, STUB_SOURCE, StubGenerator } from './stub.generator';
 
 function input(overrides: Partial<GenerationInput> = {}): GenerationInput {
@@ -122,6 +125,48 @@ describe('StubGenerator (T009)', () => {
         expect(section.variant).toBe(STYLE_VARIANTS[style][section.type]);
       }
     }
+  });
+
+  it('sets the reassurance strip of the sector, as a copy (step 38)', () => {
+    for (const activity of Object.values(SECTOR_SAMPLES)) {
+      const plan = buildStubPlan(input({ activity, description: 'Une entreprise.' }), new Date());
+      expect(plan.reassurance).toEqual(DEFAULT_REASSURANCE[plan.sector!]);
+      expect(plan.reassurance).not.toBe(DEFAULT_REASSURANCE[plan.sector!]);
+    }
+  });
+
+  it('writes 3 hero slides, each with its alt, for every sector (step 38)', () => {
+    for (const activity of Object.values(SECTOR_SAMPLES)) {
+      const plan = buildStubPlan(input({ activity, description: 'Une entreprise.' }), new Date());
+      const hero = findSection(plan, 'hero')!;
+      expect(heroSlides(hero.content)).toHaveLength(3);
+      for (const slide of hero.content.extraSlides ?? []) {
+        expect(slide.title.trim()).not.toBe('');
+        expect(slide.imageAlt.trim()).not.toBe('');
+        expect(slide.image).toBe('');
+      }
+    }
+  });
+
+  it('writes a FAQ from the business info, per pack (step 38)', () => {
+    for (const pack of PACK_TYPES) {
+      const plan = sitePlanSchema.parse(buildStubPlan(input({ pack }), new Date()));
+      expect(plan.faq!.length).toBeGreaterThanOrEqual(3);
+      const text = JSON.stringify(plan.faq);
+      expect(text).toContain('05 56 00 12 34');
+      expect(text).toContain('contact@boulangerie-martin.fr');
+      expect(text).toContain('12 rue Sainte-Catherine, 33000 Bordeaux');
+      expect(text.includes('Comment passer commande')).toBe(pack === 'ecommerce');
+    }
+    const bare = buildStubFaq(
+      input({ contact: { email: '', phone: '0600000000', address: '', city: '', postalCode: '' } }),
+    );
+    expect(bare.map((item) => item.question)).not.toContain('Où vous trouver ?');
+    expect(JSON.stringify(bare)).toContain('par téléphone au 0600000000 ou avec le formulaire');
+  });
+
+  it('drafts the same FAQ alone (step 38)', async () => {
+    expect(await new StubGenerator().generateFaq(input())).toEqual({ faq: buildStubFaq(input()) });
   });
 
   it('has its own texts for every sector (step 35)', () => {

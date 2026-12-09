@@ -4,6 +4,7 @@ import {
   test,
   type APIRequestContext,
   type BrowserContext,
+  type FrameLocator,
   type Locator,
   type Page,
   type TestInfo,
@@ -16,7 +17,7 @@ import {
   type SectionType,
   type Sector,
 } from '@siteforge/shared';
-import { PALE_PRIMARY } from '../flows';
+import { openShopCategory, PALE_PRIMARY, sitePreview } from '../flows';
 import {
   closeDb,
   db,
@@ -34,6 +35,9 @@ import {
 // (8.4b), and section 10 (sectors, the 10 themes, each layout on the published site). Sites are
 // set up through the API (stub generator); the browser checks the builder and the public sites.
 // 10.4 (Gemini) needs the real generator: it is checked apart (see the checklist's note).
+// Step 38: a showcase site is the template « classic » (server-rendered page, Step 6 preview in a
+// frame): theme on `body[data-theme]`, sections `s-<id>`, placeholders `svg.sf-ph`. The Pack 2 shop
+// (7.6) is server-rendered from the same template (`/boutique`, `/categorie/…`, `/produit/…`, `/panier`).
 
 test.afterAll(closeDb);
 
@@ -108,19 +112,54 @@ async function setVariants(
   }
 }
 
-const sectionEl = (page: Page, id: string): Locator => page.locator(`[id$="-${id}"]`).first();
+const sectionEl = (page: Page | FrameLocator, id: string): Locator =>
+  page.locator(`[id$="-${id}"]`).first();
 
-/** The element tree of a section (tags and classes, no text): differs between two layouts. */
-const structure = (loc: Locator): Promise<string> =>
-  loc.evaluate((el) =>
-    Array.from(el.querySelectorAll('*'))
-      .map((n) => `${n.tagName}.${n.getAttribute('class') ?? ''}`)
-      .join('|'),
-  );
+/** The theme of a showcase site's page (template « classic »). */
+const themedBody = (page: Page | FrameLocator, theme: string): Locator =>
+  page.locator(`body[data-theme="${theme}"]`);
+
+/** A section's text; the hero's highlights strip follows it (`.sf-features`). */
+const sectionText = async (loc: Locator): Promise<string> =>
+  (
+    await loc.evaluate((el) => {
+      const next = el.nextElementSibling;
+      const extra = next?.classList.contains('sf-features') ? (next.textContent ?? '') : '';
+      return `${el.textContent ?? ''} ${extra}`;
+    })
+  ).replace(/\s+/g, ' ');
+
+/**
+ * The element tree of a section, itself included (tags and classes, no text): differs between two
+ * layouts. Contact's two layouts share their markup and differ by the section's class only.
+ */
+const structure = async (loc: Locator): Promise<string> => {
+  // The Step 6 frame is rewritten 150 ms after an edit: an evaluate caught by that rewrite
+  // (« Execution context was destroyed », 5.11 at 375 px on 2026-12-09) is tried again.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await loc.evaluate((el) =>
+        [el, ...Array.from(el.querySelectorAll('*'))]
+          .map((n) => `${n.tagName}.${n.getAttribute('class') ?? ''}`)
+          .join('|'),
+      );
+    } catch (error) {
+      if (attempt >= 4 || !/context was destroyed/i.test(String(error))) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+};
 
 /** Text content with collapsed spaces (not innerText: some themes uppercase their headings). */
 const textOf = async (loc: Locator): Promise<string> =>
   ((await loc.textContent()) ?? '').replace(/\s+/g, ' ');
+
+/** The page that shows a section whole (decision `showcase-pages`); the others are on the home page. */
+const SECTION_PAGES: Partial<Record<string, string>> = {
+  about: '/a-propos',
+  services: '/services',
+  contact: '/contact',
+};
 
 /** The texts each section must show, whatever its layout. */
 function expectedTexts(section: PlanSectionLite, plan: PlanLite): string[] {
@@ -167,15 +206,23 @@ async function expectNoOverflow(page: Page, where: string): Promise<void> {
 /** Visible buttons and links of the generated site under 44 × 44 px. */
 const smallTargets = (page: Page): Promise<string[]> =>
   page.evaluate(() =>
-    Array.from(document.querySelectorAll('.site-root button, .site-root a[href]'))
+    Array.from(document.querySelectorAll('body.sf button, body.sf a[href]'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         // 1 × 1: visually hidden until focused (the « Aller au contenu » skip link).
+        // Exempt, as in `auditScreen` (flows.ts): a link inside a sentence (WCAG 2.5.8 « inline »),
+        // and a stretched link whose `::after` covers its whole card (the card is the target).
+        const inline = el.tagName === 'A' && s.display === 'inline';
+        const after = getComputedStyle(el, '::after');
+        const stretched =
+          el.tagName === 'A' && after.position === 'absolute' && after.content !== 'none';
         return (
           r.width > 1 &&
           r.height > 1 &&
           s.visibility !== 'hidden' &&
+          !inline &&
+          !stretched &&
           !el.closest('[aria-hidden="true"]')
         );
       })
@@ -197,11 +244,11 @@ const siteFonts = (page: Page) =>
         .split(',')[0]
         .trim()
         .replace(/^["']|["']$/g, '');
-    const root = document.querySelector('.site-root');
-    const h1 = document.querySelector('.site-root h1');
+    const root = document.body;
+    const h1 = root.querySelector('h1');
     const families = {
-      heading: first(getComputedStyle(h1 ?? root!).fontFamily),
-      body: first(getComputedStyle(root!).fontFamily),
+      heading: first(getComputedStyle(h1 ?? root).fontFamily),
+      body: first(getComputedStyle(root).fontFamily),
     };
     const loaded = (family: string) =>
       Array.from(document.fonts).some(
@@ -298,7 +345,8 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(page.getByText(/^Étape 6 sur 8/).first()).toBeVisible({ timeout: 8_000 });
     await page.getByRole('tab', { name: 'Design' }).click();
   };
-  const preview = (theme: string) => page.locator(`[data-site-theme="${theme}"]`).first();
+  // Step 38: a showcase site's preview is the published page in a frame (`body[data-theme]`).
+  const preview = (theme: string) => themedBody(sitePreview(page), theme);
   const saved = () =>
     expect(page.getByText('Enregistré', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
 
@@ -308,7 +356,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(recommended).toHaveCount(1);
     await expect(recommended).toContainText(SECTOR_LABELS.food);
     await expect(preview('food')).toBeVisible();
-    const h1 = page.locator('.site-root h1').first();
+    const h1 = sitePreview(page).locator('h1').first();
     const foodFont = await h1.evaluate((el) => getComputedStyle(el).fontFamily);
 
     await page.locator('label', { hasText: SECTOR_LABELS.fashion }).click();
@@ -333,7 +381,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
 
   await item(page, testInfo, '5.11', async () => {
     await openDesignTab();
-    const heroEl = sectionEl(page, hero.id);
+    const heroEl = sectionEl(sitePreview(page), hero.id);
     const titleBefore = await textOf(heroEl.locator('h1'));
     const before = await structure(heroEl);
     const group = page.getByRole('group', { name: 'Accueil', exact: true });
@@ -349,7 +397,8 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     await expect(
       page.getByRole('group', { name: 'Accueil', exact: true }).locator('input[value="centered"]'),
     ).toBeChecked();
-    const illustrations = await page.locator('.site-root [data-shape] svg').count();
+    await expect(preview('food')).toBeVisible();
+    const illustrations = await sitePreview(page).locator('svg.sf-ph').count();
     expect(illustrations, 'illustrations des sections sans image').toBeGreaterThan(0);
     // Back to the default, for 10.3.
     await page
@@ -366,15 +415,21 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     for (const set of [0, 1] as const) {
       await setVariants(api, siteId, sections, set);
       const url = await publish(api, siteId);
-      await page.goto(url);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await scrollThrough(page);
-      await expectNoOverflow(page, `mises en page ${set + 1}`);
       const render: Record<string, { structure: string; text: string }> = {};
+      // About, services and contact are read whole on their own pages (step 38, T082).
+      let shown = '';
       for (const section of sections) {
+        const path = SECTION_PAGES[section.type] ?? '/';
+        if (path !== shown) {
+          shown = path;
+          await page.goto(new URL(path, url).href);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await scrollThrough(page);
+          await expectNoOverflow(page, `mises en page ${set + 1} ${path}`);
+        }
         const el = sectionEl(page, section.id);
         await expect(el, `section ${section.type}`).toBeAttached();
-        const text = await textOf(el);
+        const text = await sectionText(el);
         for (const expected of expectedTexts(section, plan)) {
           expect(text, `${section.type} (${set + 1}) : « ${expected} »`).toContain(expected);
         }
@@ -404,10 +459,10 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
     const theme = await api.patch(`/api/sites/${siteId}/theme`, { data: { theme: 'sport' } });
     expect(theme.status(), await theme.text()).toBe(200);
     await page.goto(url);
-    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
+    await expect(themedBody(page, 'food')).toBeVisible();
     await publish(api, siteId);
     await page.goto(url);
-    await expect(page.locator('[data-site-theme="sport"]')).toBeVisible();
+    await expect(themedBody(page, 'sport')).toBeVisible();
 
     // A snapshot taken before step 35: no sector, theme nor variant.
     const [row] = await db<{ published_snapshot: { plan: Record<string, unknown> } }>(
@@ -425,7 +480,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
       [siteId, JSON.stringify(snapshot)],
     );
     await page.goto(url);
-    await expect(page.locator('[data-site-theme="food"]')).toBeVisible();
+    await expect(themedBody(page, 'food')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoOverflow(page, 'ancien instantané');
     return 'thème « sport » invisible avant « Republier », en ligne après ; ancien instantané (sans secteur, thème ni mise en page) → thème « food » tiré de l’activité, titre affiché';
@@ -461,7 +516,7 @@ test('10.2. Les 10 thèmes sur le site publié', async ({ page, context }, testI
       expect(res.status(), await res.text()).toBe(200);
       const url = await publish(api, siteId);
       await page.goto(url);
-      await expect(page.locator(`[data-site-theme="${theme}"]`)).toBeVisible();
+      await expect(themedBody(page, theme)).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       // The theme's fonts are imported on demand: `document.fonts.ready` can resolve first.
       await expect
@@ -537,9 +592,10 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
 
     const checkPage = async (name: string, rows?: Locator) => {
       await scrollThrough(page);
-      await expect(page.locator(`[data-site-theme="${theme}"]`), name).toBeVisible();
+      await expect(page.locator(`body.sf[data-theme="${theme}"]`), name).toBeVisible();
+      // The first heading on screen (the order page's h1 is for screen readers only, as Lina's).
       const font = await page
-        .locator('.site-root h1')
+        .locator('body.sf :is(h1, h2):not(.sf-visually-hidden)')
         .first()
         .evaluate((el) => getComputedStyle(el).fontFamily);
       if (!headingFont) headingFont = font;
@@ -560,38 +616,69 @@ test('7.6. Boutique au thème du site', async ({ page, context }, testInfo) => {
         }
       }
     };
-    const productCards = page.getByRole('button', { name: /^Voir le produit/ });
+    // Step 38: server-rendered shop pages; the product grid is `ul.sf-products` (the home's
+    // « Nos essentiels » grid too: 2 per row on a phone, 4 on a desktop).
+    const productCards = page.locator('ul.sf-products > li.sf-product');
+    const productLinks = page.locator('.sf-product__name a');
 
     await page.goto(url);
-    await expect(page.getByRole('heading', { name: 'Sélection boutique' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nos essentiels' })).toBeVisible();
+    await expect(productLinks.first()).toBeVisible();
     await checkPage('accueil', productCards);
 
-    const siteNav = page.getByRole('navigation', { name: 'Navigation du site généré' });
-    await siteNav.getByRole('button', { name: 'Boutique', exact: true }).click();
+    if (await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).isVisible()) {
+      await visible(page.getByRole('button', { name: 'Ouvrir le menu' })).click();
+      await page
+        .getByRole('dialog', { name: 'Menu' })
+        .getByRole('link', { name: 'Boutique' })
+        .click();
+    } else {
+      await page
+        .getByRole('navigation', { name: 'Navigation principale' })
+        .getByRole('link', { name: 'Boutique', exact: true })
+        .click();
+    }
     await expect(page.getByRole('heading', { level: 1, name: 'Boutique' })).toBeVisible();
     await checkPage('boutique');
 
-    await page.getByRole('button', { name: 'Ouvrir la catégorie Vêtements' }).click();
+    await openShopCategory(page, 'Vêtements');
     await expect(productCards.first()).toBeVisible();
     await checkPage('catégorie', productCards);
 
-    await productCards.first().click();
+    await productLinks.first().click();
     await expect(page.getByRole('button', { name: 'Ajouter au panier' })).toBeVisible();
     await checkPage('produit');
 
     await page.getByRole('button', { name: 'Ajouter au panier' }).click();
-    await visible(page.getByRole('button', { name: /^Panier \(1\)/ })).click();
-    await expect(page.locator('#ord-name')).toBeVisible();
-    await checkPage('panier et commande');
+    // The add opens the slide-out « Mon panier » (decision `lina-quick-add`; the cart icon too,
+    // T081); its first link is the cart page.
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Mon panier' })
+        .getByRole('link', { name: 'Voir le panier' }),
+    ).toBeVisible();
+    await checkPage('mini-panier');
+    await page
+      .getByRole('dialog', { name: 'Mon panier' })
+      .getByRole('link', { name: 'Voir le panier' })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Résumé de la commande' })).toBeVisible();
+    await checkPage('panier');
 
-    await page.locator('#ord-name').fill('Camille Durand');
-    await page.locator('#ord-email').fill('camille@example.fr');
-    await page.locator('#ord-phone').fill('06 12 34 56 78');
-    await page.locator('#ord-address').fill('12 rue des Lilas');
-    await page.locator('#ord-postal').fill('44000');
-    await page.locator('#ord-city').fill('Nantes');
-    await page.getByRole('button', { name: /Valider la commande/ }).click();
-    await expect(page.getByText(/votre commande a bien été/)).toBeVisible();
+    await page.getByRole('link', { name: 'Passer la commande' }).click();
+    await expect(page.locator('#sf-order-name')).toBeVisible();
+    await checkPage('commande');
+
+    await page.locator('#sf-order-name').fill('Camille Durand');
+    await page.locator('#sf-order-email').fill('camille@example.fr');
+    await page.locator('#sf-order-phone').fill('06 12 34 56 78');
+    await page.locator('#sf-order-address').fill('12 rue des Lilas');
+    await page.locator('#sf-order-postalCode').fill('44000');
+    await page.locator('#sf-order-city').fill('Nantes');
+    await page.getByRole('button', { name: 'Valider la commande' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Merci, votre commande est enregistrée' }),
+    ).toBeVisible();
     await checkPage('confirmation');
 
     expect(problems.join(' ; '), 'boutons de moins de 44 px').toBe('');

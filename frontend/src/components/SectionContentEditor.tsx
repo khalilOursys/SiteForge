@@ -1,5 +1,15 @@
 import { useId, type ReactNode } from 'react';
-import type { PlanSection, SectionType, SiteHighlight } from '@siteforge/shared';
+import {
+  addHeroSlide,
+  HERO_SLIDES_MAX,
+  heroSlides,
+  removeHeroSlide,
+  updateHeroSlide,
+  type HeroSlidePatch,
+  type PlanSection,
+  type SectionType,
+  type SiteHighlight,
+} from '@siteforge/shared';
 
 /** French name of each section type, for the editor and the step 5 summary. */
 export const SECTION_LABELS: Record<SectionType, string> = {
@@ -14,6 +24,8 @@ interface SectionContentEditorProps {
   section: PlanSection;
   /** Receives a mutator for a copy of the section; the caller saves the updated plan. */
   onEdit: (mutate: (draft: PlanSection) => void) => void;
+  /** The hero's slide being edited (0-based), for the preview to show it (step 38). */
+  onShowSlide?: (index: number) => void;
 }
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm';
@@ -39,7 +51,7 @@ function Field({
 }
 
 /** Field set of one section's content (step 06): one form per section type. */
-export function SectionContentEditor({ section, onEdit }: SectionContentEditorProps) {
+export function SectionContentEditor({ section, onEdit, onShowSlide }: SectionContentEditorProps) {
   const uid = useId();
   const fid = (name: string) => `${uid}-${section.id}-${name}`;
 
@@ -105,26 +117,88 @@ export function SectionContentEditor({ section, onEdit }: SectionContentEditorPr
     case 'hero': {
       const c = section.content;
       const hero = (d: PlanSection) => (d.type === 'hero' ? d.content : null);
+      const slides = heroSlides(c);
+      const setSlide = (index: number, patch: HeroSlidePatch) => (d: PlanSection) => {
+        const h = hero(d);
+        if (h) updateHeroSlide(h, index, patch);
+      };
+      // Lina's carousel (decision `lina-hero-slides`): 1 to 3 slides. Slide 1 keeps the labels
+      // the hero always had; its pictures are in the « Images » tab.
       return (
         <>
-          {text('title', 'Titre principal', c.title, (d, v) => {
-            const h = hero(d);
-            if (h) h.title = v;
+          <p className="text-xs text-slate-500">
+            Le haut de la page d’accueil affiche de 1 à {HERO_SLIDES_MAX} diapositives. Leurs photos
+            se choisissent dans l’onglet « Images ».
+          </p>
+          {slides.map((slide, idx) => {
+            const first = idx === 0;
+            const prefix = first ? '' : `Diapositive ${idx + 1} — `;
+            return (
+              <div
+                key={`slide-${idx}`}
+                role="group"
+                aria-labelledby={fid(`slide-${idx}-heading`)}
+                onFocus={() => onShowSlide?.(idx)}
+                className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 id={fid(`slide-${idx}-heading`)} className="text-xs font-bold text-slate-900">
+                    {`Diapositive ${idx + 1} sur ${slides.length}`}
+                  </h3>
+                  {slides.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onEdit((d) => {
+                          const h = hero(d);
+                          if (h) removeHeroSlide(h, idx);
+                        });
+                        onShowSlide?.(Math.max(0, idx - 1));
+                      }}
+                      aria-label={`Supprimer la diapositive ${idx + 1}`}
+                      className="inline-flex min-h-11 items-center text-xs font-medium text-red-700 underline cursor-pointer"
+                    >
+                      Supprimer
+                    </button>
+                  )}
+                </div>
+                {text(
+                  `slide-${idx}-title`,
+                  first ? 'Titre principal' : `${prefix}Titre`,
+                  slide.title,
+                  (d, v) => setSlide(idx, { title: v })(d),
+                )}
+                {text(
+                  `slide-${idx}-subtitle`,
+                  first ? 'Sous-titre' : `${prefix}Sous-titre`,
+                  slide.subtitle,
+                  (d, v) => setSlide(idx, { subtitle: v })(d),
+                  first ? 4 : 3,
+                )}
+                {text(
+                  `slide-${idx}-cta`,
+                  first ? 'Texte du bouton principal' : `${prefix}Texte du bouton`,
+                  slide.ctaLabel,
+                  (d, v) => setSlide(idx, { ctaLabel: v })(d),
+                )}
+              </div>
+            );
           })}
-          {text(
-            'subtitle',
-            'Sous-titre',
-            c.subtitle,
-            (d, v) => {
-              const h = hero(d);
-              if (h) h.subtitle = v;
-            },
-            4,
+          {slides.length < HERO_SLIDES_MAX && (
+            <button
+              type="button"
+              onClick={() => {
+                onEdit((d) => {
+                  const h = hero(d);
+                  if (h) addHeroSlide(h);
+                });
+                onShowSlide?.(slides.length);
+              }}
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+            >
+              + Ajouter une diapositive
+            </button>
           )}
-          {text('cta', 'Texte du bouton principal', c.ctaLabel, (d, v) => {
-            const h = hero(d);
-            if (h) h.ctaLabel = v;
-          })}
           {cards('highlight', 'Engagement', c.highlights, (d) => hero(d)?.highlights)}
         </>
       );

@@ -2,6 +2,16 @@
 // The Zod schemas are the single source of truth: the TypeScript types are inferred from them,
 // the backend validates with them, and `planJsonSchema` is what the AI is asked to produce.
 import { z } from 'zod';
+import { BRAND_LIMITS, type SiteBrand } from './brands.js';
+import { FAQ_LIMITS, type FaqItem } from './faq.js';
+import { REASSURANCE_ICONS, REASSURANCE_LIMITS, type ReassuranceItem } from './reassurance.js';
+import {
+  isValidSiret,
+  LEGAL_FORMS,
+  LEGAL_LIMITS,
+  VAT_NUMBER_PATTERN,
+  type SiteLegalInfo,
+} from './site-legal.js';
 import { detectSector, SECTORS, SITE_THEMES, themeForSector, type Sector } from './sector.js';
 
 export const PLAN_VERSION = 2;
@@ -106,8 +116,75 @@ export const serviceItemSchema = z.object({
   priceHint: optionalText(120),
 });
 
+/** One item of the reassurance strip (step 38, T082): a platform icon, a short title, one line. */
+export const reassuranceItemSchema = z.object({
+  icon: z.enum(REASSURANCE_ICONS),
+  title: requiredText(REASSURANCE_LIMITS.title),
+  text: optionalText(REASSURANCE_LIMITS.text),
+}) satisfies z.ZodType<ReassuranceItem>;
+
+export const reassuranceSchema = z
+  .array(reassuranceItemSchema)
+  .min(REASSURANCE_LIMITS.minItems)
+  .max(REASSURANCE_LIMITS.maxItems);
+
+/** One question of the FAQ (step 38, T081): its topic (the group), the question and the answer. */
+export const faqItemSchema = z.object({
+  topic: requiredText(FAQ_LIMITS.topic),
+  question: requiredText(FAQ_LIMITS.question),
+  answer: requiredText(FAQ_LIMITS.answer),
+}) satisfies z.ZodType<FaqItem>;
+
+export const faqSchema = z.array(faqItemSchema).min(FAQ_LIMITS.minItems).max(FAQ_LIMITS.maxItems);
+
+/**
+ * One partner brand of a shop site's home page (step 38, decision `lina-home-blocks`), entered by
+ * the owner in Step 6: a name, a short line, a place and an optional photo (URL, with its alt).
+ */
+export const brandSchema = z.object({
+  name: requiredText(BRAND_LIMITS.name),
+  text: optionalText(BRAND_LIMITS.text),
+  place: optionalText(BRAND_LIMITS.place),
+  image: optionalText(BRAND_LIMITS.image),
+  imageAlt: optionalText(BRAND_LIMITS.imageAlt),
+}) satisfies z.ZodType<SiteBrand>;
+
+export const brandsSchema = z.array(brandSchema).min(1).max(BRAND_LIMITS.maxItems);
+
+/**
+ * The company details of the legal page (step 38, T081), as `normalizeLegalInfo()` stores them:
+ * every field optional, SIRET as 14 digits passing its checksum, VAT number without spaces.
+ */
+export const legalInfoSchema = z.object({
+  legalForm: z.enum(LEGAL_FORMS).optional(),
+  siret: z
+    .string()
+    .regex(/^\d{14}$/)
+    .refine(isValidSiret, { message: 'Invalid SIRET' })
+    .optional(),
+  registration: requiredText(LEGAL_LIMITS.registration).optional(),
+  vatNumber: z.string().regex(VAT_NUMBER_PATTERN).optional(),
+  director: requiredText(LEGAL_LIMITS.director).optional(),
+  registeredAddress: requiredText(LEGAL_LIMITS.registeredAddress).optional(),
+}) satisfies z.ZodType<SiteLegalInfo>;
+
 // Section contents: the fields of the old fixed plan (`pages.accueil`, `pages.apropos`…),
 // moved into their section. `image` is a URL, or empty when the section has no picture.
+
+/** The hero's slides (step 38, decision `lina-hero-slides`): its own fields, then 0 to 2 more. */
+export const HERO_SLIDES_MAX = 3;
+
+/**
+ * A hero slide after the first (step 38, decision `lina-hero-slides`): the same fields as the
+ * hero's own, which stay slide 1, so plans saved before have one slide as they are.
+ */
+export const heroSlideSchema = z.object({
+  title: requiredText(160),
+  subtitle: optionalText(400),
+  ctaLabel: optionalText(60),
+  image: optionalText(2048),
+  imageAlt: optionalText(250),
+});
 
 export const heroContentSchema = z.object({
   title: requiredText(160),
@@ -116,6 +193,11 @@ export const heroContentSchema = z.object({
   image: optionalText(2048),
   imageAlt: optionalText(250),
   highlights: z.array(highlightSchema).min(1).max(6),
+  /** Slides 2 and 3; absent or empty: one slide. Written by the AI, edited in Step 6. */
+  extraSlides: z
+    .array(heroSlideSchema)
+    .max(HERO_SLIDES_MAX - 1)
+    .optional(),
 });
 
 export const aboutContentSchema = z.object({
@@ -228,6 +310,26 @@ const planObjectSchema = z.object({
   sector: z.enum(SECTORS).optional(),
   /** Site theme: the sector's own unless the client chose another in Step 6. Absent: the sector's. */
   theme: z.enum(SITE_THEMES).optional(),
+  /**
+   * The reassurance strip before the footer (step 38, T082), written by the AI for the sector.
+   * Absent in older plans: the site shows the sector's `DEFAULT_REASSURANCE` then.
+   */
+  reassurance: reassuranceSchema.optional(),
+  /**
+   * The FAQ (step 38, T081), drafted by the AI, edited by the owner. Absent: no FAQ page (older
+   * plans, or the owner removed every question).
+   */
+  faq: faqSchema.optional(),
+  /**
+   * The owner's company details for the legal page (step 38, T081), entered in Step 6, never by
+   * the AI. Absent: every one shows « à compléter ».
+   */
+  legal: legalInfoSchema.optional(),
+  /**
+   * The partner brands of a shop's home page (step 38, decision `lina-home-blocks`), entered in
+   * Step 6, never by the AI. Absent: no carousel (older plans, or no brand).
+   */
+  brands: brandsSchema.optional(),
   meta: planMetaSchema.optional(),
   pages: z.array(pageSchema).min(1).max(20),
 });
@@ -262,6 +364,7 @@ export type SitePalette = z.infer<typeof paletteSchema>;
 export type SiteHighlight = z.infer<typeof highlightSchema>;
 export type SiteServiceItem = z.infer<typeof serviceItemSchema>;
 export type HeroContent = z.infer<typeof heroContentSchema>;
+export type HeroSlide = z.infer<typeof heroSlideSchema>;
 export type AboutContent = z.infer<typeof aboutContentSchema>;
 export type ServicesContent = z.infer<typeof servicesContentSchema>;
 export type ContactContent = z.infer<typeof contactContentSchema>;
@@ -298,39 +401,112 @@ export type ImageSectionType = (typeof IMAGE_SECTION_TYPES)[number];
  */
 export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionType[] {
   const missing: ImageSectionType[] = [];
-  for (const type of IMAGE_SECTION_TYPES) {
-    const section = findSection(plan, type);
-    if (section?.content.image.trim() && !section.content.imageAlt.trim()) missing.push(type);
-  }
+  const lacksAlt = (picture: { image: string; imageAlt: string }) =>
+    picture.image.trim() !== '' && !picture.imageAlt.trim();
+  const hero = findSection(plan, 'hero');
+  if (hero && heroSlides(hero.content).some(lacksAlt)) missing.push('hero');
+  const about = findSection(plan, 'about');
+  if (about && lacksAlt(about.content)) missing.push('about');
   return missing;
+}
+
+/**
+ * The hero's slides in order (step 38, decision `lina-hero-slides`): its own fields as slide 1,
+ * then `extraSlides`, never more than `HERO_SLIDES_MAX`.
+ */
+export function heroSlides(content: HeroContent): HeroSlide[] {
+  const { title, subtitle, ctaLabel, image, imageAlt } = content;
+  return [{ title, subtitle, ctaLabel, image, imageAlt }, ...(content.extraSlides ?? [])].slice(
+    0,
+    HERO_SLIDES_MAX,
+  );
+}
+
+/** What a slide's fields can be changed to (Step 6). */
+export type HeroSlidePatch = Partial<HeroSlide>;
+
+/**
+ * Changes slide `index` (0: the hero's own fields) of the hero's content in place (Step 6, decision
+ * `lina-hero-slides`). An index past the last slide changes nothing.
+ */
+export function updateHeroSlide(content: HeroContent, index: number, patch: HeroSlidePatch): void {
+  if (index === 0) {
+    Object.assign(content, pickSlideFields(patch));
+    return;
+  }
+  const slide = content.extraSlides?.[index - 1];
+  if (slide) Object.assign(slide, pickSlideFields(patch));
+}
+
+/** Adds an empty slide (title « Nouvelle diapositive ») unless the hero has 3; returns its index. */
+export function addHeroSlide(content: HeroContent): number | null {
+  const count = heroSlides(content).length;
+  if (count >= HERO_SLIDES_MAX) return null;
+  content.extraSlides = [
+    ...(content.extraSlides ?? []),
+    { title: 'Nouvelle diapositive', subtitle: '', ctaLabel: '', image: '', imageAlt: '' },
+  ];
+  return count;
+}
+
+/**
+ * Removes slide `index` unless it is the last one left. Removing slide 1 moves slide 2 into the
+ * hero's own fields. The highlights stay. Returns whether a slide was removed.
+ */
+export function removeHeroSlide(content: HeroContent, index: number): boolean {
+  const slides = heroSlides(content);
+  if (slides.length <= 1 || index < 0 || index >= slides.length) return false;
+  const rest = slides.filter((_, i) => i !== index);
+  Object.assign(content, rest[0]);
+  if (rest.length > 1) content.extraSlides = rest.slice(1);
+  else delete content.extraSlides;
+  return true;
+}
+
+function pickSlideFields(patch: HeroSlidePatch): HeroSlidePatch {
+  const fields: HeroSlidePatch = {};
+  for (const key of ['title', 'subtitle', 'ctaLabel', 'image', 'imageAlt'] as const) {
+    if (patch[key] !== undefined) fields[key] = patch[key];
+  }
+  return fields;
 }
 
 /**
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds, nor
  * `theme`, which follows the sector. Unlike stored plans, the AI must give the `sector` and each
- * section's `variant` (step 35).
+ * section's `variant` (step 35), and the `reassurance` strip and the `faq` (step 38). The `legal`
+ * details and the partner `brands` are the owner's, never the AI's.
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the
  * answer with `sitePlanSchema`.
  * Zod writes the section union as `oneOf`; it becomes `anyOf`, which Gemini's structured output
  * supports. The branches can't overlap (each has its own `type` const), so the meaning is equal.
  */
-export const planJsonSchema = z.toJSONSchema(planObjectSchema.omit({ meta: true, theme: true }), {
-  override: (ctx) => {
-    const schema = ctx.jsonSchema;
-    if (schema.oneOf) {
-      schema.anyOf = schema.oneOf;
-      delete schema.oneOf;
-    }
-    const properties = schema.properties ?? {};
-    const required = (name: string) => {
-      if (name in properties && !schema.required?.includes(name)) {
-        schema.required = [...(schema.required ?? []), name];
+export const planJsonSchema = z.toJSONSchema(
+  planObjectSchema.omit({ meta: true, theme: true, legal: true, brands: true }),
+  {
+    override: (ctx) => {
+      const schema = ctx.jsonSchema;
+      if (schema.oneOf) {
+        schema.anyOf = schema.oneOf;
+        delete schema.oneOf;
       }
-    };
-    if ('pages' in properties) required('sector');
-    if ('content' in properties) required('variant');
+      const properties = schema.properties ?? {};
+      const required = (name: string) => {
+        if (name in properties && !schema.required?.includes(name)) {
+          schema.required = [...(schema.required ?? []), name];
+        }
+      };
+      if ('pages' in properties) {
+        required('sector');
+        required('reassurance');
+        required('faq');
+      }
+      if ('content' in properties) required('variant');
+      // The hero's content: the AI writes 3 slides (step 38, decision `lina-hero-slides`).
+      if ('extraSlides' in properties) required('extraSlides');
+    },
   },
-});
+);
 
 // ---------------------------------------------------------------------------------------------
 // Design choices (step 35, T070): sector, theme and section variants, with their defaults.

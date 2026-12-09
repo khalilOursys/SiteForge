@@ -1,0 +1,67 @@
+/* Theme « general » (Commerce et services de proximité, the fallback) of the template « classic »:
+   modern and accessible. White and cool grey surfaces, 12 px corners, rounded pictures, a soft
+   shadow. Fonts: Plus Jakarta Sans + Inter. */
+:root {
+  --sf-font-heading:
+    'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 700;
+  --sf-display-weight: 700;
+  --sf-heading-tracking: -0.025em;
+  --sf-heading-case: none;
+  --sf-ink: #0f172a;
+  --sf-ink-muted: #475569;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f4f6f9;
+  --sf-surface-deep: #e7ebf1;
+  --sf-border: #e0e5ec;
+  --sf-border-strong: #64748b;
+  --sf-band: #0f172a;
+  --sf-on-band: #f1f5f9;
+  --sf-radius: 12px;
+  --sf-radius-button: 10px;
+  --sf-radius-image: 16px;
+  --sf-button-case: none;
+  --sf-button-tracking: 0.01em;
+  --sf-nav-case: none;
+  --sf-space: clamp(4rem, 7.5vw, 6.5rem);
+  --sf-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.2);
+  --sf-ratio-about: 4 / 3;
+  --sf-ratio-product: 4 / 3;
+}
+
+.sf-btn {
+  font-size: 0.9375rem;
+}
+
+.sf-nav__link {
+  font-size: 0.9375rem !important;
+  letter-spacing: 0 !important;
+}
+
+.sf .sf-logo__name,
+.sf-footer__name {
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.sf-eyebrow {
+  letter-spacing: 0.12em;
+}
+
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    margin: 2rem 2rem 2rem 0;
+    border-radius: var(--sf-radius-image);
+    min-height: auto;
+  }
+}
+
+.sf-feature,
+.sf-card,
+.sf-brand,
+.sf-tile,
+.sf-form {
+  box-shadow: var(--sf-shadow);
+  border-color: transparent;
+}

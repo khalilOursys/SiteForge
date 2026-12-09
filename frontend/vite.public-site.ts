@@ -1,15 +1,17 @@
-import fs from 'fs';
+import { createHash } from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
-import path from 'path';
+import * as sharedAtStart from '@siteforge/shared';
 import {
+  isShopRoute,
+  parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
   publicSiteStatusPage,
+  type PublicSite,
   type PublicSitePageKind,
+  type SiteRoute,
+  type SiteTheme,
 } from '@siteforge/shared';
-import type { Plugin } from 'vite';
-
-/** The paths that show a published site; every other page of its host is a 404. */
-const SITE_PAGE_PATHS = new Set(['/', '/index.html', '/public-site.html']);
+import type { Plugin, ViteDevServer } from 'vite';
 
 /** The request's Host when it is `<something>.localhost[:port]`, else null. */
 function siteHost(req: IncomingMessage): string | null {
@@ -25,15 +27,15 @@ function sendStatusPage(res: ServerResponse, kind: PublicSitePageKind): void {
 }
 
 /**
- * Asks the backend whether `host` is a published site, through the same host-based route the
- * page then loads (`GET /api/public/site`): 200 published, 404 not found, anything else (backend
+ * Asks the backend for the published site of `host`, through the host-based route
+ * (`GET /api/public/site`): the site when published, else 404 not found, anything else (backend
  * down, 429, 500) unavailable.
  */
-async function siteStatus(
+async function fetchSite(
   apiTarget: string,
   host: string,
   req: IncomingMessage,
-): Promise<'published' | PublicSitePageKind> {
+): Promise<PublicSite | PublicSitePageKind> {
   try {
     const res = await fetch(`${apiTarget}/api/public/site`, {
       headers: {
@@ -42,8 +44,8 @@ async function siteStatus(
       },
       signal: AbortSignal.timeout(5000),
     });
+    if (res.ok) return (await res.json()) as PublicSite;
     await res.body?.cancel();
-    if (res.ok) return 'published';
     return res.status === 404 ? 'not-found' : 'unavailable';
   } catch {
     return 'unavailable';
@@ -51,27 +53,84 @@ async function siteStatus(
 }
 
 /**
+ * `@siteforge/shared` through Vite's module graph, so a template or renderer change (rebuilt by
+ * `npm run dev -w shared`) shows on the next reload without restarting Vite; the copy loaded with
+ * this config if that fails.
+ */
+async function loadShared(server: ViteDevServer): Promise<typeof sharedAtStart> {
+  try {
+    return (await server.ssrLoadModule('@siteforge/shared')) as typeof sharedAtStart;
+  } catch {
+    return sharedAtStart;
+  }
+}
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('base64');
+
+/** The page `renderSitePage()` writes for a published site, as in production. */
+async function renderPage(
+  server: ViteDevServer,
+  site: PublicSite,
+  host: string,
+  route: SiteRoute,
+  search: string,
+) {
+  const shared = await loadShared(server);
+  const theme = (site.plan.theme ?? 'general') as SiteTheme;
+  const page = shared.renderSitePage({
+    plan: site.plan,
+    logoUrl: site.logo?.url,
+    logoAlt: site.logo?.alt,
+    domain: site.domain,
+    socials: site.socials,
+    siteId: site.id,
+    origin: `http://${host}`,
+    hasShop: site.pack === 'ecommerce',
+    route,
+    filters:
+      route.page === 'category' || route.page === 'catalogue'
+        ? shared.parseShopFilters(search)
+        : undefined,
+    catalogue: site.catalogue,
+    assets: {
+      // Vite serves the sources: the theme's font CSS and the runtime module. The template's CSS
+      // is inlined (the server links it from /_sf/ in production).
+      fontStylesheets: [`/${shared.siteFontsEntry(theme)}`],
+      runtimeSrc: `/${shared.SITE_RUNTIME_ENTRY}`,
+    },
+  });
+  const csp = shared.sitePageCsp({
+    styleHashes: page.inlineStyles.map(sha256),
+    scriptHashes: page.inlineScripts.map(sha256),
+  });
+  return { html: page.html, csp, status: page.status };
+}
+
+/**
  * Dev only (step 13, decision `public-render`): Vite on :3000 also answers for published sites at
  * `http://<sub>.localhost:3000`, as the backend does in production (`backend/src/publishing/
- * public-site-pages.ts`). For a `*.localhost` host, `/` asks the backend first and serves
- * `public-site.html` (with HMR) when the site is published, else the shared French 404 page with
- * HTTP 404. Other HTML pages of that host get the 404 page too (Vite would fall back to the
- * builder's index.html); modules, `/api` and Vite's own paths go on as usual.
+ * public-site-pages.ts`). For a `*.localhost` host, a page of the site (`/`, `/a-propos`,
+ * `/services`, `/contact`, and a shop's
+ * `/boutique`, `/categorie/…`, `/produit/…`, `/panier`, `/commande`: `parseSitePath()`) asks the backend for the
+ * site (`GET /api/public/site`, with the live catalogue) and gets the complete page of
+ * `renderSitePage()` (step 38, with the same Content-Security-Policy and status), anything else the
+ * shared French 404 page with HTTP 404. Other HTML pages of that host get the 404 page too (Vite
+ * would fall back to the builder's index.html); modules, `/api` and Vite's own paths go on.
  */
 export function publicSitePagesDev(apiTarget: string): Plugin {
   return {
     name: 'public-site-pages-dev',
     apply: 'serve',
     configureServer(server) {
-      const pageFile = path.resolve(server.config.root, 'public-site.html');
       server.middlewares.use((req, res, next) => {
         const host = siteHost(req);
         if (!host || (req.method !== 'GET' && req.method !== 'HEAD')) {
           next();
           return;
         }
-        const pathname = (req.url ?? '/').split('?')[0];
-        if (!SITE_PAGE_PATHS.has(pathname)) {
+        const [pathname, ...query] = (req.url ?? '/').split('?');
+        const route = parseSitePath(pathname);
+        if (!route) {
           const isOtherPage =
             req.headers.accept?.includes('text/html') &&
             !pathname.startsWith('/api/') &&
@@ -81,19 +140,27 @@ export function publicSitePagesDev(apiTarget: string): Plugin {
           return;
         }
         void (async () => {
-          const status = await siteStatus(apiTarget, host, req);
-          if (status !== 'published') {
-            sendStatusPage(res, status);
+          const site = await fetchSite(apiTarget, host, req);
+          if (typeof site === 'string') {
+            sendStatusPage(res, site);
+            return;
+          }
+          if (isShopRoute(route) && site.pack !== 'ecommerce') {
+            sendStatusPage(res, 'not-found');
             return;
           }
           try {
-            const html = await server.transformIndexHtml(
-              req.url ?? '/',
-              await fs.promises.readFile(pageFile, 'utf8'),
+            const { html, csp, status } = await renderPage(
+              server,
+              site,
+              host,
+              route,
+              query.join('?'),
             );
-            res.statusCode = 200;
+            res.statusCode = status;
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Content-Security-Policy', csp);
             res.end(html);
           } catch (error) {
             next(error);

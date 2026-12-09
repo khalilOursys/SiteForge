@@ -49,9 +49,6 @@ export type {
   ShopProductImage,
 } from '@siteforge/shared';
 
-/** The confirmation shown after an order: the API's order and the site it was placed on. */
-export type OrderConfirmation = import('@siteforge/shared').ShopOrder & { siteId: string };
-
 export interface CartItem {
   productId: string;
   quantity: number;
@@ -68,6 +65,12 @@ export interface BusinessInfo {
   address: string;
   city: string;
   postalCode: string;
+  /** Social links (step 38, T082): profile addresses and a French mobile for WhatsApp. */
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  linkedin: string;
+  whatsapp: string;
 }
 
 /**
@@ -100,29 +103,4 @@ export interface SiteProject {
   subdomain: string | null;
   /** `http(s)://<subdomain>.<base>` (`http://<sub>.localhost:3000` in dev), or null. */
   publicUrl: string | null;
-}
-
-export type GeneratedPageKey =
-  | 'accueil'
-  | 'apropos'
-  | 'services'
-  | 'contact'
-  | 'boutique'
-  | 'categorie'
-  | 'sous-categorie'
-  | 'produit'
-  | 'panier';
-
-export interface GeneratedRoute {
-  page: GeneratedPageKey;
-  categoryId: string | null;
-  subcategoryId: string | null;
-  productId: string | null;
-  selectedImageIdx: number;
-}
-
-export interface StoreFilters {
-  search: string;
-  sort: 'newest' | 'price-asc' | 'price-desc';
-  inStockOnly: boolean;
 }

@@ -1,0 +1,427 @@
+{
+  "info": {
+    "name": "SiteForge 13 - Shop customer accounts",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 38 (T080): the customer accounts of a Pack 2 shop. An account belongs to one shop (the same e-mail on two shops is two accounts). The public routes `/public/sites/:id/account/…` use the httpOnly cookie `sf_customer` (SameSite=Lax, host-only, 30 days), separate from the builder's `sf_session`; they answer 404 « Site introuvable. » for an unknown site or one that isn't published (unless the owner's `sf_session` is sent, as Postman does after 02 Auth › Login: the builder's preview of a draft) and « Boutique introuvable. » for a showcase site. Without a customer session: 401 « Vous devez être connecté à votre compte client. ». While the password is temporary, only `me`, `password`, `logout` and the deletion answer (else 403). Bodies are checked by the shared Zod schemas (400, `message: string[]` in French). Rate limit `customer-auth` (sign-up, login, details, password, delete): 5 per minute per IP + site + e-mail, 20 per minute per IP (429).\n\nPrerequisites: 02 Auth › Login, a Pack 2 site in `siteId` with a product in `productId` (09 Catalogue). Run the requests in order: Sign up saves `shopCustomerId`; Place order (logged in) saves `shopOrderId`; Set temporary password (owner) saves `customerTempPassword`; Change password then puts `customerPassword` back. Set `customerEmail` to a new address before each full run (409 otherwise). Delete account comes last.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Sign up",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/signup",
+        "description": "201 with the account (`id`, `firstName`, `lastName`, `email` lowercased, `phone` as « 06 98 76 54 32 », `address` null, `mustChangePassword` false, `orderCount` 0), logged in at once (`Set-Cookie: sf_customer`). The consent `acceptPrivacy: true` and the current `privacyVersion` (`SHOP_PRIVACY_VERSION`) are required. A French phone number only (mobile or fixed, `+33` accepted). 409 when the e-mail already has an account on this shop.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Léa\",\n  \"lastName\": \"Martin\",\n  \"email\": \"{{customerEmail}}\",\n  \"phone\": \"06 98 76 54 32\",\n  \"password\": \"{{customerPassword}}\",\n  \"acceptPrivacy\": true,\n  \"privacyVersion\": \"2026-12-08\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) pm.environment.set('shopCustomerId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/me",
+        "description": "200 with the account of the `sf_customer` cookie, or 401."
+      }
+    },
+    {
+      "name": "Save address",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/address",
+        "description": "200 account with `address: { address, postalCode, city }`; a French postcode (01–98). The shop's order form is pre-filled from it.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"address\": \"8 place du Commerce\",\n  \"postalCode\": \"44000\",\n  \"city\": \"Nantes\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Update details",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/details",
+        "description": "200 account. Changing the e-mail needs `currentPassword` (400 when missing, 403 when wrong); 409 when the new e-mail is taken on this shop.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Léa\",\n  \"lastName\": \"Martin-Durand\",\n  \"email\": \"{{customerEmail}}\",\n  \"phone\": \"06 98 76 54 32\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Place order (logged in)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/orders",
+        "description": "201 order (09 Catalogue › Place order), linked to the customer because the `sf_customer` cookie is sent. A guest order (no cookie) is never linked afterwards.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer\": {\n    \"name\": \"Léa Martin\",\n    \"email\": \"{{customerEmail}}\",\n    \"phone\": \"06 98 76 54 32\",\n    \"address\": \"8 place du Commerce\",\n    \"postalCode\": \"44000\",\n    \"city\": \"Nantes\"\n  },\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) pm.environment.set('shopOrderId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/orders",
+        "description": "200 with the customer's own orders only, newest first (`ShopOrder[]`)."
+      }
+    },
+    {
+      "name": "My order",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/orders/{{shopOrderId}}",
+        "description": "200 with one of the customer's orders; 404 « Commande introuvable. » for anyone else's, a guest order included."
+      }
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/logout",
+        "description": "204; the cookie is cleared (also without a session)."
+      }
+    },
+    {
+      "name": "Log in",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/login",
+        "description": "200 account and a new `sf_customer` (the browser's previous customer session is revoked; one `Set-Cookie`). 401 « Adresse e-mail ou mot de passe incorrect. » whether the e-mail is unknown or the password wrong.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "List customers (owner)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers",
+        "description": "Builder session (`sf_session`). 200 `ShopCustomerSummary[]`, newest first: id, names, e-mail, phone, `orderCount`, `mustChangePassword`, `createdAt`; never a hash. 404 « Site introuvable. » for another client's site."
+      }
+    },
+    {
+      "name": "Set temporary password (owner)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers/{{shopCustomerId}}/temporary-password",
+        "description": "Builder session. 201 `{ temporaryPassword }` (12 characters, shown once, stored hashed); sets `mustChangePassword` and ends the customer's sessions (Me now answers 401). 404 for a customer of another shop."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) pm.environment.set('customerTempPassword', pm.response.json().temporaryPassword);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in with the temporary password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/login",
+        "description": "200 account with `mustChangePassword: true`. Until Change password, the routes other than me, password, logout and delete answer 403.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerTempPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Change password",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/password",
+        "description": "200 account, `mustChangePassword` false; the customer's other sessions end. 403 « Mot de passe incorrect. » when `currentPassword` is wrong; 400 under 8 characters.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{customerTempPassword}}\",\n  \"newPassword\": \"{{customerPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Delete account",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account",
+        "description": "204 and the cookie cleared: the account and its sessions are deleted; its orders stay for the shop, unlinked (`customer_id` null). 403 wrong password.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"password\": \"{{customerPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Sign up - no consent (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/signup",
+            "description": "400 « Vous devez accepter la politique de confidentialité de la boutique pour créer un compte. »",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Léa\",\n  \"lastName\": \"Martin\",\n  \"email\": \"sans.consentement@exemple.fr\",\n  \"phone\": \"06 98 76 54 32\",\n  \"password\": \"{{customerPassword}}\",\n  \"acceptPrivacy\": false,\n  \"privacyVersion\": \"2026-12-08\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sign up - foreign phone (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/signup",
+            "description": "400: a French phone number only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Léa\",\n  \"lastName\": \"Martin\",\n  \"email\": \"tel.etranger@exemple.fr\",\n  \"phone\": \"+216 20 123 456\",\n  \"password\": \"{{customerPassword}}\",\n  \"acceptPrivacy\": true,\n  \"privacyVersion\": \"2026-12-08\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sign up - e-mail taken (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/signup",
+            "description": "Run after Sign up. 409: that e-mail already has an account on this shop.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Léa\",\n  \"lastName\": \"Martin\",\n  \"email\": \"{{customerEmail}}\",\n  \"phone\": \"06 98 76 54 32\",\n  \"password\": \"{{customerPassword}}\",\n  \"acceptPrivacy\": true,\n  \"privacyVersion\": \"2026-12-08\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in - wrong password (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/login",
+            "description": "401 « Adresse e-mail ou mot de passe incorrect. » (same message for an unknown e-mail).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"pas-le-bon-mot\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Save address - bad postcode (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/address",
+            "description": "Logged in. 400: a French postcode of 5 digits (01–98).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"8 place du Commerce\",\n  \"postalCode\": \"4400\",\n  \"city\": \"Nantes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "My order - unknown (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/orders/00000000-0000-4000-8000-000000000000",
+            "description": "Logged in. 404 « Commande introuvable. » (also for another customer's order)."
+          }
+        },
+        {
+          "name": "Unknown shop (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/public/sites/00000000-0000-4000-8000-000000000000/account/me",
+            "description": "404 « Site introuvable. »"
+          }
+        },
+        {
+          "name": "Temporary password - unknown customer (404)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/customers/00000000-0000-4000-8000-000000000000/temporary-password",
+            "description": "Builder session. 404 « Client introuvable. »"
+          }
+        }
+      ]
+    }
+  ]
+}

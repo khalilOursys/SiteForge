@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { publicSitePagesDev } from './vite.public-site.ts';
+import { siteAssetsMeta } from './vite.site-assets.ts';
 
 /**
  * The NestJS backend in dev (backend/.env PORT). The Playwright checks (`e2e/`) run their own
@@ -18,6 +19,8 @@ export default defineConfig(() => {
       tailwindcss(),
       // Dev only: published sites on http://<sub>.localhost:3000 (step 13).
       publicSitePagesDev(API_TARGET),
+      // The runtime and font URLs for the Step 6 preview frame, in index.html (step 38).
+      ...siteAssetsMeta(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -43,12 +46,26 @@ export default defineConfig(() => {
       },
     ],
     build: {
-      // Two pages: the builder, and the published sites' bundle (step 13), which the backend
-      // serves on <sub>.<base> hosts from dist/public-site.html and dist/assets/.
+      // `.vite/manifest.json`: the server finds the generated sites' hashed files in it (step 38).
+      manifest: true,
+      // The builder's page, and since step 38 the generated sites' platform script
+      // (`src/site-runtime/`) and font stylesheets, linked by the pages `renderSitePage()` writes
+      // and found through the manifest (keys `SITE_RUNTIME_ENTRY`, `siteFontsEntry()`). The
+      // backend serves them on <sub>.<base> hosts from dist/assets/.
       rolldownOptions: {
         input: {
           main: path.resolve(import.meta.dirname, 'index.html'),
-          'public-site': path.resolve(import.meta.dirname, 'public-site.html'),
+          'site-runtime': path.resolve(import.meta.dirname, 'src/site-runtime/index.ts'),
+          // One stylesheet per theme with its self-hosted fonts (`siteFontsEntry()` in shared).
+          ...Object.fromEntries(
+            fs
+              .readdirSync(path.resolve(import.meta.dirname, 'src/site-runtime/fonts'))
+              .filter((file) => file.endsWith('.css'))
+              .map((file) => [
+                `site-fonts-${file.slice(0, -4)}`,
+                path.resolve(import.meta.dirname, 'src/site-runtime/fonts', file),
+              ]),
+          ),
         },
       },
     },

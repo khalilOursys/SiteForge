@@ -3,23 +3,26 @@ import {
   type CategoryCreateInput,
   type CategoryOrderInput,
   CategoryUpdateInput,
-  type ContactMessageInput,
   type DomainCheckResult,
   type DomainCheckStatus,
   type DomainSimulation,
-  type OrderRequestInput,
   type PlanSection,
   type ProductCreateInput,
   type ProductImageOrderInput,
   type ProductImageUpdateInput,
   type ProductUpdateInput,
-  type PublicSite,
   type ShopCatalogue,
   type ShopCategory,
+  type ShopCustomerSummary,
+  type ShopCustomerTemporaryPassword,
   type ShopOrder,
   type ShopProduct,
   type SitePalette,
   type SitePlanV2,
+  type FaqItem,
+  type ReassuranceItem,
+  type SiteBrand,
+  type SiteLegalInfo,
   type SiteTheme,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
@@ -190,6 +193,11 @@ export interface ApiSite {
   address: string | null;
   city: string | null;
   postalCode: string | null;
+  facebook: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+  linkedin: string | null;
+  whatsapp: string | null;
   logoAlt: string | null;
   /** `/api/files/logos/…`, or null. */
   logoUrl: string | null;
@@ -225,6 +233,11 @@ export interface ApiSitePatch {
   address?: string;
   city?: string;
   postalCode?: string;
+  facebook?: string;
+  instagram?: string;
+  tiktok?: string;
+  linkedin?: string;
+  whatsapp?: string;
   logoAlt?: string;
   /** The plan's tagline (step 08); an empty string clears it. */
   tagline?: string;
@@ -455,13 +468,26 @@ export function fetchOrders(siteId: string) {
   return apiRequest<ShopOrder[]>('GET', `${sitePath(siteId)}/orders`);
 }
 
+/* The shop's customer accounts (step 38, T080): the owner's « Clients » list in Step 7. */
+
+/** The shop's customers, newest first (never a password hash). */
+export function fetchShopCustomers(siteId: string) {
+  return apiRequest<ShopCustomerSummary[]>('GET', `${sitePath(siteId)}/customers`);
+}
+
 /**
- * A storefront visitor's order (public route). The API reads names, prices and stock from the
- * database; rejects with an `ApiError`: 400 invalid details, 404 not a shop, 409 product
- * unavailable or short of stock, 429 too many orders.
+ * Sets a temporary password for a customer who forgot theirs (decision `customer-password-reset`):
+ * returned once, the customer must change it at the next login and their sessions end.
  */
-export function placeOrder(siteId: string, order: OrderRequestInput) {
-  return apiRequest<ShopOrder>('POST', `/public/sites/${encodeURIComponent(siteId)}/orders`, order);
+export async function setShopCustomerTemporaryPassword(
+  siteId: string,
+  customerId: string,
+): Promise<string> {
+  const res = await apiRequest<ShopCustomerTemporaryPassword>(
+    'POST',
+    `${sitePath(siteId)}/customers/${encodeURIComponent(customerId)}/temporary-password`,
+  );
+  return res.temporaryPassword;
 }
 
 /* Plan editing (step 08): the Step 6 editor autosaves through these. */
@@ -498,32 +524,59 @@ export function updateSectionContent(siteId: string, section: PlanSection) {
  * The site theme chosen in Step 6 (step 35): one of `SITE_THEMES`, or null for the sector's own.
  * Answers the theme in effect.
  */
+/**
+ * The reassurance strip edited in Step 6 (step 38, T082): 3–4 items, or null for the sector's set.
+ */
+export function updateSiteReassurance(siteId: string, reassurance: ReassuranceItem[] | null) {
+  return apiRequest<{ reassurance: ReassuranceItem[] | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/reassurance`,
+    { reassurance },
+  );
+}
+
+/** The FAQ edited in Step 6 (step 38, T081): 1–12 questions, or null to remove the FAQ page. */
+export function updateSiteFaq(siteId: string, faq: FaqItem[] | null) {
+  return apiRequest<{ faq: FaqItem[] | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/faq`,
+    { faq },
+  );
+}
+
+/**
+ * The legal page's company details from Step 6's « Mentions légales » tab (step 38, T081), as
+ * typed: the API trims and normalises them, and answers what it stored (null: none).
+ */
+export function updateSiteLegal(siteId: string, legal: SiteLegalInfo | null) {
+  return apiRequest<{ legal: SiteLegalInfo | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/legal`,
+    { legal },
+  );
+}
+
+/**
+ * The partner brands of a shop's home page from Step 6 (step 38, decision `lina-home-blocks`):
+ * 1–10 brands, or null for none.
+ */
+export function updateSiteBrands(siteId: string, brands: SiteBrand[] | null) {
+  return apiRequest<{ brands: SiteBrand[] | null }>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/brands`,
+    { brands },
+  );
+}
+
+/** A FAQ draft written by the AI from the business info (step 38, T081); not saved. */
+export function draftSiteFaq(siteId: string) {
+  return apiRequest<{ faq: FaqItem[] }>('POST', `/sites/${encodeURIComponent(siteId)}/faq/draft`);
+}
+
 export function updateSiteTheme(siteId: string, theme: SiteTheme | null) {
   return apiRequest<{ theme: SiteTheme }>('PATCH', `/sites/${encodeURIComponent(siteId)}/theme`, {
     theme,
   });
-}
-
-/**
- * The published site of the page's own host (`<sub>.<base>`, step 13): its snapshot and, for a
- * shop, the public catalogue. 404 « Site introuvable. » once it is no longer published.
- */
-export function fetchPublicSite() {
-  return apiRequest<PublicSite>('GET', '/public/site');
-}
-
-/**
- * A visitor's message from a generated site's contact form (public route, no session needed;
- * decision `contact-form-action`). Rejects with an `ApiError` carrying the API's French message:
- * 400 invalid fields, 404 unknown site, 429 too many messages, 404 too for a site that isn't
- * published (unless the owner sends it from the builder's preview, step 13).
- */
-export function sendContactMessage(siteId: string, message: ContactMessageInput) {
-  return apiRequest<{ status: 'received' }>(
-    'POST',
-    `/public/sites/${encodeURIComponent(siteId)}/contact`,
-    message,
-  );
 }
 
 /** Dev-only simulation of invalid AI output (decision `generation-sim`); production ignores it. */

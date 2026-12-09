@@ -1,4 +1,10 @@
-import { sitePlanSchema, type SitePlanV2 } from '@siteforge/shared';
+import {
+  readSocials,
+  sitePlanSchema,
+  type SitePlanV2,
+  type SiteSocials,
+  type SocialField,
+} from '@siteforge/shared';
 import type { Site } from '../generated/prisma/client';
 
 /**
@@ -15,12 +21,32 @@ export interface PublishedSnapshot {
   logoAlt: string | null;
   /** The domain chosen in the builder (`label.tld`). */
   domain: string | null;
+  /**
+   * The business's social links (step 38, T082). Left out when there are none, so the snapshots
+   * taken before them still equal the draft (no « modifications non publiées »).
+   */
+  socials?: SiteSocials;
 }
 
-/** The content's `image` (hero and about sections), else null. */
-export function sectionImageOf(content: unknown): string | null {
-  const image = (content as { image?: unknown } | null)?.image;
-  return typeof image === 'string' && image ? image : null;
+/**
+ * The content's pictures: its `image` (hero and about sections) and its hero slides' (step 38,
+ * decision `lina-hero-slides`), skipping empty values and bad items.
+ */
+export function sectionImagesOf(content: unknown): string[] {
+  const record = content as { image?: unknown; extraSlides?: unknown } | null;
+  const slides = Array.isArray(record?.extraSlides) ? (record.extraSlides as unknown[]) : [];
+  return [
+    record?.image,
+    ...slides.map((slide) => (slide as { image?: unknown } | null)?.image),
+  ].filter((image): image is string => typeof image === 'string' && image !== '');
+}
+
+/** The photo URLs of stored partner brands (`site.brands` or `plan.brands`), skipping bad items. */
+export function brandImagesOf(brands: unknown): string[] {
+  if (!Array.isArray(brands)) return [];
+  return brands
+    .map((brand) => (brand as { image?: unknown } | null)?.image)
+    .filter((image): image is string => typeof image === 'string' && image !== '');
 }
 
 /** A stored snapshot, re-validated; null when absent or unreadable. */
@@ -37,12 +63,18 @@ export function readSnapshot(value: unknown): PublishedSnapshot | null {
     logoPath: text(candidate.logoPath),
     logoAlt: text(candidate.logoAlt),
     domain: text(candidate.domain),
+    ...socialsField(readSocials(candidate.socials)),
   };
+}
+
+/** `{ socials }` when there are some, else nothing (see `PublishedSnapshot.socials`). */
+function socialsField(socials: SiteSocials | null): { socials?: SiteSocials } {
+  return socials && Object.keys(socials).length ? { socials } : {};
 }
 
 /** The snapshot of `site` with `plan` (the draft as it is now). */
 export function takeSnapshot(
-  site: Pick<Site, 'logoPath' | 'logoAlt' | 'fullDomain'>,
+  site: Pick<Site, 'logoPath' | 'logoAlt' | 'fullDomain'> & Partial<Pick<Site, SocialField>>,
   plan: SitePlanV2,
 ): PublishedSnapshot {
   return {
@@ -51,11 +83,13 @@ export function takeSnapshot(
     logoPath: site.logoPath,
     logoAlt: site.logoAlt,
     domain: site.fullDomain,
+    ...socialsField(readSocials(site)),
   };
 }
 
 /**
- * Stored files a snapshot shows: its logo and its sections' images, as paths relative to DATA_DIR.
+ * Stored files a snapshot shows: its logo, its sections' images and its partner brands' photos, as
+ * paths relative to DATA_DIR.
  * `pathFromUrl` is `FilesService.pathFromUrl` (foreign URLs give null and are skipped).
  */
 export function snapshotFiles(
@@ -67,9 +101,15 @@ export function snapshotFiles(
   if (snapshot.logoPath) paths.add(snapshot.logoPath);
   for (const page of snapshot.plan.pages) {
     for (const section of page.sections) {
-      const path = pathFromUrl(sectionImageOf(section.content));
-      if (path) paths.add(path);
+      for (const url of sectionImagesOf(section.content)) {
+        const path = pathFromUrl(url);
+        if (path) paths.add(path);
+      }
     }
+  }
+  for (const url of brandImagesOf(snapshot.plan.brands)) {
+    const path = pathFromUrl(url);
+    if (path) paths.add(path);
   }
   return paths;
 }

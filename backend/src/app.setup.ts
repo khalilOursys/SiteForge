@@ -25,8 +25,9 @@ export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('api');
   // Fills req.cookies; the session cookie is read by AuthGuard and the auth routes.
   app.use(cookieParser());
-  // Published sites' pages on `<sub>.<base>` hosts, outside /api (step 13): the public bundle
-  // built by Vite (PUBLIC_SITE_DIR, default ../frontend/dist) or the French 404 page.
+  // Published sites' pages on `<sub>.<base>` hosts, outside /api (step 13; server-rendered HTML
+  // since step 38), with the runtime and fonts built by Vite (PUBLIC_SITE_DIR, default
+  // ../frontend/dist), or the French 404 page.
   app.use(
     publicSitePages(
       app.get(PublicSiteResolver),

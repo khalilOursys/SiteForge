@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import {
+  type HeroContent,
   isValidSubdomain,
   subdomainFromHost,
   subdomainSlug,
@@ -10,7 +11,9 @@ import { parseSitesBaseUrl, SitesUrlService } from '../sites/sites-url.service';
 import {
   isPubliclyReachable,
   readSnapshot,
+  sectionImagesOf,
   snapshotFiles,
+  snapshotsDiffer,
   takeSnapshot,
 } from './published-snapshot';
 import { firstFreeSubdomain, subdomainBaseOf } from './publishing.service';
@@ -124,6 +127,52 @@ describe('published snapshot', () => {
       'images/s/1.png',
       'logos/s/l.png',
     ]);
+  });
+
+  it('lists the hero slides’ pictures too (step 38, decision `lina-hero-slides`)', () => {
+    const plan = v2Sample();
+    const hero = plan.pages[0].sections.find((s) => s.type === 'hero')!;
+    const content = hero.content as HeroContent;
+    content.image = '';
+    content.extraSlides = [
+      {
+        title: 'Deux',
+        subtitle: '',
+        ctaLabel: '',
+        image: '/api/files/images/s/2.png',
+        imageAlt: 'A',
+      },
+      { title: 'Trois', subtitle: '', ctaLabel: '', image: '', imageAlt: '' },
+    ];
+    const snapshot = takeSnapshot({ logoPath: null, logoAlt: null, fullDomain: null }, plan);
+    expect([...snapshotFiles(snapshot, pathFromUrl)]).toEqual(['images/s/2.png']);
+    expect(sectionImagesOf(content)).toEqual(['/api/files/images/s/2.png']);
+    expect(
+      sectionImagesOf({ image: 'x', extraSlides: [null, { image: 3 }, { image: 'y' }] }),
+    ).toEqual(['x', 'y']);
+    expect(sectionImagesOf(null)).toEqual([]);
+  });
+
+  it('keeps the social links, and leaves them out when there are none (step 38, T082)', () => {
+    const plan = v2Sample();
+    const site = { logoPath: null, logoAlt: null, fullDomain: null };
+    const without = takeSnapshot({ ...site, facebook: null, whatsapp: '' }, plan);
+    expect('socials' in without).toBe(false);
+    // A snapshot taken before the social links equals a draft that has none.
+    expect(snapshotsDiffer(takeSnapshot(site, plan), without)).toBe(false);
+    const withLinks = takeSnapshot(
+      { ...site, instagram: 'https://instagram.com/x', whatsapp: '06 12 34 56 78' },
+      plan,
+    );
+    expect(withLinks.socials).toEqual({
+      instagram: 'https://instagram.com/x',
+      whatsapp: '06 12 34 56 78',
+    });
+    expect(readSnapshot(JSON.parse(JSON.stringify(withLinks)))).toEqual(withLinks);
+    expect(snapshotsDiffer(without, withLinks)).toBe(true);
+    // A stored value that no longer passes the rule is dropped when read.
+    const stored = { ...withLinks, socials: { facebook: 'https://evil.fr/x' } };
+    expect('socials' in readSnapshot(stored)!).toBe(false);
   });
 
   it('reads nothing from a missing or broken snapshot', () => {

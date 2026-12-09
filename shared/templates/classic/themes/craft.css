@@ -1,0 +1,62 @@
+/* Theme « craft » (Artisanat et bâtiment) of the template « classic »: solid and concrete. White and
+   stone surfaces, 4 px corners, flat cards with 1 px borders (no shadow), square pictures with a
+   thick accent rule beside them, wide bold headings. Fonts: Archivo + Inter. */
+:root {
+  --sf-font-heading: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 700;
+  --sf-display-weight: 800;
+  --sf-heading-tracking: -0.02em;
+  --sf-heading-case: none;
+  --sf-ink: #1c1917;
+  --sf-ink-muted: #57534e;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f6f5f2;
+  --sf-surface-deep: #ecebe6;
+  --sf-border: #dcd9d3;
+  --sf-border-strong: #78716c;
+  --sf-band: #1c1917;
+  --sf-on-band: #fafaf9;
+  --sf-radius: 4px;
+  --sf-radius-button: 4px;
+  --sf-radius-image: 4px;
+  --sf-button-case: none;
+  --sf-button-tracking: 0.01em;
+  --sf-nav-case: none;
+  --sf-space: clamp(4rem, 7vw, 6rem);
+  --sf-shadow: 0 1px 0 rgba(28, 25, 23, 0.08);
+  --sf-ratio-about: 1 / 1;
+  --sf-ratio-product: 4 / 3;
+}
+
+.sf-hero__title {
+  font-stretch: 112%;
+}
+
+.sf-nav__link {
+  font-weight: 600 !important;
+}
+
+/* The accent rule beside the pictures. */
+.sf-about--split .sf-about__media,
+.sf-about__wide {
+  border-left: 6px solid var(--sf-accent);
+}
+
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    border-left: 8px solid var(--sf-accent);
+  }
+}
+
+.sf-card,
+.sf-brand,
+.sf-tile,
+.sf-feature {
+  border-top: 3px solid var(--sf-ink);
+}
+
+.sf-card:hover,
+.sf-feature:hover {
+  transform: none;
+}

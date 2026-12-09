@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
 import type { ShopCatalogue, ShopOrder } from '@siteforge/shared';
+import type { Request, Response } from 'express';
 import type { AuthClient } from '../auth/auth.types';
 import { OptionalSession, Public, ViewerClient } from '../auth/decorators';
+import { CustomerSessionsService } from '../customers/customer-sessions.service';
 import { RateLimit } from '../rate-limit/rate-limit';
 import { CatalogueService } from './catalogue.service';
 import { OrdersService } from './orders.service';
@@ -17,6 +19,7 @@ export class ShopController {
   constructor(
     private readonly catalogue: CatalogueService,
     private readonly orders: OrdersService,
+    private readonly customerSessions: CustomerSessionsService,
   ) {}
 
   /**
@@ -37,15 +40,19 @@ export class ShopController {
    * `POST /api/public/sites/:id/orders` `{ customer, items: [{ productId, quantity }], website? }`.
    * 201 with the saved order (status `new`, prices from the database); 400 invalid details;
    * 404 unknown site, not published or not a shop; 409 product unavailable or short of stock;
-   * 429 `order`.
+   * 429 `order`. A guest can order (decision `customer-account-optional`); with the cookie of a
+   * customer of this shop (step 38, T080), the order is linked to that customer.
    */
   @RateLimit('order')
   @Post(':id/orders')
-  placeOrder(
+  async placeOrder(
     @Param('id') id: string,
     @Body() body: unknown,
     @ViewerClient() viewer: AuthClient | null,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<ShopOrder> {
-    return this.orders.place(id, body, viewer?.id ?? null);
+    const session = await this.customerSessions.fromRequest(id, req, res);
+    return this.orders.place(id, body, viewer?.id ?? null, session?.customer.id ?? null);
   }
 }

@@ -1,0 +1,69 @@
+/* Theme « food » (Alimentation et restauration) of the template « classic »: the reference's calm
+   layout, warmed up. Cream surfaces, soft 8 px corners, pill buttons in sentence case, rounded
+   pictures, warm ink; eyebrows in the palette's primary. Fonts: Fraunces + Source Sans 3. */
+:root {
+  --sf-font-heading: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --sf-font-body:
+    'Source Sans 3 Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 600;
+  --sf-display-weight: 500;
+  --sf-heading-tracking: -0.015em;
+  --sf-heading-case: none;
+  --sf-ink: #2b1d14;
+  --sf-ink-muted: #5c4a3d;
+  --sf-accent-ink: var(--sf-primary);
+  --sf-surface: #fffcf7;
+  --sf-surface-alt: #fbf4ea;
+  --sf-surface-deep: #f6ead9;
+  --sf-border: #eadfce;
+  --sf-border-strong: #8f7a66;
+  --sf-band: #2b1d14;
+  --sf-on-band: #fbf4ea;
+  --sf-radius: 8px;
+  --sf-radius-button: 999px;
+  --sf-radius-image: 20px;
+  --sf-button-case: none;
+  --sf-button-tracking: 0.01em;
+  --sf-nav-case: none;
+  --sf-ratio-about: 1 / 1;
+  --sf-ratio-product: 1 / 1;
+  --sf-shadow: 0 10px 30px -12px rgba(120, 72, 30, 0.22);
+}
+
+.sf-btn {
+  font-size: 0.9375rem;
+}
+
+.sf-nav__link {
+  font-size: 0.9375rem !important;
+  letter-spacing: 0.01em !important;
+}
+
+.sf .sf-logo__name {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.sf-footer__name {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 1.375rem;
+}
+
+/* Rounded pictures inside the split hero, framed by the cream surface. */
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    margin: 1.5rem 1.5rem 1.5rem 0;
+    border-radius: var(--sf-radius-image);
+    min-height: auto;
+  }
+}
+
+.sf-feature,
+.sf-card,
+.sf-brand,
+.sf-tile,
+.sf-form {
+  box-shadow: var(--sf-shadow);
+  border-color: transparent;
+}

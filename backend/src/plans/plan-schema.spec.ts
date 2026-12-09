@@ -146,8 +146,13 @@ describe('planJsonSchema', () => {
       'tagline',
       'palette',
       'sector',
+      'reassurance',
+      'faq',
       'pages',
     ]);
+    expect(schema.required).toEqual(expect.arrayContaining(['sector', 'reassurance', 'faq']));
+    // The legal details are the owner's: never asked of the AI (step 38).
+    expect(schema.properties).not.toHaveProperty('legal');
     const text = JSON.stringify(schema);
     expect(text).not.toContain('oneOf');
     for (const type of ['hero', 'about', 'services', 'contact', 'footer']) {

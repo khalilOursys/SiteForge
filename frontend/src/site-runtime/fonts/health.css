@@ -1,0 +1,5 @@
+/* Fonts of the theme « health » of the generated sites (step 38, decision `site-fonts`): self-hosted
+   @fontsource packages, built by Vite as their own asset and linked by renderSitePage(). */
+@import '@fontsource-variable/lexend';
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';

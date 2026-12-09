@@ -19,9 +19,9 @@ Située dans le dossier `/vanilla/`, figée depuis l'étape 01 (bandeau « Démo
 Située dans `/src/` et servie à la racine `/` via `index.html` :
 
 - `src/App.tsx` — orchestration de l'assistant 8 étapes, gestion multi-sites, modales accessibles et transitions `AnimatePresence`.
-- `public-site.html` et `src/public/` (étape 13) — le site publié tel que le voient ses visiteurs, sur `http://<sous-domaine>.localhost:3000` en développement : il charge `GET /api/public/site` et réutilise `GeneratedSiteView`.
+- `src/site-runtime/` (étape 38) — le petit script des sites générés (menu, carrousel, formulaire de contact, panier et commande), sans React. Le site publié, sur `http://<sous-domaine>.localhost:3000` en développement, est une page HTML complète rendue par le serveur à partir du modèle `shared/templates/classic/` ; l’aperçu de l’étape 6 affiche la même page dans un cadre.
 - `src/components/MotionBlock.tsx` — composant d'animation par bloc (`motion/react`, propriétés GPU uniquement, `MotionConfig reducedMotion="user"`).
-- `src/components/WizardSteps.tsx`, `Step6PreviewEditor.tsx`, `Step7Catalogue.tsx`, `GeneratedSiteView.tsx`, `SitesAndLegal.tsx` — composants modulaires pour chaque étape et la boutique Pack 2.
+- `src/components/WizardSteps.tsx`, `Step6PreviewEditor.tsx`, `Step7Catalogue.tsx`, `SitePreviewFrame.tsx`, `SitesAndLegal.tsx` — composants modulaires pour chaque étape et le catalogue Pack 2.
 - `src/admin/` (étape 40) — le panneau d'administration de la plateforme, à `/admin` : réservé à l'exploitant, avec ses propres comptes et sa propre connexion, chargé à part et sans lien depuis le créateur.
 - `src/lib/` (`api.ts`, `sites.ts`, `storage.ts`, `domainCheck.ts`, `storefront.ts`…) — client de l'API et logique métier. Seul le panier des visiteurs d'une boutique reste dans le navigateur (`localStorage`, un panier par site).
 
@@ -150,12 +150,25 @@ Depuis l'étape 09, la vérification passe par le serveur (`GET /api/domains/che
 
 ### 6. Panier, totaux et commande sans paiement
 
+Depuis l’étape 38, la boutique est une suite de vraies pages (`/boutique`, `/categorie/…`, `/produit/…`, `/panier`) : dans l’aperçu de l’étape 6 on y navigue, mais la commande indique « Aperçu : … aucune commande n’est envoyée » ; les vérifications ci-dessous se font sur le site publié.
+
 - [ ] Sur une page produit, vérifier le prix en EUR avec 2 décimales (et le prix barré optionnel), le stock, puis cliquer sur **« Ajouter au panier »**.
 - [ ] Ouvrir le panier, modifier les quantités (`+` / `−`) et vérifier le calcul exact des sous-totaux et du total TTC.
 - [ ] Recharger la page du navigateur (`F5`) et vérifier que le panier est toujours conservé (`localStorage`, seule donnée gardée dans le navigateur).
-- [ ] Remplir le formulaire de commande (vérifier la mention **« Paiement en ligne : Bientôt disponible »**) et valider : le bouton est désactivé pendant l'envoi, le panier se vide, la confirmation affiche le statut **« nouvelle »** et la référence de la commande, le stock du produit baisse, et la commande apparaît dans l'onglet **« Commandes »** de l'étape 7 (aussi depuis un autre navigateur).
+- [ ] Remplir le formulaire de commande (vérifier la mention **« Paiement en ligne : bientôt disponible »**) et valider : le bouton est désactivé pendant l'envoi, le panier se vide, la confirmation affiche le statut **« nouvelle »** et la référence de la commande, le stock du produit baisse, et la commande apparaît dans l'onglet **« Commandes »** de l'étape 7 (aussi depuis un autre navigateur).
 - [ ] Commander une quantité supérieure au stock : refus avec un message en français (HTTP 409), rien n'est enregistré.
 - [ ] Les pages de la boutique (accueil de la boutique, catégorie, produit, panier, commande) et le bloc « Sélection boutique » sous l'accueil prennent le thème du site (polices, coins, boutons, fonds) ; à 375 px, deux produits par ligne, aucun défilement horizontal, boutons d'au moins 44 px de haut.
+
+### 6b. Pages des sites générés, comptes clients (étape 38)
+
+- [ ] Un site publié a ses pages séparées : Accueil, `/a-propos`, `/services`, `/contact` (bandeau de page, menu qui marque la page en cours), `/mentions-legales` (les champs manquants affichent « à compléter ») et `/faq` quand le site a des questions (absente du menu et du pied de page sinon). Le bandeau de réassurance et les liens des réseaux sociaux (pied de page, carte WhatsApp sur `/contact`) s'affichent, et disparaissent quand ils sont vides.
+- [ ] À l'étape 6, onglet **Textes** : « Bandeau de réassurance », « Questions fréquentes (FAQ) » (« Proposer des questions ») et, pour un Pack 2, « Marques partenaires » s'enregistrent seuls et ouvrent leur page dans l'aperçu ; l'onglet **Mentions légales** reçoit la forme juridique, le SIRET (refusé s'il est faux)… et « Voir la page dans l'aperçu » ouvre `/mentions-legales`. Les réseaux sociaux se saisissent avec les informations de l'entreprise.
+- [ ] Accueil : le carrousel du haut de page a 3 diapositives sur un site généré (flèches qui bouclent, points « Diapositive N sur 3 », glisser au doigt), aucune flèche ni point avec une seule. À l'étape 6, onglet **Textes**, section « Accueil » : « Supprimer » une diapositive (jamais la dernière), « + Ajouter une diapositive » (3 au plus), et l'aperçu montre la diapositive en cours de saisie ; onglet **Images** : une photo et son texte alternatif par diapositive (publication refusée sans texte alternatif).
+- [ ] Pack 2, accueil : « Nouveautés par rayon » (un onglet par catégorie, flèches du clavier) et le carrousel des marques partenaires (caché tant qu'il n'y a aucune marque).
+- [ ] En-tête : la loupe ouvre la fenêtre de recherche (Échap la ferme, le focus revient sur la loupe) et mène à `/boutique?q=…` ; l'icône du panier ouvre le mini-panier (lignes, quantités, sous-total, « Voir le panier », « Commander »).
+- [ ] Carte produit : « Aperçu » ouvre la fenêtre d'aperçu rapide, « + Ajouter » la fenêtre « Choix des options » (miniature, prix, quantité) ; après chaque ajout (ces fenêtres ou la page produit), le mini-panier s'ouvre avec la ligne et le compteur du panier se met à jour.
+- [ ] `/connexion` : créer un compte client, se déconnecter, se reconnecter ; `/compte` montre « Mes commandes » (une commande passée connecté y apparaît, une commande sans compte non), l'adresse enregistrée pré-remplit `/commande`. À l'étape 7, « Clients » liste les comptes et donne un mot de passe temporaire, à changer à la connexion suivante.
+- [ ] À 375 et 1280 px, ces pages n'ont aucun défilement horizontal, dans chaque thème.
 
 ### 7. Publication, multi-sites et confirmation de suppression
 

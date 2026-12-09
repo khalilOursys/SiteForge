@@ -10,7 +10,7 @@ import type { SiteResponse } from '../sites/sites.types';
 
 export const EXPORT_FORMAT = 'SiteForge — export RGPD (v1)';
 export const EXPORT_NOTE =
-  'Cet export contient les données de votre compte et de vos sites. Les mots de passe (hachés), les jetons de session et les secrets techniques en sont exclus. Les fichiers (logo, images) sont référencés par leur adresse.';
+  'Cet export contient les données de votre compte, de vos sites et des comptes clients de vos boutiques. Les mots de passe (hachés), les jetons de session et les secrets techniques en sont exclus. Les fichiers (logo, images) sont référencés par leur adresse.';
 
 export interface ExportedContactMessage {
   id: string;
@@ -21,12 +21,33 @@ export interface ExportedContactMessage {
   createdAt: Date;
 }
 
+/** A shop customer account (step 38, T080): never the password hash or the sessions. */
+export interface ExportedShopCustomer {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  mustChangePassword: boolean;
+  privacyAcceptedAt: Date;
+  privacyVersion: string;
+  /** The orders this customer placed while logged in (references). */
+  orderReferences: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface ExportedSite extends SiteResponse {
   tagline: string | null;
   plan: SitePlanV2 | null;
   catalogue: ShopCatalogue;
   orders: ShopOrder[];
   contactMessages: ExportedContactMessage[];
+  /** The customer accounts of a Pack 2 shop (empty for a showcase site). */
+  customers: ExportedShopCustomer[];
 }
 
 /** The whole `GET /api/me/export` document. */
@@ -85,7 +106,7 @@ export class AccountService {
 
     const exported: ExportedSite[] = [];
     for (const site of sites) {
-      const [plan, catalogue, orders, messages] = await Promise.all([
+      const [plan, catalogue, orders, messages, customers] = await Promise.all([
         this.plans.loadPlan(site.id).catch((error: unknown) => {
           // A corrupted plan shouldn't block the export of everything else.
           this.logger.error(`Export: plan of site ${site.id} unreadable (${String(error)})`);
@@ -105,6 +126,7 @@ export class AccountService {
             createdAt: true,
           },
         }),
+        this.exportCustomers(site.id),
       ]);
       exported.push({
         ...toSiteResponse(site, this.urls),
@@ -113,6 +135,7 @@ export class AccountService {
         catalogue,
         orders,
         contactMessages: messages,
+        customers,
       });
     }
 
@@ -123,5 +146,33 @@ export class AccountService {
       account: client,
       sites: exported,
     };
+  }
+
+  /** A site's shop customers, oldest first, field by field (never the hash or the sessions). */
+  private async exportCustomers(siteId: string): Promise<ExportedShopCustomer[]> {
+    const customers = await this.prisma.shopCustomer.findMany({
+      where: { siteId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        address: true,
+        postalCode: true,
+        city: true,
+        mustChangePassword: true,
+        privacyAcceptedAt: true,
+        privacyVersion: true,
+        createdAt: true,
+        updatedAt: true,
+        orders: { select: { reference: true }, orderBy: { createdAt: 'asc' } },
+      },
+    });
+    return customers.map(({ orders, ...customer }) => ({
+      ...customer,
+      orderReferences: orders.map((order) => order.reference),
+    }));
   }
 }

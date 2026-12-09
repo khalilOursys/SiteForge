@@ -9,6 +9,7 @@ import {
   resolvePlanDesign,
   visibleCatalogue,
   type PublicSite,
+  type ShopCatalogue,
 } from '@siteforge/shared';
 import type { Site } from '../generated/prisma/client';
 import { CatalogueService } from '../catalogue/catalogue.service';
@@ -66,33 +67,43 @@ export class PublicSiteResolver {
     return resolved;
   }
 
+  /** What a Pack 2 site's storefront shows now (`visibleCatalogue()`): live prices and stock. */
+  async catalogueOf(site: Site): Promise<ShopCatalogue> {
+    return visibleCatalogue(await this.catalogue.getCatalogue(site.id));
+  }
+
   /**
    * `GET /api/public/site`: the snapshot (plan, logo, domain) and, for a Pack 2 shop, the live
    * public catalogue (`visibleCatalogue()`).
    */
   async publicSite(host: string | undefined): Promise<PublicSite> {
-    const { site, snapshot } = await this.resolve(host);
-    const catalogue =
-      site.pack === 'ecommerce'
-        ? visibleCatalogue(await this.catalogue.getCatalogue(site.id))
-        : null;
-    return {
-      id: site.id,
-      pack: site.pack,
-      // `find()` looked the site up by its subdomain.
-      subdomain: site.subdomain as string,
-      domain: snapshot.domain,
-      // Snapshots taken before step 35 have no sector, theme nor variants: filled in here, the
-      // sector from the site's activity.
-      plan: resolvePlanDesign(snapshot.plan, site),
-      logo: snapshot.logoPath
-        ? {
-            url: `${FILES_URL_PREFIX}${snapshot.logoPath}`,
-            alt: snapshot.logoAlt || `Logo de ${snapshot.plan.businessName}`,
-          }
-        : null,
-      publishedAt: (site.lastPublishedAt ?? site.publishedAt ?? new Date()).toISOString(),
-      catalogue,
-    };
+    const resolved = await this.resolve(host);
+    const { site } = resolved;
+    const catalogue = site.pack === 'ecommerce' ? await this.catalogueOf(site) : null;
+    return { ...publishedContent(resolved), catalogue };
   }
+}
+
+/**
+ * What a published site shows, from its snapshot (shared by `GET /api/public/site` and the page
+ * the server renders, step 38). Snapshots taken before step 35 have no sector, theme nor
+ * variants: filled in here, the sector from the site's activity.
+ */
+export function publishedContent({ site, snapshot }: ResolvedSite): Omit<PublicSite, 'catalogue'> {
+  return {
+    id: site.id,
+    pack: site.pack,
+    // `find()` looked the site up by its subdomain.
+    subdomain: site.subdomain as string,
+    domain: snapshot.domain,
+    plan: resolvePlanDesign(snapshot.plan, site),
+    logo: snapshot.logoPath
+      ? {
+          url: `${FILES_URL_PREFIX}${snapshot.logoPath}`,
+          alt: snapshot.logoAlt || `Logo de ${snapshot.plan.businessName}`,
+        }
+      : null,
+    publishedAt: (site.lastPublishedAt ?? site.publishedAt ?? new Date()).toISOString(),
+    socials: snapshot.socials ?? null,
+  };
 }

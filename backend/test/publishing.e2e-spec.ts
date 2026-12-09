@@ -7,6 +7,9 @@ import { Test } from '@nestjs/testing';
 import {
   PUBLISH_MESSAGES,
   SECTION_VARIANTS,
+  SITE_RUNTIME_ENTRY,
+  SITE_THEMES,
+  siteFontsEntry,
   type PlanSection,
   type PublicSite,
 } from '@siteforge/shared';
@@ -52,7 +55,6 @@ describe('Publishing on a subdomain (e2e)', () => {
     PUBLIC_SITE_DIR: process.env.PUBLIC_SITE_DIR,
   };
   /** The fake public bundle's page, recognisable in answers. */
-  const BUNDLE_PAGE = '<!doctype html><title>Bundle public</title><div id="root"></div>';
   const emails: string[] = [];
   const run = randomUUID().slice(0, 8);
 
@@ -107,7 +109,20 @@ describe('Publishing on a subdomain (e2e)', () => {
     process.env.SITES_BASE_URL = 'http://localhost:3000';
     bundleDir = mkdtempSync(join(tmpdir(), 'siteforge-bundle-'));
     mkdirSync(join(bundleDir, 'assets'));
-    writeFileSync(join(bundleDir, 'public-site.html'), BUNDLE_PAGE);
+    // Vite's manifest (step 38): the platform runtime and each theme's fonts.
+    mkdirSync(join(bundleDir, '.vite'));
+    writeFileSync(
+      join(bundleDir, '.vite', 'manifest.json'),
+      JSON.stringify({
+        [SITE_RUNTIME_ENTRY]: { file: 'assets/site-runtime-abc123.js', isEntry: true },
+        ...Object.fromEntries(
+          SITE_THEMES.map((theme) => [
+            siteFontsEntry(theme),
+            { file: `assets/site-fonts-${theme}-abc123.css`, isEntry: true },
+          ]),
+        ),
+      }),
+    );
     writeFileSync(join(bundleDir, 'assets', 'public-site-abc123.js'), 'console.log("site");');
     writeFileSync(join(bundleDir, '.env'), 'SECRET=1');
     process.env.PUBLIC_SITE_DIR = bundleDir;
@@ -164,6 +179,24 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(refused.body.message).toEqual([PUBLISH_MESSAGES.imageAltRequired]);
 
     about.content.imageAlt = 'L’équipe devant la boutique';
+    // A hero slide's picture needs one too (step 38, decision `lina-hero-slides`).
+    const hero = plan.pages[0].sections.find((s) => s.type === 'hero') as Extract<
+      PlanSection,
+      { type: 'hero' }
+    >;
+    const slide = {
+      title: 'Nos bouquets',
+      subtitle: '',
+      ctaLabel: '',
+      image: 'https://example.com/bouquet.jpg',
+      imageAlt: '',
+    };
+    hero.content.extraSlides = [slide];
+    await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
+    const slideRefused = await publish(cookie, siteId).expect(400);
+    expect(slideRefused.body.message).toEqual([PUBLISH_MESSAGES.imageAltRequired]);
+
+    hero.content.extraSlides = [{ ...slide, imageAlt: 'Un bouquet de pivoines' }];
     await plans.savePlan(siteId, { ...plan, businessName: `Sans alt ${run}` });
     await publish(cookie, siteId).expect(200);
   }, 30_000);
@@ -284,6 +317,20 @@ describe('Publishing on a subdomain (e2e)', () => {
     const after = (await visit(subdomain).expect(200)).body as PublicSite;
     expect(heroTitle(after)).toBe('Nouveau titre en brouillon');
     expect(after.plan.palette.primary).toBe('#123456');
+    expect(after.socials).toBeNull();
+
+    // Social links (T082) wait for « Republier » too, then show in the footer and on /contact.
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { instagram: 'https://instagram.com/atelier_bois', whatsapp: '07 12 34 56 78' },
+    });
+    expect(((await visit(subdomain).expect(200)).body as PublicSite).socials).toBeNull();
+    await publish(cookie, siteId).expect(200);
+    const withSocials = (await visit(subdomain).expect(200)).body as PublicSite;
+    expect(withSocials.socials).toEqual({
+      instagram: 'https://instagram.com/atelier_bois',
+      whatsapp: '07 12 34 56 78',
+    });
   }, 30_000);
 
   it('flags « modifications non publiées » on the dashboard until « Republier » (step 22)', async () => {
@@ -377,15 +424,15 @@ describe('Publishing on a subdomain (e2e)', () => {
     await http().get('/api/public/site').set('Host', `brouillon-${run}.example.com`).expect(404);
   }, 30_000);
 
-  it('serves the public bundle on a published site’s host, and the French 404 page otherwise', async () => {
+  it('serves a published site’s complete page from its host, and the French 404 page otherwise', async () => {
     const notFound = (res: request.Response) => {
       expect(res.headers['content-type']).toMatch(/^text\/html/);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.text).toContain('Site introuvable');
-      expect(res.text).not.toContain('Bundle public');
     };
     const cookie = await newClient();
-    const { siteId } = await siteWithPlan(cookie, `Pages Publiques ${run}`);
+    const name = `Pages Publiques ${run}`;
+    const { siteId } = await siteWithPlan(cookie, name);
     const subdomain = `pages-publiques-${run}`;
     // Never published (T023), then a draft holding the subdomain.
     await page(subdomain).expect(404).expect(notFound);
@@ -395,10 +442,50 @@ describe('Publishing on a subdomain (e2e)', () => {
     await publish(cookie, siteId).expect(200);
     const res = await page(subdomain).expect(200).expect('Cache-Control', 'no-store');
     expect(res.headers['content-type']).toMatch(/^text\/html/);
-    expect(res.text).toBe(BUNDLE_PAGE);
+    // Step 38: the complete HTML, rendered by the server from the snapshot.
+    expect(res.text).toMatch(/^<!doctype html>/);
+    expect(res.text).toContain(`<title>${name}`);
+    expect(res.text).toContain('<meta property="og:title"');
+    expect(res.text).toContain(`<link rel="canonical" href="http://${subdomain}.localhost:3000/">`);
+    // Separate pages (T082): the menu links to them; the contact form is on /contact.
+    expect(res.text).toContain('href="/contact" aria-current="false">Contact</a>');
+    expect(res.text).not.toContain(`data-site="${siteId}"`);
+    expect(res.text).not.toContain('class="sf-socials"');
+    const contactPage = await page(subdomain, '/contact').expect(200);
+    expect(contactPage.text).toContain(`data-site="${siteId}"`);
+    expect(contactPage.text).toContain(
+      `<link rel="canonical" href="http://${subdomain}.localhost:3000/contact">`,
+    );
+    const aboutPage = await page(subdomain, '/a-propos').expect(200);
+    expect(aboutPage.text).toContain(`<title>À propos — ${name}</title>`);
+    expect(aboutPage.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(res.text).toContain('<script type="module" src="/assets/site-runtime-abc123.js">');
+    expect(res.text).toMatch(
+      /<link rel="stylesheet" href="\/assets\/site-fonts-[a-z]+-abc123.css">/,
+    );
+    expect(res.text).not.toContain('{{');
+    const csp = res.headers['content-security-policy'] as string;
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toMatch(/style-src 'self' 'sha256-[A-Za-z0-9+/=]+'/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
     await page(subdomain, '/index.html').expect(200);
     await http().head('/').set('Host', `${subdomain}.localhost:3000`).expect(200);
-    // The bundle's assets, and nothing else from its folder.
+
+    // The template's CSS, linked by the page with its version.
+    const cssHref = /<link rel="stylesheet" href="(\/_sf\/[^"]+)">/.exec(res.text)?.[1] ?? '';
+    expect(cssHref).toMatch(/^\/_sf\/classic\/[a-z]+\.css\?v=[0-9a-f]{12}$/);
+    const css = await page(subdomain, cssHref.replace(/&amp;/g, '&')).expect(200);
+    expect(css.headers['content-type']).toMatch(/^text\/css/);
+    expect(css.headers['cache-control']).toContain('immutable');
+    expect(css.text).toContain('.sf-header');
+    const stale = await page(subdomain, '/_sf/classic/food.css?v=old').expect(200);
+    expect(stale.headers['cache-control']).toBe('no-cache');
+    await page(subdomain, '/_sf/classic/nope.css').expect(404).expect(notFound);
+    await page(subdomain, '/_sf/other/food.css').expect(404).expect(notFound);
+
+    // The build's assets, and nothing else from its folder.
     const asset = await page(subdomain, '/assets/public-site-abc123.js').expect(200);
     expect(asset.text).toContain('console.log');
     expect(asset.headers['cache-control']).toContain('immutable');
@@ -406,18 +493,24 @@ describe('Publishing on a subdomain (e2e)', () => {
     await page(subdomain, '/assets/../.env').expect(404);
     await page(subdomain, '/assets/%2e%2e/.env').expect(404);
     await page(subdomain, '/.env').expect(404).expect(notFound);
-    await page(subdomain, '/contact').expect(404).expect(notFound);
+    await page(subdomain, '/.vite/manifest.json').expect(404).expect(notFound);
+    await page(subdomain, '/nous-contacter').expect(404).expect(notFound);
+    await page(subdomain, '/public-site.html').expect(404).expect(notFound);
+    // A showcase site has no shop pages.
+    await page(subdomain, '/boutique').expect(404).expect(notFound);
+    await page(subdomain, '/panier').expect(404).expect(notFound);
+    await page(subdomain, '/commande').expect(404).expect(notFound);
     await http().post('/').set('Host', `${subdomain}.localhost:3000`).expect(404);
     // The API keeps answering on the site's host.
     await visit(subdomain).expect(200);
 
-    // Without a build, a published site is « momentanément indisponible » (503).
-    renameSync(join(bundleDir, 'public-site.html'), join(bundleDir, 'public-site.off'));
+    // Without a build (no runtime), a published site is « momentanément indisponible » (503).
+    renameSync(join(bundleDir, '.vite'), join(bundleDir, '.vite-off'));
     try {
       const down = await page(subdomain).expect(503);
       expect(down.text).toContain('momentanément indisponible');
     } finally {
-      renameSync(join(bundleDir, 'public-site.off'), join(bundleDir, 'public-site.html'));
+      renameSync(join(bundleDir, '.vite-off'), join(bundleDir, '.vite'));
     }
 
     // Unpublished (T022): the same 404 page as an unknown or reserved subdomain.
@@ -425,10 +518,107 @@ describe('Publishing on a subdomain (e2e)', () => {
     await page(subdomain).expect(404).expect(notFound);
     await page(`inconnu-${run}`).expect(404).expect(notFound);
     await page('www', '/assets/public-site-abc123.js').expect(404);
+    await page('www', '/_sf/classic/food.css').expect(404);
     // Other hosts (the builder, the base domain) never get these pages.
     const builder = await http().get('/').set('Host', 'localhost:3000').expect(404);
     expect(builder.text).not.toContain('Site introuvable');
   }, 30_000);
+
+  it('serves a shop’s pages from its host with live prices and stock (step 38, shop-rendering)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Boutique Pages ${run}`, 'ecommerce');
+    const category = await http()
+      .post(`/api/sites/${siteId}/categories`)
+      .set('Cookie', cookie)
+      .send({ name: 'Linge de table' })
+      .expect(201);
+    const hidden = await http()
+      .post(`/api/sites/${siteId}/categories`)
+      .set('Cookie', cookie)
+      .send({ name: 'Réserve', visible: false })
+      .expect(201);
+    const product = await http()
+      .post(`/api/sites/${siteId}/products`)
+      .set('Cookie', cookie)
+      .send({ name: 'Nappe <lin>', categoryId: category.body.id, price: 30, stock: 4 })
+      .expect(201);
+    const secret = await http()
+      .post(`/api/sites/${siteId}/products`)
+      .set('Cookie', cookie)
+      .send({ name: 'Pièce cachée', categoryId: hidden.body.id, price: 10, stock: 1 })
+      .expect(201);
+    const subdomain = (await publish(cookie, siteId).expect(200)).body.subdomain as string;
+    const productPath = `/produit/${product.body.id as string}`;
+
+    // Home: « Explorez par catégorie », « Nos essentiels », the shop link and the cart link.
+    const home = await page(subdomain).expect(200);
+    expect(home.text).toContain('>Explorez par catégorie</h2>');
+    expect(home.text).toContain('>Nos essentiels</h2>');
+    expect(home.text).toContain(`href="${productPath}"`);
+    expect(home.text).toContain('Nappe &lt;lin&gt;');
+    // The cart icon: a link to /panier without the script, the mini-cart's opener with it (T081).
+    expect(home.text).toContain(
+      `href="/panier" data-sf="cart" data-sf-open="sf-minicart" data-site="${siteId}"`,
+    );
+    expect(home.text).toContain('id="sf-minicart"');
+    expect(home.text).toContain('id="sf-search"');
+    expect(home.text).not.toContain('Pièce cachée');
+
+    const shop = await page(subdomain, '/boutique').expect(200).expect('Cache-Control', 'no-store');
+    expect(shop.text).toContain('<h1 class="sf-pageband__title">Boutique</h1>');
+    expect(shop.text).toContain(`href="${productPath}"`);
+    expect(shop.text).toContain('href="/categorie/linge-de-table"');
+    expect(shop.text).not.toContain('/categorie/reserve');
+    expect(shop.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(shop.text).toContain(
+      `<link rel="canonical" href="http://${subdomain}.localhost:3000/boutique">`,
+    );
+
+    // The search of the whole shop (the header's search, part J) filters /boutique too.
+    const search = await page(subdomain, '/boutique?q=zzz-introuvable').expect(200);
+    expect(search.text).toContain('Aucun produit ne correspond à vos filtres');
+    expect(search.text).toContain('<meta name="robots" content="noindex">');
+
+    const cat = await page(subdomain, '/categorie/linge-de-table?tri=prix-croissant').expect(200);
+    expect(cat.text).toContain('<option value="prix-croissant" selected>');
+    expect(cat.text).toContain(`href="${productPath}"`);
+    const none = await page(subdomain, '/categorie/linge-de-table?q=zzz').expect(200);
+    expect(none.text).toContain('Aucun produit ne correspond à vos filtres');
+
+    const item = await page(subdomain, productPath).expect(200);
+    expect(item.text).toContain(`<title>Nappe &lt;lin&gt; — `);
+    expect(item.text).toContain(`data-product="${product.body.id as string}" data-stock="4"`);
+    expect(item.text).toMatch(/30,00\s€/u);
+
+    // Prices and stock are live: no republishing needed.
+    await http()
+      .patch(`/api/sites/${siteId}/products/${product.body.id as string}`)
+      .set('Cookie', cookie)
+      .send({ price: 25, stock: 0 })
+      .expect(200);
+    const live = await page(subdomain, productPath).expect(200);
+    expect(live.text).toMatch(/25,00\s€/u);
+    expect(live.text).toContain('type="submit" disabled>Indisponible</button>');
+
+    const cart = await page(subdomain, '/panier').expect(200);
+    expect(cart.text).toContain(`data-sf="cart-page" data-site="${siteId}"`);
+    expect(cart.text).toContain('<meta name="robots" content="noindex">');
+    const checkout = await page(subdomain, '/commande').expect(200);
+    expect(checkout.text).toContain(`data-sf="checkout-page" data-site="${siteId}"`);
+    expect(checkout.text).toContain('<meta name="robots" content="noindex">');
+
+    // What doesn't show answers 404 with the shop's page; unknown paths the « Site introuvable ».
+    const gone = await page(subdomain, `/produit/${secret.body.id as string}`).expect(404);
+    expect(gone.text).toContain('Produit introuvable');
+    expect(gone.text).not.toContain('Pièce cachée');
+    await page(subdomain, '/categorie/reserve').expect(404);
+    const unknown = await page(subdomain, '/produit/12').expect(404);
+    expect(unknown.text).toContain('Site introuvable');
+
+    // Unpublished: every page is the 404 page.
+    await unpublish(cookie, siteId).expect(200);
+    expect((await page(subdomain, '/boutique').expect(404)).text).toContain('Site introuvable');
+  }, 60_000);
 
   it('gives colliding names -2, -3… and prefers the chosen domain’s label', async () => {
     const cookie = await newClient();

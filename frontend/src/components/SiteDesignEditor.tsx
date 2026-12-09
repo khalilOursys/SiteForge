@@ -1,16 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import {
+  DEFAULT_TEMPLATE,
   SECTION_VARIANTS,
   SECTOR_LABELS,
   SITE_THEMES,
   sectionVariant,
+  siteTemplate,
+  templateThemeCard,
   type PlanSection,
   type SectionType,
   type SitePlanV2,
   type SiteTheme,
 } from '@siteforge/shared';
+import { linkSiteFonts } from '../lib/sitePreview';
 import { SECTION_LABELS } from './SectionContentEditor';
-import { loadThemeFonts, themeTokens } from './sections/themes';
 
 /** French labels of the layouts (step 35), in the order of `SECTION_VARIANTS`. */
 export const VARIANT_LABELS: {
@@ -30,18 +33,25 @@ interface SiteDesignEditorProps {
 }
 
 /**
- * Step 6 « Design » tab (step 35, T070): the site theme (10, the sector's own marked
- * « Recommandé ») and the layout of each section. Changes go through the plan, so the preview
- * follows at once and the autosave sends them (`PATCH …/theme`, `PATCH …/sections/:id`).
+ * Step 6 « Design » tab (step 35, T070; step 38, T072): the site theme (10, the sector's own marked
+ * « Recommandé ») and the layout of each section. Each tile is drawn from the template's theme
+ * (`templateThemeCard`: `themes/<theme>.json` for the name and fonts, the CSS for the look). Changes
+ * go through the plan, so the preview follows at once and the autosave sends them
+ * (`PATCH …/theme`, `PATCH …/sections/:id`).
  */
 export function SiteDesignEditor({ plan, onThemeChange, onVariantChange }: SiteDesignEditorProps) {
   const sector = plan.sector ?? 'general';
   const current = plan.theme ?? sector;
   const sections = plan.pages.flatMap((page) => page.sections);
 
-  // The tiles show each theme's heading font: load them while this tab is open.
+  const cards = useMemo(() => {
+    const template = siteTemplate(DEFAULT_TEMPLATE);
+    return SITE_THEMES.map((theme) => templateThemeCard(template, theme));
+  }, []);
+
+  // The tiles show each theme's heading font: link them while this tab is open.
   useEffect(() => {
-    for (const theme of SITE_THEMES) void loadThemeFonts(theme);
+    for (const theme of SITE_THEMES) linkSiteFonts(theme);
   }, []);
 
   return (
@@ -53,9 +63,18 @@ export function SiteDesignEditor({ plan, onThemeChange, onVariantChange }: SiteD
           Couleurs ».
         </p>
         <div className="grid grid-cols-2 gap-2.5">
-          {SITE_THEMES.map((theme) => {
-            const tokens = themeTokens(theme);
+          {cards.map((card) => {
+            const { theme } = card;
             const selected = theme === current;
+            const sample: CSSProperties = {
+              backgroundColor: card.surfaceAlt,
+              borderColor: card.border,
+              borderRadius: card.radius,
+              color: card.ink,
+              fontFamily: card.fontHeading,
+              fontWeight: Number(card.headingWeight) || 600,
+              textTransform: card.headingCase === 'uppercase' ? 'uppercase' : 'none',
+            };
             return (
               <label
                 key={theme}
@@ -75,22 +94,30 @@ export function SiteDesignEditor({ plan, onThemeChange, onVariantChange }: SiteD
                 />
                 <span
                   aria-hidden="true"
-                  className="flex h-12 items-center justify-center border text-xl"
-                  style={{
-                    backgroundColor: tokens.surfaceAlt,
-                    borderColor: tokens.border,
-                    borderRadius: tokens.radius,
-                    color: tokens.ink,
-                    fontFamily: tokens.fontHeading,
-                    fontWeight: tokens.headingWeight,
-                    textTransform: tokens.headingCase,
-                  }}
+                  className="flex h-14 items-center justify-between gap-2 border px-3"
+                  style={sample}
                 >
-                  Aa
+                  <span className="text-xl leading-none">Aa</span>
+                  <span className="flex items-center gap-1">
+                    <span
+                      className="h-3 w-3 rounded-full border border-black/10"
+                      style={{ backgroundColor: card.surface }}
+                    />
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: card.band }} />
+                    <span
+                      className="h-3 w-6 border"
+                      style={{ borderColor: card.ink, borderRadius: card.radiusButton }}
+                    />
+                  </span>
                 </span>
                 <span className="text-xs font-semibold leading-snug text-slate-900">
                   {SECTOR_LABELS[theme]}
                 </span>
+                {(card.name || card.fonts.length > 0) && (
+                  <span className="text-xs leading-snug text-slate-600">
+                    {[card.name, card.fonts.join(' · ')].filter(Boolean).join(' — ')}
+                  </span>
+                )}
                 {theme === sector && (
                   <span className="self-start rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-900">
                     Recommandé

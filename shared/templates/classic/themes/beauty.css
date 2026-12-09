@@ -1,0 +1,78 @@
+/* Theme « beauty » (Beauté et bien-être) of the template « classic »: soft and soothing. Blush
+   surfaces, generous corners, pill buttons in sentence case, arch-topped pictures, a very soft
+   shadow. Fonts: DM Serif Display (one weight, 400) + DM Sans. */
+:root {
+  --sf-font-heading: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+  --sf-font-body: 'DM Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 400;
+  --sf-display-weight: 400;
+  --sf-heading-tracking: 0;
+  --sf-heading-case: none;
+  --sf-ink: #2d2226;
+  --sf-ink-muted: #5f4f55;
+  --sf-surface: #fefaf8;
+  --sf-surface-alt: #fbf1ee;
+  --sf-surface-deep: #f6e6e1;
+  --sf-border: #eedcd6;
+  --sf-border-strong: #8f7680;
+  --sf-band: #2d2226;
+  --sf-on-band: #fbf1ee;
+  --sf-radius: 24px;
+  --sf-radius-button: 999px;
+  --sf-radius-image: 28px;
+  --sf-button-case: none;
+  --sf-button-tracking: 0.01em;
+  --sf-nav-case: none;
+  --sf-space: clamp(4.25rem, 8vw, 7rem);
+  --sf-shadow: 0 12px 32px -16px rgba(95, 60, 70, 0.2);
+  --sf-ratio-about: 3 / 4;
+  --sf-ratio-product: 4 / 5;
+}
+
+.sf-btn {
+  font-size: 0.9375rem;
+}
+
+.sf-nav__link {
+  font-size: 0.9375rem !important;
+  letter-spacing: 0.01em !important;
+}
+
+.sf .sf-logo__name,
+.sf-footer__name {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.sf-footer__name {
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+.sf-card__title,
+.sf-value--quote .sf-value__title {
+  font-weight: 400;
+}
+
+/* Arch-topped pictures. */
+.sf-about--split .sf-about__media,
+.sf-product__media {
+  border-radius: 999px 999px var(--sf-radius-image) var(--sf-radius-image);
+}
+
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    margin: 2rem 2rem 0 0;
+    border-radius: 999px 999px 0 0;
+    min-height: auto;
+  }
+}
+
+.sf-feature,
+.sf-card,
+.sf-brand,
+.sf-tile,
+.sf-form {
+  box-shadow: var(--sf-shadow);
+  border-color: transparent;
+}

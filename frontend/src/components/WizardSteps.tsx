@@ -7,6 +7,11 @@ import {
   missingImageAlts,
   PUBLISH_MESSAGES,
   sanitizeDomainLabel,
+  SOCIAL_FIELDS,
+  SOCIAL_LABELS,
+  SOCIAL_PLACEHOLDERS,
+  SOCIAL_URL_MAX_LENGTH,
+  WHATSAPP_MAX_LENGTH,
   type PlanSection,
 } from '@siteforge/shared';
 import type {
@@ -1379,6 +1384,41 @@ export function Step4Brand({
           </div>
         </div>
         <p className="text-xs text-slate-500">* Champs obligatoires.</p>
+      </MotionBlock>
+
+      <MotionBlock
+        variant="scale"
+        delay={0.17}
+        className="studio-surface space-y-4 rounded-2xl p-6"
+      >
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold text-slate-950">Réseaux sociaux (facultatif)</h2>
+          <p className="text-xs text-slate-500">
+            Affichés en bas de chaque page de votre site ; le numéro WhatsApp aussi sur la page
+            Contact. Collez l’adresse de votre page ou laissez vide.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {SOCIAL_FIELDS.map((field) => (
+            <div key={field} className="space-y-1">
+              <label htmlFor={`rbiz-${field}`} className="text-xs font-semibold">
+                {field === 'whatsapp' ? 'WhatsApp (numéro de mobile)' : SOCIAL_LABELS[field]}
+              </label>
+              <input
+                id={`rbiz-${field}`}
+                type={field === 'whatsapp' ? 'tel' : 'text'}
+                value={site.business[field]}
+                onChange={(e) => setBusiness(field, e.target.value)}
+                placeholder={SOCIAL_PLACEHOLDERS[field]}
+                maxLength={field === 'whatsapp' ? WHATSAPP_MAX_LENGTH : SOCIAL_URL_MAX_LENGTH}
+                inputMode={field === 'whatsapp' ? 'tel' : 'url'}
+                autoComplete={field === 'whatsapp' ? 'tel' : 'url'}
+                spellCheck={false}
+                className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm"
+              />
+            </div>
+          ))}
+        </div>
       </MotionBlock>
 
       {formErrors.length > 0 && (

@@ -14,8 +14,8 @@ import {
   toSafeGeminiError,
   type GeminiModelsClient,
 } from './gemini.generator';
-import { GEMINI_SYSTEM_INSTRUCTION } from './prompt';
-import { geminiResponseSchema } from './response-schema';
+import { GEMINI_FAQ_INSTRUCTION, GEMINI_SYSTEM_INSTRUCTION } from './prompt';
+import { geminiFaqSchema, geminiResponseSchema } from './response-schema';
 
 const FAKE_KEY = 'AIzaSy-test-key-that-must-never-leak';
 
@@ -229,6 +229,72 @@ describe('GeminiGenerator (T027)', () => {
       'split', // contact: none given → default
       'simple', // footer: none given → default
     ]);
+  });
+
+  it('keeps a valid reassurance strip, polished, and leaves out a broken one (step 38)', async () => {
+    const strip = [
+      { icon: 'heart', title: 'Fait main', text: "Chaque pièce sort de l'atelier" },
+      { icon: 'chat', title: 'Sur mesure', text: 'Parlons de votre projet' },
+      { icon: 'pin', title: 'Atelier local', text: 'À Valois' },
+    ];
+    const withStrip = { ...structuredClone(MODEL_OUTPUT), reassurance: strip };
+    const plan = sitePlanSchema.parse(
+      await generatorFor(() =>
+        Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(withStrip) }),
+      ).generate(INPUT),
+    );
+    expect(plan.reassurance).toHaveLength(3);
+    expect(plan.reassurance?.[0].text).toBe('Chaque pièce sort de l’atelier');
+
+    const broken = { ...structuredClone(MODEL_OUTPUT), reassurance: strip.slice(0, 2) };
+    const fallback = sitePlanSchema.parse(
+      await generatorFor(() =>
+        Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(broken) }),
+      ).generate(INPUT),
+    );
+    expect(fallback.reassurance).toBeUndefined();
+  });
+
+  it('keeps the valid FAQ questions, polished, and never takes legal details (step 38)', async () => {
+    const faq = [
+      { topic: 'Commandes', question: 'Comment commander ?', answer: "Depuis l'atelier." },
+      { topic: 'Commandes', question: '', answer: 'Vide.' },
+    ];
+    const output = {
+      ...structuredClone(MODEL_OUTPUT),
+      faq,
+      legal: { siret: '73282932000074', director: 'Inventé' },
+    };
+    const plan = sitePlanSchema.parse(
+      await generatorFor(() =>
+        Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(output) }),
+      ).generate(INPUT),
+    );
+    expect(plan.faq).toEqual([
+      { topic: 'Commandes', question: 'Comment commander ?', answer: 'Depuis l’atelier.' },
+    ]);
+    expect(plan.legal).toBeUndefined();
+  });
+
+  it('drafts a FAQ alone with its own instruction and schema (step 38)', async () => {
+    const draft = {
+      faq: [
+        { topic: 'Prestations', question: "Qu'est-ce que vous proposez ?", answer: 'Du pain.' },
+        { topic: 'Prestations', question: 42, answer: 'Cassé.' },
+      ],
+    };
+    const { client, calls } = fakeClient(() =>
+      Promise.resolve({ ...OK_RESPONSE, text: JSON.stringify(draft) }),
+    );
+    const result = await new GeminiGenerator(client, 'gemini-test').generateFaq(INPUT);
+    expect(result).toEqual({
+      faq: [
+        { topic: 'Prestations', question: 'Qu’est-ce que vous proposez ?', answer: 'Du pain.' },
+      ],
+    });
+    expect(calls[0].config?.systemInstruction).toBe(GEMINI_FAQ_INSTRUCTION);
+    expect(calls[0].config?.responseJsonSchema).toBe(geminiFaqSchema);
+    expect(calls[0].contents).toContain('foire aux questions');
   });
 
   it('falls back to general and the default variants, and never takes a theme (step 35)', async () => {

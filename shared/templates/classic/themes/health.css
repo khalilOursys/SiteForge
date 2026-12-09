@@ -1,0 +1,70 @@
+/* Theme « health » (Santé et paramédical) of the template « classic »: reassuring and very legible.
+   White and mint surfaces, soft rounded corners, a slightly larger body text, calm pictures.
+   Fonts: Lexend + Atkinson Hyperlegible (400 and 700). */
+:root {
+  --sf-font-heading: 'Lexend Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-font-body: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 600;
+  --sf-display-weight: 500;
+  --sf-heading-tracking: -0.015em;
+  --sf-heading-case: none;
+  --sf-ink: #12312f;
+  --sf-ink-muted: #46605d;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #f2f8f7;
+  --sf-surface-deep: #e3efed;
+  --sf-border: #d6e5e2;
+  --sf-border-strong: #5e7a76;
+  --sf-band: #12312f;
+  --sf-on-band: #f2f8f7;
+  --sf-radius: 16px;
+  --sf-radius-button: 12px;
+  --sf-radius-image: 16px;
+  --sf-button-case: none;
+  --sf-button-tracking: 0.01em;
+  --sf-nav-case: none;
+  --sf-space: clamp(4rem, 7.5vw, 6.5rem);
+  --sf-shadow: 0 10px 28px -16px rgba(18, 49, 47, 0.22);
+  --sf-ratio-about: 4 / 3;
+  --sf-ratio-product: 4 / 3;
+}
+
+body.sf {
+  font-size: 1.0625rem;
+}
+
+.sf-btn {
+  font-size: 0.9375rem;
+}
+
+.sf-nav__link {
+  font-size: 0.9375rem !important;
+  letter-spacing: 0 !important;
+}
+
+.sf .sf-logo__name,
+.sf-footer__name {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.sf-eyebrow {
+  letter-spacing: 0.1em;
+}
+
+@media (min-width: 768px) {
+  .sf-hero--split .sf-hero__media {
+    margin: 2rem 2rem 2rem 0;
+    border-radius: var(--sf-radius-image);
+    min-height: auto;
+  }
+}
+
+.sf-feature,
+.sf-card,
+.sf-brand,
+.sf-tile,
+.sf-form {
+  box-shadow: var(--sf-shadow);
+  border-color: transparent;
+}

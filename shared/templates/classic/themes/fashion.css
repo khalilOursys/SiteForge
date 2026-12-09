@@ -1,0 +1,44 @@
+/* Theme « fashion » (Mode et accessoires) of the template « classic »: the closest to the reference.
+   White and warm off-white, square corners, uppercase display titles with tracking, tall 3:4
+   pictures. Fonts: Bodoni Moda + Jost (self-hosted, decision `site-fonts`). */
+:root {
+  --sf-font-heading: 'Bodoni Moda Variable', Georgia, 'Times New Roman', serif;
+  --sf-font-body: 'Jost Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sf-heading-weight: 500;
+  --sf-display-weight: 400;
+  --sf-heading-tracking: 0.02em;
+  --sf-heading-case: none;
+  --sf-ink: #111111;
+  --sf-ink-muted: #5c5c5c;
+  --sf-surface: #ffffff;
+  --sf-surface-alt: #faf8f5;
+  --sf-surface-deep: #f5f2eb;
+  --sf-border: #e6e3dd;
+  --sf-border-strong: #8c857c;
+  --sf-band: #111111;
+  --sf-on-band: #ffffff;
+  --sf-radius: 2px;
+  --sf-radius-button: 2px;
+  --sf-radius-image: 0px;
+  --sf-button-case: uppercase;
+  --sf-button-tracking: 0.08em;
+  --sf-nav-case: uppercase;
+  --sf-ratio-about: 3 / 4;
+  --sf-ratio-product: 3 / 4;
+}
+
+/* Black buttons, as in the reference; the palette's primary marks the details. */
+.sf .sf-btn--solid {
+  background: var(--sf-ink);
+  border-color: var(--sf-ink);
+  color: #ffffff;
+}
+
+.sf .sf-btn--solid:hover {
+  background: #2b2b2b;
+  border-color: #2b2b2b;
+}
+
+.sf-hero__title {
+  font-weight: 400;
+}

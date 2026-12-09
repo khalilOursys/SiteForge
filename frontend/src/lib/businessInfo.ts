@@ -3,6 +3,7 @@
  * `phone.ts` and `missingBusinessInfo()`), with the same French messages, so the form can answer
  * before the request. The API stays the authority. Moves to `shared` once it exists (step 06).
  */
+import { SOCIAL_FIELDS, socialFieldError } from '@siteforge/shared';
 import type { SiteProject } from '../types/builder';
 import { type ApiSitePatch, toApiPack } from './api';
 
@@ -55,6 +56,11 @@ export function validateBusinessInfo(site: SiteProject): string[] {
   if (postalCode.trim() && !/^\d{5}$/.test(postalCode.trim())) {
     errors.push('Le code postal doit contenir 5 chiffres.');
   }
+  // Social links (step 38, T082): optional, the API's rule and messages (shared `socials.ts`).
+  for (const field of SOCIAL_FIELDS) {
+    const error = socialFieldError(field, site.business[field]);
+    if (error) errors.push(error);
+  }
   // T025: a logo needs a text alternative (read by screen readers on the published site).
   if (site.logo.url && !site.logo.alt.trim()) {
     errors.push(
@@ -77,6 +83,11 @@ export function businessInfoPatch(site: SiteProject): ApiSitePatch {
     address: site.business.address.trim(),
     city: site.business.city.trim(),
     postalCode: site.business.postalCode.trim(),
+    facebook: site.business.facebook.trim(),
+    instagram: site.business.instagram.trim(),
+    tiktok: site.business.tiktok.trim(),
+    linkedin: site.business.linkedin.trim(),
+    whatsapp: site.business.whatsapp.trim(),
     logoAlt: site.logo.alt.trim(),
   };
 }

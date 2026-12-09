@@ -1,16 +1,28 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { findSection, type PlanSection } from '@siteforge/shared';
+import {
+  DEFAULT_REASSURANCE,
+  DEFAULT_TEMPLATE,
+  FAQ_PAGE_PATH,
+  findSection,
+  heroSlideAnchor,
+  heroSlides,
+  LEGAL_PAGE_PATH,
+  parseShopFilters,
+  parseSitePath,
+  renderSitePage,
+  REASSURANCE_ANCHOR,
+  resolvePlanDesign,
+  sectionPagePath,
+  siteTemplate,
+  themeContrastSurface,
+  updateHeroSlide,
+  type PlanSection,
+  type SiteBrand,
+} from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
-import type {
-  CartItem,
-  GeneratedRoute,
-  SitePalette,
-  SiteProject,
-  OrderConfirmation,
-  ShopOrder,
-  StylePreset,
-} from '../types/builder';
-import { apiErrorMessage, uploadSectionImage } from '../lib/api';
+import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
+import { apiErrorMessage, draftSiteFaq, uploadSectionImage } from '../lib/api';
+import { sitePreviewAssets } from '../lib/sitePreview';
 import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
 import {
   contrastRatio,
@@ -20,19 +32,34 @@ import {
   samePalette,
   type PaletteProposal,
 } from '../lib/palette';
-import { GeneratedSiteView } from './GeneratedSiteView';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { BrandsEditor } from './BrandsEditor';
+import { FaqEditor } from './FaqEditor';
+import { LegalInfoEditor } from './LegalInfoEditor';
+import { ReassuranceEditor } from './ReassuranceEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
-import { darkerSurface, themeTokens } from './sections/themes';
+import { SitePreviewFrame } from './SitePreviewFrame';
 
 const TAB_LABELS = {
   design: 'Design',
   couleurs: 'Couleurs',
   textes: 'Textes',
   images: 'Images',
+  legal: 'Mentions légales',
 } as const;
+type EditorTab = keyof typeof TAB_LABELS;
 import { usePlanAutosave, type AutosaveState } from './usePlanAutosave';
+
+/** The section picker's entry for the reassurance strip (step 38): not a section id (UUIDs). */
+const REASSURANCE_KEY = 'reassurance';
+const REASSURANCE_LABEL = 'Bandeau de réassurance';
+/** The picker's entry for the FAQ (step 38, T081). */
+const FAQ_KEY = 'faq';
+const FAQ_LABEL = 'Questions fréquentes (FAQ)';
+/** The picker's entry for a shop's partner brands (step 38, decision `lina-home-blocks`). */
+const BRANDS_KEY = 'brands';
+const BRANDS_LABEL = 'Marques partenaires';
 
 const STYLE_NAMES: Record<StylePreset, string> = {
   moderne: 'Moderne',
@@ -157,36 +184,23 @@ function SaveStatus({ state }: { state: AutosaveState }) {
 
 interface Step6PreviewEditorProps {
   site: SiteProject;
-  route: GeneratedRoute;
-  onRouteChange: (route: GeneratedRoute) => void;
+  /** The page of the site the preview shows (`/`, a Pack 2 shop's `/boutique`, `/produit/…`). */
+  previewPath: string;
+  onPreviewPathChange: (path: string) => void;
   onUpdateSite: (next: SiteProject) => void;
   onGoToStep: (step: number) => void;
-  cart: CartItem[];
-  onAddToCart: (productId: string, qty: number) => void;
-  onUpdateCartQty: (productId: string, delta: number) => void;
-  onRemoveFromCart: (productId: string) => void;
-  onPlaceOrder: (customer: ShopOrder['customer']) => Promise<ShopOrder | null>;
   onToast: (message: string, tone?: 'success' | 'error') => void;
-  lastOrderConfirmation: OrderConfirmation | null;
 }
 
 export function Step6PreviewEditor({
   site,
-  route,
-  onRouteChange,
+  previewPath,
+  onPreviewPathChange,
   onUpdateSite,
   onGoToStep,
-  cart,
-  onAddToCart,
-  onUpdateCartQty,
-  onRemoveFromCart,
-  onPlaceOrder,
   onToast,
-  lastOrderConfirmation,
 }: Step6PreviewEditorProps) {
-  const [editorTab, setEditorTab] = useState<'design' | 'couleurs' | 'textes' | 'images'>(
-    'couleurs',
-  );
+  const [editorTab, setEditorTab] = useState<EditorTab>('couleurs');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
   const [showPaletteChoices, setShowPaletteChoices] = useState(false);
@@ -247,29 +261,107 @@ export function Step6PreviewEditor({
     });
   };
 
-  // Palette text colors are checked against the theme's darker surface (step 35), like the site.
-  const siteSurface = darkerSurface(themeTokens(plan.theme ?? plan.sector));
+  // The site is previewed as the pages the server publishes (step 38): the template's HTML in a
+  // frame, a Pack 2 shop's pages with the owner's catalogue (what the storefront may show of it).
+  const hasShop = site.pack === 'ecommerce';
+  const design = resolvePlanDesign(plan);
+  const theme = design.theme;
+  // Palette text colors are checked against the darkest surface the site draws them on.
+  const siteSurface = themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme);
+  const [pathname, ...query] = previewPath.split('#')[0].split('?');
+  // Every page of the site (decision `showcase-pages`); one it doesn't have shows « Page introuvable ».
+  const route = parseSitePath(pathname) ?? { page: 'home' as const };
+  let previewHtml = '';
+  try {
+    previewHtml = renderSitePage({
+      plan,
+      logoUrl: logoUrl || null,
+      logoAlt: site.logo?.alt,
+      domain: site.domain?.fullDomain || null,
+      socials: site.business,
+      siteId: site.id,
+      preview: true,
+      assets: sitePreviewAssets(theme),
+      hasShop,
+      route,
+      filters:
+        route.page === 'category' || route.page === 'catalogue'
+          ? parseShopFilters(query.join('?'))
+          : undefined,
+      catalogue: hasShop ? { categories: site.categories, products: site.products } : null,
+    }).html;
+  } catch (err) {
+    console.error('Step 6 preview: the page could not be rendered', err);
+  }
   const sections = plan.pages.flatMap((page) => page.sections);
+  // The reassurance strip (step 38) is edited from the same picker as the sections.
+  const editingReassurance = editedSectionId === REASSURANCE_KEY;
+  const editingFaq = editedSectionId === FAQ_KEY;
+  const editingBrands = hasShop && editedSectionId === BRANDS_KEY;
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
   const about = findSection(plan, 'about');
 
+  /** The preview page that shows this section (or the strip), at its anchor (decision `showcase-pages`). */
+  const pagePathOf = (id: string) =>
+    id === REASSURANCE_KEY
+      ? `/#${REASSURANCE_ANCHOR}`
+      : id === FAQ_KEY
+        ? plan.faq
+          ? FAQ_PAGE_PATH
+          : '/'
+        : id === BRANDS_KEY
+          ? plan.brands?.length
+            ? '/#s-brands'
+            : '/'
+          : sectionPagePath(plan, id);
+
+  /** Picking a section in « Section à modifier » opens its page in the frame, scrolled to it. */
+  const pickSection = (id: string) => {
+    setEditedSectionId(id);
+    onPreviewPathChange(pagePathOf(id));
+  };
+
   /** Applies `mutate` to the section with this id in a copy of the plan, then saves it. */
   const updateSection = (id: string, mutate: (draft: PlanSection) => void) => {
+    // An edit shows the section's page when another one is open (not on every key: same page).
+    const target = pagePathOf(id);
+    if (target.split('#')[0] !== pathname) onPreviewPathChange(target);
     updatePlan((d) => {
       const target = d.pages.flatMap((page) => page.sections).find((s) => s.id === id);
       if (target) mutate(target);
     });
   };
 
-  /** Image of the hero or about section (the two sections that have one). */
-  const setSectionImage = (id: string, patch: { image?: string; imageAlt?: string }) => {
-    updateSection(id, (d) => {
-      if (d.type === 'hero' || d.type === 'about') Object.assign(d.content, patch);
-    });
+  /**
+   * Shows the hero's slide `index` in the frame (decision `lina-hero-slides`): its anchor in the
+   * carousel, which the frame scrolls to after each reload; the hero's own anchor for slide 1 of a
+   * single-slide hero (no carousel, no slide anchors).
+   */
+  const showHeroSlide = (index: number) => {
+    if (!hero) return;
+    const single = index === 0 && heroSlides(hero.content).length === 1;
+    const path = single ? sectionPagePath(plan, hero.id) : `/#${heroSlideAnchor(hero.id, index)}`;
+    if (path !== previewPath) onPreviewPathChange(path);
   };
 
-  const handleSectionImageUpload = async (sectionId: string, e: ChangeEvent<HTMLInputElement>) => {
+  /**
+   * Image of the hero or about section (the two sections that have one); `slide` is the hero's
+   * slide (0: its own fields).
+   */
+  const setSectionImage = (id: string, patch: { image?: string; imageAlt?: string }, slide = 0) => {
+    updateSection(id, (d) => {
+      if (d.type === 'hero') updateHeroSlide(d.content, slide, patch);
+      else if (d.type === 'about') Object.assign(d.content, patch);
+    });
+    if (id === hero?.id) showHeroSlide(slide);
+  };
+
+  const handleSectionImageUpload = async (
+    sectionId: string,
+    e: ChangeEvent<HTMLInputElement>,
+    slide = 0,
+  ) => {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
@@ -283,10 +375,45 @@ export function Step6PreviewEditor({
       // Stored on the API (step 12); the section then holds its URL, which the autosave sends
       // at once. Until then the indicator says « Enregistrement… » (T069).
       const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
-      setSectionImage(sectionId, { image: url });
+      setSectionImage(sectionId, { image: url }, slide);
       onToast('Image enregistrée et mise à jour dans l’aperçu.', 'success');
     } catch (err) {
       onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de l’image.'), 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+
+  /** Sets the partner brands (none: removed from the plan), showing the home page. */
+  const setBrands = (brands: SiteBrand[]) => {
+    const target = brands.length ? '/#s-brands' : '/';
+    if (pathname !== '/') onPreviewPathChange(target);
+    updatePlan((d) => {
+      if (brands.length) d.brands = brands;
+      else delete d.brands;
+    });
+  };
+
+  const handleBrandImageUpload = async (index: number, e: ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    const localError = checkImageFile(file);
+    if (localError) {
+      onToast(localError, 'error');
+      input.value = '';
+      return;
+    }
+    try {
+      const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
+      updatePlan((d) => {
+        const brand = d.brands?.[index];
+        if (brand) brand.image = url;
+      });
+      if (pathname !== '/') onPreviewPathChange('/#s-brands');
+      onToast('Photo enregistrée et mise à jour dans l’aperçu.', 'success');
+    } catch (err) {
+      onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de la photo.'), 'error');
     } finally {
       input.value = '';
     }
@@ -335,14 +462,14 @@ export function Step6PreviewEditor({
             className="inline-flex w-full rounded-lg border border-slate-200 bg-slate-100 p-1"
             role="tablist"
           >
-            {(['design', 'couleurs', 'textes', 'images'] as const).map((tab) => (
+            {(Object.keys(TAB_LABELS) as EditorTab[]).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 role="tab"
                 aria-selected={editorTab === tab}
                 onClick={() => setEditorTab(tab)}
-                className={`min-h-11 flex-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-11 flex-1 rounded-md px-1 text-xs leading-tight font-semibold transition-all cursor-pointer ${
                   editorTab === tab
                     ? 'bg-white text-slate-950 shadow-xs'
                     : 'text-slate-600 hover:text-slate-950'
@@ -565,8 +692,16 @@ export function Step6PreviewEditor({
                     </label>
                     <select
                       id="ed-section"
-                      value={editedSection.id}
-                      onChange={(e) => setEditedSectionId(e.target.value)}
+                      value={
+                        editingReassurance
+                          ? REASSURANCE_KEY
+                          : editingFaq
+                            ? FAQ_KEY
+                            : editingBrands
+                              ? BRANDS_KEY
+                              : editedSection.id
+                      }
+                      onChange={(e) => pickSection(e.target.value)}
                       className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     >
                       {sections.map((section, idx) => (
@@ -574,19 +709,99 @@ export function Step6PreviewEditor({
                           {idx + 1}. {SECTION_LABELS[section.type] ?? section.type}
                         </option>
                       ))}
+                      <option value={REASSURANCE_KEY}>
+                        {sections.length + 1}. {REASSURANCE_LABEL}
+                      </option>
+                      <option value={FAQ_KEY}>
+                        {sections.length + 2}. {FAQ_LABEL}
+                      </option>
+                      {hasShop && (
+                        <option value={BRANDS_KEY}>
+                          {sections.length + 3}. {BRANDS_LABEL}
+                        </option>
+                      )}
                     </select>
                   </div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Section : {SECTION_LABELS[editedSection.type] ?? editedSection.type}
-                  </h2>
-                  <SectionContentEditor
-                    key={editedSection.id}
-                    section={editedSection}
-                    onEdit={(mutate) => updateSection(editedSection.id, mutate)}
-                  />
+                  {editingBrands ? (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">{BRANDS_LABEL}</h2>
+                      <BrandsEditor
+                        brands={plan.brands ?? []}
+                        onChange={setBrands}
+                        onUpload={(index, e) => void handleBrandImageUpload(index, e)}
+                      />
+                    </>
+                  ) : editingFaq ? (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">{FAQ_LABEL}</h2>
+                      <FaqEditor
+                        items={plan.faq ?? []}
+                        onChange={(items) => {
+                          // The FAQ page exists only with questions: show it, or the home page.
+                          const path = items.length > 0 ? FAQ_PAGE_PATH : '/';
+                          if (path !== pathname) onPreviewPathChange(path);
+                          updatePlan((d) => {
+                            if (items.length > 0) d.faq = items;
+                            else delete d.faq;
+                          });
+                        }}
+                        onDraft={async () => {
+                          try {
+                            return (await draftSiteFaq(site.id)).faq;
+                          } catch (error) {
+                            throw new Error(
+                              apiErrorMessage(
+                                error,
+                                'Les questions n’ont pas pu être proposées. Veuillez réessayer.',
+                              ),
+                              { cause: error },
+                            );
+                          }
+                        }}
+                      />
+                    </>
+                  ) : editingReassurance ? (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">{REASSURANCE_LABEL}</h2>
+                      <ReassuranceEditor
+                        items={plan.reassurance ?? DEFAULT_REASSURANCE[design.sector]}
+                        isDefault={!plan.reassurance}
+                        onChange={(items) =>
+                          updatePlan((d) => {
+                            d.reassurance = items;
+                          })
+                        }
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Section : {SECTION_LABELS[editedSection.type] ?? editedSection.type}
+                      </h2>
+                      <SectionContentEditor
+                        key={editedSection.id}
+                        section={editedSection}
+                        onEdit={(mutate) => updateSection(editedSection.id, mutate)}
+                        onShowSlide={showHeroSlide}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </div>
+          )}
+
+          {editorTab === 'legal' && (
+            <LegalInfoEditor
+              legal={plan.legal}
+              onChange={(legal) =>
+                updatePlan((d) => {
+                  if (legal) d.legal = legal;
+                  else delete d.legal;
+                })
+              }
+              onShowPage={() => onPreviewPathChange(LEGAL_PAGE_PATH)}
+            />
           )}
 
           {editorTab === 'images' && (
@@ -594,17 +809,24 @@ export function Step6PreviewEditor({
               <p className="text-xs text-slate-500">
                 Formats acceptés : PNG, JPG ou SVG (2 Mo max). Ajoutez toujours un texte alternatif.
               </p>
-              {hero && (
-                <SectionImageField
-                  idPrefix="img-hero"
-                  label="Image principale (Accueil)"
-                  sectionName="Accueil"
-                  image={hero.content.image}
-                  imageAlt={hero.content.imageAlt}
-                  onUpload={(e) => handleSectionImageUpload(hero.id, e)}
-                  onChange={(patch) => setSectionImage(hero.id, patch)}
-                />
-              )}
+              {/* One picture per slide of the hero (decision `lina-hero-slides`). */}
+              {hero &&
+                heroSlides(hero.content).map((slide, idx) => (
+                  <SectionImageField
+                    key={`img-hero-${idx}`}
+                    idPrefix={idx === 0 ? 'img-hero' : `img-hero-${idx + 1}`}
+                    label={
+                      idx === 0
+                        ? 'Image principale (Accueil)'
+                        : `Image de la diapositive ${idx + 1} (Accueil)`
+                    }
+                    sectionName={idx === 0 ? 'Accueil' : `Accueil, diapositive ${idx + 1}`}
+                    image={slide.image}
+                    imageAlt={slide.imageAlt}
+                    onUpload={(e) => handleSectionImageUpload(hero.id, e, idx)}
+                    onChange={(patch) => setSectionImage(hero.id, patch, idx)}
+                  />
+                ))}
 
               {hero && about && <hr className="border-slate-200" />}
 
@@ -675,18 +897,18 @@ export function Step6PreviewEditor({
                 device === 'mobile' ? 'max-w-[390px]' : 'max-w-full'
               }`}
             >
-              <GeneratedSiteView
-                site={site}
-                route={route}
-                onRouteChange={onRouteChange}
-                cart={cart}
-                onAddToCart={onAddToCart}
-                onUpdateCartQty={onUpdateCartQty}
-                onRemoveFromCart={onRemoveFromCart}
-                onPlaceOrder={onPlaceOrder}
-                onToast={onToast}
-                lastOrderConfirmation={lastOrderConfirmation}
-              />
+              {previewHtml ? (
+                <SitePreviewFrame
+                  html={previewHtml}
+                  path={previewPath}
+                  onNavigate={onPreviewPathChange}
+                  title={`Aperçu du site ${plan.businessName}`}
+                />
+              ) : (
+                <p role="alert" className="p-8 text-center text-sm text-red-700">
+                  L’aperçu n’a pas pu être affiché. Vos modifications restent enregistrées.
+                </p>
+              )}
             </div>
           </div>
         </MotionBlock>

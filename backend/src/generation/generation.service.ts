@@ -7,11 +7,14 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  FAQ_MESSAGES,
+  faqSchema,
   findSection,
   IMAGE_SECTION_TYPES,
   paletteSchema,
   sitePlanSchema,
   STYLE_PRESETS,
+  type FaqItem,
   type SitePlanV2,
   type StylePreset,
 } from '@siteforge/shared';
@@ -50,19 +53,24 @@ const LOGGED_ISSUES = 5;
 const IMAGE_ALT_MAX = 250;
 
 /**
- * Gives the hero and about sections a text alternative when the generator left it blank (step 18,
+ * Gives the hero (each slide) and about sections a text alternative when the generator left it blank (step 18,
  * T025): the section title, plus the business name. The prompt asks for one, but the schema allows
  * an empty string, so this is the guarantee. Mutates and returns `plan`.
  */
 export function fillMissingImageAlts(plan: SitePlanV2, businessName: string): SitePlanV2 {
+  const name = businessName.trim();
+  const fill = (picture: { title: string; imageAlt: string }) => {
+    if (picture.imageAlt.trim()) return;
+    const title = picture.title.trim();
+    const alt = name && !title.includes(name) ? `${title} — ${name}` : title;
+    picture.imageAlt = alt.slice(0, IMAGE_ALT_MAX);
+  };
   for (const type of IMAGE_SECTION_TYPES) {
     const section = findSection(plan, type);
-    if (!section || section.content.imageAlt.trim()) continue;
-    const title = section.content.title.trim();
-    const name = businessName.trim();
-    const alt = name && !title.includes(name) ? `${title} — ${name}` : title;
-    section.content.imageAlt = alt.slice(0, IMAGE_ALT_MAX);
+    if (section) fill(section.content);
   }
+  // The hero's slides 2 and 3 (step 38, decision `lina-hero-slides`).
+  findSection(plan, 'hero')?.content.extraSlides?.forEach(fill);
   return plan;
 }
 
@@ -173,6 +181,43 @@ export class GenerationService {
     }
 
     throw new BadGatewayException(GENERATION_FAILED_MESSAGE);
+  }
+
+  /**
+   * A FAQ draft for the client's site (step 38, T081, decision `shop-faq-source`), for a site
+   * generated before the FAQ existed or whose owner removed it: the generator writes 4–6 questions
+   * from the business info, checked with the shared `faqSchema`, with the same single retry. Not
+   * saved: Step 6 puts it in the plan, and its autosave saves it (`PATCH …/faq`). 404 not their
+   * site, 400 incomplete business info, 502 `FAQ_MESSAGES.draftFailed` after the retry.
+   */
+  async draftFaq(clientId: string, siteId: string): Promise<{ faq: FaqItem[] }> {
+    const site = await this.sites.findOwned(clientId, siteId);
+    const missing = missingBusinessInfo(site);
+    if (missing.length > 0) throw new BadRequestException(missing);
+    const input = toGenerationInput(site);
+
+    for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt++) {
+      const label = `Site ${site.id}, FAQ draft ${attempt}/${MAX_GENERATION_ATTEMPTS}`;
+      let output: unknown;
+      try {
+        output = await this.generator.generateFaq(input);
+      } catch (error) {
+        const reason =
+          error instanceof GeneratorError
+            ? error.message
+            : `unexpected ${error instanceof Error ? error.name : typeof error}`;
+        this.logger.warn(`${label}: ${this.generator.name} failed: ${reason}`);
+        if (error instanceof GeneratorError && !error.retryable) break;
+        continue;
+      }
+      const parsed = faqSchema.safeParse((output as { faq?: unknown } | null)?.faq);
+      if (parsed.success) {
+        this.logger.log(`${label}: ${parsed.data.length} question(s) (${this.generator.name})`);
+        return { faq: parsed.data };
+      }
+      this.logger.warn(`${label}: invalid output`);
+    }
+    throw new BadGatewayException(FAQ_MESSAGES.draftFailed);
   }
 
   private isProduction(): boolean {

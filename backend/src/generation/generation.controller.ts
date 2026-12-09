@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import type { FaqItem } from '@siteforge/shared';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { RateLimit } from '../rate-limit/rate-limit';
@@ -23,5 +24,21 @@ export class GenerationController {
     @Body() dto: GenerateSiteDto,
   ): Promise<GenerationResult> {
     return this.generation.generateForSite(client.id, dto.siteId, { simulate: dto.simulate });
+  }
+
+  /**
+   * `POST /api/sites/:id/faq/draft` (step 38, T081): 4–6 FAQ questions written by the generator
+   * from the business info, for Step 6's « Proposer des questions ». Not saved (the editor's
+   * autosave does it). 200 `{ faq }`; 400 incomplete business info; 404 not their site; 429 over
+   * the `generation` limit (shared with `generate-site`); 502 after the retry failed.
+   */
+  @RateLimit('generation')
+  @Post('sites/:id/faq/draft')
+  @HttpCode(HttpStatus.OK)
+  draftFaq(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+  ): Promise<{ faq: FaqItem[] }> {
+    return this.generation.draftFaq(client.id, id);
   }
 }

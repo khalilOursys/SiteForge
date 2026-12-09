@@ -103,3 +103,144 @@ Gemini gets it as a suggestion ("préfère…"), and may deviate when the conten
 ## Checks (parts B and D)
 
 Every theme × both widths (375 and 1280 px): no horizontal overflow, tap targets ≥ 44 px, text ≥ 12 px, axe with no serious or critical violation, keyboard focus visible in the theme's colors. Unit test: for every theme, a pale palette made renderable reaches 4.5:1 on both surfaces. An old snapshot (no sector, theme or variant) renders with the activity's sector and the default variants.
+
+---
+
+# Étape 38 (T072): the new look, as HTML + CSS templates
+
+Written on 2026-12-07 for step 38 (part A). Step 35's look was rejected by the user (decision `site-redesign`). The new look follows the user's reference site « Boutique Lina » (`docs/reference-sites/`, decision `redesign-references`), and the rendering moves from React components to **HTML + CSS files with markers** (decision `standard-templates-html`): one skeleton shared by the 10 sectors, one CSS file per sector (decision `redesign-scope`), no Bootstrap or jQuery (decision `template-libs`). Sections 1–9 above stay as the record of step 35; where they disagree with this part, this part wins.
+
+## What the reference gives (study of 2026-12-07)
+
+Screens taken with Playwright at 375 and 1280 px (home, about, contact, category, product). What to take, as layout and style only: never Lina's name, texts, photos (Unsplash URLs), the Tunisian market details (TND, cash on delivery, governorates), nor its account, login, quick view, size guide, newsletter, search or brand carousel, which have no counterpart in our plan.
+
+| Element | In the reference | What our templates take |
+|---|---|---|
+| Overall feel | Minimal fashion house: black ink on white, warm beige surfaces, hairlines instead of shadows, lots of air, small corners (2–4 px) | The same calm, editorial base for every sector; the sector CSS changes fonts, surfaces, corners and accents |
+| Announcement bar | A thin black band (12 px text, 0.05em tracking) over the header with one centered message | Kept as an optional band: the phone number and city from the plan's contact section; hidden when there is none. No invented business facts |
+| Header | White, sticky, 1 px bottom hairline (a soft shadow once scrolled), 72 px tall; wordmark logo left (uppercase, wide tracking), navigation centered in uppercase 0.875 rem with 0.08em tracking and a 2 px underline on the current item, icons right (cart with a count badge). Mobile: menu button left, logo centered, icons right, a panel sliding from the left | Kept as **the one header** of every sector (step 35's `header` token `bar` / `centered` is dropped). The logo picture when there is one, else the business name as the wordmark. Navigation = the page's sections (Accueil, À propos, Services, Contact) and « Boutique » for Pack 2; panel = `data-sf="menu"` |
+| Hero | Full-bleed photo, 75 vh (540 px on mobile), dark gradient from the left (from the top on mobile), content left-aligned in the container: a small light chip, an uppercase eyebrow (0.8125 rem, 0.2em tracking), a large light-weight title (2.25 → 3.5 → 3.75 rem, weight 400, line height 1.15), the subtitle, a solid light button and an outline light button; 3 slides with bar indicators (32 × 4 px) and round arrows | The `centered` variant becomes this banner (one slide: our plan has one hero picture; the slider stays in the library for the shop selection). The arrows overlap the text at 375 px in the reference: ours have none on mobile |
+| Section heading | Eyebrow (uppercase, 0.2em tracking, muted) + h2 (≈ 2 rem, weight 600–700, −0.02em) + a muted intro; centered above grids, left-aligned with an action link on the right above carousels | The heading pattern of every section; the eyebrow is a fixed French label per section type (« Notre histoire », « Nos services », « Nous contacter »…), not plan content |
+| Surfaces | White and warm off-white (`#faf8f5`, `#f5f2eb`) alternating, 1 px hairlines between bands | Sections alternate `--sf-surface` and `--sf-surface-alt`, with hairlines |
+| Reassurance tiles | 3 bordered boxes, a line icon, an uppercase tracked title, muted text, centered | The hero's highlights (both variants) |
+| About page | A beige title band with breadcrumb; then picture beside the text: eyebrow, bold h2, muted paragraphs (line height 1.7), a pull quote with a 2 px left rule in italic serif | The `split` about; the values as a list with hairlines (the first one can take the pull-quote style) |
+| Contact page | Left: details as beige cards (40 px white icon box, uppercase label, bold value, muted note); right: the form in a bordered white card (48 px padding), bold small labels, 48 px fields with 1 px borders and square corners | The `split` contact, with the platform's contact form |
+| Product card | 3:4 picture, badges top-left, two buttons appearing at the bottom on hover, then category (uppercase, small, muted), name, price (sale in red with the old price struck), color dots | The shop grid (part E) and the services `cards` style (without picture: a number « 01 », title, text, price chip) |
+| Buttons | Uppercase 0.875 rem, 0.08em tracking, 12 × 28 px padding, 2 px corners; solid black or black outline, inverting on hover | The base button; the sector sets the corners and whether the label is uppercase |
+| Footer | Off-white band, up to 5 columns with uppercase tracked titles, muted links, round 36 px social buttons, a hairline, then the copyright left and small info right | The `columns` footer: name and footer text, the sections, the contact details, then the legal links and the copyright. `simple`: one centered block |
+| Motion | 0.25 s `cubic-bezier(0.16, 1, 0.3, 1)`, a shadow on the scrolled header, soft reveal of sections | `data-sf="reveal"`, nothing with `prefers-reduced-motion` |
+| Mobile | One column, full-width buttons in the hero, 44 px toggles | Same; tap targets ≥ 44 px, text ≥ 12 px (checks of step 18) |
+
+## Files and format
+
+```
+shared/templates/classic/   one folder per template (decision `template-folders`); `classic` is the first,
+                            from the reference; step 42 adds others next to it
+  site.html          the skeleton: <head> slots, announcement bar, header, {{> sections}}, footer, and one
+                     {{#define <type>}}…{{/define}} block per section type, with its variants inside
+  base.css           layout, components and states, all through the --sf-* variables (from the reference's CSS)
+  themes/<theme>.css one per sector: sets the --sf-* variables, plus a few sector rules (image shapes, motif)
+  themes/<theme>.json label, the two fonts, the swatches (for the « Design » tab tiles)
+  shop-*.html        the shop pages (part E)
+```
+
+Code reaches a template through its id (`DEFAULT_TEMPLATE = 'classic'` until step 42 adds a `template` field to the plan and the « Modèle » choice), never through a fixed path. A build script turns these files into a generated TypeScript module of `shared` (strings), so the server, the Vite preview and Jest import them the same way; the files stay plain HTML and CSS for editing. Step 37's custom designs use **the same format** (one `index.html` with its `define` blocks + one `style.css`), stored per site under `DATA_DIR` instead of in the repo.
+
+### Markers (`shared/src/template.ts`)
+
+A small engine written for us (no dependency), a strict subset of Mustache:
+
+| Marker | Meaning |
+|---|---|
+| `{{site.name}}`, `{{hero.title}}`, `{{this.title}}` | A value from the view built from the plan; always HTML-escaped (quotes too, so it is safe in attributes). No raw-HTML marker exists |
+| `{{url hero.image}}` | A URL attribute: only our own files (`/api/…`) and `https:` pictures pass; anything else (`javascript:`, `data:`) gives an empty string |
+| `{{#if about.image}}…{{else}}…{{/if}}` | Condition on a present, non-empty value |
+| `{{#each hero.highlights}}…{{/each}}` | Loop, with `{{this.…}}` and `{{@index}}` / `{{@number}}` (« 01 ») |
+| `{{#define hero}}…{{/define}}` | The block of a section type, rendered for each section of that type |
+| `{{#variant split}}…{{/variant}}` | Inside a `define`: kept only for the section's variant |
+| `{{> sections}}` | The page's sections, in plan order |
+| `{{> contact-form}}`, `{{> cart}}`, `{{> shop-selection}}`, `{{> placeholder}}` | Platform parts, filled by the platform's own code, never by the template (the form, the cart button, the shop block, the illustration when there is no picture) |
+
+Unknown markers and unknown variants are errors (caught by the unit tests for the standard templates, and by the server's checks for step 37's files). The view is built from the plan by one shared function (`planToTemplateView()`), with the French labels (eyebrows, navigation, legal links) in it.
+
+### Variables
+
+Palette (from the logo or Step 6, made renderable by the contrast rule, moved to `shared/`): `--sf-primary`, `--sf-secondary`, `--sf-accent`, `--sf-on-primary`. Sector: `--sf-font-heading`, `--sf-font-body`, `--sf-heading-weight`, `--sf-heading-tracking`, `--sf-heading-case`, `--sf-ink`, `--sf-ink-muted`, `--sf-surface`, `--sf-surface-alt`, `--sf-border`, `--sf-band`, `--sf-on-band`, `--sf-radius`, `--sf-radius-button`, `--sf-radius-image`, `--sf-button-case`, `--sf-button-tracking`, `--sf-space`, `--sf-shadow`. The contrast rule of section « Contrast rule (T025) » stays: palette colors are checked against the darker of the two surfaces.
+
+## The sectors in the new look
+
+The base is the reference's (white and warm off-white, hairlines, small corners, uppercase tracked navigation and buttons, a light-weight large hero title). Each sector keeps step 35's self-hosted font pairing (table « The 10 themes ») and its character through a few variables; parts B and D tune the values on screen.
+
+| Theme | Changes from the base |
+|---|---|
+| `fashion` | Closest to the reference: white / `#faf8f5`, 0–2 px corners, uppercase headings with tracking, tall 3:4 pictures |
+| `food` | Cream surfaces, 8 px corners, pill buttons kept lowercase, rounded pictures, warmer ink |
+| `craft` | 2 px corners, heavy headings, a thick accent rule beside pictures, stone off-white |
+| `beauty` | Blush off-white, arch-topped pictures, soft 12 px corners, lowercase buttons |
+| `advisory` | Plain white / slate off-white, 4 px corners, no uppercase headings, 16:10 pictures |
+| `health` | Mint off-white, 12 px corners, large readable body text, calm |
+| `sport` | Dark band for the hero and footer, uppercase condensed headings, a diagonal cut on the hero picture |
+| `tourism` | Sand off-white, wide 16:9 pictures, larger section spacing |
+| `auto` | Dark band, condensed uppercase headings, an angled accent corner on pictures |
+| `general` | The base as is, with 6 px corners |
+
+## Section variants in the new look
+
+Same ids as step 35 (`SECTION_VARIANTS`), so saved plans and snapshots keep working; only the « Design » tab's labels may change.
+
+| Section | Variant 1 (default) | Variant 2 |
+|---|---|---|
+| hero | `split`: text on the off-white surface on one side (eyebrow, title, subtitle, buttons), the picture full height on the other; stacked on mobile, picture first | `centered`: the reference's full-bleed banner (picture, gradient, left-aligned content); without a picture, the sector's band or off-white with the motif |
+| highlights (in the hero) | The reassurance tiles, under the hero, on a hairline band | Same |
+| about | `split`: the reference's about (picture beside the text, values with hairlines, the first as a pull quote) | `stacked`: centered narrow heading and story, a wide picture, values as tiles |
+| services | `cards`: bordered cards « 01 », title, text, price chip, 1 / 2 / 3 columns | `list`: a price list, one row per item, hairlines, price right-aligned |
+| contact | `split`: the reference's contact (detail cards left, form card right) | `stacked`: detail tiles in a row, the form centered under them |
+| footer | `simple`: one centered block (name, text, legal links, copyright) | `columns`: the reference's footer |
+
+**No photo**: the platform's `{{> placeholder}}` draws step 35's motif of the sector (ported from `SiteIllustration.tsx` to a string function in `shared/`) in the palette, deterministic per section, `aria-hidden`, in the picture's box and shape. Never a grey box.
+
+## Platform library (`data-sf`)
+
+Vanilla TypeScript, its own Vite entry (`frontend/src/site-runtime/`), served with the site's assets; the only script on a generated page. `data-sf="menu"` (mobile panel, Escape, focus trap, `aria-expanded`), `"slider"` (arrows ≥ 44 px, swipe, indicators, pauses on hover and focus, none with reduced motion), `"reveal"`, `"accordion"`, `"header"` (shadow once scrolled), `"contact-form"` (posts to the existing contact route, French messages), and for Pack 2 the cart and order form (part E). In the Step 6 preview the library runs in preview mode: the form sends nothing, links don't leave the frame.
+
+## Rendering flow
+
+- **Published site**: `GET /` on `<sub>.<base>` → the resolver → the snapshot → `renderSitePage()` (shared) → a complete HTML page: `<title>`, description and Open Graph from the plan, the theme's font CSS and the site CSS (base + theme) linked or inlined, the palette variables, the filled template, the runtime script. A strict Content-Security-Policy on these pages (scripts from our own origin only). Vite's dev middleware (`vite.public-site.ts`) does the same, so dev and production match. « Site introuvable » unchanged.
+- **Step 6 preview**: the same `renderSitePage()` on the current (autosaved) plan, in an `<iframe sandbox="allow-scripts allow-same-origin allow-forms" srcdoc>` (`SitePreviewFrame.tsx`; same origin so the runtime and fonts load from the builder without CORS and the scroll is kept; safe because the only script is our runtime and every value is escaped), at the frame's width (so the mobile layout shows in the mobile preview). The `<main>` HTML is the published page's.
+- **Old snapshots**: any plan v2 renders: `resolvePlanDesign()` fills the sector, theme and variants first, as today.
+- **Pack 2 shop** (decision `shop-rendering` (a), part E): server-rendered pages with real URLs, `/boutique`, `/categorie/<slug>`, `/produit/<id>`, `/panier` (`parseSitePath()`, filters `?q=&tri=&stock=`), live prices and stock (`PublicSiteResolver.catalogueOf()`), the « Sélection boutique » slider after the hero on the home page; the cart (`localStorage`, same key as before) and the order form are in the runtime (`shop.ts`) and post to the existing order route. In the Step 6 frame the shop is browsable (the runtime posts `sf-preview-navigate` to the builder, which re-renders that path) and the order form sends nothing.
+- **Result** (part F, 2026-12-08): the React rendering of the generated sites (`GeneratedSiteView.tsx`, the section components, `themes.ts`, the `.site-*` CSS, the public React bundle) is gone; the 10 themes are `shared/templates/classic/themes/<theme>.css` + `.json`. Checks: shared tests (contrast of every theme, every variant, hostile text, old snapshots), backend publishing e2e (page, CSP, CSS, shop pages), `e2e/themes.spec.ts`, the design checklist items and the stub screens `e2e/.baseline/after-step-38/stub/`.
+
+## Part G: Lina's layout, side by side (study of 2026-12-08)
+
+After the first close the user found the shop pages too far from « Boutique Lina » (decision `lina-layout-match`): the **layout** follows Lina's pages, each sector keeps its fonts, colours and corners. Screens: `npx tsx e2e/lina-38.ts [--themes]` renders our shop pages with a sample catalogue (Unsplash test photos, screens only) next to the reference's `category`, `product`, `cart` and `index` at 375 and 1280 px, with overflow and axe checks, into `e2e/.output/lina-38/index.html`.
+
+| Page | Lina | Ours before part G | What our data allows → done / planned |
+|---|---|---|---|
+| Listing | Page band (beige, border): breadcrumb « Accueil / Boutique / … » in capitals, title, intro, « Affichage de **12** produits » on the right | Breadcrumb from « Boutique », big title on white, a count above the grid | **Part G**: the same band (`.sf-pageband`, `--sf-surface-alt`), « Accueil » crumb, the count on the right |
+| Listing | Toolbar: « Filtrer par critères » left (≥ 992 px), « Filtres » button opening an off-canvas panel (< 992 px), « Trier par : » select on the right | One filter form (search, sort, stock, « Filtrer ») above the grid | **Part G**: the toolbar; the sort select joins the sidebar form (`form="sf-filters"`, `{{> shop-sort}}`); the sidebar is a drawer under 992 px (`data-sf="drawer"`, focus trap, Escape, a dialog only while open) |
+| Listing | Sidebar card « Filtres » + « Réinitialiser »: Catégories with counts, Tailles, Couleurs, Prix, « En stock uniquement » | Subcategory chips, no category list | **Part G**: Catégories with counts (« Tous les produits », level 1, subcategories indented, the current one marked), Rechercher, Disponibilité. Sizes and colours are product variants (out of scope); price ranges left out (small catalogues, and the sort covers it) |
+| Listing | « Filtres actifs : » pills with × and « Effacer tout »; « Tous les produits affichés » when none | « réinitialisez les filtres » only on an empty result | **Part G**: the pills (category, search, en stock), each a link without that filter, « Tout effacer » |
+| Listing | Grid 3 columns beside the sidebar, 2 on mobile; pagination | 2 / 3 / 4 columns, no sidebar | **Part G**: 3 / 2 columns. No pagination (small catalogues; noted for later) |
+| Listing | `/boutique` lists every product | `/boutique` listed category cards | **Part G**: `/boutique` is the listing of every product; the category cards go to the home page (part H, « Explorez par catégorie ») |
+| Card | Picture 3:4, badges top left (« -20% » red, « NOUVEAU » black, « COUP DE CŒUR »…), second photo on hover, « Aperçu » + « + Ajouter » on the picture (hover on desktop, always on touch), category, name, sale price red + old price struck, colour dots | « PROMO » badge, stock line under the price | **Part G**: « -NN % » (from the old price, primary colour), « Nouveau » for 30 days after creation (decision `lina-new-badge`, band colour), « Épuisé » when sold out, second photo on hover, quick « + Ajouter » (`{{> quick-add}}`, one article, a toast; hidden when sold out), sale price in the primary colour. No « Aperçu » (quick view), no colour dots (variants), no free badges like « Coup de cœur » (no such product field) |
+| Product | Breadcrumb band, gallery with thumbnails, category eyebrow + ref, title, price + « Économisez », payment note, sizes / colours, quantity + « Ajouter au panier », stock line, accordion (description, matière, livraison), « Vous aimerez aussi » | Breadcrumb, gallery, title, price, stock, description, quantity + add | **Part H** |
+| Cart | Band « Accueil / Panier », title + count + « Continuer mes achats », free-delivery bar, line table, sticky « Résumé de la commande » card, reassurance list, « Vous pourriez aussi aimer » | Lines and the order form one under the other | **Part H** (no free-delivery threshold or promo code: no such data) |
+| Checkout, confirmation | Bordered section cards, summary card, the confirmation's summary blocks and steps | Order form under the cart, confirmation text | **Part H** |
+| Home | Hero slider, « Explorez par catégorie », « Nos essentiels » grid, header « Boutique » dropdown, 5-column footer | Hero, « Sélection boutique » slider, plain header, footer | **Part H** |
+| About (showcase) | `about.html`: page band « Notre Histoire » centred; picture + eyebrow, heading, paragraphs, a quote with a dark left rule; a reversed block on the beige surface with two small value cards; « Pourquoi choisir … ? » 3 centred cards with an icon; a dark call-to-action band with two buttons | One about section (split or stacked): picture, eyebrow, heading, text, the highlights as a ruled list (the first one as a quote with an accent rule) | **Part H**: the highlights as Lina's value cards / centred icon cards where the variant allows; a call-to-action band before the footer from the plan's hero buttons (no new plan field). The plan has one about text, so no second block |
+| Contact (showcase) | `contact.html`: breadcrumb band, centred eyebrow + title + intro; left: a label chip, a heading, text, info cards with an icon box (phone, WhatsApp, e-mail, address), a delivery-times box; right: a bordered form card with a title and intro; FAQ accordion; a 4-item reassurance strip before a dark footer | Split: eyebrow, title, intro, info cards with an icon box (address, phone, e-mail, hours); a bordered form card « Écrivez-nous » | Already close. **Part H**: the form card's intro line, the centred heading of the stacked variant; no FAQ, WhatsApp or delivery times (no such data) |
+| Footer (both packs) | 5 columns (Boutique, Aide, Informations, Suivez-nous, Newsletter) or the contact page's dark 4 columns (brand + text + socials, links, links, contact); bottom bar with copyright and payment notes | Columns: brand + tagline, Navigation, Contact, Horaires; or simple centred | **Part H**: Lina's column layout and bottom bar with our data (brand, navigation, the shop's categories on Pack 2, contact, hours); no newsletter or social links (no such data) |
+
+The card markup lives once, in the template's `{{#define product-card}}` fragment (new in the engine: `{{> name}}` renders the template's own define when no platform part has that name), used by the listing and the home slider.
+
+## Parts I–O: the rest of Lina, and the final comparison
+
+- **Pages** (T082, part I): Accueil, `/a-propos`, `/services`, `/contact` as separate pages with Lina's page band, on both packs; the reassurance strip (`plan.reassurance`, the sector's fixed set when absent) and the social links (business info, `shared/src/socials.ts`) in the footer and on `/contact`.
+- **Information pages** (T081, part J): `/mentions-legales` (`plan.legal`, « à compléter » for missing fields) and `/faq` (`plan.faq`, absent when empty) as Lina's `legal.html` and `faq.html`; the header's search window (`data-sf="search"`, a GET form to `/boutique?q=`) and slide-out mini-cart (`data-sf="mini-cart"`).
+- **Customer accounts** (T080, parts K–L): `/connexion` and `/compte` as Lina's `login.html` and `account.html`, shells filled by the runtime from `/api/public/sites/:id/account/…`.
+- **Quick view** (part M): the cards' « Aperçu » and Lina's `#quickViewModal` (`data-sf="quick-view"`), without sizes, colours, SKU or size guide.
+- **Quick add** (part P, decision `lina-quick-add`): the cards' « + Ajouter » opens Lina's `#quickAddModal` « Choix des options » (`data-sf="quick-add"`: thumbnail, name, price, quantity; no sizes or colours), and every add opens the mini-cart, as Lina's `openMiniCart()`.
+- **Hero carousel** (part Q, decision `lina-hero-slides`): Lina's `#heroCarousel` on both packs and both hero variants, 1 to 3 slides (the hero's own fields are slide 1, `extraSlides` the others; the AI writes 3, the owner edits, adds, deletes and gives each its photo in Step 6; a slide without a photo shows the theme's motif). The runtime's `slider` with `data-sf-loop` (arrows go round) on a scroll-snap track; round white arrows, bar dots on a dark pill; one slide: no arrows, no dots. No autoplay (WCAG 2.2.2), unlike Lina's 5.5 s rotation.
+- **Pack 2 home** (part N): « Nouveautés par rayon » (`data-sf="tabs"`, one tab per level-1 category) and the partner brands carousel (`plan.brands`).
+- **Comparison** (part O): `npx tsx e2e/lina-38.ts --themes --pages --info` renders every page with a sample catalogue next to Lina's (listing, product, cart, order, confirmation, home, about, services, contact, legal, FAQ, search window, mini-cart, quick view, « + Ajouter » window, the mini-cart after an add, login, account) at 375 and 1280 px, with overflow and axe checks, into `e2e/.output/lina-38/index.html`. Lina's search, mini-cart and quick view are opened through its own Bootstrap script.

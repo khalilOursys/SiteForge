@@ -7,18 +7,35 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  BRAND_MESSAGES,
+  brandsSchema,
   detectSector,
+  faqSchema,
+  FAQ_MESSAGES,
+  isLegalForm,
   isSector,
   isSiteTheme,
+  LEGAL_FIELD_LABELS,
+  LEGAL_MESSAGES,
+  LEGAL_TEXT_FIELDS,
+  legalFieldError,
+  legalInfoSchema,
+  normalizeLegalInfo,
+  reassuranceSchema,
+  REASSURANCE_LIMITS,
   resolvePlanDesign,
   sectionContentSchemas,
   sitePlanSchema,
   SECTION_TYPES,
   SECTION_VARIANTS,
   themeForSector,
+  type FaqItem,
   type PlanMeta,
   type PlanSection,
+  type ReassuranceItem,
   type SectionType,
+  type SiteBrand,
+  type SiteLegalInfo,
   type SitePlanV2,
   type SiteTheme,
 } from '@siteforge/shared';
@@ -26,9 +43,10 @@ import { Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  brandImagesOf,
   isPublishedFile,
   readSnapshot,
-  sectionImageOf,
+  sectionImagesOf,
   snapshotFiles,
 } from '../publishing/published-snapshot';
 
@@ -39,6 +57,7 @@ export const INVALID_SECTION_MESSAGE =
   'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
 export const INVALID_VARIANT_MESSAGE = 'Cette mise en page n’existe pas pour ce type de section.';
 export const INVALID_THEME_MESSAGE = 'Ce thème n’existe pas.';
+export const INVALID_REASSURANCE_MESSAGE = `Le bandeau de réassurance doit compter de ${REASSURANCE_LIMITS.minItems} à ${REASSURANCE_LIMITS.maxItems} arguments, chacun avec une icône de la liste, un titre (${REASSURANCE_LIMITS.title} caractères au plus) et une précision facultative (${REASSURANCE_LIMITS.text} caractères au plus).`;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -64,7 +83,7 @@ export const ORPHAN_IMAGE_MIN_AGE_MS = 60 * 60 * 1000;
 /**
  * Stores a site plan v2 (`shared/src/plan.ts`) as Page and Section rows, and rebuilds it.
  * The plan header lives on the site: `businessName` is `site.name`, `palette` is `site.palette`,
- * `tagline`, `sector`, `theme` and `meta` have their own columns; a section's `variant` is a
+ * `tagline`, `sector`, `theme`, `reassurance` (step 38) and `meta` have their own columns; a section's `variant` is a
  * column of its row (step 35). A null sector, theme or variant (saved before step 35) is filled in
  * on load by `resolvePlanDesign`, the sector from the site's activity and description. Callers check site ownership first
  * (`SitesService.findOwned()`).
@@ -110,6 +129,9 @@ export class PlanService {
           palette: plan.palette,
           sector: plan.sector ?? null,
           theme: plan.theme ?? null,
+          reassurance: plan.reassurance ?? Prisma.DbNull,
+          faq: plan.faq ?? Prisma.DbNull,
+          // `legal` and `brands` are the owner's (Step 6), not the generator's: a new plan keeps them.
           planMeta: plan.meta ?? Prisma.DbNull,
         },
       });
@@ -197,19 +219,25 @@ export class PlanService {
       }),
       this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
     ]);
-    // A replaced or removed section image uploaded to this site (step 12) is deleted from disk,
-    // unless the published snapshot still shows it (step 13; deleted at the next publication).
+    // A replaced or removed section image uploaded to this site (step 12; a hero slide's too, step
+    // 38) is deleted from disk, unless the published snapshot still shows it (step 13; deleted at
+    // the next publication).
     const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
-    const previous = pathFromUrl(sectionImageOf(section.content));
-    if (
-      previous?.includes(`/${siteId.toLowerCase()}/`) &&
-      previous !== pathFromUrl(sectionImageOf(content))
-    ) {
+    const kept = new Set(sectionImagesOf(content).map(pathFromUrl));
+    const dropped = sectionImagesOf(section.content)
+      .map(pathFromUrl)
+      .filter(
+        (path): path is string => !!path?.includes(`/${siteId.toLowerCase()}/`) && !kept.has(path),
+      );
+    if (dropped.length > 0) {
       const site = await this.prisma.site.findUnique({
         where: { id: siteId },
         select: { publishedSnapshot: true },
       });
-      if (!site || !isPublishedFile(site, previous, pathFromUrl)) await this.files.remove(previous);
+      for (const previous of new Set(dropped)) {
+        if (!site || !isPublishedFile(site, previous, pathFromUrl))
+          await this.files.remove(previous);
+      }
     }
     await this.removeOrphanSectionImages(siteId);
     return {
@@ -234,12 +262,19 @@ export class PlanService {
     if (old.length === 0) return;
     const [sections, site] = await Promise.all([
       this.prisma.section.findMany({ where: { page: { siteId } }, select: { content: true } }),
-      this.prisma.site.findUnique({ where: { id: siteId }, select: { publishedSnapshot: true } }),
+      this.prisma.site.findUnique({
+        where: { id: siteId },
+        select: { publishedSnapshot: true, brands: true },
+      }),
     ]);
     const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
     const used = snapshotFiles(readSnapshot(site?.publishedSnapshot), pathFromUrl);
-    for (const section of sections) {
-      const path = pathFromUrl(sectionImageOf(section.content));
+    // The draft's section images and partner brand photos (step 38, decision `lina-home-blocks`).
+    for (const url of [
+      ...sections.flatMap((section) => sectionImagesOf(section.content)),
+      ...brandImagesOf(site?.brands),
+    ]) {
+      const path = pathFromUrl(url);
       if (path) used.add(path);
     }
     for (const file of old) {
@@ -275,6 +310,135 @@ export class PlanService {
   }
 
   /**
+   * Sets the plan's reassurance strip from Step 6 (step 38, T082): 3–4 items checked by the shared
+   * `reassuranceSchema`, or null to go back to the sector's fixed set. Saved in the draft (a
+   * published site changes at the next « Republier »). 400 with the French message first.
+   * Returns the strip saved (null: the sector's).
+   */
+  async updateReassurance(siteId: string, input: unknown): Promise<ReassuranceItem[] | null> {
+    let reassurance: ReassuranceItem[] | null = null;
+    if (input !== null) {
+      const parsed = reassuranceSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [INVALID_REASSURANCE_MESSAGE, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      reassurance = parsed.data;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { reassurance: reassurance ?? Prisma.DbNull },
+    });
+    return reassurance;
+  }
+
+  /**
+   * Sets the plan's FAQ from Step 6 (step 38, T081): 1–12 questions checked by the shared
+   * `faqSchema`, or null to remove the FAQ page. Saved in the draft (a published site changes at the
+   * next « Republier »). 400 with the French message first. Returns the FAQ saved.
+   */
+  async updateFaq(siteId: string, input: unknown): Promise<FaqItem[] | null> {
+    let faq: FaqItem[] | null = null;
+    if (input !== null) {
+      const parsed = faqSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [FAQ_MESSAGES.invalid, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      faq = parsed.data;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { faq: faq ?? Prisma.DbNull },
+    });
+    return faq;
+  }
+
+  /**
+   * Sets the partner brands of a shop's home page from Step 6 (step 38, decision
+   * `lina-home-blocks`): 1–10 brands checked by the shared `brandsSchema`, or null for none (no
+   * carousel). Saved in the draft (a published site changes at the next « Republier »). A photo no
+   * brand, section or the published site uses any more is deleted with the other orphan images.
+   * 400 with the French message first. Returns the brands saved.
+   */
+  async updateBrands(siteId: string, input: unknown): Promise<SiteBrand[] | null> {
+    let brands: SiteBrand[] | null = null;
+    if (input !== null) {
+      const parsed = brandsSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [BRAND_MESSAGES.invalid, ...formatPlanIssues(parsed.error)],
+        });
+      }
+      brands = parsed.data;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { brands: brands ?? Prisma.DbNull },
+    });
+    await this.removeOrphanSectionImages(siteId);
+    return brands;
+  }
+
+  /**
+   * Sets the company details of the legal page from Step 6 (step 38, T081): each field a string
+   * (empty: « à compléter »), normalised by `normalizeLegalInfo()` then checked by the shared
+   * `legalInfoSchema`; null clears them all. Saved in the draft. 400 with one French message per
+   * bad field. Returns the details saved (null: none).
+   */
+  async updateLegal(siteId: string, input: unknown): Promise<SiteLegalInfo | null> {
+    let legal: SiteLegalInfo | null = null;
+    if (input !== null) {
+      const fields = input as Record<string, unknown>;
+      const raw: Record<string, string> = {};
+      const errors: string[] = [];
+      for (const field of ['legalForm', ...LEGAL_TEXT_FIELDS] as const) {
+        const value = fields[field];
+        if (value === undefined || value === null) continue;
+        if (typeof value !== 'string') {
+          errors.push(`${LEGAL_FIELD_LABELS[field]} : ${LEGAL_MESSAGES.invalid}`);
+          continue;
+        }
+        raw[field] = value;
+        const error =
+          field === 'legalForm'
+            ? value.trim() && !isLegalForm(value.trim())
+              ? LEGAL_MESSAGES.legalForm
+              : null
+            : legalFieldError(field, value);
+        if (error) errors.push(`${LEGAL_FIELD_LABELS[field]} : ${error}`);
+      }
+      const normalized = errors.length === 0 ? normalizeLegalInfo(raw) : null;
+      const parsed = normalized ? legalInfoSchema.safeParse(normalized) : null;
+      if (errors.length > 0 || (parsed && !parsed.success)) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [
+            LEGAL_MESSAGES.invalid,
+            ...errors,
+            ...(parsed && !parsed.success ? formatPlanIssues(parsed.error) : []),
+          ],
+        });
+      }
+      legal = parsed?.success ? parsed.data : null;
+    }
+    await this.prisma.site.update({
+      where: { id: siteId },
+      data: { legal: legal ?? Prisma.DbNull },
+    });
+    return legal;
+  }
+
+  /**
    * Rebuilds the site's plan from its rows, ordered by position, and validates it.
    * Returns null when the site has no pages yet (never generated). Throws 500 when the stored
    * rows don't form a valid plan.
@@ -299,6 +463,13 @@ export class PlanService {
       // Unknown values (never written through the API) are dropped, then filled in below.
       ...(isSector(site.sector) ? { sector: site.sector } : {}),
       ...(isSector(site.theme) ? { theme: site.theme } : {}),
+      // Checked by the schema below like the rest; null before step 38 (the sector's set then).
+      ...(site.reassurance ? { reassurance: site.reassurance } : {}),
+      // Null before step 38 or without questions (no FAQ page then).
+      ...(site.faq ? { faq: site.faq } : {}),
+      ...(site.legal ? { legal: site.legal } : {}),
+      // Null before step 38's part N or without brands (no carousel then).
+      ...(site.brands ? { brands: site.brands } : {}),
       ...(site.planMeta ? { meta: site.planMeta as unknown as PlanMeta } : {}),
       pages: site.pages.map((page) => ({
         slug: page.slug,

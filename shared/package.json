@@ -9,12 +9,26 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./contact-rules": {
+      "types": "./dist/contact-rules.d.ts",
+      "default": "./dist/contact-rules.js"
+    },
+    "./shop-rules": {
+      "types": "./dist/shop-rules.d.ts",
+      "default": "./dist/shop-rules.js"
+    },
+    "./customer-rules": {
+      "types": "./dist/customer-rules.d.ts",
+      "default": "./dist/customer-rules.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
-    "lint": "tsc -p tsconfig.json --noEmit"
+    "templates": "node scripts/build-templates.mjs",
+    "build": "npm run templates && tsc -p tsconfig.json",
+    "dev": "concurrently -k -n templates,tsc \"node scripts/build-templates.mjs --watch\" \"tsc -p tsconfig.json --watch --preserveWatchOutput\"",
+    "lint": "npm run templates && tsc -p tsconfig.json --noEmit",
+    "test": "npm run templates && tsx --test \"test/**/*.test.ts\""
   },
   "devDependencies": {
     "typescript": "~6.0.3"

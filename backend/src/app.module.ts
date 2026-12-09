@@ -9,6 +9,7 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { ContactModule } from './contact/contact.module';
+import { CustomersModule } from './customers/customers.module';
 import { DeletionModule } from './deletion/deletion.module';
 import { DomainsModule } from './domains/domains.module';
 import { FilesModule } from './files/files.module';
@@ -37,6 +38,7 @@ import { SitesModule } from './sites/sites.module';
     GenerationModule,
     DomainsModule,
     CatalogueModule,
+    CustomersModule,
     AccountModule,
     PublishingModule,
     DeletionModule,

@@ -3,31 +3,14 @@ import {
   type CategoryCreateInput,
   type ProductCreateInput,
 } from '@siteforge/shared';
-import type {
-  CartItem,
-  GeneratedRoute,
-  ShopCategory,
-  ShopOrder,
-  ShopProduct,
-  SiteProject,
-  StoreFilters,
-} from '../types/builder';
+import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
 
-// Storefront rules on the owner's catalogue (loaded from the API). Visibility is the shared rule
+// Catalogue rules on the owner's catalogue (loaded from the API), for Step 7 and the wizard. The
+// published shop pages apply the same rule on the server (step 38, `shared/src/shop-view.ts`). Visibility is the shared rule
 // the API applies to its public routes (`visibleCatalogueIds()` in `shared/src/catalogue.ts`):
 // a category shows only if it is visible and holds an active product (a level-1 one also through
 // a visible subcategory), and a product only if it is active and its category shows. So what the
 // preview offers is what the order route accepts.
-
-export function createDefaultRoute(): GeneratedRoute {
-  return {
-    page: 'accueil',
-    categoryId: null,
-    subcategoryId: null,
-    productId: null,
-    selectedImageIdx: 0,
-  };
-}
 
 /** French labels of the product statuses (decision `enum-values`). */
 export const PRODUCT_STATUS_LABELS: Record<ShopProduct['status'], string> = {
@@ -39,51 +22,6 @@ export const PRODUCT_STATUS_LABELS: Record<ShopProduct['status'], string> = {
 export const ORDER_STATUS_LABELS: Record<string, string> = { new: 'nouvelle' };
 
 const byPosition = (a: ShopCategory, b: ShopCategory) => a.position - b.position;
-
-/*
- * Cart rules (decision `cart-storage`: the cart stays in the browser, one per site), shared by the
- * builder's preview and the published sites (step 13). The order route checks the stock again.
- */
-
-/** The cart with `qty` more of `product` (at least 1), capped at its stock. */
-export function cartWithAdded(cart: CartItem[], product: ShopProduct, qty: number): CartItem[] {
-  const safeQty = Math.max(1, Math.floor(qty) || 1);
-  const existing = cart.find((i) => i.productId === product.id);
-  const quantity = Math.min(product.stock, (existing ? existing.quantity : 0) + safeQty);
-  return existing
-    ? cart.map((i) => (i.productId === product.id ? { ...i, quantity } : i))
-    : [...cart, { productId: product.id, quantity }];
-}
-
-/** The cart with a line's quantity moved by `delta`, capped at `maxStock`; a line at 0 goes. */
-export function cartWithQuantityChange(
-  cart: CartItem[],
-  productId: string,
-  delta: number,
-  maxStock: number,
-): CartItem[] {
-  return cart
-    .map((i) =>
-      i.productId === productId ? { ...i, quantity: Math.min(maxStock, i.quantity + delta) } : i,
-    )
-    .filter((i) => i.quantity > 0);
-}
-
-export function cartWithout(cart: CartItem[], productId: string): CartItem[] {
-  return cart.filter((i) => i.productId !== productId);
-}
-
-/** Every required delivery field is filled (the notes are optional). */
-export function isDeliveryComplete(customer: ShopOrder['customer']): boolean {
-  return Boolean(
-    customer.name &&
-    customer.email &&
-    customer.phone &&
-    customer.address &&
-    customer.postalCode &&
-    customer.city,
-  );
-}
 
 function visibleIds(site: SiteProject) {
   return visibleCatalogueIds(site.categories || [], site.products || []);
@@ -103,55 +41,10 @@ export function getSubcategoriesOf(site: SiteProject, parentId: string): ShopCat
   return (site.categories || []).filter((c) => c.parentId === parentId).sort(byPosition);
 }
 
-/** Hidden or empty subcategories never appear on the storefront. */
-export function getVisibleSubcategories(site: SiteProject, parentId: string): ShopCategory[] {
-  const { categoryIds } = visibleIds(site);
-  return getSubcategoriesOf(site, parentId).filter((sub) => categoryIds.has(sub.id));
-}
-
 /** Hidden or empty level-1 categories never appear on the storefront. */
 export function getVisibleLevel1Categories(site: SiteProject): ShopCategory[] {
   const { categoryIds } = visibleIds(site);
   return getLevel1Categories(site).filter((cat) => categoryIds.has(cat.id));
-}
-
-export function getProductsForCategoryView(site: SiteProject, categoryId: string): ShopProduct[] {
-  const visibleSubIds = new Set(getVisibleSubcategories(site, categoryId).map((s) => s.id));
-  return getActiveProducts(site).filter(
-    (p) => p.categoryId === categoryId || visibleSubIds.has(p.categoryId),
-  );
-}
-
-export function getProductsForSubcategoryView(
-  site: SiteProject,
-  subcategoryId: string,
-): ShopProduct[] {
-  return getActiveProducts(site).filter((p) => p.categoryId === subcategoryId);
-}
-
-export function applyStoreFiltersAndSort(
-  products: ShopProduct[],
-  filters: StoreFilters,
-): ShopProduct[] {
-  const q = filters.search.trim().toLowerCase();
-  const list = products.filter((p) => {
-    if (filters.inStockOnly && p.stock <= 0) return false;
-    if (q) {
-      const hay = `${p.name} ${p.description || ''}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const sorted = [...list];
-  if (filters.sort === 'price-asc') {
-    sorted.sort((a, b) => a.price - b.price);
-  } else if (filters.sort === 'price-desc') {
-    sorted.sort((a, b) => b.price - a.price);
-  } else {
-    sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }
-  return sorted;
 }
 
 /** One sample category to create; `parent` names another sample category (level 1). */

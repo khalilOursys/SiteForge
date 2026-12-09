@@ -1,11 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlanSection, SitePalette, SitePlanV2, SiteTheme } from '@siteforge/shared';
+import type {
+  PlanSection,
+  FaqItem,
+  ReassuranceItem,
+  SiteBrand,
+  SiteLegalInfo,
+  SitePalette,
+  SitePlanV2,
+  SiteTheme,
+} from '@siteforge/shared';
 import {
   ApiError,
   fetchSitePlan,
   updateSectionContent,
+  updateSiteBrands,
   updateSite,
   updateSitePalette,
+  updateSiteFaq,
+  updateSiteLegal,
+  updateSiteReassurance,
   updateSiteTheme,
 } from '../lib/api';
 import {
@@ -52,6 +65,10 @@ type SavedParts = {
   name?: string;
   tagline?: string;
   theme?: SiteTheme;
+  reassurance?: ReassuranceItem[] | null;
+  faq?: FaqItem[] | null;
+  legal?: SiteLegalInfo | null;
+  brands?: SiteBrand[] | null;
   sections: PlanSection[];
 };
 
@@ -76,6 +93,23 @@ async function sendChanges(
       await updateSiteTheme(siteId, changes.theme === sector ? null : changes.theme);
       done.theme = changes.theme;
     }
+    if (changes.reassurance !== undefined) {
+      await updateSiteReassurance(siteId, changes.reassurance);
+      done.reassurance = changes.reassurance;
+    }
+    if (changes.faq !== undefined) {
+      await updateSiteFaq(siteId, changes.faq);
+      done.faq = changes.faq;
+    }
+    if (changes.legal !== undefined) {
+      // Kept as typed (not the API's normalised copy), so the next diff compares like with like.
+      await updateSiteLegal(siteId, changes.legal);
+      done.legal = changes.legal;
+    }
+    if (changes.brands !== undefined) {
+      await updateSiteBrands(siteId, changes.brands);
+      done.brands = changes.brands;
+    }
     for (const section of changes.sections) {
       await updateSectionContent(siteId, section);
       // Keep what was sent, not the API's copy, so the next diff compares like with like.
@@ -91,7 +125,7 @@ async function sendChanges(
  * Autosaves the Step 6 edits of `plan` (step 08, T015/T016, decision `save-mode`). The preview
  * reads the local plan, so it updates at once; this only mirrors it to the API. On open it reads
  * the saved plan; then every edit restarts an 800 ms timer, after which the differences are sent
- * (palette, name/tagline, each changed section). A failed save keeps the local edit, shows a
+ * (palette, name/tagline, theme, reassurance strip, FAQ, legal details, each changed section). A failed save keeps the local edit, shows a
  * French toast (once per run of failures) and is retried on the next edit. Pending edits are sent
  * right away when the editor closes. Image uploads count as saving (`trackUpload`), and leaving
  * the page while something is still being saved asks the browser's confirmation (T069).

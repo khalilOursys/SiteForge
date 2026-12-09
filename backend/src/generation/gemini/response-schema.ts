@@ -1,8 +1,17 @@
 import {
+  FAQ_LIMITS,
+  faqItemSchema,
+  type FaqItem,
+  HERO_SLIDES_MAX,
+  heroSlideSchema,
+  type HeroSlide,
   HOME_PAGE,
   isSector,
   PLAN_VERSION,
   planJsonSchema,
+  REASSURANCE_LIMITS,
+  reassuranceItemSchema,
+  type ReassuranceItem,
   SECTION_TYPES,
   sectionVariant,
   type SectionType,
@@ -30,6 +39,8 @@ export const SERVER_CONTENT_FIELDS: Readonly<Partial<Record<SectionType, readonl
   about: ['image'],
   contact: ['address', 'phone', 'email'],
 };
+/** Fields of the hero's extra slides set by the server (step 38): no picture either. */
+export const SERVER_SLIDE_FIELDS = ['image'] as const;
 
 type JsonObject = Record<string, unknown>;
 
@@ -103,6 +114,13 @@ export function buildGeminiResponseSchema(source: unknown = planJsonSchema): Jso
     removeProperties(branch, SERVER_SECTION_FIELDS, `section ${type}`);
     const content = objectAt(properties.content, `section ${type}.content`);
     removeProperties(content, SERVER_CONTENT_FIELDS[type as SectionType] ?? [], `${type}.content`);
+    if (type === 'hero') {
+      const slides = objectAt(
+        objectAt(content.properties, 'hero.content.properties').extraSlides,
+        'hero.content.extraSlides',
+      );
+      removeProperties(objectAt(slides.items, 'extraSlides.items'), SERVER_SLIDE_FIELDS, 'slide');
+    }
   }
   const missing = SECTION_TYPES.filter((type) => !seen.has(type));
   if (missing.length > 0) {
@@ -114,6 +132,22 @@ export function buildGeminiResponseSchema(source: unknown = planJsonSchema): Jso
 
 /** The `responseJsonSchema` sent with every request. */
 export const geminiResponseSchema = buildGeminiResponseSchema();
+
+/**
+ * The `responseJsonSchema` of a FAQ draft alone (step 38, T081): an object with the plan's `faq`
+ * property only, taken from the schema above so the two never differ.
+ */
+export function buildGeminiFaqSchema(planSchema: JsonObject = geminiResponseSchema): JsonObject {
+  const faq = objectAt(objectAt(planSchema.properties, 'plan.properties').faq, 'plan.faq');
+  return {
+    type: 'object',
+    properties: { faq: structuredClone(faq) },
+    required: ['faq'],
+    additionalProperties: false,
+  };
+}
+
+export const geminiFaqSchema = buildGeminiFaqSchema();
 
 /** The meta of the plan, set by the generator. */
 export interface GeminiPlanMeta {
@@ -129,7 +163,11 @@ export function contactAddress(contact: GenerationInput['contact']): string {
 
 function completeContent(type: unknown, content: unknown, input: GenerationInput): unknown {
   if (!isObject(content)) return content;
-  if (type === 'hero' || type === 'about') return { ...content, image: '' };
+  if (type === 'hero') {
+    const { extraSlides, ...rest } = content;
+    return { ...rest, image: '', ...completeHeroSlides(extraSlides) };
+  }
+  if (type === 'about') return { ...content, image: '' };
   if (type === 'contact') {
     return {
       ...content,
@@ -156,6 +194,53 @@ function completeVariant(type: unknown, variant: unknown): { variant?: string } 
 }
 
 /**
+ * The hero's slides 2 and 3 the model wrote (step 38, decision `lina-hero-slides`), cleaned like
+ * the strip: the valid slides are kept (non-blank title, lengths within the limits), at most 2,
+ * without a picture (the owner adds them). Fewer than asked is not worth a retry: the hero then
+ * has 1 or 2 slides.
+ */
+export function completeHeroSlides(value: unknown): { extraSlides?: HeroSlide[] } {
+  if (!Array.isArray(value)) return {};
+  const slides = value
+    .map((slide) =>
+      heroSlideSchema.safeParse(
+        isObject(slide) ? { subtitle: '', ctaLabel: '', imageAlt: '', ...slide, image: '' } : slide,
+      ),
+    )
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .slice(0, HERO_SLIDES_MAX - 1);
+  return slides.length > 0 ? { extraSlides: slides } : {};
+}
+
+/**
+ * The reassurance strip the model wrote (step 38, T082), cleaned like the variants: the valid
+ * items (known icon, non-blank title, lengths within the limits) are kept, at most 4. With fewer
+ * than 3 the field is left out and the site shows the sector's fixed strip: not worth a retry.
+ */
+export function completeReassurance(value: unknown): { reassurance?: ReassuranceItem[] } {
+  if (!Array.isArray(value)) return {};
+  const items = value
+    .map((item) => reassuranceItemSchema.safeParse(item))
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .slice(0, REASSURANCE_LIMITS.maxItems);
+  return items.length >= REASSURANCE_LIMITS.minItems ? { reassurance: items } : {};
+}
+
+/**
+ * The FAQ the model wrote (step 38, T081), cleaned like the strip: the valid questions are kept,
+ * at most `FAQ_LIMITS.maxItems`. With none left the field is left out (no FAQ page; the owner can
+ * ask for a draft in Step 6): not worth a retry of the whole site.
+ */
+export function completeFaq(value: unknown): { faq?: FaqItem[] } {
+  if (!Array.isArray(value)) return {};
+  const items = value
+    .map((item) => faqItemSchema.safeParse(item))
+    .flatMap((result) => (result.success ? [result.data] : []))
+    .slice(0, FAQ_LIMITS.maxItems);
+  return items.length >= FAQ_LIMITS.minItems ? { faq: items } : {};
+}
+
+/**
  * French typography and the one grammar slip the model makes (step 11 evaluation): the straight
  * apostrophe becomes ’, a hyphen between spaces an en dash, and « je » before a vowel is elided
  * (« Je exerce » → « J’exerce »; not after a hyphen: « puis-je avoir »). Never longer than the
@@ -169,7 +254,7 @@ export function polishFrenchText(text: string): string {
 }
 
 /** Applies `polishFrenchText` to every string of the model's output (not to object keys). */
-function polishStrings(value: unknown): unknown {
+export function polishStrings(value: unknown): unknown {
   if (typeof value === 'string') return polishFrenchText(value);
   if (Array.isArray(value)) return value.map(polishStrings);
   if (isObject(value)) {
@@ -223,9 +308,13 @@ export function completeGeminiPlan(
     : output.pages;
 
   // The theme is the client's choice (Step 6): the plan follows the sector until they pick one.
-  const { theme: _theme, ...rest } = output;
+  // The legal details and the partner brands are the owner's (step 38): a model that writes some
+  // anyway is ignored.
+  const { theme: _theme, legal: _legal, brands: _brands, reassurance, faq, ...rest } = output;
   return {
     ...rest,
+    ...completeReassurance(reassurance),
+    ...completeFaq(faq),
     // An unknown or missing sector falls back to `general` instead of costing a retry (step 35).
     sector: isSector(output.sector) ? output.sector : 'general',
     version: PLAN_VERSION,
