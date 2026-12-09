@@ -17,7 +17,8 @@
               "const hero = plan && plan.pages[0].sections.find((s) => s.type === \"hero\");",
               "if (hero) {",
               "  pm.environment.set('sectionId', hero.id);",
-              "  pm.environment.set('heroContent', JSON.stringify({ ...hero.content, title: 'Le meilleur pain du quartier' }));",
+              "  const extraSlides = hero.content.extraSlides && hero.content.extraSlides.length ? hero.content.extraSlides : [{ title: 'Commandez vos gâteaux de fête', subtitle: 'Sur mesure, prêts en 48 h.', ctaLabel: 'Nous contacter', image: '', imageAlt: '' }];",
+              "  pm.environment.set('heroContent', JSON.stringify({ ...hero.content, title: 'Le meilleur pain du quartier', extraSlides }));",
               "}"
             ]
           }
@@ -49,7 +50,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
-        "description": "Step 08 (T015): replaces the whole `content` of one section, checked against the shared schema of that section’s type (unknown keys dropped). Run Get plan first: it fills `heroContent`. The body may also carry `variant` (step 35, see Update section layout); at least one of `content` and `variant`. 200 with the section `{ id, type, variant, content }`; 400 « Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur. » then one `path: message` line per problem; 401; 404 « Site introuvable. » or « Section introuvable. »."
+        "description": "Step 08 (T015): replaces the whole `content` of one section, checked against the shared schema of that section’s type (unknown keys dropped). Run Get plan first: it fills `heroContent` (the hero with a second slide, see below). Step 38 (decision `lina-hero-slides`): the hero’s own fields are slide 1 of the home carousel and its optional `extraSlides` (0 to 2 `{ title, subtitle, ctaLabel, image, imageAlt }`) slides 2 and 3; an absent or empty `extraSlides` is one slide. A slide’s `image` is a URL from 04 Files › Upload section image, and publishing is refused while a slide picture has no `imageAlt`. The body may also carry `variant` (step 35, see Update section layout); at least one of `content` and `variant`. 200 with the section `{ id, type, variant, content }`; 400 « Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur. » then one `path: message` line per problem; 401; 404 « Site introuvable. » or « Section introuvable. »."
       }
     },
     {
@@ -283,6 +284,29 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
             "description": "400: « Le contenu de la section est invalide… » then `title: Must not be blank`. Nothing is saved."
+          }
+        },
+        {
+          "name": "Update section - four slides (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": {\n    \"title\": \"Le meilleur pain du quartier\",\n    \"subtitle\": \"\",\n    \"ctaLabel\": \"\",\n    \"image\": \"\",\n    \"imageAlt\": \"\",\n    \"highlights\": [\n      {\n        \"title\": \"Fait maison\",\n        \"text\": \"\"\n      }\n    ],\n    \"extraSlides\": [\n      {\n        \"title\": \"Diapositive 2\",\n        \"subtitle\": \"\",\n        \"ctaLabel\": \"\",\n        \"image\": \"\",\n        \"imageAlt\": \"\"\n      },\n      {\n        \"title\": \"Diapositive 3\",\n        \"subtitle\": \"\",\n        \"ctaLabel\": \"\",\n        \"image\": \"\",\n        \"imageAlt\": \"\"\n      },\n      {\n        \"title\": \"Diapositive 4\",\n        \"subtitle\": \"\",\n        \"ctaLabel\": \"\",\n        \"image\": \"\",\n        \"imageAlt\": \"\"\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
+            "description": "Step 38 (decision `lina-hero-slides`): the hero has 3 slides at most, its own fields plus 2 `extraSlides`. 400: « Le contenu de la section est invalide… » then `extraSlides: Too big: expected array to have <=2 items`. Nothing is saved."
           }
         },
         {
