@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 03 - Sites",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment. Update site (domain) needs `domain`, saved by 08 Domains → Check domain (available).\n\nPublishing moved to 11 Publishing in step 13 (`POST /api/sites/:id/publish|unpublish`): a `status` sent to PATCH /api/sites/:id is ignored (stripped). Site responses carry `subdomain`, `publicUrl` and `lastPublishedAt`. Delete site removes the site, its plan, catalogue, orders and files at once: run it last.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment. Update site (domain) needs `domain`, saved by 08 Domains → Check domain (available).\n\nPublishing moved to 11 Publishing in step 13 (`POST /api/sites/:id/publish|unpublish`): a `status` sent to PATCH /api/sites/:id is ignored (stripped). Site responses carry `subdomain`, `publicUrl` and `lastPublishedAt`. Delete site removes the site, its plan, catalogue, orders and files at once: run it last.\n\nStep 38 (T082): Update site also takes the social links `facebook`, `instagram`, `tiktok`, `linkedin` (an `https:` address on that network, normalised) and `whatsapp` (a French mobile), shown in the generated site's footer and contact page; `null` or '' clears one.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -124,6 +124,29 @@
         },
         "url": "{{baseUrl}}/sites/{{siteId}}",
         "description": "Step 09: the domain chosen in wizard step 3 (`label.tld`, case-insensitive; `\"\"` or null clears it) and the AFNIC acknowledgement (kept only for a .fr domain, else set to false). The status is never sent: the API copies `domainStatus` and `domainCheckedAt` from its newest `verification_domaine` row for that domain (null when it was never checked live, e.g. only simulated). Run 08 Domains → Check domain (available) first. 200 with the site (`domain`, `domainStatus`, `domainCheckedAt`, `afnicAcknowledged`)."
+      }
+    },
+    {
+      "name": "Update site (social links)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"facebook\": \"https://www.facebook.com/boulangerie-martin\",\n  \"instagram\": \"instagram.com/boulangerie.martin\",\n  \"tiktok\": null,\n  \"linkedin\": \"\",\n  \"whatsapp\": \"06 12 34 56 78\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}",
+        "description": "Step 38 (T082): the social links of the business info. `facebook`, `instagram`, `tiktok`, `linkedin`: the page's address on that network only (`http://` and a missing scheme become `https://`, the host lowercased); `whatsapp`: a French mobile (06 / 07, or +33 6 / +33 7), turned into a `wa.me` link on the site. `null` or '' clears a field; a field left out is unchanged. Hidden on the site while empty. 200 with the site."
       }
     },
     {
@@ -267,6 +290,52 @@
             "header": [],
             "url": "{{baseUrl}}/sites/00000000-0000-0000-0000-000000000000/restore",
             "description": "404 « Site introuvable. »."
+          }
+        },
+        {
+          "name": "Update site - social link on another network (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instagram\": \"https://www.facebook.com/boulangerie-martin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}",
+            "description": "400: « Lien Instagram invalide : indiquez l’adresse de votre page, par exemple https://www.instagram.com/votre-compte. »."
+          }
+        },
+        {
+          "name": "Update site - WhatsApp landline (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"whatsapp\": \"04 78 12 34 56\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}",
+            "description": "400: « Numéro WhatsApp invalide : indiquez un numéro de mobile français (ex. : 06 12 34 56 78). »."
           }
         }
       ]

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 07 - Plans",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.\n\nStep 35: the plan carries `sector`, `theme` and each section's `variant` (layout), always filled in (defaults from the site's activity). The Step 6 « Design » tab saves the layout through Update section (`variant`) and the theme through Update theme.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.\n\nStep 35: the plan carries `sector`, `theme` and each section's `variant` (layout), always filled in (defaults from the site's activity). The Step 6 « Design » tab saves the layout through Update section (`variant`) and the theme through Update theme.\n\nStep 38: the Step 6 editor also saves the reassurance strip (T082), the FAQ and the legal page's company details (T081) and a shop's partner brands (decision `lina-home-blocks`) through these routes. All are saved in the draft: a published site changes at the next « Republier ». 05 Generation › Draft FAQ proposes questions without saving them.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -122,6 +122,144 @@
       }
     },
     {
+      "name": "Update reassurance strip",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reassurance\": [\n    {\n      \"icon\": \"leaf\",\n      \"title\": \"Fait maison\",\n      \"text\": \"Pétri et cuit sur place chaque matin\"\n    },\n    {\n      \"icon\": \"clock\",\n      \"title\": \"Ouvert dès 7h\",\n      \"text\": \"Du mardi au dimanche\"\n    },\n    {\n      \"icon\": \"phone\",\n      \"title\": \"Commande par téléphone\",\n      \"text\": \"\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/reassurance",
+        "description": "Step 38 (T082): the strip shown under the page bands, 3–4 items `{ icon, title, text }` (`icon` one of `REASSURANCE_ICONS`: truck, card, refresh, phone, chat, star, heart, leaf, shield, clock, calendar, pin, award, tool, users, sparkle, gift, package, check, home…), or `null` for the sector's fixed set. 200 `{ reassurance }` as saved; 400 « Le bandeau de réassurance doit compter de 3 à 4 arguments… »; 401; 404 « Site introuvable. »."
+      }
+    },
+    {
+      "name": "Reset reassurance strip to the sector's",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reassurance\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/reassurance",
+        "description": "200 `{ \"reassurance\": null }`: the site shows its sector's fixed strip again."
+      }
+    },
+    {
+      "name": "Update FAQ",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"faq\": [\n    {\n      \"topic\": \"Commandes\",\n      \"question\": \"Puis-je commander un gâteau sur mesure ?\",\n      \"answer\": \"Oui, appelez-nous au moins 48 heures à l’avance.\"\n    },\n    {\n      \"topic\": \"Horaires\",\n      \"question\": \"Êtes-vous ouverts le dimanche ?\",\n      \"answer\": \"Oui, de 7h à 13h.\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/faq",
+        "description": "Step 38 (T081): the FAQ page's 1–12 questions `{ topic, question, answer }` (grouped by `topic` on `/faq`), or `null` to remove the page (and its menu and footer links). 200 `{ faq }` as saved; 400 « La FAQ compte de 1 à 12 questions… » first, then the field details; 401; 404."
+      }
+    },
+    {
+      "name": "Remove FAQ",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"faq\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/faq",
+        "description": "200 `{ \"faq\": null }`: `/faq` answers 404 and the links disappear (after « Republier » on a published site)."
+      }
+    },
+    {
+      "name": "Update legal details",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"legal\": {\n    \"legalForm\": \"sarl\",\n    \"siret\": \"732 829 320 00074\",\n    \"registration\": \"RCS Lyon 732 829 320\",\n    \"vatNumber\": \"FR 44 732829320\",\n    \"director\": \"Claire Martin\",\n    \"registeredAddress\": \"\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/legal",
+        "description": "Step 38 (T081): the company details of `/mentions-legales`: `legalForm` (ei, micro, eurl, sarl, sasu, sas, sa, snc, association, other), `siret` (14 digits passing the checksum, spaces allowed), `registration` (RCS or RM), `vatNumber` (FR + 11 characters), `director`, `registeredAddress` (if not the business address); each optional, empty = « à compléter » on the page. `null` clears them. 200 `{ legal }` normalised (spaces removed, empty fields left out, `null` when none); 400 « Les informations légales sont invalides. » then one French message per bad field (« Numéro SIRET : Ce numéro SIRET n’est pas valide : vérifiez les chiffres. »…); 401; 404."
+      }
+    },
+    {
+      "name": "Update partner brands",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"brands\": [\n    {\n      \"name\": \"Moulin de la Vallée\",\n      \"text\": \"Farines bio moulues sur meule de pierre\",\n      \"place\": \"Ardèche\",\n      \"image\": \"\",\n      \"imageAlt\": \"\"\n    },\n    {\n      \"name\": \"Ferme des Saules\",\n      \"text\": \"Beurre et crème de la ferme\",\n      \"place\": \"Bresse\",\n      \"image\": \"\",\n      \"imageAlt\": \"\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/brands",
+        "description": "Step 38 (decision `lina-home-blocks`): the partner brands carousel of a shop's home page (Pack 2), 1–10 `{ name, text, place, image, imageAlt }`; `image` is a URL from 04 Logo & files (`POST /api/sites/:id/images`) or '' (the palette placeholder). `null` for none (the carousel is hidden and the call-to-action band shows instead). Never written by the AI. 200 `{ brands }` as saved; 400 « Les marques partenaires sont 10 au plus… » first, then the field details; 401; 404."
+      }
+    },
+    {
       "name": "Error cases",
       "item": [
         {
@@ -237,6 +375,98 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}/theme",
             "description": "400: « Ce thème n’existe pas. ». The theme stays as it was."
+          }
+        },
+        {
+          "name": "Update reassurance strip - unknown icon (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reassurance\": [\n    {\n      \"icon\": \"rocket\",\n      \"title\": \"Rapide\",\n      \"text\": \"\"\n    },\n    {\n      \"icon\": \"leaf\",\n      \"title\": \"Fait maison\",\n      \"text\": \"\"\n    },\n    {\n      \"icon\": \"clock\",\n      \"title\": \"Ouvert dès 7h\",\n      \"text\": \"\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/reassurance",
+            "description": "400: « Le bandeau de réassurance doit compter de 3 à 4 arguments, chacun avec une icône de la liste… ». The strip stays as it was."
+          }
+        },
+        {
+          "name": "Update FAQ - blank answer (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"faq\": [\n    {\n      \"topic\": \"Commandes\",\n      \"question\": \"Livrez-vous ?\",\n      \"answer\": \"   \"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/faq",
+            "description": "400: « La FAQ compte de 1 à 12 questions, chacune avec un thème… » first, then the field details. The FAQ stays as it was."
+          }
+        },
+        {
+          "name": "Update legal details - bad SIRET (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legal\": {\n    \"siret\": \"732 829 320 00075\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/legal",
+            "description": "400: « Les informations légales sont invalides. », then « Numéro SIRET : Ce numéro SIRET n’est pas valide : vérifiez les chiffres. ». Nothing saved."
+          }
+        },
+        {
+          "name": "Update partner brands - no name (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brands\": [\n    {\n      \"name\": \"\",\n      \"text\": \"Sans nom\",\n      \"place\": \"\",\n      \"image\": \"\",\n      \"imageAlt\": \"\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/brands",
+            "description": "400: « Les marques partenaires sont 10 au plus, chacune avec un nom… » first, then the field details. The brands stay as they were."
           }
         }
       ]

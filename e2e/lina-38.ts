@@ -2,7 +2,7 @@
 // « Boutique Lina ». Renders the template `classic` with a sample catalogue (Unsplash test photos,
 // screens only: never part of a template or a plan) through the real `renderSitePage()`, takes
 // screens at 375 and 1280 px next to the reference's pages, and checks overflow and axe.
-// Throwaway tooling for the approval, like `prototype-38.ts`.
+// Throwaway tooling for the approval (the part B prototype script was deleted in part O).
 //
 // The pages are served from a fake origin (`http://lina.test`, Playwright routes): the catalogue
 // route answers with the sample catalogue, the order route with a sample order, the fonts come from
@@ -29,6 +29,7 @@ import {
   SITE_THEMES,
   type ShopCatalogue,
   type ShopCategory,
+  type ShopCustomerAccount,
   type ShopOrder,
   type ShopProduct,
   type SitePlanV2,
@@ -104,6 +105,22 @@ function shopPlan(theme?: SiteTheme, pack: 'ecommerce' | 'vitrine' = 'ecommerce'
   }
   // Part J: some company fields, the RCS left out to show « à compléter ».
   plan.legal = { legalForm: 'sarl', siret: '73282932000074', director: 'Claire Morvan' };
+  // Part N: partner brands on a shop's home page (one without a photo: the palette placeholder).
+  if (pack === 'ecommerce') {
+    plan.brands = [
+      ['Filature du Nord', 'Lin peigné et filé en France', 'Roubaix', '1558769132-cb1aea458c5e'],
+      ['Atelier Kermor', 'Tricots en laine bretonne', 'Quimper', '1520006403909-838d6b92c22e'],
+      ['Tissages Morel', 'Toiles de coton biologique', 'Lyon', '1515886657613-9f3515b0c78f'],
+      ['Maison Arlo', 'Ceintures et maroquinerie', 'Nantes', ''],
+      ['Les Teintures', 'Teintures végétales', 'Angers', '1445205170230-053b83016050'],
+    ].map(([name, text, place, id]) => ({
+      name,
+      text,
+      place,
+      image: id ? photo(id, 600) : '',
+      imageAlt: id ? `L’atelier ${name}` : '',
+    }));
+  }
   return plan;
 }
 
@@ -216,6 +233,10 @@ interface Screen {
   cart?: boolean;
   /** Fills and sends the order form, then shoots the confirmation. */
   order?: boolean;
+  /** Opens a window of the page, shot in the viewport (ours and the reference's). */
+  overlay?: 'search' | 'mini-cart' | 'quick-view';
+  /** The account routes answer as a logged-in customer (else 401). */
+  loggedIn?: boolean;
 }
 
 const SCREENS: Screen[] = [
@@ -271,7 +292,104 @@ const SCREENS: Screen[] = [
     reference: 'legal',
   },
   { key: 'faq', label: 'FAQ', route: { page: 'faq' }, reference: 'faq' },
+  {
+    key: 'recherche',
+    label: 'Fenêtre de recherche (en-tête)',
+    route: { page: 'home' },
+    reference: 'index',
+    overlay: 'search',
+  },
+  {
+    key: 'mini-panier',
+    label: 'Mini-panier',
+    route: { page: 'catalogue' },
+    reference: 'category',
+    overlay: 'mini-cart',
+    cart: true,
+  },
+  {
+    key: 'apercu',
+    label: 'Aperçu rapide d’un produit',
+    route: { page: 'catalogue' },
+    reference: 'category',
+    overlay: 'quick-view',
+  },
+  {
+    key: 'connexion',
+    label: 'Connexion / Créer un compte',
+    route: { page: 'login' },
+    reference: 'login',
+  },
+  {
+    key: 'compte',
+    label: 'Mon compte',
+    route: { page: 'account' },
+    reference: 'account',
+    loggedIn: true,
+  },
 ];
+
+const SAMPLE_ACCOUNT: ShopCustomerAccount = {
+  id: 'customer-sample',
+  firstName: 'Camille',
+  lastName: 'Durand',
+  email: 'camille@exemple.fr',
+  phone: '06 12 34 56 78',
+  address: { address: '12 rue des Lilas', postalCode: '44000', city: 'Nantes' },
+  mustChangePassword: false,
+  orderCount: 1,
+  createdAt: '2026-11-02T09:00:00Z',
+};
+
+/** Opens a window on the reference page (Bootstrap and jQuery from its CDN). */
+async function openReferenceOverlay(page: Page, overlay: NonNullable<Screen['overlay']>) {
+  if (overlay === 'search') {
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        bootstrap: { Modal: { getOrCreateInstance(el: Element): { show(): void } } };
+      };
+      w.bootstrap.Modal.getOrCreateInstance(
+        document.getElementById('searchModal') as Element,
+      ).show();
+    });
+  } else if (overlay === 'quick-view') {
+    await page.evaluate(() => (document.querySelector('.btn-quick-view') as HTMLElement).click());
+  } else {
+    // Lina's quick add asks for a size and colour first (« Choix des options »).
+    await page.evaluate(() => (document.querySelector('.btn-quick-add') as HTMLElement).click());
+    await page.waitForTimeout(800);
+    await page.evaluate(() =>
+      (
+        document.querySelector('#quickAddModal .btn-quick-add-submit') as HTMLElement | null
+      )?.click(),
+    );
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      const el = document.getElementById('miniCartOffcanvas') as Element;
+      if (el.classList.contains('show')) return;
+      const w = window as unknown as {
+        bootstrap: { Offcanvas: { getOrCreateInstance(el: Element): { show(): void } } };
+      };
+      w.bootstrap.Offcanvas.getOrCreateInstance(el).show();
+    });
+  }
+  await page.waitForTimeout(800);
+}
+
+/** Opens the same window on our page, with the platform script. */
+async function openOverlay(page: Page, overlay: NonNullable<Screen['overlay']>) {
+  if (overlay === 'search') {
+    await page.getByRole('link', { name: 'Rechercher un article' }).first().click();
+  } else if (overlay === 'mini-cart') {
+    await page.locator('header a.sf-cart').first().click();
+  } else {
+    const card = page.locator('ul.sf-products > li.sf-product').first();
+    await card.hover();
+    await card.getByRole('button', { name: /^Aperçu de/ }).click();
+  }
+  await page.getByRole('dialog').filter({ visible: true }).first().waitFor();
+  await page.waitForTimeout(500);
+}
 
 function render(
   route: SiteRoute,
@@ -300,6 +418,24 @@ function render(
     now: NOW,
     assets: { fontStylesheets: fontStylesheets(theme ?? 'fashion'), runtimeCode: runtime },
   }).html;
+}
+
+/** Loads the lazy pictures before a full-page shot (they would stay blank below the fold). */
+async function loadImages(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const images = Array.from(document.images);
+    images.forEach((img) => (img.loading = 'eager'));
+    await Promise.all(
+      images.map((img) =>
+        img.complete
+          ? null
+          : new Promise((resolve) => {
+              img.addEventListener('load', resolve, { once: true });
+              img.addEventListener('error', resolve, { once: true });
+            }),
+      ),
+    );
+  });
 }
 
 async function audit(page: Page, label: string, failures: string[]): Promise<void> {
@@ -371,9 +507,19 @@ async function serveSite(
   runtime: string,
   theme?: SiteTheme,
   showcase = false,
+  loggedIn = false,
 ) {
   await context.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
+    const account = `/api/public/sites/${SITE_ID}/account`;
+    if (url.pathname.startsWith(account)) {
+      const sub = url.pathname.slice(account.length);
+      if (!loggedIn) await route.fulfill({ status: 401, json: { message: 'Non connecté.' } });
+      else if (sub === '/me') await route.fulfill({ json: SAMPLE_ACCOUNT });
+      else if (sub === '/orders') await route.fulfill({ json: [sampleOrder()] });
+      else await route.fulfill({ status: 204 });
+      return;
+    }
     if (url.pathname.startsWith('/_nm/')) {
       const file = path.join(ROOT, 'node_modules', decodeURIComponent(url.pathname.slice(5)));
       const type = file.endsWith('.css')
@@ -415,6 +561,8 @@ function pathOf(route: SiteRoute, search = ''): string {
     catalogue: '/boutique',
     cart: '/panier',
     checkout: '/commande',
+    login: '/connexion',
+    account: '/compte',
   };
   const base =
     route.page === 'category'
@@ -446,7 +594,7 @@ async function main() {
       const context = await browser.newContext({
         viewport: { width, height: width < 600 ? 812 : 900 },
       });
-      await serveSite(context, runtime);
+      await serveSite(context, runtime, undefined, false, screen.loggedIn);
       if (screen.cart) {
         await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
           CART_STORAGE_KEY,
@@ -458,14 +606,18 @@ async function main() {
         await page.goto(pathToFileURL(path.join(REFERENCE, `${screen.reference}.html`)).href, {
           waitUntil: 'networkidle',
         });
-        const ref = `ref-${screen.reference}-${width}.png`;
-        await page.screenshot({ path: path.join(OUT, ref), fullPage: true });
+        if (screen.overlay) await openReferenceOverlay(page, screen.overlay);
+        const ref = screen.overlay
+          ? `ref-${screen.reference}-${screen.overlay}-${width}.png`
+          : `ref-${screen.reference}-${width}.png`;
+        await page.screenshot({ path: path.join(OUT, ref), fullPage: !screen.overlay });
         shots.push(ref);
       }
       await page.goto(`${ORIGIN}${pathOf(screen.route, screen.search)}`, {
         waitUntil: 'networkidle',
       });
       await page.evaluate(() => document.fonts.ready);
+      await loadImages(page);
       if (screen.order) {
         await page.locator('#sf-order-name').fill('Camille Durand');
         await page.locator('#sf-order-phone').fill('06 12 34 56 78');
@@ -478,8 +630,9 @@ async function main() {
           .getByRole('heading', { name: 'Merci, votre commande est enregistrée' })
           .waitFor();
       }
+      if (screen.overlay) await openOverlay(page, screen.overlay);
       const shot = `${screen.key}-${width}.png`;
-      await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
+      await page.screenshot({ path: path.join(OUT, shot), fullPage: !screen.overlay });
       shots.push(shot);
       await audit(page, `${screen.key} @${width}`, failures);
       if (screen.drawer && width === 375) {
@@ -534,6 +687,7 @@ async function main() {
         const page = await context.newPage();
         await page.goto(`${ORIGIN}/boutique`, { waitUntil: 'networkidle' });
         await page.evaluate(() => document.fonts.ready);
+        await loadImages(page);
         const shot = `theme-${theme}-${width}.png`;
         await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
         shots.push(shot);
@@ -555,6 +709,7 @@ async function main() {
           const page = await context.newPage();
           await page.goto(`${ORIGIN}${pagePath}`, { waitUntil: 'networkidle' });
           await page.evaluate(() => document.fonts.ready);
+          await loadImages(page);
           const name = pagePath === '/' ? 'accueil' : pagePath.slice(1);
           const shot = `vitrine-${theme}-${name}-${width}.png`;
           await page.screenshot({ path: path.join(OUT, shot), fullPage: true });
@@ -579,6 +734,7 @@ async function main() {
             const page = await context.newPage();
             await page.goto(`${ORIGIN}${pagePath}`, { waitUntil: 'networkidle' });
             await page.evaluate(() => document.fonts.ready);
+            await loadImages(page);
             const shot = `info-${showcase ? 'vitrine' : 'boutique'}-${theme}${pagePath.replace('/', '-')}-${width}.png`;
             // Full pages for one theme, the top of the others (the legal page is long).
             await page.screenshot({ path: path.join(OUT, shot), fullPage: theme === 'fashion' });

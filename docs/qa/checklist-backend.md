@@ -209,6 +209,23 @@ session (cookie `sf_admin`). Déjà couverts par des tests automatiques à l’�
 | 11.14 | Au clavier seul, de la connexion à une action (Clients → recherche → fiche → « Export RGPD » → téléchargement). Chaque dialogue (Export RGPD, Restaurer le site, Dépublier, Restaurer depuis la vue d’ensemble) : le focus y entre, Tab et Maj+Tab n’atteignent jamais la page derrière, Échap le ferme et rend le focus au bouton. | OK | OK | Étape 41 : de la connexion à l’export RGPD au clavier seul ; 4 dialogues (`<dialog>` natif) : le focus n’atteint jamais la page derrière, Échap ferme, focus rendu au bouton. Titre coupé à 375 px avec un e-mail long : T078 (11.15). |
 | 11.15 | États vides (aucun client, aucun site, aucune entrée du journal, fiche sans site ni commande) ; valeurs longues (e-mail de 254 caractères, noms de 100) sans débordement ; texte en français partout (titres, `aria-label`, `title`, `placeholder`, aucune valeur brute du type `undefined`). | OK | OK | Étape 41 : listes vides et fiche sans site ni commande ; e-mail de 254 caractères (titre de dialogue compris) et noms de 100 sans débordement (6 écrans) ; français partout (20 écrans). Après correction de T077 et T078 (2026-12-04). |
 
+## Passage partiel du 2026-12-09 (étape 38, partie O)
+
+Fin de l’étape 38 (pages séparées, réassurance et réseaux sociaux T082, mentions légales, FAQ,
+recherche et mini-panier T081, comptes clients T080, aperçu rapide, « Nouveautés par rayon » et
+marques partenaires) : `e2e/checklist/05-site.check.ts` et `10-design.check.ts` aux deux tailles,
+10 tests sur 10, tous les points `OK` (5.1 à 5.11, 5.6b à 5.6g, 7.1d, 7.6, 8.4b, 10.2, 10.3 ; 8.9 et
+10.1 `s.o.` à 375 px, vérifications serveur faites à 1280 px). Un premier passage avait vu 5.11
+échouer une fois à 375 px (« Execution context was destroyed » : le cadre de l’aperçu, réécrit
+150 ms après la modification, au milieu d’une lecture) ; la lecture est maintenant retentée, et
+5.11 passe. 10.4 (vrai Gemini) revient à l’étape 39. `npm run e2e` (stub) : 12 tests sur 12 ; sur
+toutes les pages des sites (les deux packs, les 10 thèmes, comptes clients compris), aucun
+débordement, aucune cible sous 44 px, aucun texte sous 12 px, aucune violation axe grave ou
+critique. Captures : `e2e/.baseline/after-step-38/stub/` (remplacées), comparées à
+`after-step-40/stub/`. Seul écart côté créateur : le bouton « Fermer la notification » d’un toast
+mesuré 43 px pendant son animation d’entrée (e04-activite à 375 px ; `h-11 w-11` au repos, hors du
+périmètre de l’étape). Aucun bogue consigné.
+
 ## Passage partiel du 2026-12-08 (étape 38)
 
 Après le nouveau rendu des sites générés (étape 38, T072 : modèle HTML + CSS `classic`, pages

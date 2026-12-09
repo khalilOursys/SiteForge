@@ -133,12 +133,22 @@ const sectionText = async (loc: Locator): Promise<string> =>
  * The element tree of a section, itself included (tags and classes, no text): differs between two
  * layouts. Contact's two layouts share their markup and differ by the section's class only.
  */
-const structure = (loc: Locator): Promise<string> =>
-  loc.evaluate((el) =>
-    [el, ...Array.from(el.querySelectorAll('*'))]
-      .map((n) => `${n.tagName}.${n.getAttribute('class') ?? ''}`)
-      .join('|'),
-  );
+const structure = async (loc: Locator): Promise<string> => {
+  // The Step 6 frame is rewritten 150 ms after an edit: an evaluate caught by that rewrite
+  // (« Execution context was destroyed », 5.11 at 375 px on 2026-12-09) is tried again.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await loc.evaluate((el) =>
+        [el, ...Array.from(el.querySelectorAll('*'))]
+          .map((n) => `${n.tagName}.${n.getAttribute('class') ?? ''}`)
+          .join('|'),
+      );
+    } catch (error) {
+      if (attempt >= 4 || !/context was destroyed/i.test(String(error))) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+};
 
 /** Text content with collapsed spaces (not innerText: some themes uppercase their headings). */
 const textOf = async (loc: Locator): Promise<string> =>

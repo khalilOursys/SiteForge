@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 05 - Generation",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. 03 Sites › Create site saves `siteId` and 04 Logo & files › Upload logo saves `logoUrl` in the environment.\n\nStep 38 (T081): Draft FAQ asks the generator (Gemini, or the stub) for 4–6 questions from the business info, for Step 6's « Proposer des questions »; nothing is saved (07 Plans › Update FAQ saves them).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -75,6 +75,14 @@
       }
     },
     {
+      "name": "Draft FAQ",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/sites/{{siteId}}/faq/draft",
+        "description": "Step 38 (T081): 200 `{ faq }`, 4–6 `{ topic, question, answer }` in French from the site's business info. Not saved. 400 when the business info is incomplete; 401; 404 « Site introuvable. » (also another client's site); 429 over the `generation` limit (shared with Generate site); 502 « Les questions n’ont pas pu être proposées. Veuillez réessayer dans quelques instants. » after the retry failed."
+      }
+    },
+    {
       "name": "Error cases",
       "item": [
         {
@@ -140,6 +148,14 @@
             },
             "url": "{{baseUrl}}/generate-site",
             "description": "400 « Indiquez le site à générer. »"
+          }
+        },
+        {
+          "name": "Draft FAQ - unknown site (404)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/sites/00000000-0000-0000-0000-000000000000/faq/draft",
+            "description": "404: « Site introuvable. »."
           }
         }
       ]

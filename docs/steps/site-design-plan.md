@@ -233,3 +233,12 @@ After the first close the user found the shop pages too far from « Boutique Lin
 | Footer (both packs) | 5 columns (Boutique, Aide, Informations, Suivez-nous, Newsletter) or the contact page's dark 4 columns (brand + text + socials, links, links, contact); bottom bar with copyright and payment notes | Columns: brand + tagline, Navigation, Contact, Horaires; or simple centred | **Part H**: Lina's column layout and bottom bar with our data (brand, navigation, the shop's categories on Pack 2, contact, hours); no newsletter or social links (no such data) |
 
 The card markup lives once, in the template's `{{#define product-card}}` fragment (new in the engine: `{{> name}}` renders the template's own define when no platform part has that name), used by the listing and the home slider.
+
+## Parts I–O: the rest of Lina, and the final comparison
+
+- **Pages** (T082, part I): Accueil, `/a-propos`, `/services`, `/contact` as separate pages with Lina's page band, on both packs; the reassurance strip (`plan.reassurance`, the sector's fixed set when absent) and the social links (business info, `shared/src/socials.ts`) in the footer and on `/contact`.
+- **Information pages** (T081, part J): `/mentions-legales` (`plan.legal`, « à compléter » for missing fields) and `/faq` (`plan.faq`, absent when empty) as Lina's `legal.html` and `faq.html`; the header's search window (`data-sf="search"`, a GET form to `/boutique?q=`) and slide-out mini-cart (`data-sf="mini-cart"`).
+- **Customer accounts** (T080, parts K–L): `/connexion` and `/compte` as Lina's `login.html` and `account.html`, shells filled by the runtime from `/api/public/sites/:id/account/…`.
+- **Quick view** (part M): the cards' « Aperçu » and Lina's `#quickViewModal` (`data-sf="quick-view"`), without sizes, colours, SKU or size guide.
+- **Pack 2 home** (part N): « Nouveautés par rayon » (`data-sf="tabs"`, one tab per level-1 category) and the partner brands carousel (`plan.brands`).
+- **Comparison** (part O): `npx tsx e2e/lina-38.ts --themes --pages --info` renders every page with a sample catalogue next to Lina's (listing, product, cart, order, confirmation, home, about, services, contact, legal, FAQ, search window, mini-cart, quick view, login, account) at 375 and 1280 px, with overflow and axe checks, into `e2e/.output/lina-38/index.html`. Lina's search, mini-cart and quick view are opened through its own Bootstrap script.
