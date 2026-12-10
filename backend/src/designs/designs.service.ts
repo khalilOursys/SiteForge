@@ -61,9 +61,10 @@ const FILES_CACHE_SIZE = 64;
 
 /**
  * A `generating` row older than this is a run the server lost (a restart): it is marked failed
- * when met, so the site isn't blocked. Two Gemini attempts take at most 6 minutes.
+ * when met, so the site isn't blocked. Two Gemini attempts (each at most `GEMINI_DESIGN_BUDGET_MS`,
+ * 9 minutes, then up to 1.5 minutes of browser checks) take at most about 21 minutes.
  */
-export const STALE_GENERATION_MS = 15 * 60_000;
+export const STALE_GENERATION_MS = 25 * 60_000;
 
 /** Longest `failure_reason` kept (English, for the logs and the admin). */
 const FAILURE_REASON_MAX = 1_000;
@@ -257,12 +258,16 @@ export class DesignsService {
     let attempts = 0;
     let result: AttemptResult | null = null;
     let checks: DesignCheckReport | null = null;
+    // Files that passed `checkDesignTemplate()` but not the browser: the retry repairs them.
+    let toRepair: SiteDesignFiles | undefined;
     try {
       for (let attempt = 1; attempt <= MAX_DESIGN_ATTEMPTS; attempt++) {
         attempts = attempt;
         let output: unknown;
+        const retry = problems.length ? { problems, files: toRepair } : undefined;
+        toRepair = undefined;
         try {
-          output = await this.generator.generate(input, problems.length ? { problems } : undefined);
+          output = await this.generator.generate(input, retry);
         } catch (error) {
           const reason =
             error instanceof GeneratorError
@@ -287,6 +292,7 @@ export class DesignsService {
             break;
           }
           if (checks.passed) break;
+          toRepair = result.files;
           result = { ok: false, problems: checks.problems };
         }
         problems = result.problems;

@@ -1,5 +1,6 @@
-// Step 37 part F (T071): one raw Gemini design answer, saved before the server cleans it, then the
-// server's cleaning and template checks run on it, to tune `design-prompt.ts`. Fictional business
+// Step 37 parts F and I (T071): one Gemini design (since part I its 2 or 3 calls, each cleaned and
+// checked as it comes, then merged), saved, then the server's cleaning and template checks run on
+// it again, to tune `design-prompt.ts`. Each refused call is logged by the generator. Fictional business
 // only (decision `gemini-tier`). Needs GEMINI_API_KEY in backend/.env.
 //
 //   npx tsx e2e/gemini-design-probe.ts [--pack=ecommerce] [--brief="…"]
@@ -21,7 +22,6 @@ const pack = arg('pack') === 'ecommerce' ? 'ecommerce' : 'showcase';
 const generator = new GeminiDesignGenerator(
   new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }),
   env.GEMINI_DESIGN_MODEL || 'gemini-3.5-flash',
-  300_000,
 );
 const started = Date.now();
 const raw = (await generator.generate({

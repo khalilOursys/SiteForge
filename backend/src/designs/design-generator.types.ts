@@ -1,4 +1,4 @@
-import type { PackType, Sector, SitePalette, SiteTheme } from '@siteforge/shared';
+import type { PackType, Sector, SiteDesignFiles, SitePalette, SiteTheme } from '@siteforge/shared';
 
 /** What a design generator gets (step 37, T071), built by `DesignsService` from the site row. */
 export interface DesignInput {
@@ -9,7 +9,7 @@ export interface DesignInput {
   description: string;
   pack: PackType;
   sector: Sector;
-  /** The theme in effect (the client's choice, else the sector's): its CSS is under the design. */
+  /** The theme in effect (the client's choice, else the sector's): its fonts come first in the prompt. */
   theme: SiteTheme;
   palette: SitePalette;
   /** The client's optional wish (« Votre souhait »), already trimmed; null when none. */
@@ -24,6 +24,11 @@ export interface DesignInput {
  */
 export interface DesignRetry {
   problems: string[];
+  /**
+   * The previous attempt's cleaned files when they passed `checkDesignTemplate()` and failed only
+   * in the browser: Gemini then repairs them in one call instead of writing a new design.
+   */
+  files?: SiteDesignFiles;
 }
 
 /**

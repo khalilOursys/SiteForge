@@ -1,24 +1,27 @@
 import {
   DESIGN_BEHAVIOURS,
   DESIGN_CSS_MAX_BYTES,
-  DESIGN_DEFINES,
   DESIGN_HTML_MAX_BYTES,
+  DESIGN_PLATFORM_CLASSES,
   SECTOR_LABELS,
-  designContractSource,
   themeFontFamilies,
+  type SiteDesignFiles,
   type SiteTheme,
 } from '@siteforge/shared';
-import type { DesignInput, DesignRetry } from '../design-generator.types';
+import type { DesignInput } from '../design-generator.types';
+import { STUB_PARTS_SECTIONS } from '../stub/stub-parts';
+import { contractExcerpt, type DesignCall } from './design-calls';
 
-// The Gemini prompt of a custom design (step 37, T071, decisions `site-design-files`,
-// `design-scope`, `design-checks`, `template-libs`). Gemini writes one `index.html` with markers
-// (the page skeleton and some of `DESIGN_DEFINES`) and one `style.css` loaded after the standard
-// template's CSS. The server cleans both (`cleanDesignHtml()`, `cleanDesignCss()`) and checks them
-// (`checkDesignTemplate()`, then the browser checks of part D); the rules below say what those
-// let through, so a good answer comes out unchanged. The reference is the neutral contract
-// (`designContractSource()`, decision `design-full`): every block's markers, parts and view values
-// in bare markup. Part I rewrites this prompt for whole designs in 3 calls. Only the business's public description is sent: never the e-mail, phone or address
-// (the markers fill them in on the server).
+// The Gemini prompts of a custom design (step 37, T071, decisions `site-design-files`,
+// `design-full`, `design-checks`, `template-libs`). One design is written in 3 calls
+// (`design-calls.ts`): the page skeleton, the design system and the showcase blocks; the shop
+// blocks (Pack 2 only); the cart, order, account, legal, FAQ and not-found pages. Under it only the
+// platform's behaviour CSS (`platform.css`): the design styles everything, the platform parts'
+// `sf-` classes included. The server cleans each answer (`cleanDesignHtml()`, `cleanDesignCss()`)
+// and checks it (`checkDesignTemplate()`, then the browser checks of part D); the rules below say
+// what those let through, so a good answer comes out unchanged. The reference of each call is the
+// part of the neutral contract (`designContractSource()`) holding its blocks. Only the business's
+// public description is sent: never the e-mail, phone or address (the markers fill them in).
 
 /**
  * The answer is plain text: each file after its own delimiter line. Not JSON: a whole HTML page
@@ -26,9 +29,11 @@ import type { DesignInput, DesignRetry } from '../design-generator.types';
  * page stopped mid-tag and every check failed).
  */
 export const DESIGN_HTML_DELIMITER = '===== index.html =====';
+/** The later calls' file: only `{{#define}}` blocks, added to the first call's page. */
+export const DESIGN_BLOCKS_DELIMITER = '===== blocs.html =====';
 export const DESIGN_CSS_DELIMITER = '===== style.css =====';
 
-const DELIMITER_LINE = /^[ \t]*=+[ \t]*(index\.html|style\.css)[ \t]*=+[ \t]*\r?$/gim;
+const DELIMITER_LINE = /^[ \t]*=+[ \t]*(index\.html|blocs\.html|style\.css)[ \t]*=+[ \t]*\r?$/gim;
 
 /** Drops a Markdown code fence the model may wrap a file in. */
 function unfence(text: string): string {
@@ -40,15 +45,23 @@ function unfence(text: string): string {
 }
 
 /**
- * The two files of a plain-text answer, or the text unchanged when a delimiter is missing or
- * repeated (the service then refuses it and the retry gets the reason).
+ * The two files of a plain-text answer (`index.html` or `blocs.html`, and `style.css`), or the text
+ * unchanged when a delimiter is missing or repeated (the caller then refuses it and the retry gets
+ * the reason). With `htmlOptional` (the repair call), an answer with the CSS alone has `html: ''`.
  */
-export function parseDesignAnswer(output: unknown): unknown {
+export function parseDesignAnswer(
+  output: unknown,
+  options: { htmlOptional?: boolean } = {},
+): unknown {
   if (typeof output !== 'string') return output;
   const lines = [...output.matchAll(DELIMITER_LINE)];
-  const html = lines.filter((match) => match[1].toLowerCase() === 'index.html');
+  const html = lines.filter((match) => match[1].toLowerCase() !== 'style.css');
   const css = lines.filter((match) => match[1].toLowerCase() === 'style.css');
-  if (html.length !== 1 || css.length !== 1) return output;
+  if (css.length !== 1) return output;
+  if (!html.length && options.htmlOptional) {
+    return { html: '', css: unfence(output.slice(css[0].index + css[0][0].length)) };
+  }
+  if (html.length !== 1) return output;
   const [first, second] = html[0].index < css[0].index ? [html[0], css[0]] : [css[0], html[0]];
   const firstText = output.slice(first.index + first[0].length, second.index);
   const secondText = output.slice(second.index + second[0].length);
@@ -64,42 +77,42 @@ export function designFontList(): string[] {
   return [...new Set(Object.values(themeFontFamilies()).flat())].sort();
 }
 
-const OPTIONAL_DEFINES = DESIGN_DEFINES.map((name) => `« ${name} »`).join(', ');
+const PLATFORM_CLASSES = DESIGN_PLATFORM_CLASSES.join(' et ');
 
-export const GEMINI_DESIGN_INSTRUCTION = `Tu es un webdesigner senior. Tu crées le design unique du site d’une petite entreprise française : la mise en page et le style, pas les textes. Les textes, les images et les coordonnées viennent de marqueurs que le serveur remplit ; tu ne les écris jamais toi-même.
+export const GEMINI_DESIGN_INSTRUCTION = `Tu es un webdesigner senior. Tu crées, en plusieurs étapes, le design complet et unique du site d’une petite entreprise française : toutes ses pages, leur mise en page et leur style, pas les textes. Les textes, les images et les coordonnées viennent de marqueurs que le serveur remplit ; tu ne les écris jamais toi-même.
 
-Tu réponds en texte brut, sans JSON ni bloc de code Markdown : une ligne ${DESIGN_HTML_DELIMITER} puis le fichier index.html complet, puis une ligne ${DESIGN_CSS_DELIMITER} puis le fichier style.css complet. Rien avant, rien après.
+LA RÉPONSE
+- Texte brut, sans JSON ni bloc de code Markdown : chaque fichier demandé par l’étape après sa propre ligne de séparation (${DESIGN_HTML_DELIMITER} ou ${DESIGN_BLOCKS_DELIMITER}, puis ${DESIGN_CSS_DELIMITER}), en entier. Rien avant, rien après.
 
-LE FICHIER index.html
-- Une page complète : <!doctype html>, <html lang="fr">, <head> avec <meta charset="utf-8">, <meta name="viewport" content="width=device-width, initial-scale=1"> et {{> head}} ; <body class="sf …" data-theme="{{theme}}">.
-- Le squelette de la page (hors blocs) contient obligatoirement : un lien d’évitement vers #sf-main ; l’en-tête avec le menu {{#each nav}} (et son menu mobile data-sf="menu" ouvert par un bouton data-sf-open) ; {{#if site.shop}}{{> search}}{{> account-link}}{{> cart}}{{/if}} dans l’en-tête et {{#if site.shop}}{{> shop-dialogs}}{{/if}} juste après ; <main id="sf-main" tabindex="-1"> avec le bandeau {{#if pageBand}}…{{/if}} des pages intérieures (fil d’Ariane et son <h1>), puis {{> sections}}, puis le bandeau {{#if reassurance}}…{{/if}} ; enfin {{> footer}}.
-- Après </html>, tu peux redéfinir certains blocs avec {{#define nom}}…{{/define}}, uniquement parmi : ${OPTIONAL_DEFINES}. Les autres blocs (boutique, panier, compte, mentions légales, FAQ) gardent le balisage standard : ton CSS doit les styler correctement aussi (classes sf-…).
-- Un bloc « contact » contient obligatoirement {{> contact-form}}. Un bloc « footer » affiche obligatoirement les liens {{#each legalLinks}}.
-- Ne mets pas de blocs {{#variant}} : ton design a sa propre mise en page.
-- Marqueurs : {{chemin}} affiche un texte ; {{url chemin}} est la seule façon d’écrire un href ou un src variable ; {{#if chemin}}…{{else}}…{{/if}} ; {{#each liste}}…{{this.champ}}…{{/each}} ({{@number}} = 1, 2, 3…) ; {{> partie}} insère une partie de la plateforme. Utilise exactement les chemins et les parties de la référence ci-dessous, aucun autre.
+LE BALISAGE
+- Chaque étape te donne la référence de ses blocs : le contrat neutre, un balisage nu sans classes ni mise en page, avec les marqueurs, les parties {{> …}}, les valeurs et les attributs data-sf que chaque bloc doit utiliser. Il ne montre pas la mise en page attendue : la composition, l’ordre des éléments, les éléments HTML et les classes sont à toi.
+- Un bloc s’écrit {{#define nom}}…{{/define}}. Écris exactement les blocs que l’étape demande, chacun avec toutes les parties {{> …}} et les valeurs de sa référence.
+- Marqueurs : {{chemin}} affiche un texte ; {{url chemin}} est la seule façon d’écrire un href ou un src variable ; {{#if chemin}}…{{else}}…{{/if}} ; {{#each liste}}…{{this.champ}}…{{/each}} ({{@number}} = 1, 2, 3…) ; {{> partie}} insère une partie de la plateforme ou un de tes blocs. Utilise exactement les chemins et les parties de la référence, aucun autre. Pas de blocs {{#variant}}.
+- Classes : les tiennes, toutes préfixées « dz- ». Dans ton balisage, aucune classe commençant par « sf- » sauf ${PLATFORM_CLASSES} (lien d’évitement, texte pour lecteurs d’écran).
 - Interdits (supprimés par le serveur) : <script>, <style>, <link>, <iframe>, <form>, <object>, <template>, <title>, les attributs on…, style="…", toute adresse externe (http…), les commentaires HTML. Les liens fixes ne peuvent être que des ancres (#…), des pages du site (/…), tel: ou mailto:.
 - Pas de JavaScript : les comportements passent par data-sf, uniquement ${DESIGN_BEHAVIOURS.map((name) => `"${name}"`).join(', ')}, avec les attributs data-sf-… de la référence (diaporama : data-sf-track, data-sf-prev, data-sf-next, data-sf-dots).
-- Accessibilité : un seul <h1> par page (le titre de la 1re diapositive {{#if this.first}}, et celui de pageBand) ; des titres h2/h3 dans l’ordre ; les images ont alt="{{…imageAlt}}" ; les boutons d’icône ont un texte en sf-visually-hidden ; aria-label et aria-current comme dans la référence.
-- Tu peux réutiliser les classes de la référence (sf-container, sf-btn sf-btn--solid / --outline / --light / --ghost, sf-eyebrow, sf-title, sf-visually-hidden, sf-menu…, sf-dropdown…, sf-slider…) et créer les tiennes, préfixées « dz- ».
+- Accessibilité : un seul <h1> par page (le titre de la 1re diapositive {{#if this.first}}, celui de pageBand, ou celui que la référence du bloc donne) ; des titres h2/h3 dans l’ordre ; les images ont alt="{{…imageAlt}}" ; les boutons d’icône ont un texte en sf-visually-hidden ; aria-label et aria-current comme dans la référence.
 
-LE FICHIER style.css
-- Il est chargé après le CSS standard (base et thème du secteur) : écris ta propre mise en page pour tes classes dz-, et ajuste le reste.
-- Couleurs de marque : uniquement var(--sf-primary), var(--sf-secondary), var(--sf-accent) et var(--sf-on-primary) (texte sur le primaire), que le client choisit ; ne les redéfinis jamais. Tu peux redéfinir dans :root les autres variables (--sf-surface, --sf-surface-alt, --sf-ink, --sf-ink-muted, --sf-border, --sf-band, --sf-on-band, --sf-radius, --sf-radius-button, --sf-radius-image, --sf-font-heading, --sf-font-body, --sf-heading-case, --sf-nav-case, --sf-button-case, --sf-space…).
-- Contraste WCAG AA : 4,5:1 pour le texte, 3:1 pour les grands titres et les contours de boutons. Garde un fond clair ou foncé cohérent sur toute la page (les pages boutique et compte aussi).
-- Petits textes (surtitres sf-eyebrow, sous-titres du logo, badges, mentions, textes et liens du pied de page, fil d’Ariane) : --sf-ink ou --sf-ink-muted sur fond clair, --sf-on-band sur --sf-band, blanc ou presque blanc sur fond foncé. N’utilise --sf-primary, --sf-secondary ou --sf-accent pour un texte de moins de 24 px que si tu as vérifié, avec les valeurs hexadécimales données, qu’il atteint 4,5:1 sur son fond réel.
-- Chaque fois que tu changes le fond d’une zone (en-tête, bandeau, section, carte, pied de page), redéfinis aussi la couleur de tous ses textes et liens, y compris ceux du balisage standard qu’elle contient (.sf-footer__text, .sf-footer__link, .sf-footer__line, .sf-footer__bottom…).
-- Boutons d’icône (.sf-icon-btn : menu, recherche, compte, panier, téléphone) et flèches du diaporama : min-width et min-height de 44px ; ne réduis jamais leur largeur, leur hauteur ni leur padding.
+LE CSS
+- Sous ton style.css, la plateforme ne charge qu’une feuille de comportement (états cachés, menu mobile en surimpression, tiroirs, onglets, diaporama, apparitions, notifications), sans couleur, police ni mise en page : ton CSS fait tout, du body aux formulaires.
+- Les parties de la plateforme ({{> contact-form}}, {{> cart}}, {{> add-to-cart}}, {{> cart-page}}…) écrivent leur propre balisage avec des classes sf-… : ton CSS les style aussi. Chaque étape te donne une feuille d’exemple neutre de leurs classes : réécris-la dans ton style (couleurs, formes, espacements, typographie) en gardant ce qu’elle garantit (zones cliquables de 44 px, champs pleine largeur, grilles qui passent en une colonne sur mobile, tableaux lisibles à 375 px). Ses variables --dz-… ne sont qu’un exemple : remplace-les par tes valeurs ou tes variables.
+- :root déclare obligatoirement le fond de la page --sf-surface: #rrggbb (hexadécimal), avec --sf-surface-alt, --sf-ink, --sf-ink-muted et --sf-line, et tes propres variables (--dz-…).
+- Couleurs de marque : uniquement var(--sf-primary), var(--sf-secondary), var(--sf-accent) et var(--sf-on-primary) (texte sur le primaire), que le client choisit ; ne les redéfinis jamais.
+- Contraste WCAG AA : 4,5:1 pour le texte, 3:1 pour les grands titres et les contours de boutons. Garde un fond clair ou foncé cohérent sur toutes les pages.
+- Petits textes (surtitres, sous-titres du logo, badges, mentions, textes et liens du pied de page, fil d’Ariane, prix barrés) : --sf-ink ou --sf-ink-muted sur fond clair, blanc ou presque blanc sur fond foncé. N’utilise --sf-primary, --sf-secondary ou --sf-accent pour un texte de moins de 24 px que si tu as vérifié, avec les valeurs hexadécimales données, qu’il atteint 4,5:1 sur son fond réel.
+- Chaque fois que tu changes le fond d’une zone (en-tête, bandeau, section, carte, fenêtre, pied de page), redéfinis aussi la couleur de tous ses textes, liens, champs et boutons, y compris ceux des parties de la plateforme qu’elle contient.
+- Boutons d’icône (.sf-icon-btn de l’en-tête : recherche, compte, panier ; ton bouton de menu), flèches et points du diaporama (.sf-slider__dot, créés par le script) : min-width et min-height de 44px ; ne réduis jamais leur largeur, leur hauteur ni leur padding.
 - Polices : uniquement celles de la liste donnée et les polices système (system-ui, Georgia, serif, sans-serif…). Pas de @font-face, pas de @import, pas de url(), pas de propriété raccourcie font.
 - Règles @ permises : @media, @supports, @container, @keyframes. Respecte prefers-reduced-motion pour les animations.
 - Mobile d’abord : rien ne dépasse en largeur à 375 px ; zones cliquables d’au moins 44 × 44 px ; aucun texte sous 12 px, ornements, badges et sous-titres du logo compris ; puis une mise en page large à partir de 768 et 1200 px.
-- Marges : le contenu de chaque bande (en-tête, sections, bandeau de réassurance, pied de page) reste dans sf-container ou dans un conteneur à toi avec au moins 16 px de marge intérieure de chaque côté ; seuls les fonds et les images pleine largeur touchent les bords de l’écran.
+- Marges : le contenu de chaque bande (en-tête, sections, bandeau de réassurance, pied de page) reste dans un conteneur à toi avec au moins 16 px de marge intérieure de chaque côté ; seuls les fonds et les images pleine largeur touchent les bords de l’écran.
 - Pied de page : à partir de 768 px, ses colonnes se placent côte à côte (grid), sans grand vide ; le bas de page (copyright et liens légaux) passe dessous, sur toute la largeur.
 
 LE DESIGN
 - Une identité forte et propre à cette entreprise : composition du héros, rythme des sections, en-tête, pied de page, formes, typographie. Suis la direction de mise en page donnée avec l’entreprise : elle est différente pour chaque site, même dans le même secteur.
-- La référence montre les marqueurs, les parties et le balisage des blocs standard, pas la mise en page attendue : ne reprends ni sa composition (en-tête, héros, tuiles, cartes, pied de page) ni l’ordre de ses éléments ; écris tes propres blocs (hero, about, services, contact, cta, footer) avec tes classes dz-.
+- Un seul système sur toutes les pages : les étapes suivantes reprennent les variables, la typographie, les boutons, les cartes et les espacements de la première.
 - Moderne, sobre et professionnel, adapté au secteur ; lisible avant tout.
-- Tailles maximales : index.html ${Math.round(DESIGN_HTML_MAX_BYTES / 1024)} Ko, style.css ${Math.round(DESIGN_CSS_MAX_BYTES / 1024)} Ko (vise bien moins).`;
+- Tailles maximales du design entier : index.html ${Math.round(DESIGN_HTML_MAX_BYTES / 1024)} Ko, style.css ${Math.round(DESIGN_CSS_MAX_BYTES / 1024)} Ko (vise bien moins).`;
 
 /**
  * Layout directions (step 37 part F): left free, Gemini copied the reference's composition and
@@ -139,11 +152,9 @@ function fontLines(theme: SiteTheme): string {
   return `polices du thème actuel : ${own.join(', ') || 'polices système'} ; autres polices disponibles : ${others.join(', ')}`;
 }
 
-/** The user turn: the business (as data), the wish, the reference, and the retry's problems. */
-export function buildDesignPrompt(input: DesignInput, retry?: DesignRetry): string {
+/** The business (as data), its sector and pack, colours, fonts, direction and the client's wish. */
+function businessLines(input: DesignInput): string[] {
   const lines = [
-    'Crée le design de ce site.',
-    '',
     '<entreprise>',
     `Nom : ${input.businessName}`,
     `Activité : ${input.activity}`,
@@ -165,18 +176,128 @@ export function buildDesignPrompt(input: DesignInput, retry?: DesignRetry): stri
       `<souhait>${input.brief}</souhait>`,
     );
   }
-  lines.push(
+  return lines;
+}
+
+/** What each call writes, for its first line. */
+const CALL_TASKS: Record<DesignCall['id'], (shop: boolean) => string> = {
+  skeleton: (shop) =>
+    `le fichier index.html complet (<!doctype html>, <html lang="fr">, <head> avec <meta charset="utf-8">, <meta name="viewport" content="width=device-width, initial-scale=1"> et {{> head}}, <body data-theme="{{theme}}">) : le squelette de la page (lien d’évitement, en-tête et menu mobile, ${
+      shop ? 'parties boutique de l’en-tête, ' : ''
+    }bandeau des pages intérieures, <main id="sf-main" tabindex="-1"> avec {{> sections}}, bandeau de réassurance, {{> footer}}) puis, avant </body>, les blocs de la vitrine ; et le fichier style.css : ton système de design complet (variables :root, typographie, liens, boutons, formulaires) puis le squelette et ces blocs. Les étapes suivantes écriront les autres pages avec ton CSS. Garde le squelette de la référence : ses marqueurs et ses parties sont tous obligatoires, même ceux de la boutique ({{#if site.shop}}…{{/if}}), sur un site vitrine aussi.`,
+  shop: () =>
+    `les blocs de la boutique : la carte produit, les blocs de l’accueil (catégories, sélection, nouveautés, marques), la liste des produits (/boutique et les catégories, avec filtres et tri) et la page produit. Écris le fichier blocs.html (uniquement ces blocs {{#define}}) et la suite de style.css, avec les fenêtres de la boutique (recherche, mini-panier, aperçu rapide, ajout rapide).`,
+  pages: (shop) =>
+    `${
+      shop
+        ? 'les pages du panier (/panier), de la commande (/commande), de connexion (/connexion) et du compte client (/compte), puis '
+        : ''
+    }les pages des mentions légales, de la FAQ et « Page introuvable ». Écris le fichier blocs.html (uniquement ces blocs {{#define}}) et la suite de style.css.`,
+};
+
+/** The earlier calls' problems: from the previous try of this call, or of the whole design. */
+export interface DesignCallProblems {
+  /** This call's previous try (the server refused it): fix all of them. */
+  thisCall?: string[];
+  /** A previous attempt of the whole design (`DesignRetry`): avoid them. */
+  design?: string[];
+}
+
+/**
+ * The user turn of one call: its task, the business, the blocks to write, its reference (the
+ * contract of its blocks), the example sheet of its platform parts, the CSS written so far (later
+ * calls) and the problems to fix.
+ */
+export function buildDesignCallPrompt(
+  input: DesignInput,
+  call: DesignCall,
+  step: { number: number; of: number; css: string },
+  problems: DesignCallProblems = {},
+): string {
+  const shop = input.pack === 'ecommerce';
+  const lines = [
+    `Étape ${step.number} sur ${step.of} du design de ce site : ${CALL_TASKS[call.id](shop)}`,
     '',
-    'Référence : le contrat neutre, le squelette et chaque bloc avec tous les marqueurs, parties et valeurs disponibles, sans mise en page.',
+    ...businessLines(input),
+    '',
+    `Blocs à écrire à cette étape : ${call.blocks.map((name) => `« ${name} »`).join(', ')}.`,
+    call.id === 'skeleton'
+      ? `Réponds avec ${DESIGN_HTML_DELIMITER} puis index.html, ${DESIGN_CSS_DELIMITER} puis style.css.`
+      : `Réponds avec ${DESIGN_BLOCKS_DELIMITER} puis ces blocs, ${DESIGN_CSS_DELIMITER} puis uniquement les nouvelles règles CSS : elles s’ajoutent à la fin du CSS existant, dont tu réutilises les variables et les classes (ne le réécris pas).`,
+    '',
+    'Référence : le contrat neutre de ces blocs (marqueurs, parties et valeurs obligatoires, sans mise en page).',
     '<reference>',
-    designContractSource(),
+    contractExcerpt(call).trimEnd(),
     '</reference>',
-  );
-  if (retry?.problems.length) {
+  ];
+  if (call.partsCss.length) {
     lines.push(
       '',
-      'Ta réponse précédente a été refusée par le serveur pour ces raisons (en anglais). Corrige-les toutes et renvoie les deux fichiers complets :',
-      ...retry.problems.slice(0, 20).map((problem) => `- ${problem}`),
+      'Les classes sf-… que les parties de la plateforme de ces blocs écrivent, dans une feuille d’exemple neutre à réécrire dans ton style :',
+      '<parties-plateforme>',
+      call.partsCss.map((name) => STUB_PARTS_SECTIONS[name].trim()).join('\n'),
+      '</parties-plateforme>',
+    );
+  }
+  if (step.css) {
+    lines.push(
+      '',
+      'Le CSS déjà écrit aux étapes précédentes :',
+      '<css-existant>',
+      step.css,
+      '</css-existant>',
+    );
+  }
+  if (problems.design?.length) {
+    lines.push(
+      '',
+      'Un essai précédent de ce design a été refusé par le serveur pour ces raisons (en anglais) ; évite-les :',
+      ...problems.design.slice(0, 20).map((problem) => `- ${problem}`),
+    );
+  }
+  if (problems.thisCall?.length) {
+    lines.push(
+      '',
+      'Ta réponse précédente à cette étape a été refusée par le serveur pour ces raisons (en anglais). Corrige-les toutes et renvoie la réponse complète de l’étape :',
+      ...problems.thisCall.slice(0, 20).map((problem) => `- ${problem}`),
+    );
+  }
+  return lines.join('\n');
+}
+
+/**
+ * The repair call's user turn: a whole design that passed the server's checks but failed in the
+ * browser (375 and 1280 px), its files and the problems. The answer adds CSS at the end of
+ * `style.css` and may rewrite whole blocks (never the skeleton).
+ */
+export function buildDesignRepairPrompt(
+  input: DesignInput,
+  files: SiteDesignFiles,
+  problems: string[],
+  previousTry: string[] = [],
+): string {
+  const lines = [
+    'Le design ci-dessous a été refusé par les contrôles du navigateur (pages affichées à 375 et 1280 px) pour ces raisons (en anglais). Corrige-les toutes sans changer le reste du design.',
+    `Réponds avec ${DESIGN_CSS_DELIMITER} puis les règles CSS à ajouter à la fin de style.css (elles l’emportent par leur ordre : même sélecteur, ou plus précis) ; et seulement si un problème vient du balisage d’un bloc, avant elles une ligne ${DESIGN_BLOCKS_DELIMITER} puis ces blocs {{#define}} réécrits en entier (ils remplacent ceux du même nom ; le squelette de la page ne peut pas changer).`,
+    '',
+    `Couleurs choisies par le client : ${paletteLines(input)}.`,
+    '',
+    'Problèmes :',
+    ...problems.slice(0, 30).map((problem) => `- ${problem}`),
+    '',
+    '<fichier nom="index.html">',
+    files.html.trimEnd(),
+    '</fichier>',
+    '',
+    '<fichier nom="style.css">',
+    files.css.trimEnd(),
+    '</fichier>',
+  ];
+  if (previousTry.length) {
+    lines.push(
+      '',
+      'Ta réponse précédente a été refusée par le serveur pour ces raisons (en anglais). Corrige-les aussi :',
+      ...previousTry.slice(0, 20).map((problem) => `- ${problem}`),
     );
   }
   return lines.join('\n');

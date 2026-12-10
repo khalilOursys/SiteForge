@@ -10,7 +10,13 @@
 // Gemini's designs write their own (part I); the stub shares one so its three looks stay readable
 // on every page, and they still differ by these variables and their own rules after this sheet.
 
-export const STUB_PARTS_CSS = `
+/**
+ * The sheet in sections, one per group of platform parts: the Gemini calls of part I each get the
+ * sections of their blocks as an example of the platform's `sf-` classes (`design-calls.ts`).
+ */
+export const STUB_PARTS_SECTIONS = {
+  /** Buttons, icon buttons, the cart count, links, eyebrow, picture placeholder, form fields (the contact form), alerts and tags. */
+  common: `
 .sf-btn,.sf-quickadd__btn,.sf-quickview-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;min-width:44px;padding:.625rem 1.25rem;font-family:inherit;font-size:inherit;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;text-transform:var(--dz-btn-case);border:2px solid transparent;border-radius:var(--dz-btn-radius);cursor:pointer;}
 .sf-btn--solid,.sf-quickadd__btn{color:var(--sf-on-primary);background:var(--sf-primary);border-color:var(--sf-primary);}
 .sf-btn--outline,.sf-quickview-btn{color:var(--sf-ink);background:transparent;border-color:var(--sf-ink);}
@@ -23,7 +29,6 @@ export const STUB_PARTS_CSS = `
 .sf-eyebrow{font-size:.875rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sf-ink-muted);}
 .sf-ph{display:block;width:100%;height:auto;max-height:24rem;color:var(--sf-ink-muted);background:var(--sf-surface-alt);}
 .sf-icon{width:1.75rem;height:1.75rem;}
-
 .sf-input,.sf-sort__select,.sf-qty__input{display:block;width:100%;min-height:44px;padding:.625rem .75rem;font-family:inherit;font-size:inherit;color:var(--sf-ink);background:var(--dz-field);border:1px solid var(--sf-ink-muted);border-radius:var(--dz-radius);}
 textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-input:focus-visible,.sf-sort__select:focus-visible,.sf-qty__input:focus-visible{outline:2px solid var(--sf-ink);outline-offset:2px;}
@@ -51,7 +56,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-toast .sf-alert{margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);}
 .sf-tag{display:inline-block;padding:.125rem .5rem;font-size:.75rem;font-weight:700;color:var(--sf-ink);background:var(--sf-surface-alt);border:1px solid var(--sf-line);border-radius:999px;}
 .sf-tag--ok{color:#0f5132;background:#d1e7dd;border-color:#a3cfbb;}
-
+`,
+  /** The Pack 2 windows: search, mini-cart, quick view, quick add, dialogs. */
+  windows: `
 .sf-menu__panel{color:var(--sf-ink);background:var(--sf-surface);}
 .sf-menu__head{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-bottom:.75rem;margin-bottom:1rem;border-bottom:1px solid var(--sf-line);}
 .sf-menu__title{margin:0;font-size:1.25rem;font-weight:700;}
@@ -82,7 +89,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-quickaddwin__buy{display:grid;gap:.75rem;}
 .sf-dialog__body{display:grid;gap:1rem;}
 .sf-dialog__actions{display:flex;flex-wrap:wrap;gap:.5rem;}
-
+`,
+  /** Product cards (badges, old price, quick add), the purchase form and its quantity. */
+  product: `
 .sf-media{position:relative;}
 .sf-product__badges{position:absolute;top:.5rem;left:.5rem;display:flex;flex-wrap:wrap;gap:.25rem;}
 .sf-badge{display:inline-block;padding:.25rem .5rem;font-size:.75rem;font-weight:700;line-height:1.2;color:#fff;background:#1d1d1d;border-radius:var(--dz-btn-radius);}
@@ -97,7 +106,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-qty__btn{min-width:44px;min-height:44px;font-family:inherit;font-size:inherit;font-size:1.25rem;color:var(--sf-ink);background:none;border:0;cursor:pointer;}
 .sf-qty__input{width:3.5rem;border:0;border-radius:0;text-align:center;-moz-appearance:textfield;}
 .sf-pdp__dot{display:inline-block;width:.625rem;height:.625rem;margin-right:.5rem;border-radius:50%;background:#1e7b45;}
-
+`,
+  /** The listing filters and sort. */
+  filters: `
 .sf-filters{display:grid;gap:1.25rem;}
 .sf-filterwidget{display:grid;gap:.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--sf-line);}
 .sf-filterwidget--last{border-bottom:0;}
@@ -106,7 +117,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-sort{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
 .sf-sort__label{font-weight:600;}
 .sf-sort__select{width:auto;}
-
+`,
+  /** The cart page and the order summary. */
+  cart: `
 .sf-cartpage{display:grid;gap:1.5rem;margin-top:1.5rem;}
 @media (min-width:992px){.sf-cartpage{grid-template-columns:minmax(0,2fr) minmax(16rem,1fr);align-items:start;}}
 .sf-cartpage__loading{color:var(--sf-ink-muted);}
@@ -140,7 +153,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-summary__lineinfo{flex:1;min-width:0;}
 .sf-summary__linemeta{font-size:.875rem;color:var(--sf-ink-muted);}
 .sf-summary__back{display:inline-flex;align-items:center;min-height:44px;color:inherit;}
-
+`,
+  /** The order form, payment options and the confirmation. */
+  checkout: `
 .sf-checkoutpage{margin-top:1rem;}
 .sf-checkoutpage__body{display:grid;gap:1.25rem;}
 .sf-checkoutpage__grid{display:grid;gap:1.5rem;}
@@ -164,7 +179,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-steps{margin:0;padding:0;list-style:none;}
 .sf-steps__item{display:flex;align-items:center;gap:.5rem;}
 .sf-steps__dot{width:.75rem;height:.75rem;border-radius:50%;background:var(--sf-ink);}
-
+`,
+  /** The login and sign-up page. */
+  login: `
 .sf-auth{display:grid;gap:1.5rem;margin-top:1rem;}
 .sf-auth__head{max-width:44rem;}
 .sf-auth__title{margin:0 0 .5rem;}
@@ -182,7 +199,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-password{position:relative;display:flex;}
 .sf-password .sf-input{padding-right:3.5rem;}
 .sf-password__toggle{position:absolute;top:0;right:0;min-width:44px;min-height:44px;padding:0 .5rem;font-family:inherit;font-size:inherit;color:var(--sf-ink);background:none;border:0;cursor:pointer;}
-
+`,
+  /** The customer account page. */
+  account: `
 .sf-acct{display:grid;gap:1.5rem;margin-top:1rem;}
 .sf-acct__heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;}
 .sf-acct__hello,.sf-acct__title{margin:0;}
@@ -209,4 +228,9 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-acct__danger{border-color:#b3261e;}
 .sf-acct__logout,.sf-acct__action,.sf-acct__delete{min-height:44px;}
 .sf-acct__loading{color:var(--sf-ink-muted);}
-`;
+`,
+} as const;
+
+export type StubPartsSection = keyof typeof STUB_PARTS_SECTIONS;
+
+export const STUB_PARTS_CSS = Object.values(STUB_PARTS_SECTIONS).join('\n');

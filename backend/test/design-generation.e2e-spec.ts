@@ -260,6 +260,8 @@ describe('Custom design generation (e2e)', () => {
     expect(generator.calls[1].retry?.problems).toEqual(
       expect.arrayContaining([expect.stringContaining('{{> head}}')]),
     );
+    // Refused before the browser: nothing to repair, a new design.
+    expect(generator.calls[1].retry?.files).toBeUndefined();
     const after = await list(cookie, siteId);
     expect(after.usedCount).toBe(1);
     const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
@@ -304,6 +306,8 @@ describe('Custom design generation (e2e)', () => {
     // Only designs that passed `checkDesignTemplate()` reach the browser.
     expect(quality.checked).toHaveLength(2);
     expect(quality.checked[0].html).toContain('{{> head}}');
+    // The retry gets the cleaned files the browser refused, to repair them (part I).
+    expect(generator.calls[1].retry?.files).toEqual(quality.checked[0]);
     const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
     expect(row).toMatchObject({ status: 'ready', attempts: 2 });
     expect(row.checks).toMatchObject({ mode: 'browser', passed: true, problems: [] });

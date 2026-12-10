@@ -1,46 +1,272 @@
 import { Logger } from '@nestjs/common';
-import { geminiJsonCall, type GeminiModelsClient } from '../../generation/gemini/gemini.generator';
+import {
+  checkDesignTemplate,
+  cleanDesignCss,
+  cleanDesignHtml,
+  DESIGN_DEFINES,
+  type SiteDesignFiles,
+} from '@siteforge/shared';
+import {
+  geminiJsonCall,
+  GeneratorError,
+  type GeminiModelsClient,
+} from '../../generation/gemini/gemini.generator';
 import type { DesignGenerator, DesignInput, DesignRetry } from '../design-generator.types';
-import { buildDesignPrompt, GEMINI_DESIGN_INSTRUCTION, parseDesignAnswer } from './design-prompt';
+import {
+  contractDefines,
+  definesIn,
+  designCalls,
+  replaceDefines,
+  withDefines,
+  withoutDefines,
+  type DesignCall,
+} from './design-calls';
+import {
+  buildDesignCallPrompt,
+  buildDesignRepairPrompt,
+  GEMINI_DESIGN_INSTRUCTION,
+  parseDesignAnswer,
+} from './design-prompt';
 
 /** Used when `GEMINI_DESIGN_MODEL` is unset (decision `design-model`). */
 export const DEFAULT_GEMINI_DESIGN_MODEL = 'gemini-3.5-flash';
 /**
- * Per attempt: a design is 20–60 KB of output, far longer than a plan. The generation runs in the
- * background (`POST` answers 202), so the client only watches the Design tab's waiting state.
+ * Every call of one `generate()` together (3 calls and their retries, or the repair): past it the
+ * attempt fails without retry, so a generation (two attempts and their browser checks) stays well
+ * under `STALE_GENERATION_MS`. It runs in the background (`POST` answers 202).
  */
-export const GEMINI_DESIGN_TIMEOUT_MS = 180_000;
-/**
- * Caps the cost of one answer, thinking included: the files' limits (200 KB + 100 KB) are far
- * above a good answer; one cut at the cap ends with `MAX_TOKENS` and is retried.
- */
-export const GEMINI_DESIGN_MAX_OUTPUT_TOKENS = 65_536;
+export const GEMINI_DESIGN_BUDGET_MS = 9 * 60_000;
+/** A call isn't started with less time than this left in the budget. */
+export const GEMINI_DESIGN_MIN_CALL_MS = 30_000;
+/** Tries per call: the first and one retry with the server's problems, or after a 5xx. */
+export const DESIGN_CALL_ATTEMPTS = 2;
+/** The repair call (a design that failed only in the browser): CSS added, some blocks rewritten. */
+export const DESIGN_REPAIR_LIMITS = { timeoutMs: 150_000, maxOutputTokens: 49_152 } as const;
+
+/** One call's answer merged into the design so far, or why it can't be. */
+export type DesignStepResult =
+  { ok: true; files: SiteDesignFiles; removed: string[] } | { ok: false; problems: string[] };
+
+function answerFiles(output: unknown): { html: string; css: string } | null {
+  const raw = (output && typeof output === 'object' ? output : {}) as {
+    html?: unknown;
+    css?: unknown;
+  };
+  return typeof raw.html === 'string' && typeof raw.css === 'string'
+    ? { html: raw.html, css: raw.css }
+    : null;
+}
+
+/** The text with the contract's block for every allowed block it doesn't write. */
+export function withContractBlocks(html: string): string {
+  const written = definesIn(html);
+  const contract = contractDefines();
+  return withDefines(
+    html,
+    DESIGN_DEFINES.filter((name) => !written.has(name)).map((name) => contract.get(name) ?? ''),
+  );
+}
+
+/** What the cleaning removed (it often explains a missing part, and the prompt keeps the first 20), then the problems. */
+function refused(problems: string[], removed: string[]): DesignStepResult {
+  return {
+    ok: false,
+    problems: [...removed.map((item) => `Removed by the cleaning: ${item}`), ...problems],
+  };
+}
 
 /**
- * Custom designs written by Gemini (step 37, T071), built in `design-generator.provider.ts` from
- * `GEMINI_API_KEY` and `GEMINI_DESIGN_MODEL`. Same request rules as the plans
- * (`geminiJsonCall()`: timeout, safe errors, usage logged without content), but a plain-text
- * answer, split into `{ html, css }` by `parseDesignAnswer()` and returned for `DesignsService` to
- * clean and check.
+ * Merges one call's answer into the design so far: cleaned, only this call's blocks kept (the
+ * skeleton call's page keeps its own blocks; the later calls' blocks go before `</body>`), its CSS
+ * after the earlier CSS. Checked with `checkDesignTemplate()` with the contract's bare blocks in
+ * place of those not written yet, so every problem is this call's.
+ */
+export function mergeDesignCall(
+  call: DesignCall,
+  done: SiteDesignFiles,
+  output: unknown,
+): DesignStepResult {
+  const answer = answerFiles(output);
+  if (!answer) {
+    return {
+      ok: false,
+      problems: [
+        call.id === 'skeleton'
+          ? 'The answer must hold the two files, index.html then style.css, each after its own delimiter line, once'
+          : 'The answer must hold blocs.html then style.css, each after its own delimiter line, once',
+      ],
+    };
+  }
+  const html = cleanDesignHtml(answer.html);
+  const css = cleanDesignCss(answer.css);
+  const removed = [...html.removed, ...css.removed];
+  const written = definesIn(html.text);
+  const problems = call.blocks
+    .filter((name) => !written.has(name))
+    .map((name) => `Missing {{#define ${name}}}…{{/define}}`);
+  const merged: SiteDesignFiles = {
+    html:
+      call.id === 'skeleton'
+        ? withoutDefines(html.text, (name) => call.blocks.includes(name)).trim() + '\n'
+        : withDefines(
+            done.html,
+            call.blocks.flatMap((name) => written.get(name) ?? []),
+          ),
+    css: done.css ? `${done.css}\n${css.text}` : css.text,
+  };
+  if (call.id === 'skeleton' && !merged.css.trim()) problems.push('Empty style.css');
+  problems.push(...checkDesignTemplate({ html: withContractBlocks(merged.html), css: merged.css }));
+  return problems.length ? refused(problems, removed) : { ok: true, files: merged, removed };
+}
+
+/**
+ * Merges the repair call's answer: its CSS after the design's, its blocks in place of those of the
+ * same name (others are ignored: the skeleton can't change), then cleaned and checked.
+ */
+export function mergeDesignRepair(files: SiteDesignFiles, output: unknown): DesignStepResult {
+  const answer = answerFiles(output);
+  if (!answer) {
+    return {
+      ok: false,
+      problems: [
+        'The answer must hold style.css after its delimiter line, once, and blocs.html before it only to rewrite blocks',
+      ],
+    };
+  }
+  const html = cleanDesignHtml(answer.html);
+  const css = cleanDesignCss(answer.css);
+  const removed = [...html.removed, ...css.removed];
+  const existing = definesIn(files.html);
+  const blocks = new Map([...definesIn(html.text)].filter(([name]) => existing.has(name)));
+  if (!blocks.size && !css.text.trim()) return refused(['The answer changes nothing'], removed);
+  const merged: SiteDesignFiles = {
+    html: blocks.size ? replaceDefines(files.html, blocks) : files.html,
+    css: css.text.trim() ? `${files.css}\n${css.text}` : files.css,
+  };
+  const problems = checkDesignTemplate(merged);
+  return problems.length ? refused(problems, removed) : { ok: true, files: merged, removed };
+}
+
+export interface GeminiDesignOptions {
+  /** `GEMINI_DESIGN_BUDGET_MS` by default. */
+  budgetMs?: number;
+  /** Replaces every call's own timeout (tests). */
+  callTimeoutMs?: number;
+}
+
+/**
+ * Custom designs written by Gemini (step 37, T071, part I), built in `design-generator.provider.ts`
+ * from `GEMINI_API_KEY` and `GEMINI_DESIGN_MODEL`. One design is 2 or 3 calls (`designCalls()`):
+ * the skeleton with the design system and the showcase blocks, the shop blocks (Pack 2), the other
+ * pages; each answer is merged, cleaned and checked at once (`mergeDesignCall()`), and a refused
+ * or failed call is asked once more with its problems. A retry of a design that failed only in
+ * the browser (`DesignRetry.files`) is one repair call instead. Same request rules as the plans
+ * (`geminiJsonCall()`: timeout, safe errors, usage logged without content), plain-text answers.
+ * Returns `{ html, css }` for `DesignsService` to clean and check again (it trusts no generator).
  */
 export class GeminiDesignGenerator implements DesignGenerator {
   readonly name = 'gemini' as const;
   private readonly logger = new Logger(GeminiDesignGenerator.name);
+  private readonly budgetMs: number;
 
   constructor(
     private readonly client: GeminiModelsClient,
     readonly model: string,
-    private readonly timeoutMs = GEMINI_DESIGN_TIMEOUT_MS,
-  ) {}
+    private readonly options: GeminiDesignOptions = {},
+  ) {
+    this.budgetMs = options.budgetMs ?? GEMINI_DESIGN_BUDGET_MS;
+  }
 
   async generate(input: DesignInput, retry?: DesignRetry): Promise<unknown> {
+    const deadline = Date.now() + this.budgetMs;
+    if (retry?.files) return this.repair(input, retry.files, retry.problems, deadline);
+    const calls = designCalls(input.pack);
+    let files: SiteDesignFiles = { html: '', css: '' };
+    for (const [index, call] of calls.entries()) {
+      files = await this.step(
+        call,
+        (thisCall) =>
+          buildDesignCallPrompt(
+            input,
+            call,
+            { number: index + 1, of: calls.length, css: files.css },
+            { thisCall, design: retry?.problems },
+          ),
+        (output) => mergeDesignCall(call, files, output),
+        { timeoutMs: call.timeoutMs, maxOutputTokens: call.maxOutputTokens },
+        deadline,
+      );
+    }
+    // A showcase design's shop blocks: the contract's bare markup (`designCalls()`).
+    return { html: withContractBlocks(files.html), css: files.css };
+  }
+
+  private repair(
+    input: DesignInput,
+    files: SiteDesignFiles,
+    problems: string[],
+    deadline: number,
+  ): Promise<SiteDesignFiles> {
+    return this.step(
+      { id: 'repair' },
+      (previousTry) => buildDesignRepairPrompt(input, files, problems, previousTry),
+      (output) => mergeDesignRepair(files, output),
+      DESIGN_REPAIR_LIMITS,
+      deadline,
+    );
+  }
+
+  /** One call, asked again once when refused or after a retryable failure. */
+  private async step(
+    call: { id: string },
+    prompt: (problems: string[]) => string,
+    merge: (output: unknown) => DesignStepResult,
+    limits: { timeoutMs: number; maxOutputTokens: number },
+    deadline: number,
+  ): Promise<SiteDesignFiles> {
+    let problems: string[] = [];
+    for (let attempt = 1; attempt <= DESIGN_CALL_ATTEMPTS; attempt++) {
+      let output: unknown;
+      try {
+        output = await this.ask(prompt(problems), limits, deadline, call.id === 'repair');
+      } catch (error) {
+        if (!(error instanceof GeneratorError) || !error.retryable) throw error;
+        if (attempt === DESIGN_CALL_ATTEMPTS) throw error;
+        this.logger.warn(`Design call "${call.id}", try ${attempt}: ${error.message}`);
+        problems = [];
+        continue;
+      }
+      const result = merge(output);
+      if (result.ok) return result.files;
+      problems = result.problems;
+      this.logger.warn(
+        `Design call "${call.id}", try ${attempt}: refused, ${problems.length} problem(s): ${problems
+          .slice(0, 3)
+          .join('; ')}`,
+      );
+    }
+    throw new GeneratorError(
+      `Design call "${call.id}" refused twice: ${problems.slice(0, 5).join('; ')}`,
+    );
+  }
+
+  private async ask(
+    contents: string,
+    limits: { timeoutMs: number; maxOutputTokens: number },
+    deadline: number,
+    htmlOptional: boolean,
+  ): Promise<unknown> {
+    const left = deadline - Date.now();
+    if (left < Math.min(GEMINI_DESIGN_MIN_CALL_MS, this.budgetMs)) {
+      throw new GeneratorError(`The design took longer than ${this.budgetMs} ms`, false);
+    }
     const output = await geminiJsonCall(this.client, this.logger, {
       model: this.model,
-      contents: buildDesignPrompt(input, retry),
+      contents,
       systemInstruction: GEMINI_DESIGN_INSTRUCTION,
-      maxOutputTokens: GEMINI_DESIGN_MAX_OUTPUT_TOKENS,
-      timeoutMs: this.timeoutMs,
+      maxOutputTokens: limits.maxOutputTokens,
+      timeoutMs: Math.min(this.options.callTimeoutMs ?? limits.timeoutMs, left),
     });
-    return parseDesignAnswer(output);
+    return parseDesignAnswer(output, { htmlOptional });
   }
 }

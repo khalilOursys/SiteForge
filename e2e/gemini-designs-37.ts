@@ -226,7 +226,7 @@ async function generateDesign(site: SiteState): Promise<string> {
   do {
     await new Promise((resolve) => setTimeout(resolve, 10_000));
     state = await api<DesignsResponse>('GET', `/sites/${site.id}/designs`);
-  } while (state.generating && Date.now() - started < 8 * 60_000);
+  } while (state.generating && Date.now() - started < 25 * 60_000);
   const seconds = Math.round((Date.now() - started) / 1000);
   return `${state.lastAttempt?.status ?? '?'} in ${seconds} s`;
 }
