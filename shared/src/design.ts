@@ -1,0 +1,163 @@
+// The custom designs written by the AI for one site (step 37, T071, decisions `site-design-files`,
+// `custom-design-access`, `design-storage`, `design-scope`, `design-tab`). A design is one
+// `index.html` with markers (the page skeleton, header, footer and the showcase blocks) and one
+// `style.css` loaded over the standard template's CSS; every block it leaves out (the shop,
+// account, legal and FAQ pages) keeps the standard template's markup. The files live under
+// `DATA_DIR/designs/<siteId>/<designId>/`, the rows in `site_design`. This file holds the limits,
+// the request schemas, the response types and the French messages, for both sides.
+import { z } from 'zod';
+import { SECTION_TYPES } from './plan.js';
+
+/** Size limits of a design's files, in UTF-8 bytes (decision `design-storage`). */
+export const DESIGN_HTML_MAX_BYTES = 200 * 1024;
+export const DESIGN_CSS_MAX_BYTES = 100 * 1024;
+
+/** The client's optional wish sent to the AI (« Votre souhait », decision `design-tab`). */
+export const DESIGN_BRIEF_MAX_LENGTH = 300;
+
+/** Successful designs per site before each new one needs a confirmation (`custom-design-access`). */
+export const FREE_CUSTOM_DESIGNS = 3;
+
+/** Design generations per site per day, whatever their outcome (`custom-design-access`). */
+export const DESIGNS_PER_DAY = 10;
+
+/**
+ * The blocks (`{{#define …}}`) a custom design may write (decision `design-scope`): the section
+ * types (hero, about, services, contact, footer), the call-to-action band, and its own hero slide
+ * and social links fragments. Any other define comes from the standard template.
+ */
+export const DESIGN_DEFINES: readonly string[] = [...SECTION_TYPES, 'cta', 'hero-slide', 'socials'];
+
+export const DESIGN_STATUSES = ['generating', 'ready', 'failed'] as const;
+export type DesignStatus = (typeof DESIGN_STATUSES)[number];
+
+/** Who wrote the design: Gemini, or the stub (no API key, or `SITE_GENERATOR=stub`). */
+export const DESIGN_SOURCES = ['gemini', 'stub'] as const;
+export type DesignSource = (typeof DESIGN_SOURCES)[number];
+
+/** `free` (one of the first 3), `confirmed` (from the 4th, after the modal), `paid` (step 27). */
+export const DESIGN_BILLING = ['free', 'confirmed', 'paid'] as const;
+export type DesignBilling = (typeof DESIGN_BILLING)[number];
+
+/** `POST /api/sites/:id/designs`: generate a new design. */
+export const designRequestSchema = z.object({
+  brief: z
+    .string()
+    .trim()
+    .max(DESIGN_BRIEF_MAX_LENGTH, {
+      error: `Votre souhait fait ${DESIGN_BRIEF_MAX_LENGTH} caractères au plus.`,
+    })
+    .nullish()
+    .transform((brief) => brief || null),
+  /** Required from the 4th successful design (the confirmation modal's « Confirmer »). */
+  confirm: z.boolean().optional().default(false),
+});
+export type DesignRequest = z.input<typeof designRequestSchema>;
+
+/** `POST /api/sites/:id/designs/active`: the design to use, or null for the standard template. */
+export const designActivateSchema = z.object({
+  designId: z.uuid({ error: 'Design introuvable.' }).nullable(),
+});
+export type DesignActivateRequest = z.infer<typeof designActivateSchema>;
+
+/** One successful design of a site, as the Step 6 « Design » tab lists it. */
+export interface SiteDesignSummary {
+  id: string;
+  /** 1, 2, 3… among the site's successful designs (« Design IA n° 1 »). */
+  number: number;
+  source: DesignSource;
+  brief: string | null;
+  billing: DesignBilling;
+  /** ISO date the design became ready. */
+  readyAt: string;
+}
+
+/** `GET /api/sites/:id/designs`. */
+export interface SiteDesignsResponse {
+  /** The design in use in the draft; null: the sector's standard template. */
+  activeDesignId: string | null;
+  /** The design the published snapshot uses; null: the standard template, or not published. */
+  publishedDesignId: string | null;
+  /** Every successful design, in order of `number`. */
+  designs: SiteDesignSummary[];
+  /** True while a generation runs for the site (one at a time). */
+  generating: boolean;
+  /** Successful designs ever made for the site (never decremented). */
+  usedCount: number;
+  freeCount: typeof FREE_CUSTOM_DESIGNS;
+  /** Generations started today (every outcome), against `DESIGNS_PER_DAY`. */
+  todayCount: number;
+  dailyLimit: typeof DESIGNS_PER_DAY;
+  /** True when the next generation needs `confirm: true` (the free ones are used). */
+  needsConfirmation: boolean;
+}
+
+/** `GET /api/sites/:id/designs/:designId/source` (owner only): the files, for the Step 6 frame. */
+export interface SiteDesignSource {
+  id: string;
+  html: string;
+  css: string;
+}
+
+/**
+ * The UTF-8 size of a text, in bytes (by hand: `shared` has neither the DOM's nor Node's types).
+ * A lone surrogate counts 3 bytes, as the replacement character it is encoded as.
+ */
+export function utf8Bytes(text: string): number {
+  let bytes = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return bytes;
+}
+
+/** What is wrong with a design's sizes, in English (server checks and tests; never shown to clients). */
+export function designSizeProblems(html: string, css: string): string[] {
+  const problems: string[] = [];
+  if (!html.trim()) problems.push('Empty index.html');
+  if (utf8Bytes(html) > DESIGN_HTML_MAX_BYTES) {
+    problems.push(`index.html is over ${DESIGN_HTML_MAX_BYTES} bytes`);
+  }
+  if (utf8Bytes(css) > DESIGN_CSS_MAX_BYTES) {
+    problems.push(`style.css is over ${DESIGN_CSS_MAX_BYTES} bytes`);
+  }
+  return problems;
+}
+
+/** Whether the next generation needs the confirmation modal, from the site's successful count. */
+export function designNeedsConfirmation(usedCount: number): boolean {
+  return usedCount >= FREE_CUSTOM_DESIGNS;
+}
+
+/** « Design IA n° 2 ». */
+export function designLabel(number: number): string {
+  return `Design IA n° ${number}`;
+}
+
+/** The first entry of the Design tab's list: the sector's standard template. */
+export const STANDARD_DESIGN_LABEL = 'Design standard du secteur';
+
+/** « 2 designs gratuits utilisés sur 3 » (French: 0 and 1 take the singular). */
+export function freeDesignsUsedLabel(usedCount: number): string {
+  const used = Math.min(Math.max(usedCount, 0), FREE_CUSTOM_DESIGNS);
+  const plural = used > 1;
+  return `${used} design${plural ? 's' : ''} gratuit${plural ? 's' : ''} utilisé${plural ? 's' : ''} sur ${FREE_CUSTOM_DESIGNS}`;
+}
+
+export const DESIGN_MESSAGES = {
+  notFound: 'Design introuvable.',
+  confirmRequired: `Vos ${FREE_CUSTOM_DESIGNS} designs gratuits sont utilisés. Confirmez pour générer un nouveau design.`,
+  dailyLimit: `Vous avez atteint la limite de ${DESIGNS_PER_DAY} designs par jour pour ce site. Réessayez demain.`,
+  alreadyGenerating:
+    'Un design est déjà en cours de création pour ce site. Patientez quelques instants.',
+  failed:
+    'Le design n’a pas pu être créé. Votre site garde son design actuel, et cet essai n’est pas compté. Veuillez réessayer.',
+  generating:
+    'Création de votre design en cours… Cela peut prendre une à deux minutes. Vous pouvez continuer à modifier votre site.',
+  ready: 'Votre nouveau design est prêt et appliqué à l’aperçu.',
+  confirmTitle: 'Générer un design supplémentaire ?',
+  confirmText: `Vous avez utilisé vos ${FREE_CUSTOM_DESIGNS} designs gratuits pour ce site. Ce nouveau design est offert pendant la bêta.`,
+  inUse:
+    'Ce design est utilisé par votre site ou sa version publiée : il ne peut pas être supprimé.',
+} as const;

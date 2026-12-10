@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream, type ReadStream } from 'node:fs';
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -26,6 +26,20 @@ const SITE_ID = new RegExp(`^${UUID}$`);
 const STORED_PATH = new RegExp(
   `^(${IMAGE_FOLDERS.join('|')})/${UUID}/${UUID}\\.(png|jpg|svg|webp)$`,
 );
+
+/**
+ * The custom designs' files (step 37, T071, decision `design-storage`):
+ * `designs/<siteId>/<designId>/(index.html|style.css)`. Never served raw (`open()` and
+ * `absolute()` refuse them): they reach a browser only filled by `renderSitePage()`.
+ */
+export const DESIGNS_FOLDER = 'designs';
+const DESIGN_PATH = new RegExp(`^${DESIGNS_FOLDER}/${UUID}/${UUID}/(index\\.html|style\\.css)$`);
+
+/** The two files of a design, relative to DATA_DIR. */
+export interface DesignPaths {
+  htmlPath: string;
+  cssPath: string;
+}
 
 /** Prefix of the URLs files are served at (`FilesController`). */
 export const FILES_URL_PREFIX = '/api/files/';
@@ -72,8 +86,8 @@ export class FilesService {
   }
 
   /**
-   * Deletes every stored file of a site (all its folders), referenced or not. Used when the site
-   * itself is deleted.
+   * Deletes every stored file of a site (all its folders, its custom designs included), referenced
+   * or not. Used when the site itself is deleted.
    */
   async removeSiteFiles(siteId: string): Promise<void> {
     const id = siteId.toLowerCase();
@@ -81,7 +95,7 @@ export class FilesService {
       this.logger.warn(`Not deleting files of unexpected site id ${JSON.stringify(siteId)}`);
       return;
     }
-    for (const folder of IMAGE_FOLDERS) {
+    for (const folder of [...IMAGE_FOLDERS, DESIGNS_FOLDER]) {
       const absolute = resolve(this.root, folder, id);
       if (!absolute.startsWith(this.root + sep)) continue;
       try {
@@ -159,6 +173,84 @@ export class FilesService {
       size: info.size,
       contentType: IMAGE_CONTENT_TYPES[kind],
     };
+  }
+
+  /** The paths a design's files get (lowercased ids), or null for ids of another shape. */
+  designPaths(siteId: string, designId: string): DesignPaths | null {
+    const site = siteId.toLowerCase();
+    const design = designId.toLowerCase();
+    if (!SITE_ID.test(site) || !SITE_ID.test(design)) return null;
+    const folder = `${DESIGNS_FOLDER}/${site}/${design}`;
+    return { htmlPath: `${folder}/index.html`, cssPath: `${folder}/style.css` };
+  }
+
+  /**
+   * Writes a design's two files once, in a new folder: an existing folder makes it throw before
+   * anything is written (EEXIST), and the files use the flag `wx`. If a write fails, the new
+   * folder is removed and the error rethrown.
+   */
+  async saveDesign(
+    siteId: string,
+    designId: string,
+    html: string,
+    css: string,
+  ): Promise<DesignPaths> {
+    const paths = this.designPaths(siteId, designId);
+    const htmlFile = paths && this.designAbsolute(paths.htmlPath);
+    const cssFile = paths && this.designAbsolute(paths.cssPath);
+    if (!paths || !htmlFile || !cssFile) {
+      throw new Error(`Refusing to write the design ${siteId}/${designId}`);
+    }
+    const folder = dirname(htmlFile);
+    await mkdir(dirname(folder), { recursive: true });
+    // Not recursive: an existing folder (EEXIST) is someone else's design and stays untouched.
+    await mkdir(folder);
+    try {
+      await writeFile(htmlFile, html, { encoding: 'utf8', flag: 'wx' });
+      await writeFile(cssFile, css, { encoding: 'utf8', flag: 'wx' });
+    } catch (error) {
+      await this.removeDesign(siteId, designId);
+      throw error;
+    }
+    return paths;
+  }
+
+  /** Reads a design's two files, or 404 in French when either is missing or a path is unexpected. */
+  async readDesign(paths: DesignPaths): Promise<{ html: string; css: string }> {
+    const htmlFile = this.designAbsolute(paths.htmlPath);
+    const cssFile = this.designAbsolute(paths.cssPath);
+    if (!htmlFile || !cssFile) throw new NotFoundException(FILE_NOT_FOUND_MESSAGE);
+    try {
+      const [html, css] = await Promise.all([
+        readFile(htmlFile, 'utf8'),
+        readFile(cssFile, 'utf8'),
+      ]);
+      return { html, css };
+    } catch {
+      throw new NotFoundException(FILE_NOT_FOUND_MESSAGE);
+    }
+  }
+
+  /** Deletes a design's folder (both files). Ids of another shape are ignored (and logged). */
+  async removeDesign(siteId: string, designId: string): Promise<void> {
+    const paths = this.designPaths(siteId, designId);
+    const file = paths && this.designAbsolute(paths.htmlPath);
+    if (!file) {
+      this.logger.warn(`Not deleting unexpected design ${JSON.stringify(`${siteId}/${designId}`)}`);
+      return;
+    }
+    try {
+      await rm(dirname(file), { recursive: true, force: true });
+    } catch (error) {
+      this.logger.error(`Could not delete the design ${siteId}/${designId}: ${String(error)}`);
+    }
+  }
+
+  /** The absolute path of a well-formed design file path inside the root, or null. */
+  private designAbsolute(path: string): string | null {
+    if (!DESIGN_PATH.test(path)) return null;
+    const absolute = resolve(this.root, path);
+    return absolute.startsWith(this.root + sep) ? absolute : null;
   }
 
   /** The absolute path of a well-formed stored path inside the root, or null. */

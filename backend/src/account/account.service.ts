@@ -40,6 +40,20 @@ export interface ExportedShopCustomer {
   updatedAt: Date;
 }
 
+/** A custom design of the site (step 37, T071): its record, not its files. */
+export interface ExportedSiteDesign {
+  id: string;
+  number: number | null;
+  status: string;
+  source: string;
+  model: string;
+  /** The client's wish sent to the AI. */
+  brief: string | null;
+  billing: string;
+  createdAt: Date;
+  readyAt: Date | null;
+}
+
 export interface ExportedSite extends SiteResponse {
   tagline: string | null;
   plan: SitePlanV2 | null;
@@ -48,6 +62,10 @@ export interface ExportedSite extends SiteResponse {
   contactMessages: ExportedContactMessage[];
   /** The customer accounts of a Pack 2 shop (empty for a showcase site). */
   customers: ExportedShopCustomer[];
+  /** The custom design in use (null: the sector's standard template) and every design made. */
+  activeDesignId: string | null;
+  customDesignCount: number;
+  designs: ExportedSiteDesign[];
 }
 
 /** The whole `GET /api/me/export` document. */
@@ -106,7 +124,7 @@ export class AccountService {
 
     const exported: ExportedSite[] = [];
     for (const site of sites) {
-      const [plan, catalogue, orders, messages, customers] = await Promise.all([
+      const [plan, catalogue, orders, messages, customers, designs] = await Promise.all([
         this.plans.loadPlan(site.id).catch((error: unknown) => {
           // A corrupted plan shouldn't block the export of everything else.
           this.logger.error(`Export: plan of site ${site.id} unreadable (${String(error)})`);
@@ -127,6 +145,21 @@ export class AccountService {
           },
         }),
         this.exportCustomers(site.id),
+        this.prisma.siteDesign.findMany({
+          where: { siteId: site.id },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            number: true,
+            status: true,
+            source: true,
+            model: true,
+            brief: true,
+            billing: true,
+            createdAt: true,
+            readyAt: true,
+          },
+        }),
       ]);
       exported.push({
         ...toSiteResponse(site, this.urls),
@@ -136,6 +169,9 @@ export class AccountService {
         orders,
         contactMessages: messages,
         customers,
+        activeDesignId: site.activeDesignId,
+        customDesignCount: site.customDesignCount,
+        designs,
       });
     }
 

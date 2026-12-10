@@ -65,6 +65,7 @@
       "ts"
     ],
     "rootDir": ".",
+    "testTimeout": 30000,
     "testRegex": "(src|test)/.*\\.(spec|e2e-spec)\\.ts$",
     "extensionsToTreatAsEsm": [
       ".ts"

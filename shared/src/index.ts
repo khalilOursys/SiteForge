@@ -26,3 +26,4 @@ export * from './site-icons.js';
 export * from './site-parts.js';
 export * from './site-template.js';
 export * from './site-page.js';
+export * from './design.js';
