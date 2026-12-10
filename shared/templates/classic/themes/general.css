@@ -49,14 +49,6 @@
   letter-spacing: 0.12em;
 }
 
-@media (min-width: 768px) {
-  .sf-hero--split .sf-hero__media {
-    margin: 2rem 2rem 2rem 0;
-    border-radius: var(--sf-radius-image);
-    min-height: auto;
-  }
-}
-
 .sf-feature,
 .sf-card,
 .sf-brand,

@@ -176,7 +176,7 @@ describe('Plan editing (e2e)', () => {
     expect(res.body).toEqual({
       id: hero.id,
       type: 'hero',
-      variant: 'split',
+      variant: 'centered',
       content: { ...hero.content, title: content.title, subtitle: content.subtitle },
     });
     expect((await updatedAt(siteId)).getTime()).toBeGreaterThan(before.getTime());
@@ -291,6 +291,13 @@ describe('Plan editing (e2e)', () => {
         .expect(400);
       expect(bad.body.message.length).toBeGreaterThan(0);
     }
+    // The hero has one layout, Lina's banner: its retired « split » is refused too.
+    const hero = findSection(plan, 'hero')!;
+    await request(server)
+      .patch(`/api/sites/${siteId}/sections/${hero.id}`)
+      .set('Cookie', cookie)
+      .send({ variant: 'split' })
+      .expect(400);
     const unknown = await request(server)
       .patch(`/api/sites/${siteId}/sections/${services.id}`)
       .set('Cookie', cookie)

@@ -122,7 +122,7 @@ export const GEMINI_SYSTEM_INSTRUCTION = [
   ...sectorLines(),
   '  Choisis le secteur le plus proche de l’activité principale. Si aucun ne convient vraiment, choisis general.',
   '- variant : la mise en page de chaque section, une valeur parmi celles de son type :',
-  '  - hero : « split » (le texte d’un côté, la photo de l’autre) ou « centered » (un titre centré sur une grande photo ou un fond de couleur, pour une accroche courte et forte).',
+  '  - hero : toujours « centered » (un grand bandeau : le titre et les boutons sur la photo ou sur un fond sombre).',
   '  - about : « split » (la photo à côté du texte) ou « stacked » (le texte centré, puis une photo large et les valeurs en cartes ; convient à une histoire plus longue).',
   '  - services : « cards » (une grille de cartes, pour 3 ou 4 prestations bien décrites) ou « list » (une liste façon carte de restaurant ou grille tarifaire, une ligne par élément, pour 5 ou 6 éléments ou quand des prix sont donnés).',
   '  - contact : « split » (les coordonnées à côté du formulaire) ou « stacked » (les coordonnées sur une ligne, le formulaire dessous).',

@@ -97,7 +97,7 @@ Gemini gets it as a suggestion ("préfère…"), and may deviate when the conten
 ## Step 6 editor
 
 - **Thème du site**: 10 tiles (label from `SECTOR_LABELS`, the two fonts in a sample « Aa », a swatch of the surfaces), the sector's own marked « Recommandé ». Choosing one calls `PATCH /api/sites/:id/theme`; choosing the recommended one sends `null`.
-- **Mise en page** per section: a two-option segmented control (French labels: « Image à côté » / « Centré », « Côte à côte » / « Empilé », « Cartes » / « Liste », « Côte à côte » / « Empilé », « Simple » / « Colonnes »), saved with `PATCH /api/sites/:id/sections/:sectionId` `{ variant }` through the step 08 autosave.
+- **Mise en page** per section: a two-option segmented control (French labels: « Image à côté » / « Centré » (the hero's, removed on 2026-12-10 with `split`, decision `lina-hero-banner`: a type with one layout has no control), « Côte à côte » / « Empilé », « Cartes » / « Liste », « Côte à côte » / « Empilé », « Simple » / « Colonnes »), saved with `PATCH /api/sites/:id/sections/:sectionId` `{ variant }` through the step 08 autosave.
 - Changes show at once in the preview; they stay in draft until « Republier » (decision `publish-model`).
 
 ## Checks (parts B and D)
@@ -190,7 +190,7 @@ Same ids as step 35 (`SECTION_VARIANTS`), so saved plans and snapshots keep work
 
 | Section | Variant 1 (default) | Variant 2 |
 |---|---|---|
-| hero | `split`: text on the off-white surface on one side (eyebrow, title, subtitle, buttons), the picture full height on the other; stacked on mobile, picture first | `centered`: the reference's full-bleed banner (picture, gradient, left-aligned content); without a picture, the sector's band or off-white with the motif |
+| hero | `split`: text on the off-white surface on one side (eyebrow, title, subtitle, buttons), the picture full height on the other; stacked on mobile, picture first. **Retired on 2026-12-10** (decision `lina-hero-banner`): saved `split` heroes render as the banner | `centered`, **the only hero layout since 2026-12-10**: the reference's full-bleed banner (picture, gradient, left-aligned content, white text, white and outlined white buttons, white bar dots); without a picture, the sector's dark band with its motif faint on top, same white text |
 | highlights (in the hero) | The reassurance tiles, under the hero, on a hairline band | Same |
 | about | `split`: the reference's about (picture beside the text, values with hairlines, the first as a pull quote) | `stacked`: centered narrow heading and story, a wide picture, values as tiles |
 | services | `cards`: bordered cards « 01 », title, text, price chip, 1 / 2 / 3 columns | `list`: a price list, one row per item, hairlines, price right-aligned |

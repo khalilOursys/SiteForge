@@ -126,10 +126,16 @@ function plan(overrides: Partial<SitePlanV2> = {}): SitePlanV2 {
 }
 
 /** The plan with every section set to `variant` index `i` (0 or 1). */
+/** The i-th variant of a type, or its last when it has fewer (the hero has one). */
+function variantAt(type: SectionType, i: number): string {
+  const variants = SECTION_VARIANTS[type];
+  return variants[Math.min(i, variants.length - 1)];
+}
+
 function withVariants(base: SitePlanV2, i: number): SitePlanV2 {
   const copy = structuredClone(base);
   for (const section of copy.pages[0].sections) {
-    (section as { variant?: string }).variant = SECTION_VARIANTS[section.type as SectionType][i];
+    (section as { variant?: string }).variant = variantAt(section.type as SectionType, i);
   }
   return copy;
 }
@@ -301,7 +307,7 @@ describe('renderSitePage', () => {
         .map((page) => renderSitePage({ plan: withVariants(plan(), i), route: { page } }).html)
         .join(' ');
       for (const type of SECTION_TYPES) {
-        const variant = SECTION_VARIANTS[type][i];
+        const variant = variantAt(type, i);
         assert.ok(html.includes(`sf-${type}--${variant}`), `${type} ${variant}`);
       }
       // Every section, the footer included, carries its anchor (navigation and the checklist).
@@ -397,8 +403,26 @@ describe('renderSitePage', () => {
     for (const section of old.pages[0].sections) delete (section as { variant?: string }).variant;
     assert.ok(sitePlanSchema.safeParse(old).success);
     const { html } = renderSitePage({ plan: old });
-    assert.ok(html.includes('sf-hero--split'));
+    assert.ok(html.includes('sf-hero--centered'));
     assert.ok(html.includes('sf-footer--simple'));
+  });
+
+  it('renders a hero saved as « split » as the banner (decision `lina-hero-banner`)', () => {
+    const old = plan();
+    const hero = old.pages[0].sections.find((section) => section.type === 'hero');
+    assert.ok(hero);
+    (hero as { variant?: string }).variant = 'split';
+    assert.ok(sitePlanSchema.safeParse(old).success, 'a retired variant still parses');
+    const { html } = renderSitePage({ plan: old });
+    assert.ok(html.includes('sf-hero sf-hero--centered'));
+    assert.ok(html.includes('sf-hero__banner'));
+    assert.ok(!html.includes('sf-hero--split'));
+    // The AI is offered the banner only; « split » stays a valid layout of about and contact.
+    const variants = (JSON.stringify(planJsonSchema).match(/"variant":\{[^}]*\}/g) ?? []).map(
+      (text) => (JSON.parse(`{${text}}`) as { variant: { enum: string[] } }).variant.enum,
+    );
+    assert.deepEqual(variants[0], ['centered']);
+    assert.ok(variants.slice(1).some((names) => names.includes('split')));
   });
 
   it('renders every theme with both variant sets', () => {

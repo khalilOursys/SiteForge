@@ -311,7 +311,7 @@ describe('GeminiGenerator (T027)', () => {
     expect(plan.sector).toBe('general');
     expect(plan.theme).toBeUndefined();
     expect(plan.pages[0].sections.map((s) => s.variant)).toEqual([
-      'split',
+      'centered',
       'split',
       'cards',
       'split',

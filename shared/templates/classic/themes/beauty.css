@@ -60,14 +60,6 @@
   border-radius: 999px 999px var(--sf-radius-image) var(--sf-radius-image);
 }
 
-@media (min-width: 768px) {
-  .sf-hero--split .sf-hero__media {
-    margin: 2rem 2rem 0 0;
-    border-radius: 999px 999px 0 0;
-    min-height: auto;
-  }
-}
-
 .sf-feature,
 .sf-card,
 .sf-brand,

@@ -171,25 +171,9 @@
 {{/define}}
 
 {{#define hero-slide}}
-{{! One hero slide, in the scope of section.slides' item: the split layout (text and photo) or  }}
-{{! the banner (text over the photo, or over the theme's motif without one).                   }}
-{{#variant split}}
-<div class="sf-hero__grid">
-  <div class="sf-hero__text">
-    {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
-    {{#if this.first}}<h1 class="sf-hero__title">{{this.title}}</h1>{{else}}<h2 class="sf-hero__title">{{this.title}}</h2>{{/if}}
-    {{#if this.subtitle}}<p class="sf-hero__lead">{{this.subtitle}}</p>{{/if}}
-    <div class="sf-hero__actions">
-      {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
-      {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
-    </div>
-  </div>
-  <div class="sf-hero__media sf-media">
-    {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
-  </div>
-</div>
-{{/variant}}
-{{#variant centered}}
+{{! One hero slide, in the scope of section.slides' item: Boutique Lina's full-width banner, the }}
+{{! text over the photo, or over the theme's dark band and faint motif without one (decision    }}
+{{! `lina-hero-banner`: the only hero layout since 2026-12-10).                                 }}
 <div class="sf-hero__banner{{#if this.image}} sf-hero--photo{{/if}}">
   <div class="sf-hero__bg">
     {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
@@ -204,7 +188,6 @@
     </div>
   </div>
 </div>
-{{/variant}}
 {{/define}}
 
 {{#define categories}}

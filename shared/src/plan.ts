@@ -23,15 +23,26 @@ export type SectionType = (typeof SECTION_TYPES)[number];
 /**
  * Layout variants of each section type (step 35, T070, decision `site-variants`: 2 per type). The
  * AI picks one per section; the first is the default for sections saved before step 35. What each
- * variant looks like is in `docs/steps/site-design-plan.md` and the section components.
+ * variant looks like is in `docs/steps/site-design-plan.md` and the section components. Since
+ * 2026-12-10 (decision `lina-hero-banner`) the hero has a single one, Boutique Lina's full-width
+ * banner: a type with one variant has no choice in Step 6 (see `RETIRED_VARIANTS`).
  */
 export const SECTION_VARIANTS = {
-  hero: ['split', 'centered'],
+  hero: ['centered'],
   about: ['split', 'stacked'],
   services: ['cards', 'list'],
   contact: ['split', 'stacked'],
   footer: ['simple', 'columns'],
-} as const satisfies Record<SectionType, readonly [string, string, ...string[]]>;
+} as const satisfies Record<SectionType, readonly [string, ...string[]]>;
+
+/**
+ * Variants a type no longer has (decision `lina-hero-banner`: the hero's « split », text beside
+ * the picture). Plans and published snapshots that still name one keep parsing, and
+ * `sectionVariant()` reads it as the type's default, so they render as the banner.
+ */
+export const RETIRED_VARIANTS = {
+  hero: ['split'],
+} as const;
 export type SectionVariant<T extends SectionType = SectionType> =
   (typeof SECTION_VARIANTS)[T][number];
 
@@ -46,7 +57,7 @@ export type StylePreset = (typeof STYLE_PRESETS)[number];
  */
 export const STYLE_VARIANTS: { [S in StylePreset]: { [T in SectionType]: SectionVariant<T> } } = {
   moderne: {
-    hero: 'split',
+    hero: 'centered',
     about: 'split',
     services: 'cards',
     contact: 'split',
@@ -60,7 +71,7 @@ export const STYLE_VARIANTS: { [S in StylePreset]: { [T in SectionType]: Section
     footer: 'simple',
   },
   chaleureux: {
-    hero: 'split',
+    hero: 'centered',
     about: 'split',
     services: 'cards',
     contact: 'stacked',
@@ -233,8 +244,8 @@ const sectionIdSchema = z.string().regex(SECTION_ID_PATTERN, 'Invalid section id
 export const heroSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('hero'),
-  /** Absent in sections saved before step 35: the first variant then. */
-  variant: z.enum(SECTION_VARIANTS.hero).optional(),
+  /** Absent in sections saved before step 35: the first variant then. « split » is retired. */
+  variant: z.enum([...SECTION_VARIANTS.hero, ...RETIRED_VARIANTS.hero]).optional(),
   content: heroContentSchema,
 });
 export const aboutSectionSchema = z.object({
@@ -501,7 +512,17 @@ export const planJsonSchema = z.toJSONSchema(
         required('reassurance');
         required('faq');
       }
-      if ('content' in properties) required('variant');
+      if ('content' in properties) {
+        required('variant');
+        // A retired variant still parses but isn't offered to the AI (decision `lina-hero-banner`).
+        const variant = properties.variant as { enum?: unknown[] } | undefined;
+        const type = (properties.type as { const?: unknown } | undefined)?.const;
+        const retired: readonly unknown[] =
+          typeof type === 'string' && type in RETIRED_VARIANTS
+            ? RETIRED_VARIANTS[type as keyof typeof RETIRED_VARIANTS]
+            : [];
+        if (variant?.enum) variant.enum = variant.enum.filter((name) => !retired.includes(name));
+      }
       // The hero's content: the AI writes 3 slides (step 38, decision `lina-hero-slides`).
       if ('extraSlides' in properties) required('extraSlides');
     },
