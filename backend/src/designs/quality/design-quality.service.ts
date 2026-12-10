@@ -4,6 +4,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  CART_STORAGE_KEY,
+  categorySlugs,
   DEFAULT_TEMPLATE,
   designFontThemes,
   LEGAL_PAGE_PATH,
@@ -12,6 +14,7 @@ import {
   resolvePlanDesign,
   sitePath,
   visibleCatalogue,
+  type ShopCatalogue,
   type SiteDesignFiles,
   type SitePlanV2,
   type SiteRoute,
@@ -27,7 +30,8 @@ import {
   readSitePageBuild,
   sitePageCspFor,
 } from '../../publishing/site-page-assets';
-import { measurePage, scrollThrough, type PageMeasure, type PlatformPart } from './measure-page';
+import { measurePage, type PageMeasure, type PlatformPart } from './measure-page';
+import { SAMPLE_CATALOGUE } from './sample-catalogue';
 
 /** `DESIGN_CHECKS`: `browser` (the default) or `off` (the default under Jest, `NODE_ENV=test`). */
 export type DesignChecksMode = 'browser' | 'off';
@@ -45,6 +49,9 @@ const CHECK_ORIGIN = 'https://design-check.invalid';
 const DETAILS_MAX = 5;
 const PROBLEMS_MAX = 24;
 const NAVIGATION_TIMEOUT_MS = 30_000;
+/** Pages measured at the same time in one browser context. */
+const PAGES_AT_ONCE = 3;
+const SETTLE_MS = 300;
 
 /** One page at one width in the report (`site_design.checks`). */
 export interface DesignCheckPage {
@@ -85,6 +92,8 @@ interface CheckedPage {
   name: string;
   route: SiteRoute;
   parts: PlatformPart[];
+  /** The page's HTTP status: 200, or 404 for « Page introuvable ». */
+  status: 200 | 404;
 }
 
 const LEGAL_LINKS: PlatformPart = {
@@ -96,16 +105,61 @@ const CONTACT_FORM: PlatformPart = {
   selector: 'form[data-sf="contact-form"]',
 };
 const CART: PlatformPart = { name: 'cart button in the header', selector: '[data-sf="cart"]' };
+/** Under 992 px the filters fold into a drawer: then their « Filtres » button must show. */
+const FILTERS: PlatformPart = {
+  name: 'product filters (or their « Filtres » button)',
+  selector: '[data-sf="shop-filters"], button[data-sf-open="sf-filterpanel"]',
+};
+const BUY: PlatformPart = {
+  name: 'purchase form',
+  selector: 'main form[data-sf="add-to-cart"]:not([data-quick])',
+};
+const CART_PAGE: PlatformPart = { name: 'cart', selector: '[data-sf="cart-page"]' };
+const CHECKOUT: PlatformPart = { name: 'order form', selector: '[data-sf="checkout-page"]' };
+const LOGIN: PlatformPart = { name: 'login forms', selector: '[data-sf="login-page"]' };
+const ACCOUNT: PlatformPart = { name: 'customer account', selector: '[data-sf="account-page"]' };
 
-/** The pages checked: home and contact, and the shop's listing for Pack 2. */
-function pagesToCheck(hasShop: boolean): CheckedPage[] {
+/** A product id no catalogue has: the shop's « Page introuvable ». */
+const MISSING_PRODUCT = '00000000-0000-4000-8000-000000000000';
+
+/**
+ * Every page a visitor can reach (decision `design-full`): home, about, services, contact, legal,
+ * FAQ and « Page introuvable »; for Pack 2 also the shop, a category, a product, the cart, the
+ * order, login and account pages. A showcase page or the FAQ the plan doesn't have is skipped
+ * (its status isn't the one expected).
+ */
+export function pagesToCheck(hasShop: boolean, catalogue: ShopCatalogue | null): CheckedPage[] {
   const common = hasShop ? [LEGAL_LINKS, CART] : [LEGAL_LINKS];
+  const page = (name: string, route: SiteRoute, parts: PlatformPart[] = []): CheckedPage => ({
+    name,
+    route,
+    parts: [...common, ...parts],
+    status: 200,
+  });
+  const pages = [
+    page('the home page', { page: 'home' }),
+    page('the about page', { page: 'about' }),
+    page('the services page', { page: 'services' }),
+    page('the contact page', { page: 'contact' }, [CONTACT_FORM]),
+    page('the legal page', { page: 'legal' }),
+    page('the FAQ page', { page: 'faq' }),
+  ];
+  if (!hasShop) {
+    // A showcase site has no shop: its shop path is « Page introuvable ».
+    return [...pages, { ...page('the not-found page', { page: 'catalogue' }), status: 404 }];
+  }
+  const slug = catalogue ? [...categorySlugs(catalogue.categories).values()][0] : undefined;
+  const product = catalogue?.products[0];
   return [
-    { name: 'the home page', route: { page: 'home' }, parts: common },
-    { name: 'the contact page', route: { page: 'contact' }, parts: [...common, CONTACT_FORM] },
-    ...(hasShop
-      ? [{ name: 'the shop page', route: { page: 'catalogue' } as SiteRoute, parts: common }]
-      : []),
+    ...pages,
+    page('the shop page', { page: 'catalogue' }, [FILTERS]),
+    ...(slug ? [page('a category page', { page: 'category', slug }, [FILTERS])] : []),
+    ...(product ? [page('a product page', { page: 'product', id: product.id }, [BUY])] : []),
+    page('the cart page', { page: 'cart' }, [CART_PAGE]),
+    page('the order page', { page: 'checkout' }, [CHECKOUT]),
+    page('the login page', { page: 'login' }, [LOGIN]),
+    page('the account page', { page: 'account' }, [ACCOUNT]),
+    { ...page('the not-found page', { page: 'product', id: MISSING_PRODUCT }), status: 404 },
   ];
 }
 
@@ -179,8 +233,9 @@ export function groupProblems(found: FoundProblem[]): string[] {
 
 /**
  * The browser checks of a custom design (step 37, T071, decision `design-checks`): the draft's
- * pages rendered with the design by `renderSitePage()` (home, contact, and the shop's listing for
- * Pack 2), opened in headless Chromium at 375 and 1280 px, measured like the e2e checks (no
+ * pages rendered with the design by `renderSitePage()` (every page: `pagesToCheck()`; a shop with
+ * nothing on sale yet gets `SAMPLE_CATALOGUE`, and one product is put in the visitor's cart), in
+ * preview mode, opened in headless Chromium at 375 and 1280 px, measured like the e2e checks (no
  * horizontal overflow, tap targets ≥ 44 px, text ≥ 12 px, the platform's parts visible) and run
  * through axe (WCAG 2.0/2.1 A and AA and best practices; serious or critical violations fail).
  * Every request of the page is answered here (`page.route()`): the page, the frontend build's
@@ -239,7 +294,9 @@ export class DesignQualityService {
       description: site.description,
     });
     const hasShop = site.pack === 'ecommerce';
-    const catalogue = hasShop ? visibleCatalogue(await this.catalogue.getCatalogue(site.id)) : null;
+    let catalogue = hasShop ? visibleCatalogue(await this.catalogue.getCatalogue(site.id)) : null;
+    // Nothing on sale yet: the shop's pages are checked with a sample catalogue.
+    if (catalogue && !catalogue.products.length) catalogue = visibleCatalogue(SAMPLE_CATALOGUE);
 
     const run = this.queue.then(() => this.inBrowser(site, plan, hasShop, catalogue, design));
     this.queue = run.catch(() => undefined);
@@ -259,7 +316,7 @@ export class DesignQualityService {
     site: Site,
     plan: SitePlanV2,
     hasShop: boolean,
-    catalogue: ReturnType<typeof visibleCatalogue> | null,
+    catalogue: ShopCatalogue | null,
     design: SiteDesignFiles,
   ): Promise<{ pages: DesignCheckPage[]; problems: string[]; runtime: boolean }> {
     const build = await readSitePageBuild(this.bundleDir);
@@ -273,7 +330,7 @@ export class DesignQualityService {
     // Each page once, the same HTML at both widths.
     const rendered = new Map<string, { html: string; csp: string }>();
     const checked: (CheckedPage & { path: string })[] = [];
-    for (const page of pagesToCheck(hasShop)) {
+    for (const page of pagesToCheck(hasShop, catalogue)) {
       const result = renderSitePage({
         plan,
         logoUrl: site.logoPath ? `${FILES_URL_PREFIX}${site.logoPath}` : undefined,
@@ -287,10 +344,13 @@ export class DesignQualityService {
         hasShop,
         route: page.route,
         catalogue,
+        // As in the Step 6 preview: the runtime sends nothing and stays on the page, so the
+        // account page shows its sample account instead of going to the login page.
+        preview: true,
         assets: { fontStylesheets: fonts, runtimeSrc: build?.runtimeSrc },
       });
-      // A page the plan has no section for (no contact section) isn't checked.
-      if (result.status !== 200) continue;
+      // A page the plan has no section for (no FAQ, no contact section) isn't checked.
+      if (result.status !== page.status) continue;
       const path = sitePath(page.route);
       rendered.set(path, { html: result.html, csp: sitePageCspFor(result) });
       checked.push({ ...page, path });
@@ -313,16 +373,28 @@ export class DesignQualityService {
           viewport: { width, height: VIEWPORT_HEIGHT[width] },
           serviceWorkers: 'block',
         });
-        await context.route('**/*', (route) => this.answer(route, rendered));
+        await context.route('**/*', (route) => this.answer(route, rendered, site.id, catalogue));
         // Under tsx (the scripts), esbuild wraps named functions in `__name()`, which the page
         // doesn't have when `measurePage` is sent to it.
         await context.addInitScript('globalThis.__name = globalThis.__name || ((f) => f);');
+        // One product in the visitor's cart, so the cart, mini-cart and order pages show a line.
+        const inCart = catalogue?.products.find((p) => p.stock > 0);
+        if (inCart) {
+          const carts = JSON.stringify({ [site.id]: [{ productId: inCart.id, quantity: 2 }] });
+          await context.addInitScript(
+            `try{localStorage.setItem(${JSON.stringify(CART_STORAGE_KEY)},${JSON.stringify(carts)})}catch(e){}`,
+          );
+        }
         try {
-          for (const page of checked) {
-            const result = await this.measure(context, page, width);
+          // A few tabs at a time (axe and the layout are the slow part), results in page order.
+          const results = await inPool(checked, PAGES_AT_ONCE, (page) =>
+            this.measure(context, page, width),
+          );
+          results.forEach((result, index) => {
             pages.push(result.page);
-            found.push(...result.problems.map((text) => ({ width, path: page.path, text })));
-          }
+            const path = checked[index].path;
+            found.push(...result.problems.map((text) => ({ width, path, text })));
+          });
         } finally {
           await context.close();
         }
@@ -350,11 +422,15 @@ export class DesignQualityService {
         waitUntil: 'load',
         timeout: NAVIGATION_TIMEOUT_MS,
       });
-      // Scroll once so the « reveal » animations run, then let the transitions end.
-      await tab.evaluate(scrollThrough);
-      await tab.waitForTimeout(800);
+      // In preview mode the runtime adds no « reveal » (nothing waits below the fold): only let
+      // the fonts and the first transitions settle.
+      await tab.waitForTimeout(SETTLE_MS);
       const measure = await tab.evaluate(measurePage, page.parts);
+      // Legacy mode: one `axe.run` in the page. The default runs each frame apart, then finishes in
+      // a new tab with the results sent through Playwright, which under Jest made axe 3 to 5 times
+      // slower (12 s a page). The pages have no iframe, so the rules and results are the same.
       const results = await new AxeBuilder({ page: tab })
+        .setLegacyMode(true)
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
         .analyze();
       const axe = results.violations
@@ -386,11 +462,14 @@ export class DesignQualityService {
 
   /**
    * Every request of the checked pages: the rendered pages (with their CSP), the build's
-   * `/assets/…`, the site's stored images; `/api/…` gets a 404, anything else is aborted.
+   * `/assets/…`, the site's stored images, the shop's catalogue (the cart's live prices);
+   * any other `/api/…` gets a 404, anything else is aborted.
    */
   private async answer(
     route: Route,
     rendered: Map<string, { html: string; csp: string }>,
+    siteId: string,
+    catalogue: ShopCatalogue | null,
   ): Promise<void> {
     const url = new URL(route.request().url());
     if (url.origin !== CHECK_ORIGIN) return route.abort();
@@ -416,6 +495,9 @@ export class DesignQualityService {
       }
       return route.fulfill({ status: 404, body: '' });
     }
+    if (catalogue && url.pathname === `/api/public/sites/${siteId}/catalogue`) {
+      return route.fulfill({ status: 200, json: catalogue });
+    }
     if (url.pathname.startsWith('/api/')) {
       return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     }
@@ -427,6 +509,20 @@ export class DesignQualityService {
     const absolute = this.files.absolute(path);
     return absolute && (await isFile(absolute)) ? absolute : null;
   }
+}
+
+/** `run` over `items`, at most `size` at a time; the results in the items' order. */
+async function inPool<T, R>(items: T[], size: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return results;
 }
 
 async function isFile(path: string): Promise<boolean> {

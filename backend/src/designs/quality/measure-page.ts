@@ -137,16 +137,3 @@ export function measurePage(parts: PlatformPart[]): PageMeasure {
     hiddenParts,
   };
 }
-
-/**
- * Scrolls the whole page once so the « reveal » animations run, then back to the top (as the e2e
- * checks do before measuring).
- */
-export async function scrollThrough(): Promise<void> {
-  const step = Math.max(200, Math.round(window.innerHeight * 0.6));
-  for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
-    window.scrollTo({ top: y, behavior: 'instant' });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  window.scrollTo({ top: 0, behavior: 'instant' });
-}

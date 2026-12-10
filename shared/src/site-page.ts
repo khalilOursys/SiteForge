@@ -5,7 +5,7 @@
 // description, Open Graph, fonts, CSS, palette, runtime) and its parts (contact form, cart…).
 import type { ShopCatalogue } from './catalogue.js';
 import { customSiteTemplate, type SiteDesignFiles } from './design-files.js';
-import { renderablePalette } from './palette.js';
+import { isLightColor, renderablePalette } from './palette.js';
 import type { SiteTheme } from './sector.js';
 import { sitePartials } from './site-parts.js';
 import { siteCss, siteTemplate, themeContrastSurface } from './site-template.js';
@@ -198,11 +198,12 @@ export function renderSitePage(input: SitePageInput): SitePage {
   const theme = view.theme;
   const origin = cleanOrigin(input.origin);
   const assets = input.assets ?? {};
-  const palette = renderablePalette(
-    input.plan.palette,
-    undefined,
-    themeContrastSurface(template, theme),
-  );
+  const contrastSurface = themeContrastSurface(template, theme);
+  const palette = renderablePalette(input.plan.palette, undefined, contrastSurface);
+  // Text on the primary colour: white over a light page (the primary was darkened to read on
+  // it); over a dark custom design the primary was lightened instead, so its text takes the
+  // page's dark background (step 37: white on a lightened primary would fail the contrast).
+  const onPrimary = isLightColor(contrastSurface) ? '#ffffff' : contrastSurface;
 
   const hero = view.sections.find((s) => s.type === 'hero');
   const section = view.sections[0];
@@ -275,7 +276,7 @@ export function renderSitePage(input: SitePageInput): SitePage {
   }
   // The palette, made readable by the contrast rule; validated hex colors only. After a design's
   // CSS, which may not set it (`cleanDesignCss()`), so the client's colors always apply.
-  const paletteCss = `:root{--sf-primary:${palette.primary};--sf-secondary:${palette.secondary};--sf-accent:${palette.accent};--sf-on-primary:#ffffff}`;
+  const paletteCss = `:root{--sf-primary:${palette.primary};--sf-secondary:${palette.secondary};--sf-accent:${palette.accent};--sf-on-primary:${onPrimary}}`;
   inlineStyles.push(paletteCss);
   head.push(`<style>${paletteCss}</style>`);
   if (assets.runtimeSrc) {

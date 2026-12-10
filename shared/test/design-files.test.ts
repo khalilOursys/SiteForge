@@ -588,6 +588,17 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
     assert.equal(page.inlineStyles.length, 2);
   });
 
+  it('writes the text on the primary colour dark on a dark design, white on a light one', () => {
+    const onPrimary = (css: string) =>
+      /--sf-on-primary:(#[0-9a-f]{6})/.exec(
+        renderSitePage({ plan: plan(), design: design(DESIGN_HTML, css) }).html,
+      )?.[1];
+    assert.equal(onPrimary(DESIGN_CSS), '#ffffff');
+    // On a dark surface the contrast rule lightens the primary: white text would vanish on it.
+    const dark = ':root { --sf-surface: #111317; --sf-surface-alt: #1b1e24; --sf-ink: #f2f0eb; }';
+    assert.equal(onPrimary(dark), '#111317');
+  });
+
   it('renders as before without a design', () => {
     const before = renderSitePage({ plan: plan() });
     const none = renderSitePage({ plan: plan(), design: null });

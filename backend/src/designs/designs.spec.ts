@@ -28,7 +28,8 @@ import {
   GeminiDesignGenerator,
 } from './gemini/gemini-design.generator';
 import { StubDesignGenerator } from './stub/stub-design.generator';
-import { STUB_LOOKS, stubDesign } from './stub/stub-designs';
+import { STUB_DESIGNS, stubDesign, stubDesignFiles } from './stub/stub-designs';
+import { STUB_PARTS_CSS } from './stub/stub-parts';
 
 // Step 37 (T071), part C: the design generators (stub and Gemini), the prompt, the provider and
 // the Paris day of the daily limit. The service's flow is in test/design-generation.e2e-spec.ts.
@@ -48,19 +49,34 @@ const INPUT: DesignInput = {
   previousDesigns: 0,
 };
 
-const COMBINATIONS = STUB_LOOKS.length;
+const COMBINATIONS = STUB_DESIGNS.length;
+/** Each stub design's own class prefix. */
+const PREFIXES: Record<string, string> = { kiosque: 'kq', nuit: 'nt', bloc: 'bk' };
+
+/** The classes of a design's markup (markers left out). */
+function classesOf(html: string): Set<string> {
+  const names = [...html.matchAll(/\sclass="([^"{]*)"/g)].flatMap((m) => m[1].split(/\s+/));
+  return new Set(names.filter(Boolean));
+}
 
 describe('stub designs', () => {
-  it('every look comes out of the cleaning unchanged and passes the checks', () => {
-    for (let index = 0; index < COMBINATIONS; index++) {
-      const design = stubDesign('Boulangerie Martin', index);
+  it('every design comes out of the cleaning unchanged and passes the checks', () => {
+    for (const source of STUB_DESIGNS) {
+      // Nothing of the written CSS is dropped by the cleaning (stubDesignFiles() returns its text).
+      const raw = [`:root{${source.root}}`, STUB_PARTS_CSS, source.css].join('\n');
+      expect({ id: source.id, removed: cleanDesignCss(raw).removed }).toEqual({
+        id: source.id,
+        removed: [],
+      });
+      const design = stubDesignFiles(source);
       const html = cleanDesignHtml(design.html);
       const css = cleanDesignCss(design.css);
-      expect({ id: design.id, removed: [...html.removed, ...css.removed] }).toEqual({
-        id: design.id,
+      expect({ id: source.id, removed: [...html.removed, ...css.removed] }).toEqual({
+        id: source.id,
         removed: [],
       });
       expect(html.text).toBe(design.html);
+      expect(css.text).toBe(design.css);
       expect(checkDesignTemplate({ html: html.text, css: css.text })).toEqual([]);
     }
   });
@@ -78,11 +94,40 @@ describe('stub designs', () => {
     expect(first.size).toBeGreaterThan(1);
   });
 
-  it('writes every block, and no class of the standard template', () => {
-    const design = stubDesign('Boulangerie Martin', 0);
-    const defines = [...design.html.matchAll(/\{\{#define ([a-z-]+)\}\}/g)].map((m) => m[1]);
-    expect([...defines].sort()).toEqual([...DESIGN_DEFINES].sort());
-    expect(design.html).not.toMatch(/class="sf-(?!skip"|visually-hidden")/);
+  it('writes every block, each design with its own classes only (nothing of the standard template)', () => {
+    for (const { id, html } of STUB_DESIGNS) {
+      const defines = [...html.matchAll(/\{\{#define ([a-z-]+)\}\}/g)].map((m) => m[1]);
+      expect([...defines].sort()).toEqual([...DESIGN_DEFINES].sort());
+      const prefix = PREFIXES[id];
+      const foreign = [...classesOf(html)].filter(
+        (name) =>
+          !name.startsWith(`${prefix}-`) &&
+          !['dz', `dz--${id}`, 'sf-skip', 'sf-visually-hidden'].includes(name),
+      );
+      expect({ id, foreign }).toEqual({ id, foreign: [] });
+      expect(html).toContain(`<body class="dz dz--${id}" data-theme="{{theme}}">`);
+    }
+  });
+
+  it('gives three designs unlike each other: no shared class, different blocks', () => {
+    const [a, b, c] = STUB_DESIGNS.map((d) => classesOf(d.html));
+    const own = (set: Set<string>) => [...set].filter((n) => !n.startsWith('sf-') && n !== 'dz');
+    for (const [x, y] of [
+      [a, b],
+      [a, c],
+      [b, c],
+    ]) {
+      expect(own(x).filter((name) => y.has(name))).toEqual([]);
+    }
+    const block = (html: string, name: string) => {
+      const from = html.indexOf(`{{#define ${name}}}`);
+      return html.slice(from, html.indexOf('{{/define}}', from));
+    };
+    // The blocks a visitor sees first are written differently, not only restyled.
+    for (const name of ['hero', 'hero-slide', 'footer', 'product-card', 'listing', 'product', 'cart']) {
+      const shapes = STUB_DESIGNS.map((d) => block(d.html, name).replace(/class="[^"]*"/g, ''));
+      expect({ name, distinct: new Set(shapes).size }).toEqual({ name, distinct: COMBINATIONS });
+    }
   });
 
   it('the stub generator answers { html, css }', async () => {
