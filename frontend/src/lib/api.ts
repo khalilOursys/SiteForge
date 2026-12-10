@@ -24,6 +24,9 @@ import {
   type SiteBrand,
   type SiteLegalInfo,
   type SiteTheme,
+  type DesignRequest,
+  type SiteDesignSource,
+  type SiteDesignsResponse,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
@@ -577,6 +580,47 @@ export function updateSiteTheme(siteId: string, theme: SiteTheme | null) {
   return apiRequest<{ theme: SiteTheme }>('PATCH', `/sites/${encodeURIComponent(siteId)}/theme`, {
     theme,
   });
+}
+
+/* Custom designs (step 37, T071): written by the AI on request, kept, and picked in Step 6. */
+
+const designsPath = (siteId: string) => `/sites/${encodeURIComponent(siteId)}/designs`;
+
+/** `GET /api/sites/:id/designs`: the site's designs, the one in use, the counts (polled). */
+export function fetchSiteDesigns(siteId: string) {
+  return apiRequest<SiteDesignsResponse>('GET', designsPath(siteId));
+}
+
+/**
+ * Starts a design in the background (202, `generating: true`); poll `fetchSiteDesigns()`. Rejects
+ * with an `ApiError`: 400 wish too long, 409 one already running or `confirm` needed, 429 ten today.
+ */
+export function requestSiteDesign(siteId: string, input: DesignRequest) {
+  return apiRequest<SiteDesignsResponse>('POST', designsPath(siteId), input);
+}
+
+/** The design the draft uses, or null for the sector's standard template. */
+export function activateSiteDesign(siteId: string, designId: string | null) {
+  return apiRequest<SiteDesignsResponse>('POST', `${designsPath(siteId)}/active`, { designId });
+}
+
+/** A design's files never change (decision `design-storage`): fetched once per page load. */
+const designSources = new Map<string, Promise<SiteDesignSource>>();
+
+/** A design's `index.html` and `style.css`, for the Step 6 frame (owner only). */
+export function fetchDesignSource(siteId: string, designId: string): Promise<SiteDesignSource> {
+  const key = `${siteId}/${designId}`;
+  let source = designSources.get(key);
+  if (!source) {
+    source = apiRequest<SiteDesignSource>(
+      'GET',
+      `${designsPath(siteId)}/${encodeURIComponent(designId)}/source`,
+    );
+    // A failed fetch is tried again next time.
+    source.catch(() => designSources.delete(key));
+    designSources.set(key, source);
+  }
+  return source;
 }
 
 /** Dev-only simulation of invalid AI output (decision `generation-sim`); production ignores it. */

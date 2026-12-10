@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from 'motion/react';
 import { ArrowUpRight, Check, ExternalLink, Layers, LogOut, X } from 'lucide-react';
-import type {
-  DomainSimMode,
-  PackType,
-  SiteProject,
-  SiteStatus,
-} from './types/builder';
+import type { DomainSimMode, PackType, SiteProject, SiteStatus } from './types/builder';
 import {
   ApiError,
   apiErrorMessage,
@@ -63,10 +58,12 @@ interface ToastItem {
   tone: 'success' | 'error';
 }
 
-interface ConfirmModalState {
+export interface ConfirmModalState {
   title: string;
   body: string;
   confirmLabel: string;
+  /** `primary`: a blue button, for a confirmation that destroys nothing (step 37). Default red. */
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
 }
 
@@ -634,7 +631,6 @@ export default function App() {
     [saveSiteToApi],
   );
 
-
   const totalUserGenerations = useMemo(
     () => userSites.reduce((sum, s) => sum + (s.generationCount || 0), 0),
     [userSites],
@@ -1114,6 +1110,7 @@ export default function App() {
                 onUpdateSite={handleUpdateSite}
                 onGoToStep={handleGoToStep}
                 onToast={showToast}
+                onConfirm={setConfirmModal}
               />
             )}
 
@@ -1256,7 +1253,11 @@ export default function App() {
                       setConfirmModal(null);
                       fn();
                     }}
-                    className="min-h-11 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 cursor-pointer"
+                    className={`min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white cursor-pointer ${
+                      confirmModal.tone === 'primary'
+                        ? 'bg-blue-700 hover:bg-blue-800'
+                        : 'bg-red-700 hover:bg-red-800'
+                    }`}
                   >
                     {confirmModal.confirmLabel}
                   </button>

@@ -190,6 +190,13 @@ export interface AdminClientSite {
   /** The chosen domain, e.g. `boulangerie-dupont.fr`. */
   domain: string | null;
   orderCount: number;
+  /**
+   * The custom design the draft uses (« Design IA n° N », step 37): its number, or null for the
+   * sector's standard template.
+   */
+  activeDesignNumber: number | null;
+  /** Custom designs made for the site (never decremented, step 37). */
+  customDesignCount: number;
   deletedAt: string | null;
   purgeAt: string | null;
   /** Deleted and still within the recovery window. */

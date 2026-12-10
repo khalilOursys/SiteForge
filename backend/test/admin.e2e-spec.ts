@@ -21,10 +21,12 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import { DeletionPurgeService } from '../src/deletion/deletion-purge.service';
+import { FilesService } from '../src/files/files.service';
 import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ADMIN_PASSWORD, adminCookie, createTestAdmin, removeTestAdmins } from './admin-fixtures';
 import { TERMS } from './auth-fixtures';
+import { createReadyDesign } from './design-fixtures';
 import { v2Sample } from './plan-fixtures';
 
 // Step 40 (T075), part B: the admin panel's routes (lists, client page, overview, log) and its
@@ -45,6 +47,7 @@ describe('Admin panel routes (e2e)', () => {
   let prisma: PrismaService;
   let plans: PlanService;
   let purge: DeletionPurgeService;
+  let files: FilesService;
   let adminId: string;
   let cookie: string;
   const adminIds: string[] = [];
@@ -137,6 +140,7 @@ describe('Admin panel routes (e2e)', () => {
     prisma = app.get(PrismaService);
     plans = app.get(PlanService);
     purge = app.get(DeletionPurgeService);
+    files = app.get(FilesService);
 
     const admin = await createTestAdmin(prisma);
     adminId = admin.id;
@@ -242,6 +246,10 @@ describe('Admin panel routes (e2e)', () => {
     const shop = await publishedSite(client.cookie, 'Boutique fiche', 'ecommerce');
     const draftId = await newSite(client.cookie, 'Brouillon fiche');
     await addOrders(shop.siteId, ADMIN_CLIENT_PAGE_ORDERS + 1);
+    // The draft uses its second custom design (step 37).
+    await createReadyDesign(prisma, files, draftId, { number: 1, active: false });
+    await createReadyDesign(prisma, files, draftId, { number: 2 });
+    await prisma.site.update({ where: { id: draftId }, data: { customDesignCount: 2 } });
 
     const res = await get(`/api/admin/clients/${client.id}`).expect(200);
     expect(res.headers['cache-control']).toBe('no-store');
@@ -274,9 +282,17 @@ describe('Admin panel routes (e2e)', () => {
       subdomain: shop.subdomain,
       publicUrl: `http://${shop.subdomain}.localhost:3000`,
       orderCount: ADMIN_CLIENT_PAGE_ORDERS + 1,
+      activeDesignNumber: null,
+      customDesignCount: 0,
       restorable: false,
     });
-    expect(draftCard).toMatchObject({ status: 'draft', publicUrl: null, orderCount: 0 });
+    expect(draftCard).toMatchObject({
+      status: 'draft',
+      publicUrl: null,
+      orderCount: 0,
+      activeDesignNumber: 2,
+      customDesignCount: 2,
+    });
 
     expect(page.orders.total).toBe(ADMIN_CLIENT_PAGE_ORDERS + 1);
     expect(page.orders.totalAmount).toBe(12.5 * (ADMIN_CLIENT_PAGE_ORDERS + 1));

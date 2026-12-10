@@ -144,9 +144,9 @@ export function designNeedsConfirmation(usedCount: number): boolean {
   return usedCount >= FREE_CUSTOM_DESIGNS;
 }
 
-/** « Design IA n° 2 ». */
+/** « Design IA n° 2 » (a no-break space after « n° », French typography). */
 export function designLabel(number: number): string {
-  return `Design IA n° ${number}`;
+  return `Design IA n°\u00a0${number}`;
 }
 
 /** The first entry of the Design tab's list: the sector's standard template. */
@@ -168,7 +168,7 @@ export const DESIGN_MESSAGES = {
   failed:
     'Le design n’a pas pu être créé. Votre site garde son design actuel, et cet essai n’est pas compté. Veuillez réessayer.',
   generating:
-    'Création de votre design en cours… Cela peut prendre une à deux minutes. Vous pouvez continuer à modifier votre site.',
+    'Création de votre design en cours… Cela peut prendre quelques minutes. Vous pouvez continuer à modifier votre site.',
   ready: 'Votre nouveau design est prêt et appliqué à l’aperçu.',
   confirmTitle: 'Générer un design supplémentaire ?',
   confirmText: `Vous avez utilisé vos ${FREE_CUSTOM_DESIGNS} designs gratuits pour ce site. Ce nouveau design est offert pendant la bêta.`,

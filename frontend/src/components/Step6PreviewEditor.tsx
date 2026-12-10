@@ -11,6 +11,7 @@ import {
   parseSitePath,
   renderSitePage,
   REASSURANCE_ANCHOR,
+  customSiteTemplate,
   resolvePlanDesign,
   sectionPagePath,
   siteTemplate,
@@ -18,9 +19,11 @@ import {
   updateHeroSlide,
   type PlanSection,
   type SiteBrand,
+  type SiteDesignFiles,
 } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
+import type { ConfirmModalState } from '../App';
 import { apiErrorMessage, draftSiteFaq, uploadSectionImage } from '../lib/api';
 import { sitePreviewAssets } from '../lib/sitePreview';
 import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
@@ -40,6 +43,8 @@ import { LegalInfoEditor } from './LegalInfoEditor';
 import { ReassuranceEditor } from './ReassuranceEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
 import { SitePreviewFrame } from './SitePreviewFrame';
+import { SiteCustomDesigns } from './SiteCustomDesigns';
+import { useSiteDesigns } from './useSiteDesigns';
 
 const TAB_LABELS = {
   design: 'Design',
@@ -190,6 +195,8 @@ interface Step6PreviewEditorProps {
   onUpdateSite: (next: SiteProject) => void;
   onGoToStep: (step: number) => void;
   onToast: (message: string, tone?: 'success' | 'error') => void;
+  /** Opens the app's confirmation modal (the 4th custom design, step 37). */
+  onConfirm: (modal: ConfirmModalState) => void;
 }
 
 export function Step6PreviewEditor({
@@ -199,6 +206,7 @@ export function Step6PreviewEditor({
   onUpdateSite,
   onGoToStep,
   onToast,
+  onConfirm,
 }: Step6PreviewEditorProps) {
   const [editorTab, setEditorTab] = useState<EditorTab>('couleurs');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
@@ -223,6 +231,8 @@ export function Step6PreviewEditor({
 
   // Edits change the local plan at once (the preview follows); this mirrors them to the API.
   const autosave = usePlanAutosave(site.id, site.plan, onToast);
+  // The site's custom designs (step 37): the « Design » tab lists them, the preview uses the active one.
+  const designs = useSiteDesigns(site.id, onToast);
 
   if (!site.plan) {
     return (
@@ -266,29 +276,59 @@ export function Step6PreviewEditor({
   const hasShop = site.pack === 'ecommerce';
   const design = resolvePlanDesign(plan);
   const theme = design.theme;
+  // The custom design in use (step 37), once its files are loaded; else the standard template.
+  const customDesign = designs.activeFiles;
+  let previewTemplate = siteTemplate(DEFAULT_TEMPLATE);
+  if (customDesign) {
+    try {
+      previewTemplate = customSiteTemplate(customDesign);
+    } catch (err) {
+      console.error('Step 6 preview: the custom design could not be read', err);
+    }
+  }
   // Palette text colors are checked against the darkest surface the site draws them on.
-  const siteSurface = themeContrastSurface(siteTemplate(DEFAULT_TEMPLATE), theme);
+  const siteSurface = themeContrastSurface(previewTemplate, theme);
   const [pathname, ...query] = previewPath.split('#')[0].split('?');
   // Every page of the site (decision `showcase-pages`); one it doesn't have shows « Page introuvable ».
   const route = parseSitePath(pathname) ?? { page: 'home' as const };
+  /** What every page of this site is rendered from: the preview, and the designs' small previews. */
+  const pageInput = {
+    plan,
+    logoUrl: logoUrl || null,
+    logoAlt: site.logo?.alt,
+    domain: site.domain?.fullDomain || null,
+    socials: site.business,
+    siteId: site.id,
+    preview: true,
+    hasShop,
+    catalogue: hasShop ? { categories: site.categories, products: site.products } : null,
+  };
+  /** The home page with a design (null: the standard template), no script: a still picture. */
+  const renderDesignThumbnail = (files: SiteDesignFiles | null): string => {
+    try {
+      const { fontStylesheets } = sitePreviewAssets(theme, files?.css);
+      return renderSitePage({
+        ...pageInput,
+        route: { page: 'home' },
+        design: files,
+        assets: { fontStylesheets },
+      }).html;
+    } catch (err) {
+      console.error('Step 6: a design preview could not be rendered', err);
+      return '';
+    }
+  };
   let previewHtml = '';
   try {
     previewHtml = renderSitePage({
-      plan,
-      logoUrl: logoUrl || null,
-      logoAlt: site.logo?.alt,
-      domain: site.domain?.fullDomain || null,
-      socials: site.business,
-      siteId: site.id,
-      preview: true,
-      assets: sitePreviewAssets(theme),
-      hasShop,
+      ...pageInput,
+      assets: sitePreviewAssets(theme, customDesign?.css),
+      design: customDesign,
       route,
       filters:
         route.page === 'category' || route.page === 'catalogue'
           ? parseShopFilters(query.join('?'))
           : undefined,
-      catalogue: hasShop ? { categories: site.categories, products: site.products } : null,
     }).html;
   } catch (err) {
     console.error('Step 6 preview: the page could not be rendered', err);
@@ -479,6 +519,14 @@ export function Step6PreviewEditor({
               </button>
             ))}
           </div>
+
+          {editorTab === 'design' && (
+            <SiteCustomDesigns
+              state={designs}
+              renderThumbnail={renderDesignThumbnail}
+              onConfirm={onConfirm}
+            />
+          )}
 
           {editorTab === 'design' && (
             <SiteDesignEditor

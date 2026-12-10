@@ -80,6 +80,8 @@ const clientSiteSelect = {
   lastPublishedAt: true,
   fullDomain: true,
   deletedAt: true,
+  customDesignCount: true,
+  activeDesign: { select: { number: true } },
   _count: { select: { orders: true } },
 } as const;
 type SiteForCard = Prisma.SiteGetPayload<{ select: typeof clientSiteSelect }>;
@@ -649,6 +651,8 @@ export class AdminReadService {
       lastPublishedAt: isoOrNull(site.lastPublishedAt),
       domain: site.fullDomain,
       orderCount: site._count.orders,
+      activeDesignNumber: site.activeDesign?.number ?? null,
+      customDesignCount: site.customDesignCount,
       deletedAt: isoOrNull(site.deletedAt),
       purgeAt: purgeAtOf(site.deletedAt),
       restorable: site.deletedAt ? isRestorable(site.deletedAt) : false,

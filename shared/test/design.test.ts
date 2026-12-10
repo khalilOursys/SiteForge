@@ -76,7 +76,7 @@ describe('custom designs (T071)', () => {
     assert.equal(freeDesignsUsedLabel(1), '1 design gratuit utilisé sur 3');
     assert.equal(freeDesignsUsedLabel(2), '2 designs gratuits utilisés sur 3');
     assert.equal(freeDesignsUsedLabel(7), '3 designs gratuits utilisés sur 3');
-    assert.equal(designLabel(2), 'Design IA n° 2');
+    assert.equal(designLabel(2), 'Design IA n°\u00a02');
   });
 });
 
