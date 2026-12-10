@@ -175,6 +175,36 @@ describe('published snapshot', () => {
     expect('socials' in readSnapshot(stored)!).toBe(false);
   });
 
+  it('keeps the active custom design, and leaves it out for the standard template (step 37)', () => {
+    const plan = v2Sample();
+    const site = { logoPath: null, logoAlt: null, fullDomain: null };
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const siteId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    const design = {
+      id,
+      htmlPath: `designs/${siteId}/${id}/index.html`,
+      cssPath: `designs/${siteId}/${id}/style.css`,
+      htmlHash: 'a'.repeat(64),
+      cssHash: 'b'.repeat(64),
+    };
+    const standard = takeSnapshot(site, plan, null);
+    expect('design' in standard).toBe(false);
+    expect(snapshotsDiffer(takeSnapshot(site, plan), standard)).toBe(false);
+    const custom = takeSnapshot(site, plan, design);
+    expect(readSnapshot(JSON.parse(JSON.stringify(custom)))).toEqual(custom);
+    expect(snapshotsDiffer(standard, custom)).toBe(true);
+    // A stored design of another shape (a path outside designs/, a bad hash) is dropped when read.
+    for (const bad of [
+      { ...design, htmlPath: '../../etc/passwd' },
+      { ...design, cssPath: design.htmlPath },
+      { ...design, htmlHash: 'x' },
+      { ...design, id: 'nope' },
+      'design',
+    ]) {
+      expect('design' in readSnapshot({ ...custom, design: bad })!).toBe(false);
+    }
+  });
+
   it('reads nothing from a missing or broken snapshot', () => {
     expect(readSnapshot(null)).toBeNull();
     expect(readSnapshot({ version: 2, plan: v2Sample() })).toBeNull();

@@ -17,6 +17,7 @@ import { GenerationModule } from './generation/generation.module';
 import { HealthController } from './health/health.controller';
 import { PlansModule } from './plans/plans.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { DesignsModule } from './designs/designs.module';
 import { PublishingModule } from './publishing/publishing.module';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
@@ -41,6 +42,7 @@ import { SitesModule } from './sites/sites.module';
     CustomersModule,
     AccountModule,
     PublishingModule,
+    DesignsModule,
     DeletionModule,
     AdminModule,
   ],

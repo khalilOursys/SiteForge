@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { HttpException, Logger } from '@nestjs/common';
 import {
+  designFontThemes,
   DEFAULT_TEMPLATE,
   isShopRoute,
   parseShopFilters,
@@ -139,7 +140,11 @@ export function publicSitePages(
         }
         const content = publishedContent(resolved);
         const theme = (content.plan.theme ?? 'general') as SiteTheme;
-        const font = build.fonts[theme];
+        const design = await resolver.designOf(resolved);
+        // The theme's fonts, and those of the other themes the design's CSS names (step 37).
+        const fonts = designFontThemes(theme, design?.css)
+          .map((name) => build.fonts[name])
+          .filter((href): href is string => !!href);
         const page = renderSitePage({
           plan: content.plan,
           logoUrl: content.logo?.url,
@@ -149,6 +154,7 @@ export function publicSitePages(
           siteId: content.id,
           origin: urls.publicUrl(content.subdomain),
           templateId: DEFAULT_TEMPLATE,
+          design,
           hasShop,
           route,
           filters:
@@ -157,7 +163,7 @@ export function publicSitePages(
               : undefined,
           catalogue: hasShop ? await resolver.catalogueOf(resolved.site) : null,
           assets: {
-            fontStylesheets: font ? [font] : [],
+            fontStylesheets: fonts,
             siteCssHref: siteStylesheet(DEFAULT_TEMPLATE, theme).href,
             runtimeSrc: build.runtimeSrc,
           },

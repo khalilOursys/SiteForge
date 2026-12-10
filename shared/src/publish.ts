@@ -1,5 +1,6 @@
 // Publishing on a subdomain (step 13, T021–T023): subdomain rules and the public site's shape.
 import type { ShopCatalogue } from './catalogue.js';
+import type { SiteDesignFiles } from './design-files.js';
 import type { SitePlanV2 } from './plan.js';
 import type { SiteSocials } from './socials.js';
 
@@ -138,6 +139,11 @@ export interface PublicSite {
   catalogue: ShopCatalogue | null;
   /** The business's social links (step 38, T082); null when none or in an older snapshot. */
   socials: SiteSocials | null;
+  /**
+   * The custom design it was published with (step 37, T071): its cleaned files, for the Vite dev
+   * server's page (`frontend/vite.public-site.ts`); null for the standard template.
+   */
+  design: SiteDesignFiles | null;
 }
 
 /** Why a `<sub>.<base>` address shows no site: nothing published there, or a server problem. */

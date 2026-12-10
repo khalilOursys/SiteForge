@@ -4,6 +4,7 @@
 // filled with the view of `planToTemplateView()`; the platform adds the `<head>` (title,
 // description, Open Graph, fonts, CSS, palette, runtime) and its parts (contact form, cart…).
 import type { ShopCatalogue } from './catalogue.js';
+import { customSiteTemplate, type SiteDesignFiles } from './design-files.js';
 import { renderablePalette } from './palette.js';
 import type { SiteTheme } from './sector.js';
 import { sitePartials } from './site-parts.js';
@@ -41,7 +42,8 @@ export interface SitePageAssets {
   fontStylesheets?: readonly string[];
   /**
    * The template's CSS (base + theme): a URL to link (the published page), else inlined in a
-   * `<style>` (the preview, and pages rendered without a server).
+   * `<style>` (the preview, and pages rendered without a server). A custom design's CSS is always
+   * inlined, after it.
    */
   siteCssHref?: string;
   /** The platform runtime (`frontend/src/site-runtime/`, module `SITE_RUNTIME_ENTRY`): its URL. */
@@ -66,6 +68,11 @@ export interface SitePageInput extends Omit<
   siteId?: string;
   /** The template id; the default one until step 42 adds a choice. */
   templateId?: string;
+  /**
+   * The custom design the site uses (step 37, decision `design-storage`): its cleaned and checked
+   * files, merged over the template (`customSiteTemplate()`). Absent or null: the standard template.
+   */
+  design?: SiteDesignFiles | null;
   /** The site's public address (`https://les-bles-dor.siteforge.fr`), for Open Graph and canonical. */
   origin?: string | null;
   assets?: SitePageAssets;
@@ -161,7 +168,9 @@ function rawText(text: string, element: 'style' | 'script'): string {
  * Throws only on a broken template, which the unit tests rule out.
  */
 export function renderSitePage(input: SitePageInput): SitePage {
-  const template = siteTemplate(input.templateId);
+  const template = input.design
+    ? customSiteTemplate(input.design, input.templateId)
+    : siteTemplate(input.templateId);
   const route: SiteRoute = input.route ?? { page: 'home' };
   const catalogue = input.catalogue ?? { categories: [], products: [] };
   const planSections = (input.plan.pages[0]?.sections ?? []).map((s) => s.type);
@@ -259,12 +268,18 @@ export function renderSitePage(input: SitePageInput): SitePage {
   ];
   if (assets.siteCssHref) {
     head.push(`<link rel="stylesheet" href="${escapeHtml(assets.siteCssHref)}">`);
+    if (template.designCss) {
+      const css = rawText(template.designCss, 'style');
+      inlineStyles.push(css);
+      head.push(`<style>${css}</style>`);
+    }
   } else {
     const css = rawText(siteCss(template, theme), 'style');
     inlineStyles.push(css);
     head.push(`<style>${css}</style>`);
   }
-  // The palette, made readable by the contrast rule; validated hex colors only.
+  // The palette, made readable by the contrast rule; validated hex colors only. After a design's
+  // CSS, which may not set it (`cleanDesignCss()`), so the client's colors always apply.
   const paletteCss = `:root{--sf-primary:${palette.primary};--sf-secondary:${palette.secondary};--sf-accent:${palette.accent};--sf-on-primary:#ffffff}`;
   inlineStyles.push(paletteCss);
   head.push(`<style>${paletteCss}</style>`);

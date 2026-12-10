@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -11,10 +11,12 @@ import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import { FilesService } from '../src/files/files.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { TERMS } from './auth-fixtures';
+import { createReadyDesign, DESIGN_CSS, DESIGN_HTML } from './design-fixtures';
 
 // Step 37 (T071, decision `design-storage`), part A: the custom designs' storage. Files under
 // DATA_DIR/designs/<siteId>/<designId>/, never served raw; rows in `site_design`, cascade-deleted
-// with the site; `site.active_design_id` set to null when its design row goes. Local PostgreSQL 16,
+// with the site; `site.active_design_id` set to null when its design row goes. Part B: the owner's
+// `GET /api/sites/:id/designs/:designId/source`. Local PostgreSQL 16,
 // DATA_DIR pointed at a temporary folder.
 
 describe('Custom design storage (e2e)', () => {
@@ -131,5 +133,39 @@ describe('Custom design storage (e2e)', () => {
     expect(existsSync(join(dataDir, 'designs', siteId))).toBe(false);
     await prisma.site.delete({ where: { id: siteId } });
     expect(await prisma.siteDesign.count({ where: { siteId } })).toBe(0);
+  });
+
+  it('gives the owner a ready design’s files as JSON, and 404 to anyone else (part B)', async () => {
+    const { cookie, siteId } = await newSite();
+    const other = await newSite();
+    const designId = await createReadyDesign(prisma, files, siteId, { active: false });
+    const source = (id: string, design: string, session = cookie) =>
+      http().get(`/api/sites/${id}/designs/${design}/source`).set('Cookie', session);
+
+    const res = await source(siteId, designId).expect(200);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.body).toEqual({ id: designId, html: DESIGN_HTML, css: DESIGN_CSS });
+    await source(siteId, designId.toUpperCase()).expect(200);
+
+    // Not logged in; another client; another site of that client; unknown and malformed ids.
+    await http().get(`/api/sites/${siteId}/designs/${designId}/source`).expect(401);
+    await source(siteId, designId, other.cookie).expect(404);
+    await source(other.siteId, designId, other.cookie).expect(404);
+    await source(siteId, randomUUID()).expect(404);
+    const bad = await source(siteId, 'not-a-uuid').expect(404);
+    expect(bad.body.message).toBe('Design introuvable.');
+
+    // A design that is still running or failed has no files to show.
+    const running = randomUUID();
+    await prisma.siteDesign.create({
+      data: { id: running, siteId, status: 'generating', source: 'stub', model: 'stub' },
+    });
+    await source(siteId, running).expect(404);
+
+    // Files changed on disk behind the server's back: their hash no longer matches.
+    const tampered = await createReadyDesign(prisma, files, siteId, { number: 2, active: false });
+    writeFileSync(join(dataDir, 'designs', siteId, tampered, 'style.css'), 'body{display:none}');
+    await source(siteId, tampered).expect(404);
   });
 });

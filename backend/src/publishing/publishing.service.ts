@@ -9,6 +9,7 @@ import {
   subdomainSlug,
 } from '@siteforge/shared';
 import { Prisma, type Site } from '../generated/prisma/client';
+import { DesignsService } from '../designs/designs.service';
 import { FilesService } from '../files/files.service';
 import { PlanService } from '../plans/plan.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -66,6 +67,7 @@ export class PublishingService {
     private readonly plans: PlanService,
     private readonly files: FilesService,
     private readonly urls: SitesUrlService,
+    private readonly designs: DesignsService,
   ) {}
 
   /**
@@ -86,7 +88,8 @@ export class PublishingService {
     if (altErrors.length > 0) throw new BadRequestException(altErrors);
 
     const previous = readSnapshot(site.publishedSnapshot);
-    const snapshot = takeSnapshot(site, plan);
+    // The active custom design goes with it (step 37); its files are never copied nor removed.
+    const snapshot = takeSnapshot(site, plan, await this.designs.activeDesign(site));
     const now = new Date();
     const data = {
       status: 'published',
@@ -165,7 +168,7 @@ export class PublishingService {
 
   /**
    * « Modifications non publiées »: the site is published and its draft (plan, header, logo,
-   * domain) differs from the snapshot. Products, prices and stock are live, so they never count.
+   * domain, custom design) differs from the snapshot. Products, prices and stock are live, so they never count.
    * A draft plan that can't be read counts as changed.
    */
   private async hasUnpublishedChanges(site: Site): Promise<boolean> {
@@ -174,7 +177,7 @@ export class PublishingService {
       const plan = await this.plans.loadPlan(site.id);
       return snapshotsDiffer(
         readSnapshot(site.publishedSnapshot),
-        plan ? takeSnapshot(site, plan) : null,
+        plan ? takeSnapshot(site, plan, await this.designs.activeDesign(site)) : null,
       );
     } catch (error) {
       this.logger.error(`Dashboard: draft of site ${site.id} unreadable (${String(error)})`);
