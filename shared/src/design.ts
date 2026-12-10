@@ -72,6 +72,14 @@ export interface SiteDesignSummary {
   readyAt: string;
 }
 
+/** One generation request of a site, as `SiteDesignsResponse.lastAttempt` gives it. */
+export interface SiteDesignAttempt {
+  id: string;
+  status: DesignStatus;
+  /** ISO date the request was made. */
+  createdAt: string;
+}
+
 /** `GET /api/sites/:id/designs`. */
 export interface SiteDesignsResponse {
   /** The design in use in the draft; null: the sector's standard template. */
@@ -82,6 +90,12 @@ export interface SiteDesignsResponse {
   designs: SiteDesignSummary[];
   /** True while a generation runs for the site (one at a time). */
   generating: boolean;
+  /**
+   * The site's newest generation, whatever its outcome (null: never asked): the Design tab polls
+   * `GET` after `POST` (which answers 202 at once) and shows `DESIGN_MESSAGES.failed` when it is
+   * `failed`.
+   */
+  lastAttempt: SiteDesignAttempt | null;
   /** Successful designs ever made for the site (never decremented). */
   usedCount: number;
   freeCount: typeof FREE_CUSTOM_DESIGNS;

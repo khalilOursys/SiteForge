@@ -9,6 +9,7 @@
 // The cleaning is an allowlist (elements, attributes, CSS rules), so anything it doesn't know goes;
 // the page's Content-Security-Policy (`sitePageCsp()`) is the second wall.
 import { DESIGN_DEFINES, designSizeProblems } from './design.js';
+import { TEMPLATE_FILES } from './generated/templates.js';
 import { SITE_THEMES, type SiteTheme } from './sector.js';
 import {
   checkSiteTemplate,
@@ -19,6 +20,7 @@ import {
   type SiteTemplate,
 } from './site-template.js';
 import { parseTemplate, TemplateError, type ParsedTemplate } from './template.js';
+import { DEFAULT_TEMPLATE } from './site-view.js';
 
 /** A design's two files, as stored (`DATA_DIR/designs/<siteId>/<designId>/`). */
 export interface SiteDesignFiles {
@@ -377,7 +379,10 @@ function cleanAttributes(
     } else if (name === 'data-sf') {
       ok = DESIGN_BEHAVIOURS.includes(value);
     } else if (name in ATTRIBUTE_VALUES) {
-      ok = ATTRIBUTE_VALUES[name].includes(value.toLowerCase());
+      // `loading` may also be the view's own value (`{{this.loading}}` of a hero slide).
+      ok =
+        ATTRIBUTE_VALUES[name].includes(value.toLowerCase()) ||
+        (name === 'loading' && ONLY_PLACEHOLDER.test(value));
     } else if (element === 'meta' && name === 'name') {
       ok = value.toLowerCase() === 'viewport';
     } else if (element === 'meta' && name === 'charset') {
@@ -848,4 +853,22 @@ export function customSiteTemplate(files: SiteDesignFiles, templateId?: string):
   merged.set(key, template);
   if (merged.size > MERGED_CACHE_SIZE) merged.delete(merged.keys().next().value as string);
   return template;
+}
+
+/**
+ * The part of a standard template a design rewrites (decision `design-scope`), as source text
+ * without the `{{! … }}` comments: the page skeleton, then its `DESIGN_DEFINES` blocks. The
+ * Gemini prompt gives it as the reference of the markers, parts and view values to use.
+ */
+export function standardDesignSource(templateId: string = DEFAULT_TEMPLATE): string {
+  const key = Object.hasOwn(TEMPLATE_FILES, templateId) ? templateId : DEFAULT_TEMPLATE;
+  const html = (TEMPLATE_FILES[key]?.['site.html'] ?? '').replace(/\{\{![\s\S]*?\}\}/g, '');
+  const firstDefine = html.indexOf('{{#define ');
+  const skeleton = (firstDefine < 0 ? html : html.slice(0, firstDefine)).trimEnd();
+  const blocks: string[] = [];
+  for (const match of html.matchAll(/\{\{#define ([a-z-]+)\}\}[\s\S]*?\{\{\/define\}\}/g)) {
+    if (DESIGN_DEFINES.includes(match[1])) blocks.push(match[0]);
+  }
+  const source = [skeleton, '</body>', '</html>', ...blocks].join('\n');
+  return `${source.replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n')}\n`;
 }

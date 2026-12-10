@@ -8,6 +8,7 @@ import {
   cleanDesignHtml,
   customSiteTemplate,
   designFontThemes,
+  standardDesignSource,
   themeFontFamilies,
   type SiteDesignFiles,
 } from '../src/design-files.js';
@@ -548,5 +549,29 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
     const hostile = plan({ businessName: '<script>alert(1)</script>' });
     const html = renderSitePage({ plan: hostile, design: files }).html;
     assert.ok(!html.includes('<script>alert'));
+  });
+});
+
+describe('standardDesignSource (the Gemini reference, part C)', () => {
+  it('is the skeleton and the design blocks only, without comments, and passes as a design', () => {
+    const source = standardDesignSource();
+    assert.ok(source.startsWith('<!doctype html>'));
+    assert.ok(!source.includes('{{!'));
+    assert.ok(source.includes('{{#define hero-slide}}'));
+    assert.ok(!source.includes('{{#define listing}}'));
+    assert.ok(!source.includes('{{#define product-card}}'));
+    const html = cleanDesignHtml(source);
+    assert.deepEqual(html.removed, []);
+    assert.deepEqual(checkDesignTemplate({ html: html.text, css: '' }), []);
+  });
+
+  it('lets a lone marker give an image its loading value, nothing else', () => {
+    const ok = cleanDesignHtml('<img src="{{url this.image}}" alt="" loading="{{this.loading}}">');
+    assert.deepEqual(ok.removed, []);
+    assert.ok(ok.text.includes('loading="{{this.loading}}"'));
+    const bad = cleanDesignHtml(
+      '<img src="{{url this.image}}" alt="" loading="x{{this.loading}}">',
+    );
+    assert.ok(!bad.text.includes('loading='));
   });
 });

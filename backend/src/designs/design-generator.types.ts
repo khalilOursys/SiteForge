@@ -1,0 +1,44 @@
+import type { PackType, Sector, SitePalette, SiteTheme } from '@siteforge/shared';
+
+/** What a design generator gets (step 37, T071), built by `DesignsService` from the site row. */
+export interface DesignInput {
+  businessName: string;
+  activity: string;
+  description: string;
+  pack: PackType;
+  sector: Sector;
+  /** The theme in effect (the client's choice, else the sector's): its CSS is under the design. */
+  theme: SiteTheme;
+  palette: SitePalette;
+  /** The client's optional wish (« Votre souhait »), already trimmed; null when none. */
+  brief: string | null;
+  /** The site's successful designs so far: the stub moves on to another design with it. */
+  previousDesigns: number;
+}
+
+/**
+ * The previous attempt's problems, for the retry (English: the cleaning's removals and
+ * `checkDesignTemplate()`'s messages, later the browser checks of part D).
+ */
+export interface DesignRetry {
+  problems: string[];
+}
+
+/**
+ * A custom design generator. `generate()` returns the raw output (expected `{ html, css }`, but an
+ * AI can answer anything); `DesignsService` cleans and checks it and never trusts it before that.
+ * Errors thrown must not carry secrets (`GeneratorError`).
+ */
+export interface DesignGenerator {
+  /** `gemini` or `stub`, saved as the design's `source`. */
+  readonly name: 'gemini' | 'stub';
+  /** The model saved on the design (`gemini-3.5-flash`, `stub`). */
+  readonly model: string;
+  generate(input: DesignInput, retry?: DesignRetry): Promise<unknown>;
+}
+
+/** Nest injection token of the active `DesignGenerator` (`design-generator.provider.ts`). */
+export const DESIGN_GENERATOR = Symbol('DESIGN_GENERATOR');
+
+/** Attempts per request: the first one and a single retry with the problems (`site-design-files`). */
+export const MAX_DESIGN_ATTEMPTS = 2;
