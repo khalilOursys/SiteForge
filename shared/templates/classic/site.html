@@ -144,7 +144,7 @@
       <div class="sf-hero__slide" id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
       {{/each}}
     </div>
-    <div class="sf-slider__nav sf-hero__nav">
+    <div class="sf-slider__nav sf-hero__nav" data-sf-nav>
       <button class="sf-slider__btn sf-hero__arrow sf-hero__arrow--prev" type="button" data-sf-prev aria-label="Diapositive précédente"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
       <button class="sf-slider__btn sf-hero__arrow sf-hero__arrow--next" type="button" data-sf-next aria-label="Diapositive suivante"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
@@ -253,7 +253,7 @@
       <div class="sf-slider" data-sf="slider">
         <div class="sf-slider__head">
           <p class="sf-arrivals__label">{{this.label}}</p>
-          <div class="sf-slider__nav">
+          <div class="sf-slider__nav" data-sf-nav>
             <button class="sf-slider__btn" type="button" data-sf-prev aria-label="Produits précédents"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
             <button class="sf-slider__btn" type="button" data-sf-next aria-label="Produits suivants"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
           </div>
@@ -281,7 +281,7 @@
         <h2 class="sf-title" id="{{section.anchor}}-title">{{section.title}}</h2>
         <p class="sf-heading__intro">{{section.intro}}</p>
       </div>
-      <div class="sf-slider__nav">
+      <div class="sf-slider__nav" data-sf-nav>
         <button class="sf-slider__btn" type="button" data-sf-prev aria-label="Marques précédentes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
         <button class="sf-slider__btn" type="button" data-sf-next aria-label="Marques suivantes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
@@ -312,7 +312,7 @@
 {{! ======================================================================================== }}
 
 {{#define product-card}}
-<li class="sf-product{{#if this.image2}} has-alt{{/if}}">
+<li class="sf-product{{#if this.image2}} has-alt{{/if}}" data-sf-card>
   <div class="sf-product__media sf-media">
     {{#if this.image}}<img class="sf-product__img" src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{#if this.image2}}<img class="sf-product__img sf-product__img--alt" src="{{url this.image2}}" alt="" loading="lazy">{{/if}}{{else}}{{> placeholder}}{{/if}}
     <div class="sf-product__badges">

@@ -40,9 +40,10 @@ function broken(): SiteDesignFiles {
   return {
     html: good.html,
     css: `${good.css}
-.dz-footer{width:150vw;}
+footer{width:150vw;}
 form[data-sf="contact-form"]{display:none;}
-.dz-footer__link{font-size:10px;min-width:0;min-height:0;line-height:1;}
+footer a{font-size:10px;min-width:0;min-height:0;line-height:1;}
+footer nav[aria-label="Informations légales"]{visibility:hidden;}
 p{color:#f2f2f2;}
 `,
   };
@@ -118,14 +119,12 @@ describe('DesignQualityService', () => {
     expect(report.passed).toBe(false);
     const text = report.problems.join('\n');
     expect(text).toContain('horizontal scrolling');
-    expect(text).toContain('smaller than 44 × 44 px: a.dz-footer__link');
+    expect(text).toMatch(/smaller than 44 × 44 px: a \(\d+ × \d+ px\)/);
     expect(text).toContain('text smaller than 12 px');
     expect(text).toContain(
       "At 375 px on /contact, at 1280 px on /contact: the platform's contact form is missing or hidden by the CSS",
     );
-    expect(text).toContain(
-      "At 1280 px on / and /contact and /boutique: the platform's legal links in the footer is missing",
-    );
+    expect(text).toContain("the platform's legal links in the footer is missing");
     expect(text).toContain('accessibility rule color-contrast (serious)');
     const contact = report.pages.find((p) => p.width === 1280 && p.path === '/contact');
     expect(contact?.hiddenParts).toEqual(['legal links in the footer', 'contact form']);

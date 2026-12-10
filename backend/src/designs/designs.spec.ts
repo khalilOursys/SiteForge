@@ -7,7 +7,6 @@ import {
   cleanDesignCss,
   cleanDesignHtml,
   DESIGN_DEFINES,
-  siteTemplate,
 } from '@siteforge/shared';
 import { GeneratorError } from '../generation/gemini/gemini.generator';
 import { createDesignGenerator } from './design-generator.provider';
@@ -29,7 +28,7 @@ import {
   GeminiDesignGenerator,
 } from './gemini/gemini-design.generator';
 import { StubDesignGenerator } from './stub/stub-design.generator';
-import { STUB_LAYOUTS, STUB_MOODS, stubDesign } from './stub/stub-designs';
+import { STUB_LOOKS, stubDesign } from './stub/stub-designs';
 
 // Step 37 (T071), part C: the design generators (stub and Gemini), the prompt, the provider and
 // the Paris day of the daily limit. The service's flow is in test/design-generation.e2e-spec.ts.
@@ -49,10 +48,10 @@ const INPUT: DesignInput = {
   previousDesigns: 0,
 };
 
-const COMBINATIONS = STUB_LAYOUTS.length * STUB_MOODS.length;
+const COMBINATIONS = STUB_LOOKS.length;
 
 describe('stub designs', () => {
-  it('every combination comes out of the cleaning unchanged and passes the checks', () => {
+  it('every look comes out of the cleaning unchanged and passes the checks', () => {
     for (let index = 0; index < COMBINATIONS; index++) {
       const design = stubDesign('Boulangerie Martin', index);
       const html = cleanDesignHtml(design.html);
@@ -61,13 +60,12 @@ describe('stub designs', () => {
         id: design.id,
         removed: [],
       });
-      // Only the self-closing slashes change (`"/>` → `" />`).
-      expect(html.text).toBe(design.html.replace(/"\/>/g, '" />'));
+      expect(html.text).toBe(design.html);
       expect(checkDesignTemplate({ html: html.text, css: css.text })).toEqual([]);
     }
   });
 
-  it('goes through the 12 combinations before repeating, from a start set by the name', () => {
+  it('goes through the looks before repeating, from a start set by the name', () => {
     const ids = Array.from({ length: COMBINATIONS }, (_, i) => stubDesign('Fleurs de Lila', i).id);
     expect(new Set(ids).size).toBe(COMBINATIONS);
     expect(stubDesign('Fleurs de Lila', COMBINATIONS).id).toBe(ids[0]);
@@ -80,11 +78,11 @@ describe('stub designs', () => {
     expect(first.size).toBeGreaterThan(1);
   });
 
-  it('writes only allowed blocks, and keeps the colours to the palette and the theme', () => {
+  it('writes every block, and no class of the standard template', () => {
     const design = stubDesign('Boulangerie Martin', 0);
     const defines = [...design.html.matchAll(/\{\{#define ([a-z-]+)\}\}/g)].map((m) => m[1]);
-    expect(defines.every((name) => DESIGN_DEFINES.includes(name))).toBe(true);
-    for (const mood of STUB_MOODS) expect(mood.css).not.toMatch(/#[0-9a-f]{3,6}\b|rgb/i);
+    expect([...defines].sort()).toEqual([...DESIGN_DEFINES].sort());
+    expect(design.html).not.toMatch(/class="sf-(?!skip"|visually-hidden")/);
   });
 
   it('the stub generator answers { html, css }', async () => {
@@ -108,14 +106,14 @@ describe('design prompt', () => {
     expect(business).not.toMatch(/@|\b0\d(?: ?\d\d){4}\b|rue /);
   });
 
-  it('gives the standard skeleton and blocks as the reference, without the comments', () => {
+  it('gives the neutral contract of every block as the reference (design-full)', () => {
     const prompt = buildDesignPrompt(INPUT);
     const reference = prompt.slice(prompt.indexOf('<reference>'), prompt.indexOf('</reference>'));
     expect(reference).toContain('{{> head}}');
     expect(reference).toContain('{{#define hero-slide}}');
     expect(reference).toContain('{{> contact-form}}');
-    expect(reference).not.toContain('{{#define listing}}');
-    expect(reference).not.toContain('{{!');
+    expect(reference).toContain('{{#define listing}}');
+    expect(reference).not.toContain('class="sf-header');
   });
 
   it('frames the brief, lists the fonts and the retry problems', () => {
@@ -148,7 +146,6 @@ describe('design prompt', () => {
   it('names every block a design may write and the behaviours it may ask for', () => {
     for (const name of DESIGN_DEFINES) expect(GEMINI_DESIGN_INSTRUCTION).toContain(`« ${name} »`);
     expect(GEMINI_DESIGN_INSTRUCTION).toContain('"slider"');
-    expect(siteTemplate().page.defines.has('hero')).toBe(true);
   });
 });
 

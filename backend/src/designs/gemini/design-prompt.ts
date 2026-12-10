@@ -4,7 +4,7 @@ import {
   DESIGN_DEFINES,
   DESIGN_HTML_MAX_BYTES,
   SECTOR_LABELS,
-  standardDesignSource,
+  designContractSource,
   themeFontFamilies,
   type SiteTheme,
 } from '@siteforge/shared';
@@ -15,9 +15,9 @@ import type { DesignInput, DesignRetry } from '../design-generator.types';
 // (the page skeleton and some of `DESIGN_DEFINES`) and one `style.css` loaded after the standard
 // template's CSS. The server cleans both (`cleanDesignHtml()`, `cleanDesignCss()`) and checks them
 // (`checkDesignTemplate()`, then the browser checks of part D); the rules below say what those
-// let through, so a good answer comes out unchanged. The reference is the standard template's own
-// skeleton and showcase blocks (`standardDesignSource()`): the same markers, parts and view
-// values. Only the business's public description is sent: never the e-mail, phone or address
+// let through, so a good answer comes out unchanged. The reference is the neutral contract
+// (`designContractSource()`, decision `design-full`): every block's markers, parts and view values
+// in bare markup. Part I rewrites this prompt for whole designs in 3 calls. Only the business's public description is sent: never the e-mail, phone or address
 // (the markers fill them in on the server).
 
 /**
@@ -167,9 +167,9 @@ export function buildDesignPrompt(input: DesignInput, retry?: DesignRetry): stri
   }
   lines.push(
     '',
-    'Référence : le squelette et les blocs du modèle standard, avec tous les marqueurs, parties et valeurs disponibles.',
+    'Référence : le contrat neutre, le squelette et chaque bloc avec tous les marqueurs, parties et valeurs disponibles, sans mise en page.',
     '<reference>',
-    standardDesignSource(),
+    designContractSource(),
     '</reference>',
   );
   if (retry?.problems.length) {

@@ -223,7 +223,7 @@ function initSlider(slider: HTMLElement): void {
   const track = slider.querySelector<HTMLElement>('[data-sf-track]');
   const prev = slider.querySelector<HTMLButtonElement>('[data-sf-prev]');
   const next = slider.querySelector<HTMLButtonElement>('[data-sf-next]');
-  const nav = slider.querySelector<HTMLElement>('.sf-slider__nav');
+  const nav = slider.querySelector<HTMLElement>('[data-sf-nav]');
   const dots = slider.querySelector<HTMLElement>('[data-sf-dots]');
   if (!track) return;
   const behavior = (): ScrollBehavior => (reducedMotion() ? 'auto' : 'smooth');

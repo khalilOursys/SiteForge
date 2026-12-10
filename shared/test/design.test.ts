@@ -57,15 +57,13 @@ describe('custom designs (T071)', () => {
     assert.equal(designSizeProblems('<p>x</p>', 'a'.repeat(DESIGN_CSS_MAX_BYTES + 1)).length, 1);
   });
 
-  it('lets a design write only showcase blocks the standard template knows', () => {
-    for (const name of DESIGN_DEFINES) {
-      assert.ok(
-        TEMPLATE_DEFINES.includes(name) || TEMPLATE_FRAGMENTS.includes(name),
-        `${name} is a define of the standard template`,
-      );
-    }
-    for (const shopPage of ['listing', 'product', 'cart', 'checkout', 'login', 'account']) {
-      assert.ok(!DESIGN_DEFINES.includes(shopPage), `${shopPage} stays the standard one`);
+  it('has a design write every block and fragment of the standard template (design-full)', () => {
+    assert.deepEqual(
+      [...DESIGN_DEFINES].sort(),
+      [...TEMPLATE_DEFINES, ...TEMPLATE_FRAGMENTS].sort(),
+    );
+    for (const page of ['listing', 'product', 'cart', 'checkout', 'login', 'account', 'faq']) {
+      assert.ok(DESIGN_DEFINES.includes(page), page);
     }
   });
 

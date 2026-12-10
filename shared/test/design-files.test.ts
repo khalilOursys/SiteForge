@@ -1,88 +1,43 @@
 // Unit tests of a custom design's cleaning, checks and rendering (step 37, T071). `npm test -w shared`.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { ShopCatalogue } from '../src/catalogue.js';
 import {
   checkDesignTemplate,
   cleanDesignCss,
   cleanDesignHtml,
+  CUSTOM_TEMPLATE_ID,
+  DESIGN_PLATFORM_CLASSES,
   customSiteTemplate,
+  designContractSource,
   designFontThemes,
-  standardDesignSource,
+  platformCss,
   themeFontFamilies,
   type SiteDesignFiles,
 } from '../src/design-files.js';
-import { DESIGN_HTML_MAX_BYTES } from '../src/design.js';
+import { DESIGN_DEFINES, DESIGN_HTML_MAX_BYTES } from '../src/design.js';
 import type { SitePlanV2 } from '../src/plan.js';
 import { SITE_THEMES } from '../src/sector.js';
 import { renderSitePage } from '../src/site-page.js';
-import { siteCss, siteTemplate } from '../src/site-template.js';
+import { TEMPLATE_FILES } from '../src/generated/templates.js';
+import { siteCss, siteTemplate, TEMPLATE_DEFINES } from '../src/site-template.js';
 import type { SiteRoute } from '../src/shop-view.js';
 
-/** A small but complete design: its own skeleton, hero, services, contact and footer. */
-const DESIGN_HTML = `<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-{{> head}}
-</head>
-<body class="sf dz" data-theme="{{theme}}">
-<a class="sf-skip" href="#sf-main">Aller au contenu</a>
-<header class="dz-header" data-sf="header">
-  <a class="dz-logo" href="/">{{site.name}}</a>
-  <button class="dz-toggle" type="button" aria-controls="sf-menu" aria-expanded="false" data-sf-open="sf-menu">Menu</button>
-  <nav aria-label="Navigation principale"><ul>{{#each nav}}<li><a href="{{url this.href}}" aria-current="{{this.current}}">{{this.label}}</a></li>{{/each}}</ul></nav>
-  {{#if site.shop}}{{> search}}{{> account-link}}{{> cart}}{{/if}}
-</header>
-<div class="sf-menu" id="sf-menu" data-sf="menu" hidden><div class="sf-menu__panel" role="dialog" aria-modal="true" aria-label="Menu">
-  <button type="button" data-sf-close>Fermer</button>
-  <ul>{{#each nav}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}</ul>
-</div></div>
-{{#if site.shop}}{{> shop-dialogs}}{{/if}}
-<main id="sf-main" tabindex="-1">
-{{#if pageBand}}<div class="dz-band"><h1>{{pageBand.title}}</h1>{{#if pageBand.intro}}<p>{{pageBand.intro}}</p>{{/if}}</div>{{/if}}
-{{> sections}}
-{{#if reassurance}}<ul class="dz-reassure">{{#each reassurance}}<li>{{> icon}}<strong>{{this.title}}</strong></li>{{/each}}</ul>{{/if}}
-</main>
-{{> footer}}
-</body>
-</html>
-{{#define hero}}
-<section class="dz-hero" id="{{section.anchor}}">
-  {{#each section.slides}}{{> hero-slide}}{{/each}}
-</section>
-{{/define}}
-{{#define hero-slide}}
-<div class="dz-slide">
-  {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}">{{/if}}
-  {{#if this.first}}<h1>{{this.title}}</h1>{{else}}<h2>{{this.title}}</h2>{{/if}}
-  {{#if this.ctaLabel}}<a class="dz-btn" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
-</div>
-{{/define}}
-{{#define services}}
-<section class="dz-services dz-services--{{section.variant}}" id="{{section.anchor}}">
-  <h2>{{section.title}}</h2>
-  <ul>{{#each section.items}}<li><h3>{{this.title}}</h3>{{#if this.price}}<p>{{this.price}}</p>{{/if}}</li>{{/each}}</ul>
-</section>
-{{/define}}
-{{#define contact}}
-<section class="dz-contact" id="{{section.anchor}}">
-  <h2>{{section.title}}</h2>
-  {{#if section.phone}}<a href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{/if}}
-  {{> contact-form}}
-</section>
-{{/define}}
-{{#define footer}}
-<footer class="dz-footer" id="{{section.anchor}}">
-  <p>© {{site.year}} {{site.name}}</p>
-  {{> socials}}
-  <ul>{{#each legalLinks}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}</ul>
-</footer>
-{{/define}}
-`;
+/**
+ * A complete design (decision `design-full`): the neutral contract with a few classes of its own on
+ * the header, the hero, the footer and the product cards.
+ */
+const DESIGN_HTML = designContractSource()
+  .replace('<header data-sf="header">', '<header class="dz-header" data-sf="header">')
+  .replace(
+    '<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">',
+    '<section class="dz-hero" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">',
+  )
+  .replace('<footer id="{{section.anchor}}"', '<footer class="dz-footer" id="{{section.anchor}}"')
+  .replace('<li data-sf-card>', '<li class="dz-card" data-sf-card>');
 
-const DESIGN_CSS = `:root { --sf-surface: #fbf7f0; }
+const DESIGN_CSS = `:root { --sf-surface: #fbf7f0; --sf-ink: #1d1a16; }
 .dz-header { display: flex; gap: 1rem; }
 .dz-hero h1 { font-family: 'Fraunces Variable', Georgia, serif; }
 @media (min-width: 992px) { .dz-services ul { display: grid; grid-template-columns: repeat(3, 1fr); } }`;
@@ -384,23 +339,25 @@ describe('design fonts', () => {
     for (const theme of SITE_THEMES) assert.ok(families[theme].length > 0, theme);
   });
 
-  it('links the stylesheets of the other themes whose fonts a design names', () => {
+  it('links the standard template’s theme fonts, or only the fonts a design names', () => {
     assert.deepEqual(designFontThemes('general', null), ['general']);
-    assert.deepEqual(designFontThemes('general', ".a{font-family:'Fraunces Variable'}"), [
-      'general',
-      'food',
-    ]);
+    assert.deepEqual(designFontThemes('general', ".a{font-family:'Fraunces Variable'}"), ['food']);
+    assert.deepEqual(designFontThemes('food', '.a{font-family:Georgia,serif}'), []);
   });
 });
 
 describe('checkDesignTemplate', () => {
-  it('accepts the sample design', () => {
+  it('accepts the sample design and the bare contract', () => {
     assert.deepEqual(checkDesignTemplate(design()), []);
+    assert.deepEqual(
+      checkDesignTemplate({ html: designContractSource(), css: ':root{--sf-surface:#fff000;}' }),
+      [],
+    );
   });
 
-  it('lists what a design lacks', () => {
+  it('lists what a design lacks: skeleton parts and values, every block, their parts', () => {
     const problems = checkDesignTemplate({
-      html: '<html><head>{{> head}}</head><body><main>{{> sections}}</main></body></html>{{#define contact}}<p>x</p>{{/define}}{{#define footer}}<p>f</p>{{/define}}',
+      html: '<html><head>{{> head}}</head><body><main>{{> sections}}</main></body></html>{{#define contact}}<p>x</p>{{/define}}{{#define footer}}<p>f</p>{{/define}}{{#define listing}}<p>{{section.title}}</p>{{/define}}',
       css: '',
     });
     for (const problem of [
@@ -412,35 +369,78 @@ describe('checkDesignTemplate', () => {
       'The page skeleton never uses "reassurance"',
       'Missing {{> contact-form}} in "contact"',
       '"footer" never uses "legalLinks"',
+      'Missing {{> shop-filters}} in "listing"',
+      'Missing {{> product-card}} in "listing"',
+      'Missing {{#define product}}',
+      'Missing {{#define account}}',
+      'Missing {{#define notfound}}',
+      'style.css must declare the page background as --sf-surface: #rrggbb; in :root',
     ]) {
       assert.ok(problems.includes(problem), `${problem} in ${problems.join(' | ')}`);
     }
   });
 
-  it('refuses the standard template’s other blocks, unknown parts, bad markers and big files', () => {
-    const withBlock = DESIGN_HTML + '{{#define product}}<p>x</p>{{/define}}';
-    assert.match(checkDesignTemplate({ html: withBlock, css: '' })[0], /define product/);
+  it('requires the purchase, cart, order and account parts in their blocks', () => {
+    const html = DESIGN_HTML.replace('{{> add-to-cart}}', '')
+      .replace('{{> cart-page}}', '')
+      .replace('{{> checkout-page}}', '')
+      .replace('{{> login-page}}', '')
+      .replace('{{> account-page}}', '')
+      .replace('{{> quick-view}}', '');
+    const problems = checkDesignTemplate({ html, css: DESIGN_CSS });
+    for (const problem of [
+      'Missing {{> add-to-cart}} in "product"',
+      'Missing {{> cart-page}} in "cart"',
+      'Missing {{> checkout-page}} in "checkout"',
+      'Missing {{> login-page}} in "login"',
+      'Missing {{> account-page}} in "account"',
+      'Missing {{> quick-view}} in "product-card"',
+    ]) {
+      assert.ok(problems.includes(problem), `${problem} in ${problems.join(' | ')}`);
+    }
+  });
+
+  it('refuses the standard template’s classes but the platform’s two', () => {
+    const html = DESIGN_HTML.replace(
+      '<header class="dz-header"',
+      '<header class="dz-header sf-header sf-container {{#if site.shop}}sf-shop{{/if}}"',
+    );
+    const problems = checkDesignTemplate({ html, css: DESIGN_CSS });
+    assert.equal(problems.length, 1, problems.join(' | '));
+    assert.match(problems[0], /belong to the platform .*: sf-header, sf-container, sf-shop$/);
+    assert.ok(DESIGN_HTML.includes('class="sf-visually-hidden"'));
+    assert.ok(DESIGN_HTML.includes('class="sf-skip"'));
+  });
+
+  it('refuses unknown blocks, unknown parts, bad markers and big files', () => {
+    const withBlock = DESIGN_HTML + '{{#define admin}}<p>x</p>{{/define}}';
+    assert.match(checkDesignTemplate({ html: withBlock, css: DESIGN_CSS })[0], /define admin/);
     const unknownPart = DESIGN_HTML.replace('{{> sections}}', '{{> sections}}{{> admin}}');
     assert.ok(
-      checkDesignTemplate({ html: unknownPart, css: '' }).includes('Unknown part {{> admin}}'),
+      checkDesignTemplate({ html: unknownPart, css: DESIGN_CSS }).includes(
+        'Unknown part {{> admin}}',
+      ),
     );
     const badMarker = DESIGN_HTML.replace(
-      '{{site.name}}</a>',
-      '{{site.name}}</a><a href="{{site.logo}}">x</a>',
+      '<p>{{site.name}}</p>',
+      '<p>{{site.name}}</p><a href="{{site.logo}}">x</a>',
     );
-    assert.match(checkDesignTemplate({ html: badMarker, css: '' })[0], /Use \{\{url …\}\}/);
+    assert.match(checkDesignTemplate({ html: badMarker, css: DESIGN_CSS })[0], /Use \{\{url …\}\}/);
     assert.match(
       checkDesignTemplate({ html: 'x'.repeat(DESIGN_HTML_MAX_BYTES + 1), css: '' })[0],
       /over/,
     );
   });
 
-  it('checks the variants of the blocks the design writes', () => {
+  it('checks the variants of the blocks', () => {
     const html = DESIGN_HTML.replace(
-      '<ul>{{#each section.items}}',
-      '{{#variant cards}}<p>c</p>{{/variant}}{{#variant grid}}<p>g</p>{{/variant}}<ul>{{#each section.items}}',
-    ).replace('dz-services--{{section.variant}}', 'dz-services');
-    const problems = checkDesignTemplate({ html, css: '' });
+      '{{#each section.items}}',
+      '{{#variant cards}}<p>c</p>{{/variant}}{{#variant grid}}<p>g</p>{{/variant}}{{#each section.items}}',
+    ).replace(
+      /(\{\{#define services\}\}[\s\S]*?) data-sf-variant="\{\{section\.variant\}\}"/,
+      '$1',
+    );
+    const problems = checkDesignTemplate({ html, css: DESIGN_CSS });
     assert.ok(problems.includes('Unknown variant "grid" in "services"'), problems.join(' | '));
     assert.ok(
       problems.includes('No block for the variant "list" of "services"'),
@@ -452,14 +452,31 @@ describe('checkDesignTemplate', () => {
 describe('customSiteTemplate and renderSitePage with a design', () => {
   const files = design();
 
-  it('merges the design over the standard template, its CSS last', () => {
+  it('is a template of its own over the platform CSS only', () => {
     const template = customSiteTemplate(files);
-    const standard = siteTemplate();
-    assert.equal(template.page.defines.get('product'), standard.page.defines.get('product'));
-    assert.notEqual(template.page.defines.get('hero'), standard.page.defines.get('hero'));
-    assert.ok(siteCss(template, 'food').endsWith(files.css));
+    assert.equal(template.id, CUSTOM_TEMPLATE_ID);
+    assert.equal(template.baseCss, platformCss());
+    assert.deepEqual(template.themeCss, {});
+    assert.equal(siteCss(template, 'food'), `${platformCss()}\n\n${files.css}`);
+    for (const name of TEMPLATE_DEFINES) assert.ok(template.page.defines.has(name), name);
+    assert.deepEqual(
+      [...template.page.defines.keys()].filter((name) => !DESIGN_DEFINES.includes(name)),
+      [],
+    );
     assert.equal(customSiteTemplate(files), template, 'cached');
     assert.throws(() => customSiteTemplate({ html: '<p>x</p>', css: '' }), /Custom design/);
+  });
+
+  it('keeps platform.css to behaviour: no colour, font or background', () => {
+    const css = platformCss();
+    assert.ok(css.includes('[hidden]'));
+    assert.ok(css.includes("[data-sf='menu']"));
+    assert.ok(css.includes('[data-sf-track]'));
+    assert.doesNotMatch(
+      css,
+      /(?:^|[\s;{])(?:color|background(?:-color)?|font(?:-family|-size)?)\s*:/,
+    );
+    assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|rgba?\(/i);
   });
 
   const showcaseRoutes: SiteRoute[] = [
@@ -469,6 +486,7 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
     { page: 'contact' },
     { page: 'legal' },
     { page: 'faq' },
+    { page: 'about', missing: true } as unknown as SiteRoute,
   ];
   const shopRoutes: SiteRoute[] = [
     ...showcaseRoutes,
@@ -480,62 +498,94 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
     { page: 'login' },
     { page: 'account' },
   ];
+  /** The start of the standard template's CSS, which must never reach a page with a design. */
+  const standardCss = siteCss(siteTemplate(), 'food').slice(0, 300);
+  /** The classes only the standard template's markup writes (not the platform's parts). */
+  const platformSources = [
+    'site-parts.ts',
+    'account-parts.ts',
+    'shop-view.ts',
+    'site-page.ts',
+    'site-icons.ts',
+    'site-illustration.ts',
+  ]
+    .map((file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'))
+    .join('\n');
+  const standardOnly = new Set(
+    [...(TEMPLATE_FILES.classic?.['site.html'] ?? '').matchAll(/class="([^"]*)"/g)]
+      .flatMap((m) => m[1].replace(/\{\{[\s\S]*?\}\}/g, ' ').split(/\s+/))
+      .filter(
+        (name) =>
+          name.startsWith('sf-') &&
+          !DESIGN_PLATFORM_CLASSES.includes(name) &&
+          !new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(platformSources),
+      ),
+  );
+
+  it('knows the standard template’s own classes', () => {
+    assert.ok(standardOnly.size > 50, String(standardOnly.size));
+    assert.ok(standardOnly.has('sf-header') && standardOnly.has('sf-hero__title'));
+  });
 
   for (const [pack, routes] of [
     ['showcase', showcaseRoutes],
     ['ecommerce', shopRoutes],
   ] as const) {
-    it(`renders every page of a ${pack} site with the design`, () => {
+    it(`renders every page of a ${pack} site from the design, nothing of the standard template`, () => {
       for (const route of routes) {
+        const missing = 'missing' in route;
         const page = renderSitePage({
-          plan: plan(),
+          plan: missing ? plan({ faq: [] }) : plan(),
           hasShop: pack === 'ecommerce',
           siteId: 'site-1',
           catalogue: pack === 'ecommerce' ? catalogue : null,
-          route,
+          route: missing ? { page: 'faq' } : route,
           design: files,
+          assets: { siteCssHref: '/_sf/classic/food.css?v=1', runtimeSrc: '/assets/rt.js' },
           now: new Date('2026-01-20T00:00:00.000Z'),
         });
-        assert.equal(page.status, 200, route.page);
-        assert.ok(page.html.includes('class="dz-header"'), route.page);
-        assert.ok(page.html.includes('class="dz-footer"'), route.page);
-        assert.ok(page.html.includes('Mentions légales'), route.page);
-        assert.equal(page.html.includes('data-sf="cart"'), pack === 'ecommerce', route.page);
-        assert.ok(
-          page.inlineStyles.some((css) => css.endsWith(files.css)),
-          route.page,
+        const name = missing ? 'notfound' : route.page;
+        assert.equal(page.status, missing ? 404 : 200, name);
+        assert.ok(page.html.includes('class="dz-header"'), name);
+        assert.ok(page.html.includes('class="dz-footer"'), name);
+        assert.ok(page.html.includes('Mentions légales'), name);
+        assert.equal(page.html.includes('data-sf="cart"'), pack === 'ecommerce', name);
+        assert.ok(!page.html.includes('/_sf/'), `${name}: no standard stylesheet`);
+        assert.equal(page.inlineStyles[0], `${platformCss()}\n\n${files.css}`, name);
+        assert.ok(!page.inlineStyles.some((css) => css.includes(standardCss)), name);
+        // No class of the standard template's own markup: only the platform's parts (forms, cart,
+        // dialogs, icons) write `sf-` classes.
+        const classes = [...page.html.matchAll(/class="([^"]*)"/g)].flatMap((m) =>
+          m[1].split(/\s+/),
         );
+        assert.deepEqual([...new Set(classes.filter((c) => standardOnly.has(c)))], [], name);
       }
     });
   }
 
-  it('uses the design’s blocks and the standard ones it leaves out', () => {
+  it('uses the design’s blocks on the home, contact and shop pages', () => {
     const home = renderSitePage({ plan: plan(), design: files }).html;
     assert.ok(home.includes('class="dz-hero"'));
     assert.ok(home.includes('<h1>Le bon pain du quartier</h1>'));
-    const contact = renderSitePage({
+    const contact = renderSitePage({ plan: plan(), design: files, route: { page: 'contact' } });
+    assert.ok(contact.html.includes('data-sf="contact-form"'));
+    const shop = renderSitePage({
       plan: plan(),
       design: files,
-      route: { page: 'contact' },
+      hasShop: true,
+      catalogue,
+      route: { page: 'catalogue' },
     }).html;
-    assert.ok(contact.includes('class="dz-contact"'));
-    assert.ok(contact.includes('data-sf="contact-form"'));
-    const about = renderSitePage({ plan: plan(), design: files, route: { page: 'about' } }).html;
-    assert.ok(about.includes('sf-about'), 'the standard about block');
-    assert.ok(about.includes('class="dz-band"'));
+    assert.ok(shop.includes('class="dz-card" data-sf-card'));
+    assert.ok(shop.includes('data-sf="drawer"'));
   });
 
-  it('inlines the design CSS after a linked site CSS, before the palette, for the CSP', () => {
-    const page = renderSitePage({
-      plan: plan(),
-      design: files,
-      assets: { siteCssHref: '/_sf/classic/food.css?v=1', runtimeSrc: '/assets/rt.js' },
-    });
-    const link = page.html.indexOf('/_sf/classic/food.css');
+  it('puts the palette after the design’s CSS, for the CSP', () => {
+    const page = renderSitePage({ plan: plan(), design: files });
     const designAt = page.html.indexOf(files.css);
     const paletteAt = page.html.indexOf('--sf-primary:');
-    assert.ok(link > 0 && designAt > link && paletteAt > designAt);
-    assert.deepEqual(page.inlineStyles, [files.css, page.inlineStyles[1]]);
+    assert.ok(designAt > 0 && paletteAt > designAt);
+    assert.equal(page.inlineStyles.length, 2);
   });
 
   it('renders as before without a design', () => {
@@ -552,17 +602,17 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
   });
 });
 
-describe('standardDesignSource (the Gemini reference, part C)', () => {
-  it('is the skeleton and the design blocks only, without comments, and passes as a design', () => {
-    const source = standardDesignSource();
+describe('designContractSource (the Gemini reference)', () => {
+  it('is every block in bare markup, with comments, and passes the cleaning unchanged', () => {
+    const source = designContractSource();
     assert.ok(source.startsWith('<!doctype html>'));
-    assert.ok(!source.includes('{{!'));
-    assert.ok(source.includes('{{#define hero-slide}}'));
-    assert.ok(!source.includes('{{#define listing}}'));
-    assert.ok(!source.includes('{{#define product-card}}'));
+    assert.ok(source.includes('{{!'));
+    for (const name of DESIGN_DEFINES) assert.ok(source.includes(`{{#define ${name}}}`), name);
     const html = cleanDesignHtml(source);
     assert.deepEqual(html.removed, []);
-    assert.deepEqual(checkDesignTemplate({ html: html.text, css: '' }), []);
+    assert.equal(html.text, source);
+    const classes = [...source.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(classes)].sort(), ['sf-skip', 'sf-visually-hidden']);
   });
 
   it('lets a lone marker give an image its loading value, nothing else', () => {

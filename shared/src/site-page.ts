@@ -42,8 +42,9 @@ export interface SitePageAssets {
   fontStylesheets?: readonly string[];
   /**
    * The template's CSS (base + theme): a URL to link (the published page), else inlined in a
-   * `<style>` (the preview, and pages rendered without a server). A custom design's CSS is always
-   * inlined, after it.
+   * `<style>` (the preview, and pages rendered without a server). Ignored with a custom design:
+   * its CSS and the platform's behaviour-only CSS under it are always inlined (decision
+   * `design-full`).
    */
   siteCssHref?: string;
   /** The platform runtime (`frontend/src/site-runtime/`, module `SITE_RUNTIME_ENTRY`): its URL. */
@@ -69,8 +70,9 @@ export interface SitePageInput extends Omit<
   /** The template id; the default one until step 42 adds a choice. */
   templateId?: string;
   /**
-   * The custom design the site uses (step 37, decision `design-storage`): its cleaned and checked
-   * files, merged over the template (`customSiteTemplate()`). Absent or null: the standard template.
+   * The custom design the site uses (step 37, decisions `design-storage`, `design-full`): its
+   * cleaned and checked files, a whole template of their own (`customSiteTemplate()`, `templateId`
+   * is then ignored). Absent or null: the standard template.
    */
   design?: SiteDesignFiles | null;
   /** The site's public address (`https://les-bles-dor.siteforge.fr`), for Open Graph and canonical. */
@@ -168,9 +170,7 @@ function rawText(text: string, element: 'style' | 'script'): string {
  * Throws only on a broken template, which the unit tests rule out.
  */
 export function renderSitePage(input: SitePageInput): SitePage {
-  const template = input.design
-    ? customSiteTemplate(input.design, input.templateId)
-    : siteTemplate(input.templateId);
+  const template = input.design ? customSiteTemplate(input.design) : siteTemplate(input.templateId);
   const route: SiteRoute = input.route ?? { page: 'home' };
   const catalogue = input.catalogue ?? { categories: [], products: [] };
   const planSections = (input.plan.pages[0]?.sections ?? []).map((s) => s.type);
@@ -266,13 +266,8 @@ export function renderSitePage(input: SitePageInput): SitePage {
       (href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`,
     ),
   ];
-  if (assets.siteCssHref) {
+  if (assets.siteCssHref && template.designCss === undefined) {
     head.push(`<link rel="stylesheet" href="${escapeHtml(assets.siteCssHref)}">`);
-    if (template.designCss) {
-      const css = rawText(template.designCss, 'style');
-      inlineStyles.push(css);
-      head.push(`<style>${css}</style>`);
-    }
   } else {
     const css = rawText(siteCss(template, theme), 'style');
     inlineStyles.push(css);

@@ -281,7 +281,7 @@ export function initQuickView(panel: HTMLElement): void {
       image.hidden = !src;
       // No picture: a copy of the card's illustration (platform SVG), as on the card.
       image.parentElement?.querySelector(':scope > .sf-ph')?.remove();
-      const art = src ? null : button.closest('.sf-product')?.querySelector('.sf-ph');
+      const art = src ? null : button.closest('[data-sf-card]')?.querySelector('.sf-ph');
       if (art) image.after(art.cloneNode(true));
     }
     setText('category', data.qvCategory ?? '');
@@ -365,7 +365,7 @@ export function initQuickAdd(panel: HTMLElement): void {
       else image.removeAttribute('src');
       image.hidden = !src;
       image.parentElement?.querySelector(':scope > .sf-ph')?.remove();
-      const art = src ? null : card.closest('.sf-product')?.querySelector('.sf-ph');
+      const art = src ? null : card.closest('[data-sf-card]')?.querySelector('.sf-ph');
       if (art) image.after(art.cloneNode(true));
     }
     setText('name', data.qaName ?? '');

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  platformCss,
   PUBLISH_MESSAGES,
   SECTION_VARIANTS,
   SITE_RUNTIME_ENTRY,
@@ -794,16 +795,19 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(home.text).toContain('class="dz-header"');
     expect(home.text).toContain('class="dz-hero"');
     expect(home.text).not.toContain('{{');
-    // The design's CSS is inlined after the linked site CSS, and allowed by its hash only.
-    expect(home.text).toContain(`<style>${DESIGN_CSS}</style>`);
-    const cssHash = createHash('sha256').update(DESIGN_CSS).digest('base64');
+    // Its CSS is inlined over the platform's behaviour CSS alone (no standard stylesheet, decision
+    // `design-full`), and allowed by its hash only.
+    const designCss = `${platformCss()}\n\n${DESIGN_CSS}`;
+    expect(home.text).toContain(`<style>${designCss}</style>`);
+    expect(home.text).not.toContain('/_sf/');
+    const cssHash = createHash('sha256').update(designCss).digest('base64');
     expect(home.headers['content-security-policy']).toContain(`'sha256-${cssHash}'`);
     // It names the « food » theme's font: that stylesheet is linked too.
     expect(home.text).toContain('href="/assets/site-fonts-food-abc123.css"');
-    // The blocks it leaves out keep the standard markup; the contact form is the platform's.
+    // Every page comes from the design; the contact form is the platform's.
     const about = await page(subdomain, '/a-propos').expect(200);
     expect(about.text).toContain('class="dz-band"');
-    expect(about.text).toContain('sf-about');
+    expect(about.text).not.toContain('sf-about');
     expect((await page(subdomain, '/contact').expect(200)).text).toContain(`data-site="${siteId}"`);
     const site = await visit(subdomain).expect(200);
     expect((site.body as PublicSite).design).toEqual({ html: DESIGN_HTML, css: DESIGN_CSS });

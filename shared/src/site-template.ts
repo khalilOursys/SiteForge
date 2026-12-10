@@ -214,13 +214,16 @@ export function checkSiteTemplate(template: ParsedTemplate): string[] {
 export interface SiteTemplate {
   id: string;
   page: ParsedTemplate;
-  /** `base.css`: layout, components and states, through the `--sf-*` variables. */
+  /**
+   * `base.css`: layout, components and states, through the `--sf-*` variables; for a custom design
+   * (step 37), the platform's behaviour-only `platform.css`.
+   */
   baseCss: string;
   /** `themes/<theme>.css`, for the themes the template has a file for. */
   themeCss: Partial<Record<SiteTheme, string>>;
   /**
-   * A custom design's `style.css` (step 37, `customSiteTemplate()`), loaded after the base and the
-   * theme; absent for a standard template.
+   * A custom design's `style.css` (step 37, `customSiteTemplate()`), loaded after the platform's
+   * CSS (no theme CSS under it, decision `design-full`); absent for a standard template.
    */
   designCss?: string;
 }
@@ -350,8 +353,8 @@ export function templateThemeCard(template: SiteTemplate, theme: SiteTheme): Tem
 }
 
 /**
- * The CSS of a site in `theme`: the template's base, then the theme's file (when it has one), then
- * a custom design's `style.css` (when the template is one, step 37).
+ * The CSS of a site in `theme`: the template's base, then the theme's file (when it has one); for
+ * a custom design (step 37) the platform's CSS, then the design's `style.css`.
  */
 export function siteCss(template: SiteTemplate, theme: SiteTheme): string {
   const css = `${template.baseCss}

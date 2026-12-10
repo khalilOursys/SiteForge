@@ -1,26 +1,27 @@
-// A custom design's files (step 37, T071, decisions `site-design-files`, `design-scope`,
-// `design-storage`): the AI's `index.html` (markers, the page skeleton and the showcase blocks) and
-// `style.css` are cleaned (`cleanDesignHtml()`, `cleanDesignCss()`), checked
-// (`checkDesignTemplate()`) and merged over the standard template (`customSiteTemplate()`): the
-// design's defines replace the standard ones, every other block (the shop, account, legal and FAQ
-// pages) keeps the standard markup, restyled by the design's CSS. `renderSitePage()` takes the
-// result through its `design` input. No DOM here: `shared` runs in Node and in the browser.
+// A custom design's files (step 37, T071, decisions `site-design-files`, `design-full`,
+// `design-storage`): the AI's `index.html` (markers: the page skeleton and every block of both
+// packs, decision `design-full`) and `style.css` are cleaned (`cleanDesignHtml()`,
+// `cleanDesignCss()`) and checked (`checkDesignTemplate()`); `customSiteTemplate()` makes them a
+// template of their own, rendered with the platform's behaviour-only CSS (`platform.css`) under
+// the design's and nothing of the standard templates. `renderSitePage()` takes it through its
+// `design` input. The neutral contract every design follows is `designContractSource()`. No DOM
+// here: `shared` runs in Node and in the browser.
 //
 // The cleaning is an allowlist (elements, attributes, CSS rules), so anything it doesn't know goes;
 // the page's Content-Security-Policy (`sitePageCsp()`) is the second wall.
 import { DESIGN_DEFINES, designSizeProblems } from './design.js';
-import { TEMPLATE_FILES } from './generated/templates.js';
+import { PLATFORM_FILES } from './generated/templates.js';
 import { SITE_THEMES, type SiteTheme } from './sector.js';
 import {
   checkSiteTemplate,
   partsIn,
   rootPathsIn,
+  rootSurfaces,
   rootVariables,
   siteTemplate,
   type SiteTemplate,
 } from './site-template.js';
 import { parseTemplate, TemplateError, type ParsedTemplate } from './template.js';
-import { DEFAULT_TEMPLATE } from './site-view.js';
 
 /** A design's two files, as stored (`DATA_DIR/designs/<siteId>/<designId>/`). */
 export interface SiteDesignFiles {
@@ -226,7 +227,7 @@ const ELEMENT_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   meta: ['charset', 'name', 'content'],
   a: ['href', 'target', 'rel'],
   img: ['src', 'alt', 'width', 'height', 'loading', 'decoding'],
-  button: ['type', 'disabled'],
+  button: ['type', 'disabled', 'data-alt'],
   time: ['datetime'],
   th: ['colspan', 'rowspan', 'scope', 'headers'],
   td: ['colspan', 'rowspan', 'headers'],
@@ -266,6 +267,7 @@ export const DESIGN_BEHAVIOURS: readonly string[] = [
   'reveal',
   'accordion',
   'drawer',
+  'gallery',
 ];
 
 const ANCHOR = /^#[A-Za-z0-9_-]+$/;
@@ -570,19 +572,16 @@ export function themeFontFamilies(
 }
 
 /**
- * The themes whose font stylesheet a page in `theme` with this design CSS links: the site's own
- * first, then each theme with a family the design names (a design may pick any self-hosted font).
+ * The themes whose font stylesheet a page links: the site's theme for the standard template; with
+ * a custom design's CSS, only the themes with a family the design names (a design may pick any
+ * self-hosted font, and the theme's own fonts aren't used under it: decision `design-full`).
  */
 export function designFontThemes(theme: SiteTheme, css: string | null | undefined): SiteTheme[] {
-  const themes: SiteTheme[] = [theme];
-  if (!css) return themes;
+  if (css === null || css === undefined) return [theme];
   const lower = css.toLowerCase();
-  for (const [other, families] of Object.entries(themeFontFamilies()) as [SiteTheme, string[]][]) {
-    if (other !== theme && families.some((family) => lower.includes(family.toLowerCase()))) {
-      themes.push(other);
-    }
-  }
-  return themes;
+  return (Object.entries(themeFontFamilies()) as [SiteTheme, string[]][])
+    .filter(([, families]) => families.some((family) => lower.includes(family.toLowerCase())))
+    .map(([name]) => name);
 }
 
 /** Whether every family of a `font-family` value is self-hosted, a system font or a variable. */
@@ -764,28 +763,72 @@ export const DESIGN_SHOP_PARTS = ['search', 'account-link', 'cart', 'shop-dialog
  */
 export const DESIGN_SKELETON_VALUES = ['nav', 'pageBand', 'reassurance'] as const;
 
-/** What a design's own block must hold, when it writes that block. */
-const DESIGN_DEFINE_NEEDS: Readonly<Record<string, { parts?: string[]; values?: string[] }>> = {
-  contact: { parts: ['contact-form'] },
-  footer: { values: ['legalLinks'] },
+/**
+ * What each block must hold besides `checkSiteTemplate()`'s `DEFINE_PARTS` (decision
+ * `design-full`): the parts without which a visitor couldn't reach the business, find, see or order
+ * a product, and the view values without which the block would lose the client's content.
+ */
+export const DESIGN_DEFINE_NEEDS: Readonly<
+  Record<string, { parts?: readonly string[]; values?: readonly string[] }>
+> = {
+  hero: { values: ['section'] },
+  'hero-slide': { values: ['this'] },
+  about: { values: ['section'] },
+  services: { values: ['section'] },
+  contact: { parts: ['contact-form'], values: ['section'] },
+  cta: { values: ['section'] },
+  footer: { values: ['legalLinks', 'site'] },
+  socials: { values: ['socials'] },
+  'legal-text': { values: ['this'] },
+  'product-card': { parts: ['quick-view', 'quick-add'], values: ['this'] },
+  categories: { values: ['section'] },
+  shop: { parts: ['product-card'], values: ['section'] },
+  arrivals: { parts: ['product-card'], values: ['section'] },
+  brands: { values: ['section'] },
+  listing: { parts: ['shop-sort', 'shop-filters', 'product-card'], values: ['section'] },
+  product: { parts: ['add-to-cart'], values: ['section'] },
+  cart: { parts: ['cart-page'], values: ['section'] },
+  checkout: { parts: ['checkout-page'], values: ['section'] },
+  login: { parts: ['login-page'], values: ['section'] },
+  account: { parts: ['account-page'], values: ['section'] },
+  legal: { parts: ['legal-text'], values: ['section'] },
+  faq: { values: ['section'] },
+  notfound: { values: ['section'] },
 };
 
-/** The design's page merged over the standard template's: its defines win. */
-function mergeTemplates(design: ParsedTemplate, standard: ParsedTemplate): ParsedTemplate {
-  const defines = new Map([...standard.defines, ...design.defines]);
-  const partials = new Set(partsIn(design.body));
-  for (const nodes of defines.values()) partsIn(nodes).forEach((part) => partials.add(part));
-  return { body: design.body, defines, partials };
+/**
+ * The only platform classes (`sf-…`) a design's markup may carry: the skip link and the text for
+ * screen readers, both styled by `platform.css`. Every other `sf-` class belongs to the platform's
+ * parts or to the standard templates (decision `design-full`: nothing of Lina's markup).
+ */
+export const DESIGN_PLATFORM_CLASSES: readonly string[] = ['sf-skip', 'sf-visually-hidden'];
+
+/** The `sf-` classes of a design's markup that `DESIGN_PLATFORM_CLASSES` doesn't allow. */
+function reservedClasses(html: string): string[] {
+  const found = new Set<string>();
+  for (const match of html.matchAll(/\sclass\s*=\s*(["'])([\s\S]*?)\1/gi)) {
+    const text = match[2].replace(MARKER, ' ');
+    for (const name of text.split(/\s+/)) {
+      if (/^sf-/i.test(name) && !DESIGN_PLATFORM_CLASSES.includes(name)) found.add(name);
+    }
+  }
+  return [...found];
+}
+
+/** The platform's behaviour-only CSS, the only CSS under a design's own (`platform.css`). */
+export function platformCss(): string {
+  return PLATFORM_FILES['platform.css'] ?? '';
 }
 
 /**
  * What is wrong with a cleaned design, in English (the generator's retry prompt and the logs;
  * never shown to clients). Empty when it can be used: sizes within the limits, markers that parse,
- * only `DESIGN_DEFINES` blocks, the skeleton's parts and values (`DESIGN_SKELETON_PARTS`, the Pack 2
- * `DESIGN_SHOP_PARTS`, `DESIGN_SKELETON_VALUES`), the contact form in its contact block, the legal
- * links in its footer, and the merged page passing `checkSiteTemplate()`.
+ * only `DESIGN_DEFINES` blocks, every block a site of either pack can show with its parts and
+ * values (`checkSiteTemplate()`, `DESIGN_DEFINE_NEEDS`), the skeleton's parts and values
+ * (`DESIGN_SKELETON_PARTS`, the Pack 2 `DESIGN_SHOP_PARTS`, `DESIGN_SKELETON_VALUES`), no
+ * reserved `sf-` class, and a CSS that declares the page's background `--sf-surface` in `:root`.
  */
-export function checkDesignTemplate(files: SiteDesignFiles, templateId?: string): string[] {
+export function checkDesignTemplate(files: SiteDesignFiles): string[] {
   const problems = designSizeProblems(files.html, files.css);
   if (problems.length) return problems;
   let design: ParsedTemplate;
@@ -821,54 +864,59 @@ export function checkDesignTemplate(files: SiteDesignFiles, templateId?: string)
       if (!values.has(value)) problems.push(`"${name}" never uses "${value}"`);
     }
   }
-  if (problems.length) return problems;
-  return checkSiteTemplate(mergeTemplates(design, siteTemplate(templateId).page));
+  const reserved = reservedClasses(files.html);
+  if (reserved.length) {
+    problems.push(
+      `Classes starting with "sf-" belong to the platform (only ${DESIGN_PLATFORM_CLASSES.join(', ')} are allowed): ${reserved.slice(0, 12).join(', ')}`,
+    );
+  }
+  if (!rootSurfaces(files.css).surface) {
+    problems.push('style.css must declare the page background as --sf-surface: #rrggbb; in :root');
+  }
+  return [...problems, ...checkSiteTemplate(design)];
 }
 
-const MERGED_CACHE_SIZE = 16;
-const merged = new Map<string, SiteTemplate>();
+const DESIGN_CACHE_SIZE = 16;
+const designs = new Map<string, SiteTemplate>();
 
 /**
- * The standard template `templateId` with a design over it, ready for `renderSitePage()`: the
- * design's skeleton and blocks, the standard blocks it leaves out, its CSS after the base and theme
- * (`siteCss()`). The files must be the cleaned ones; throws (`TemplateError` or `Error`) when they
+ * A custom design ready for `renderSitePage()` (decision `design-full`): its own page and blocks,
+ * its CSS over the platform's behaviour-only CSS (`baseCss`), no standard template and no theme
+ * CSS under it. The files must be the cleaned ones; throws (`TemplateError` or `Error`) when they
  * fail `checkDesignTemplate()`, which the server ran before saving them. The last few are cached.
  */
-export function customSiteTemplate(files: SiteDesignFiles, templateId?: string): SiteTemplate {
-  const standard = siteTemplate(templateId);
-  const key = `${standard.id}\u0000${files.html}\u0000${files.css}`;
-  const cached = merged.get(key);
+export function customSiteTemplate(files: SiteDesignFiles): SiteTemplate {
+  const key = `${files.html}\u0000${files.css}`;
+  const cached = designs.get(key);
   if (cached) {
-    merged.delete(key);
-    merged.set(key, cached);
+    designs.delete(key);
+    designs.set(key, cached);
     return cached;
   }
-  const problems = checkDesignTemplate(files, standard.id);
+  const problems = checkDesignTemplate(files);
   if (problems.length) throw new Error(`Custom design: ${problems.join('; ')}`);
   const template: SiteTemplate = {
-    ...standard,
-    page: mergeTemplates(parseTemplate(files.html), standard.page),
+    id: CUSTOM_TEMPLATE_ID,
+    page: parseTemplate(files.html),
+    baseCss: platformCss(),
+    themeCss: {},
     designCss: files.css,
   };
-  merged.set(key, template);
-  if (merged.size > MERGED_CACHE_SIZE) merged.delete(merged.keys().next().value as string);
+  designs.set(key, template);
+  if (designs.size > DESIGN_CACHE_SIZE) designs.delete(designs.keys().next().value as string);
   return template;
 }
 
+/** The `id` of a custom design's `SiteTemplate` (never a template folder's name). */
+export const CUSTOM_TEMPLATE_ID = 'custom';
+
 /**
- * The part of a standard template a design rewrites (decision `design-scope`), as source text
- * without the `{{! … }}` comments: the page skeleton, then its `DESIGN_DEFINES` blocks. The
- * Gemini prompt gives it as the reference of the markers, parts and view values to use.
+ * The custom design contract (decision `design-full`, `shared/templates/design-contract.html`):
+ * the page skeleton and every block of both packs with their markers, platform parts and view
+ * values in bare markup, no class but the platform's and no layout, each with a `{{! … }}` comment
+ * saying what it shows. The Gemini prompt gives it as the reference; it is itself a valid design
+ * (`checkDesignTemplate()` with any CSS declaring `--sf-surface`), the tests' bare design.
  */
-export function standardDesignSource(templateId: string = DEFAULT_TEMPLATE): string {
-  const key = Object.hasOwn(TEMPLATE_FILES, templateId) ? templateId : DEFAULT_TEMPLATE;
-  const html = (TEMPLATE_FILES[key]?.['site.html'] ?? '').replace(/\{\{![\s\S]*?\}\}/g, '');
-  const firstDefine = html.indexOf('{{#define ');
-  const skeleton = (firstDefine < 0 ? html : html.slice(0, firstDefine)).trimEnd();
-  const blocks: string[] = [];
-  for (const match of html.matchAll(/\{\{#define ([a-z-]+)\}\}[\s\S]*?\{\{\/define\}\}/g)) {
-    if (DESIGN_DEFINES.includes(match[1])) blocks.push(match[0]);
-  }
-  const source = [skeleton, '</body>', '</html>', ...blocks].join('\n');
-  return `${source.replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n')}\n`;
+export function designContractSource(): string {
+  return PLATFORM_FILES['design-contract.html'] ?? '';
 }

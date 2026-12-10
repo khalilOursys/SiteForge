@@ -1,12 +1,12 @@
 // The custom designs written by the AI for one site (step 37, T071, decisions `site-design-files`,
-// `custom-design-access`, `design-storage`, `design-scope`, `design-tab`). A design is one
-// `index.html` with markers (the page skeleton, header, footer and the showcase blocks) and one
-// `style.css` loaded over the standard template's CSS; every block it leaves out (the shop,
-// account, legal and FAQ pages) keeps the standard template's markup. The files live under
-// `DATA_DIR/designs/<siteId>/<designId>/`, the rows in `site_design`. This file holds the limits,
-// the request schemas, the response types and the French messages, for both sides.
+// `custom-design-access`, `design-storage`, `design-full`, `design-tab`). A design is a whole
+// independent design: one `index.html` with markers (the page skeleton and every block of both
+// packs) and one `style.css`, loaded over the platform's behaviour-only CSS alone (no standard
+// template under it). The files live under `DATA_DIR/designs/<siteId>/<designId>/`, the rows in
+// `site_design`. This file holds the limits, the request schemas, the response types and the
+// French messages, for both sides.
 import { z } from 'zod';
-import { SECTION_TYPES } from './plan.js';
+import { TEMPLATE_DEFINES, TEMPLATE_FRAGMENTS } from './site-template.js';
 
 /** Size limits of a design's files, in UTF-8 bytes (decision `design-storage`). */
 export const DESIGN_HTML_MAX_BYTES = 200 * 1024;
@@ -22,11 +22,12 @@ export const FREE_CUSTOM_DESIGNS = 3;
 export const DESIGNS_PER_DAY = 10;
 
 /**
- * The blocks (`{{#define …}}`) a custom design may write (decision `design-scope`): the section
- * types (hero, about, services, contact, footer), the call-to-action band, and its own hero slide
- * and social links fragments. Any other define comes from the standard template.
+ * The blocks (`{{#define …}}`) a custom design writes (decision `design-full`): every block of a
+ * standard template (`TEMPLATE_DEFINES`: both packs' sections, shop, account, legal, FAQ and
+ * not-found pages, all required) and its fragments (`TEMPLATE_FRAGMENTS`: product card, social
+ * links, legal text, hero slide, each required once the design calls it).
  */
-export const DESIGN_DEFINES: readonly string[] = [...SECTION_TYPES, 'cta', 'hero-slide', 'socials'];
+export const DESIGN_DEFINES: readonly string[] = [...TEMPLATE_DEFINES, ...TEMPLATE_FRAGMENTS];
 
 export const DESIGN_STATUSES = ['generating', 'ready', 'failed'] as const;
 export type DesignStatus = (typeof DESIGN_STATUSES)[number];

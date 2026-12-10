@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{> head}}
+</head>
+<body data-theme="{{theme}}">
+{{! The custom design contract (step 37, T071, decision `design-full`): the page skeleton and every
+    block of both packs with the markers, platform parts and view values each must use, in bare
+    markup with no class and no layout. A design writes its own markup and classes around them;
+    only the platform's behaviour CSS (shared/templates/platform.css) is loaded under its style.css.
+    The markers are the template engine's (shared/src/template.ts): values, url values, if / else,
+    each with this and @number / @first, platform parts, and one define per block. Classes starting
+    with « sf- » belong to the platform: a design uses its own prefix, and only the platform classes
+    sf-skip and sf-visually-hidden in its markup. Behaviour comes from data-sf attributes only. }}
+{{! The skip link: class sf-skip keeps it off screen until it has the keyboard focus. }}
+<a class="sf-skip" href="#sf-main">Aller au contenu</a>
+
+{{! Optional announcement bar: the city and the phone. }}
+{{#if announcement}}
+<aside aria-label="Informations pratiques">
+  <p>
+    {{#if announcement.city}}<span>{{announcement.city}}</span>{{/if}}
+    {{#if announcement.phone}}<span>Appelez-nous au <a href="tel:{{announcement.phoneHref}}">{{announcement.phone}}</a></span>{{/if}}
+  </p>
+</aside>
+{{/if}}
+
+{{! The header (data-sf="header": the script adds .is-scrolled once the page scrolls). The menu
+    button opens the mobile menu (data-sf-open="sf-menu"); the navigation lists `nav`; an item
+    with `menu` (Pack 2's « Boutique ») has a data-sf="dropdown": its [data-sf-toggle] button folds
+    and unfolds its [data-sf-panel] (data-sf-float: the design may open it on hover too). Pack 2
+    also shows the search, account and cart parts, each an icon button of the platform. }}
+<header data-sf="header">
+  <button type="button" aria-controls="sf-menu" aria-expanded="false" data-sf-open="sf-menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+    <span class="sf-visually-hidden">Ouvrir le menu</span>
+  </button>
+  <a href="/">
+    {{#if site.logo}}<img src="{{url site.logo}}" alt="{{site.logoAlt}}">{{else}}<span>{{site.name}}</span>{{/if}}
+  </a>
+  <nav aria-label="Navigation principale">
+    <ul>
+      {{#each nav}}{{#if this.menu}}
+      <li data-sf="dropdown" data-sf-float>
+        <a href="{{url this.href}}" aria-current="{{this.current}}">{{this.label}}</a>
+        <button type="button" aria-expanded="false" aria-controls="sf-shopmenu" data-sf-toggle><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg><span class="sf-visually-hidden">Catégories de la boutique</span></button>
+        <div id="sf-shopmenu" data-sf-panel>
+          <ul>
+            {{#each this.menu}}<li><a href="{{url this.href}}">{{this.name}}</a>{{#if this.subs}}<ul>{{#each this.subs}}<li><a href="{{url this.href}}">{{this.name}}</a></li>{{/each}}</ul>{{/if}}</li>{{/each}}
+          </ul>
+          <a href="{{url this.href}}">Tous les produits</a>
+        </div>
+      </li>
+      {{else}}<li><a href="{{url this.href}}" aria-current="{{this.current}}">{{this.label}}</a></li>{{/if}}{{/each}}
+    </ul>
+  </nav>
+  <div>
+    {{#if contact.phone}}
+    <a href="tel:{{contact.phoneHref}}">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /></svg>
+      <span class="sf-visually-hidden">Appeler le {{contact.phone}}</span>
+    </a>
+    {{/if}}
+    {{#if site.shop}}{{> search}}{{> account-link}}{{> cart}}{{/if}}
+  </div>
+</header>
+
+{{! The mobile menu (data-sf="menu", id sf-menu, hidden until opened; the script adds .is-open the
+    next frame, for a slide-in). Its first child is the panel (role="dialog"); a click on the menu
+    itself (the overlay around the panel) or on [data-sf-close] closes it. }}
+<div id="sf-menu" data-sf="menu" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="sf-menu-title">
+    <p id="sf-menu-title">Menu</p>
+    <button type="button" data-sf-close>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      <span class="sf-visually-hidden">Fermer le menu</span>
+    </button>
+    <ul>
+      {{#each nav}}{{#if this.menu}}
+      <li data-sf="dropdown">
+        <a href="{{url this.href}}" aria-current="{{this.current}}">{{this.label}}</a>
+        <button type="button" aria-expanded="false" aria-controls="sf-shopmenu-m" data-sf-toggle><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg><span class="sf-visually-hidden">Catégories de la boutique</span></button>
+        <ul id="sf-shopmenu-m" data-sf-panel>
+          {{#each this.menu}}<li><a href="{{url this.href}}">{{this.name}}</a>{{#if this.subs}}<ul>{{#each this.subs}}<li><a href="{{url this.href}}">{{this.name}}</a></li>{{/each}}</ul>{{/if}}</li>{{/each}}
+          <li><a href="{{url this.href}}">Tous les produits</a></li>
+        </ul>
+      </li>
+      {{else}}<li><a href="{{url this.href}}" aria-current="{{this.current}}">{{this.label}}</a></li>{{/if}}{{/each}}
+    </ul>
+    {{#if site.shop}}<a href="/compte">Mon compte</a>{{/if}}
+    {{#if contact}}
+    <div>
+      {{#if contact.phone}}<a href="tel:{{contact.phoneHref}}">{{contact.phone}}</a>{{/if}}
+      {{#if contact.email}}<a href="mailto:{{contact.email}}">{{contact.email}}</a>{{/if}}
+    </div>
+    {{/if}}
+  </div>
+</div>
+
+{{! Pack 2: the search window, the mini-cart and the product windows (platform part). }}
+{{#if site.shop}}{{> shop-dialogs}}{{/if}}
+
+<main id="sf-main" tabindex="-1">
+{{! The inner pages' band (/a-propos, /services, /contact, /mentions-legales, /faq): breadcrumbs,
+    the page's h1 and its intro. The home page has none (the hero's first title is the h1). }}
+{{#if pageBand}}
+<div>
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each pageBand.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{pageBand.label}}</span></li>
+    </ol>
+  </nav>
+  <h1>{{pageBand.title}}</h1>
+  {{#if pageBand.intro}}<p>{{pageBand.intro}}</p>{{/if}}
+</div>
+{{/if}}
+{{! The page's blocks, one define per block below, in the order of the page. }}
+{{> sections}}
+{{! The reassurance strip the client fills in Step 6 (2 to 4 items, each with a platform icon). }}
+{{#if reassurance}}
+<section aria-labelledby="sf-reassure-title">
+  <h2 class="sf-visually-hidden" id="sf-reassure-title">Nos engagements</h2>
+  <ul>
+    {{#each reassurance}}
+    <li>
+      {{> icon}}
+      <h3>{{this.title}}</h3>
+      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+</section>
+{{/if}}
+</main>
+
+{{> footer}}
+
+{{! ================================================================================== }}
+{{! Showcase blocks. Every block's root carries id="{{section.anchor}}".                 }}
+{{! ================================================================================== }}
+
+{{#define hero}}
+{{! The home page's opening: 1 to 3 slides (section.slides, each the fragment hero-slide). With
+    several (section.multiple) a data-sf="slider" carousel: [data-sf-track] holds the slides (it
+    scrolls sideways with snap points), [data-sf-nav] the arrows [data-sf-prev] / [data-sf-next],
+    [data-sf-dots] the dots the script writes (buttons of class sf-slider__dot, aria-current on
+    the current one); data-sf-loop goes round. Then the optional highlights (2 to 4). }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  {{#if section.multiple}}
+  <div data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
+    <div data-sf-track>
+      {{#each section.slides}}
+      <div id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
+      {{/each}}
+    </div>
+    <div data-sf-nav>
+      <button type="button" data-sf-prev aria-label="Diapositive précédente"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
+      <button type="button" data-sf-next aria-label="Diapositive suivante"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
+    </div>
+    <div data-sf-dots></div>
+  </div>
+  {{else}}
+  {{#each section.slides}}{{> hero-slide}}{{/each}}
+  {{/if}}
+  {{#if section.highlights}}
+  <h2 class="sf-visually-hidden">Nos points forts</h2>
+  <ul>
+    {{#each section.highlights}}
+    <li>
+      <h3>{{this.title}}</h3>
+      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+  {{/if}}
+</section>
+{{/define}}
+
+{{#define hero-slide}}
+{{! One slide, in the scope of a slide: its picture (or the platform placeholder), the tagline,
+    the title (h1 on the first slide, h2 on the others), the subtitle and up to two buttons. }}
+<div>
+  {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
+  {{#if site.tagline}}<p>{{site.tagline}}</p>{{/if}}
+  {{#if this.first}}<h1>{{this.title}}</h1>{{else}}<h2>{{this.title}}</h2>{{/if}}
+  {{#if this.subtitle}}<p>{{this.subtitle}}</p>{{/if}}
+  {{#if this.ctaLabel}}<a href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+  {{#if this.moreLabel}}<a href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+</div>
+{{/define}}
+
+{{#define about}}
+{{! The story: on the home page a teaser (section.teaser: one paragraph and « En savoir plus » to
+    section.moreHref), on /a-propos the whole text, the picture and the values (section.values;
+    section.quote and section.cards are the same values split as the first one and the others). }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  {{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  {{#each section.paragraphs}}<p>{{this}}</p>{{/each}}
+  {{#if section.values}}
+  <ul>
+    {{#each section.values}}
+    <li>
+      <h3>{{this.title}}</h3>
+      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+  {{/if}}
+  {{#if section.moreHref}}<a href="{{url section.moreHref}}">En savoir plus</a>{{/if}}
+</section>
+{{/define}}
+
+{{#define services}}
+{{! The services (on the home page the first ones and « Voir toutes nos prestations »): title,
+    description and an optional price hint each. }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
+  <ul>
+    {{#each section.items}}
+    <li>
+      <h3>{{this.title}}</h3>
+      {{#if this.description}}<p>{{this.description}}</p>{{/if}}
+      {{#if this.price}}<p>{{this.price}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+  {{#if section.moreHref}}<a href="{{url section.moreHref}}">Voir toutes nos prestations</a>{{/if}}
+</section>
+{{/define}}
+
+{{#define contact}}
+{{! The contact details and the platform's contact form (required: it is how visitors reach the
+    business). }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
+  <ul>
+    {{#if section.phone}}<li><span>Téléphone</span> <a href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{#if section.hours}} <span>{{section.hours}}</span>{{/if}}</li>{{/if}}
+    {{#if section.email}}<li><span>E-mail</span> <a href="mailto:{{section.email}}">{{section.email}}</a></li>{{/if}}
+    {{#if section.address}}<li><span>Adresse</span> <span>{{section.address}}</span></li>{{/if}}
+    {{#if whatsapp}}<li><span>WhatsApp</span> <a href="{{url whatsapp.href}}" target="_blank" rel="noopener noreferrer">{{whatsapp.number}}</a></li>{{/if}}
+    {{#if section.hours}}{{#if section.phone}}{{else}}<li><span>Horaires</span> <span>{{section.hours}}</span></li>{{/if}}{{/if}}
+  </ul>
+  {{> contact-form}}
+</section>
+{{/define}}
+
+{{#define cta}}
+{{! The home page's call to action: eyebrow, title, text, one or two buttons. }}
+<section id="{{section.anchor}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
+  <a href="{{url section.ctaHref}}">{{section.ctaLabel}}</a>
+  {{#if section.moreLabel}}<a href="{{url section.moreHref}}">{{section.moreLabel}}</a>{{/if}}
+</section>
+{{/define}}
+
+{{#define socials}}
+{{! The business's social links (each a platform icon), or nothing. }}
+{{#if socials}}
+<ul aria-label="Réseaux sociaux">
+  {{#each socials}}<li><a href="{{url this.href}}" target="_blank" rel="noopener noreferrer" aria-label="{{this.name}}" title="{{this.label}}">{{> icon}}</a></li>{{/each}}
+</ul>
+{{/if}}
+{{/define}}
+
+{{#define footer}}
+{{! The footer: the brand, the shop's categories (Pack 2), the pages and information links, the
+    contact details, then the legal links (required: legalLinks) and the copyright. }}
+<footer id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <div>
+    {{#if site.logo}}<img src="{{url site.logo}}" alt="{{site.logoAlt}}">{{/if}}
+    <p>{{site.name}}</p>
+    {{#if section.text}}<p>{{section.text}}</p>{{/if}}
+    {{> socials}}
+  </div>
+  {{#if shopMenu}}
+  <nav aria-labelledby="sf-footer-shop">
+    <h2 id="sf-footer-shop">Boutique</h2>
+    <ul>
+      {{#each shopMenu}}<li><a href="{{url this.href}}">{{this.name}}</a></li>{{/each}}
+      <li><a href="/boutique">Tous les produits</a></li>
+    </ul>
+  </nav>
+  {{/if}}
+  <nav aria-labelledby="sf-footer-pages">
+    <h2 id="sf-footer-pages">Informations</h2>
+    <ul>
+      {{#each nav}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      {{#each infoLinks}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+    </ul>
+  </nav>
+  {{#if contact}}
+  <div>
+    <h2>Contact</h2>
+    <ul>
+      {{#if contact.address}}<li>{{contact.address}}</li>{{/if}}
+      {{#if contact.phone}}<li><a href="tel:{{contact.phoneHref}}">{{contact.phone}}</a></li>{{/if}}
+      {{#if contact.email}}<li><a href="mailto:{{contact.email}}">{{contact.email}}</a></li>{{/if}}
+      {{#if contact.hours}}<li>Horaires : {{contact.hours}}</li>{{/if}}
+    </ul>
+  </div>
+  {{/if}}
+  <p>© {{site.year}} {{site.name}}. Tous droits réservés.</p>
+  <nav aria-label="Informations légales">
+    <ul>
+      {{#each legalLinks}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+    </ul>
+  </nav>
+  {{#if site.domain}}<p>{{site.domain}}</p>{{/if}}
+</footer>
+{{/define}}
+
+{{#define notfound}}
+{{! « Page introuvable » (404): breadcrumbs, title, text, back to the home page. }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{section.title}}</span></li>
+    </ol>
+  </nav>
+  <h1>{{section.title}}</h1>
+  <p>{{section.intro}}</p>
+  <a href="{{url section.homeHref}}">Retour à l’accueil</a>
+</section>
+{{/define}}
+
+{{#define legal}}
+{{! /mentions-legales: a table of contents, then the numbered parts, each with its articles
+    (paragraphs, facts as a definition list, lists); every text goes through the fragment
+    legal-text (a value still missing is marked « à compléter »). }}
+<section id="{{section.anchor}}">
+  <nav aria-labelledby="sf-legal-toc">
+    <p id="sf-legal-toc">Sommaire</p>
+    <ol>
+      {{#each section.sections}}<li><a href="#{{this.id}}">{{this.number}}. {{this.short}}</a></li>{{/each}}
+    </ol>
+  </nav>
+  {{#if section.email}}
+  <div>
+    <p>Une question ?</p>
+    {{#if section.phone}}<a href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{/if}}
+    <a href="mailto:{{section.email}}">{{section.email}}</a>
+  </div>
+  {{/if}}
+  {{#each section.sections}}
+  <article id="{{this.id}}" aria-labelledby="sf-legal-{{this.id}}">
+    <h2 id="sf-legal-{{this.id}}">{{this.number}}. {{this.title}}</h2>
+    {{#each this.articles}}
+    <h3>{{this.title}}</h3>
+    {{#each this.paragraphs}}<p>{{> legal-text}}</p>{{/each}}
+    {{#if this.facts}}<dl>{{#each this.facts}}<div><dt>{{this.label}}</dt><dd>{{> legal-text}}</dd></div>{{/each}}</dl>{{/if}}
+    {{#if this.list}}<ul>{{#each this.list}}<li>{{> legal-text}}</li>{{/each}}</ul>{{/if}}
+    {{/each}}
+  </article>
+  {{/each}}
+</section>
+{{/define}}
+
+{{#define legal-text}}{{#each this.parts}}{{#if this.todo}}<mark>{{this.text}}</mark>{{else}}{{#if this.strong}}<strong>{{this.text}}</strong>{{else}}{{this.text}}{{/if}}{{/if}}{{/each}}{{/define}}
+
+{{#define faq}}
+{{! /faq: the topics as links (section.topics: when there are several groups), each group a list
+    of native <details> in a data-sf="accordion" (one open at a time), then the help box. }}
+<section id="{{section.anchor}}">
+  {{#if section.topics}}
+  <nav aria-label="Thèmes des questions">
+    <ul>
+      {{#each section.groups}}<li><a href="#{{this.anchor}}">{{this.title}}</a></li>{{/each}}
+    </ul>
+  </nav>
+  {{/if}}
+  {{#each section.groups}}
+  <section id="{{this.anchor}}" aria-labelledby="{{this.anchor}}-title">
+    <h2 id="{{this.anchor}}-title">{{this.title}}</h2>
+    <div data-sf="accordion">
+      {{#each this.items}}
+      <details>
+        <summary>{{this.question}}</summary>
+        {{#each this.paragraphs}}<p>{{this}}</p>{{/each}}
+      </details>
+      {{/each}}
+    </div>
+  </section>
+  {{/each}}
+  <div>
+    <h2>Vous ne trouvez pas votre réponse ?</h2>
+    <p>Écrivez-nous ou appelez-nous : nous vous répondons rapidement.</p>
+    {{#if section.contactHref}}<a href="{{url section.contactHref}}">Nous écrire</a>{{/if}}
+    {{#if section.whatsappHref}}<a href="{{url section.whatsappHref}}" target="_blank" rel="noopener noreferrer">WhatsApp</a>{{/if}}
+    {{#if section.phone}}<a href="tel:{{section.phoneHref}}">{{section.phone}}</a>{{/if}}
+  </div>
+</section>
+{{/define}}
+
+{{! ================================================================================== }}
+{{! Pack 2 shop blocks.                                                                  }}
+{{! ================================================================================== }}
+
+{{#define product-card}}
+{{! One product of a grid or slider (in the scope of the product; the list item is the card,
+    data-sf-card on it): pictures (a second one shows on hover when the design wants), badges, the
+    platform's « Aperçu » and « Ajouter » buttons (quick-view, quick-add), category, name linked to
+    the product page, price and old price. }}
+<li data-sf-card>
+  {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{#if this.image2}}<img src="{{url this.image2}}" alt="" loading="lazy">{{/if}}{{else}}{{> placeholder}}{{/if}}
+  {{#if this.discount}}<span><span class="sf-visually-hidden">Remise </span>{{this.discount}}</span>{{/if}}
+  {{#if this.isNew}}<span>Nouveau</span>{{/if}}
+  {{#if this.inStock}}{{else}}<span>Épuisé</span>{{/if}}
+  {{> quick-view}}{{> quick-add}}
+  {{#if this.category}}<p>{{this.category}}</p>{{/if}}
+  <h3><a href="{{url this.href}}">{{this.name}}</a></h3>
+  <p><span>{{this.price}}</span>{{#if this.compareAt}} <s><span class="sf-visually-hidden">au lieu de </span>{{this.compareAt}}</s>{{/if}}</p>
+</li>
+{{/define}}
+
+{{#define categories}}
+{{! Home page: one card per level-1 category (picture, product count, name, description). }}
+<section id="{{section.anchor}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  <a href="{{url section.href}}">Tous les produits</a>
+  <ul>
+    {{#each section.categories}}
+    <li>
+      {{#if this.image}}<img src="{{url this.image}}" alt="" loading="lazy">{{else}}{{> placeholder}}{{/if}}
+      <span>{{this.countLabel}}</span>
+      <h3><a href="{{url this.href}}">{{this.name}}</a></h3>
+      {{#if this.description}}<p>{{this.description}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+</section>
+{{/define}}
+
+{{#define shop}}
+{{! Home page: a selection of products, then a link to the whole shop. }}
+<section id="{{section.anchor}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  <p>{{section.intro}}</p>
+  <ul>
+    {{#each section.products}}{{> product-card}}{{/each}}
+  </ul>
+  <a href="{{url section.href}}">Voir toute la boutique</a>
+</section>
+{{/define}}
+
+{{#define arrivals}}
+{{! Home page: one tab per level-1 category (data-sf="tabs": the [data-sf-tablist] stays hidden
+    without the script and every [data-sf-tabpanel] shows), each panel a slider of its newest
+    products. }}
+<section id="{{section.anchor}}">
+  <div data-sf="tabs">
+    <p>{{section.eyebrow}}</p>
+    <h2 id="{{section.anchor}}-title">{{section.title}}</h2>
+    <p>{{section.intro}}</p>
+    {{#if section.tabs}}
+    <div role="tablist" aria-labelledby="{{section.anchor}}-title" data-sf-tablist hidden>
+      {{#each section.categories}}<button type="button" role="tab" id="{{this.tabId}}" aria-controls="{{this.panelId}}" aria-selected="{{#if this.selected}}true{{else}}false{{/if}}">{{this.name}} <span>{{this.count}}</span></button>{{/each}}
+    </div>
+    {{/if}}
+    {{#each section.categories}}
+    <div id="{{this.panelId}}" data-sf-tabpanel>
+      <div data-sf="slider">
+        <p>{{this.label}}</p>
+        <div data-sf-nav>
+          <button type="button" data-sf-prev aria-label="Produits précédents"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
+          <button type="button" data-sf-next aria-label="Produits suivants"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
+        </div>
+        <ul data-sf-track>
+          {{#each this.products}}{{> product-card}}{{/each}}
+        </ul>
+        <div data-sf-dots></div>
+      </div>
+      <a href="{{url this.href}}">Tout le rayon {{this.name}}</a>
+    </div>
+    {{/each}}
+  </div>
+</section>
+{{/define}}
+
+{{#define brands}}
+{{! Home page: the partner brands entered in Step 6, a slider of cards (picture or placeholder,
+    initials, name, text, place). No link. }}
+<section id="{{section.anchor}}">
+  <div data-sf="slider">
+    <p>{{section.eyebrow}}</p>
+    <h2 id="{{section.anchor}}-title">{{section.title}}</h2>
+    <p>{{section.intro}}</p>
+    <div data-sf-nav>
+      <button type="button" data-sf-prev aria-label="Marques précédentes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
+      <button type="button" data-sf-next aria-label="Marques suivantes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
+    </div>
+    <ul data-sf-track tabindex="0" aria-labelledby="{{section.anchor}}-title">
+      {{#each section.brands}}
+      <li>
+        {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="lazy">{{else}}{{> placeholder}}{{/if}}
+        <span aria-hidden="true">{{this.initials}}</span>
+        <h3>{{this.name}}</h3>
+        {{#if this.text}}<p>{{this.text}}</p>{{/if}}
+        {{#if this.place}}<p>{{this.place}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    <div data-sf-dots></div>
+  </div>
+</section>
+{{/define}}
+
+{{#define listing}}
+{{! /boutique and /categorie/<slug>: breadcrumbs, the h1, the product count; when the shop is empty
+    a message. Otherwise a toolbar (the « Filtres » button opens the drawer below 992 px, and the
+    platform's sort), the filters (data-sf="drawer" id sf-filterpanel: inline from 992 px, a
+    full-window panel below; its first child is the panel) with the category links and the
+    platform's filters, the active filters, then the products or the « no result » message. }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{section.title}}</span></li>
+    </ol>
+  </nav>
+  <h1>{{section.title}}</h1>
+  {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
+  {{#if section.shopEmpty}}
+  <h2>Aucun produit en vente pour le moment</h2>
+  <p>Revenez bientôt : la boutique se prépare.</p>
+  {{else}}
+  <p>Affichage de <strong>{{section.countLabel}}</strong></p>
+  <button type="button" aria-controls="sf-filterpanel" aria-expanded="false" data-sf-open="sf-filterpanel">Filtres</button>
+  {{> shop-sort}}
+  <div id="sf-filterpanel" data-sf="drawer">
+    <div role="region" aria-labelledby="sf-filterpanel-title">
+      <h2 id="sf-filterpanel-title">Filtres</h2>
+      <a href="{{url section.resetHref}}">Réinitialiser</a>
+      <button type="button" data-sf-close>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        <span class="sf-visually-hidden">Fermer les filtres</span>
+      </button>
+      <nav aria-labelledby="sf-filter-cats">
+        <h3 id="sf-filter-cats">Catégories</h3>
+        <ul>
+          {{#each section.categories}}<li data-sf-sub="{{#if this.sub}}true{{else}}false{{/if}}"><a href="{{url this.href}}" aria-current="{{this.current}}"><span>{{this.name}}</span> <span>({{this.count}})</span></a></li>{{/each}}
+        </ul>
+      </nav>
+      {{> shop-filters}}
+    </div>
+  </div>
+  <div>
+    <span>Filtres actifs :</span>
+    {{#if section.activeFilters}}
+    <ul>
+      {{#each section.activeFilters}}<li><a href="{{url this.href}}"><span>{{this.label}}</span><span aria-hidden="true">×</span><span class="sf-visually-hidden"> (retirer)</span></a></li>{{/each}}
+    </ul>
+    <a href="{{url section.resetHref}}">Tout effacer</a>
+    {{else}}
+    <span>Tous les produits affichés</span>
+    {{/if}}
+  </div>
+  <h2 class="sf-visually-hidden">Produits</h2>
+  {{#if section.empty}}
+  <h3>Aucun produit ne correspond à vos filtres</h3>
+  <p>Essayez un autre mot-clé, ou <a href="{{url section.resetHref}}">réinitialisez les filtres</a>.</p>
+  {{else}}
+  <ul>
+    {{#each section.products}}{{> product-card}}{{/each}}
+  </ul>
+  {{/if}}
+  {{/if}}
+</section>
+{{/define}}
+
+{{#define product}}
+{{! /produit/<id>: breadcrumbs, the gallery (data-sf="gallery": [data-sf-gallery-main] is the big
+    picture, each [data-sf-gallery-thumb] button shows its own), badges, the h1, the price, the
+    platform's purchase form (add-to-cart, required), the stock, the description and information
+    as a data-sf="accordion", then related products. }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{section.title}}</span></li>
+    </ol>
+  </nav>
+  <div data-sf="gallery">
+    {{#if section.product.image}}<img src="{{url section.product.image}}" alt="{{section.product.imageAlt}}" data-sf-gallery-main>{{else}}{{> placeholder}}{{/if}}
+    {{#if section.product.gallery}}
+    <ul>
+      {{#each section.product.images}}
+      <li><button type="button" aria-label="{{this.label}}" aria-pressed="{{#if @first}}true{{else}}false{{/if}}" data-alt="{{this.alt}}" data-sf-gallery-thumb><img src="{{url this.url}}" alt=""></button></li>
+      {{/each}}
+    </ul>
+    {{/if}}
+  </div>
+  {{#if section.product.discount}}<span><span class="sf-visually-hidden">Remise </span>{{section.product.discount}}</span>{{/if}}
+  {{#if section.product.isNew}}<span>Nouveau</span>{{/if}}
+  {{#if section.product.inStock}}{{else}}<span>Épuisé</span>{{/if}}
+  {{#if section.product.categoryLine}}<p>{{section.product.categoryLine}}</p>{{/if}}
+  <h1>{{section.title}}</h1>
+  <p><span>{{section.product.price}}</span>{{#if section.product.compareAt}} <s><span class="sf-visually-hidden">au lieu de </span>{{section.product.compareAt}}</s>{{/if}}</p>
+  {{#if section.product.saving}}<p>{{section.product.saving}}</p>{{/if}}
+  {{> add-to-cart}}
+  <p data-sf-stock="{{#if section.product.inStock}}in{{else}}out{{/if}}">{{section.product.stockLabel}}</p>
+  <div data-sf="accordion">
+    {{#if section.product.paragraphs}}
+    <details open>
+      <summary>Description</summary>
+      {{#each section.product.paragraphs}}<p>{{this}}</p>{{/each}}
+    </details>
+    {{/if}}
+    {{#each section.info}}
+    <details>
+      <summary>{{this.title}}</summary>
+      <p>{{this.text}}</p>
+    </details>
+    {{/each}}
+  </div>
+  {{#if section.related}}
+  <h2>Vous aimerez aussi</h2>
+  <a href="{{url section.relatedHref}}">{{section.relatedLinkLabel}}</a>
+  <ul>
+    {{#each section.related}}{{> product-card}}{{/each}}
+  </ul>
+  {{/if}}
+</section>
+{{/define}}
+
+{{#define cart}}
+{{! /panier: breadcrumbs, the h1, the count line the script fills ([data-sf-cart-countline]),
+    « Continuer mes achats », the platform's cart (cart-page, required), then suggestions. }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">Panier</span></li>
+    </ol>
+  </nav>
+  <h1>{{section.title}}</h1>
+  <p data-sf-cart-countline></p>
+  <a href="{{url section.shopHref}}"><span aria-hidden="true">←</span> Continuer mes achats</a>
+  {{> cart-page}}
+  {{#if section.suggestions}}
+  <h2>Vous pourriez aussi aimer</h2>
+  <a href="{{url section.shopHref}}">Voir toute la boutique</a>
+  <ul>
+    {{#each section.suggestions}}{{> product-card}}{{/each}}
+  </ul>
+  {{/if}}
+</section>
+{{/define}}
+
+{{#define checkout}}
+{{! /commande: breadcrumbs, a hidden h1, the platform's order form and summary (checkout-page,
+    required). }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{section.title}}</span></li>
+    </ol>
+  </nav>
+  <h1 class="sf-visually-hidden">{{section.title}}</h1>
+  {{> checkout-page}}
+</section>
+{{/define}}
+
+{{#define login}}
+{{! /connexion: breadcrumbs and the platform's login and sign-up forms (login-page, required). }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{section.title}}</span></li>
+    </ol>
+  </nav>
+  {{> login-page}}
+</section>
+{{/define}}
+
+{{#define account}}
+{{! /compte: breadcrumbs and the platform's customer account (account-page, required). }}
+<section id="{{section.anchor}}">
+  <nav aria-label="Fil d’Ariane">
+    <ol>
+      {{#each section.breadcrumbs}}<li><a href="{{url this.href}}">{{this.label}}</a></li>{{/each}}
+      <li><span aria-current="page">{{section.title}}</span></li>
+    </ol>
+  </nav>
+  {{> account-page}}
+</section>
+{{/define}}
+</body>
+</html>
