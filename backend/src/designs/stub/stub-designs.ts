@@ -495,7 +495,7 @@ a.dz-detail__value{display:inline-block;min-height:44px;line-height:44px;}
 .dz-footer__logo{max-height:56px;width:auto;margin-bottom:.75rem;}
 .dz-footer__title{font-size:.875rem;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.75rem;}
 .dz-footer__list,.dz-footer__legal{list-style:none;padding:0;color:var(--sf-ink-muted);}
-.dz-footer__link{display:inline-block;min-height:44px;line-height:44px;color:var(--sf-ink);}
+.dz-footer__link{display:inline-block;min-width:44px;min-height:44px;line-height:44px;color:var(--sf-ink);}
 .dz-footer__bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2.5rem;padding-block:1.25rem;border-top:1px solid var(--sf-border);color:var(--sf-ink-muted);font-size:.875rem;}
 .dz-footer__legal{display:flex;flex-wrap:wrap;gap:0 1.25rem;}
 @media (min-width:768px){

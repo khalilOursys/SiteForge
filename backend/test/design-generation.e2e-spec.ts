@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { DESIGN_MESSAGES, DESIGNS_PER_DAY, type SiteDesignsResponse } from '@siteforge/shared';
+import {
+  DESIGN_MESSAGES,
+  DESIGNS_PER_DAY,
+  type SiteDesignFiles,
+  type SiteDesignsResponse,
+} from '@siteforge/shared';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
@@ -16,6 +21,11 @@ import {
   type DesignRetry,
 } from '../src/designs/design-generator.types';
 import { DesignsService, STALE_GENERATION_MS } from '../src/designs/designs.service';
+import {
+  DesignCheckUnavailableError,
+  DesignQualityService,
+  type DesignCheckReport,
+} from '../src/designs/quality/design-quality.service';
 import { StubDesignGenerator } from '../src/designs/stub/stub-design.generator';
 import { GeneratorError } from '../src/generation/gemini/gemini.generator';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -43,12 +53,41 @@ class ScriptedGenerator implements DesignGenerator {
   }
 }
 
+/** A browser report as `DesignQualityService.check()` gives it. */
+function report(problems: string[] = []): DesignCheckReport {
+  return {
+    mode: 'browser',
+    passed: problems.length === 0,
+    runtime: true,
+    checkedAt: new Date().toISOString(),
+    durationMs: 1,
+    pages: [],
+    problems,
+  };
+}
+
+/**
+ * Stands for the browser checks (part D, `design-quality.spec.ts` runs the real ones): passes
+ * unless a test queues another answer. The sites here have no plan, which the real checks need.
+ */
+class ScriptedQuality {
+  readonly queue: (() => Promise<DesignCheckReport>)[] = [];
+  readonly checked: SiteDesignFiles[] = [];
+
+  check(_site: unknown, files: SiteDesignFiles): Promise<DesignCheckReport> {
+    this.checked.push(files);
+    const next = this.queue.shift();
+    return next ? next() : Promise.resolve(report());
+  }
+}
+
 describe('Custom design generation (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let designs: DesignsService;
   let dataDir: string;
   const generator = new ScriptedGenerator();
+  const quality = new ScriptedQuality();
   const previousDataDir = process.env.DATA_DIR;
   const emails: string[] = [];
 
@@ -101,6 +140,8 @@ describe('Custom design generation (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DESIGN_GENERATOR)
       .useValue(generator)
+      .overrideProvider(DesignQualityService)
+      .useValue(quality)
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
@@ -112,6 +153,8 @@ describe('Custom design generation (e2e)', () => {
   afterEach(() => {
     generator.queue.length = 0;
     generator.calls.length = 0;
+    quality.queue.length = 0;
+    quality.checked.length = 0;
   });
 
   afterAll(async () => {
@@ -247,6 +290,54 @@ describe('Custom design generation (e2e)', () => {
     );
     expect(failed.failureReason).not.toContain('alert');
     expect(designFolders(siteId)).toEqual([before.activeDesignId]);
+  });
+
+  it('checks the cleaned design in the browser, retries with its problems and saves the report', async () => {
+    const { cookie, siteId } = await newSite();
+    const problems = [
+      'At 375 px on the home page (/): the page is 412 px wide on a 375 px screen (horizontal scrolling)',
+    ];
+    quality.queue.push(() => Promise.resolve(report(problems)));
+    await generate(cookie, siteId);
+    expect(generator.calls).toHaveLength(2);
+    expect(generator.calls[1].retry?.problems).toEqual(problems);
+    // Only designs that passed `checkDesignTemplate()` reach the browser.
+    expect(quality.checked).toHaveLength(2);
+    expect(quality.checked[0].html).toContain('{{> head}}');
+    const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
+    expect(row).toMatchObject({ status: 'ready', attempts: 2 });
+    expect(row.checks).toMatchObject({ mode: 'browser', passed: true, problems: [] });
+  });
+
+  it('keeps the last browser report of a design that fails its checks twice', async () => {
+    const { cookie, siteId } = await newSite();
+    quality.queue.push(
+      () => Promise.resolve(report(['first problem'])),
+      () => Promise.resolve(report(['second problem'])),
+    );
+    await generate(cookie, siteId);
+    const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
+    expect(row).toMatchObject({ status: 'failed', attempts: 2, failureReason: 'second problem' });
+    expect(row.checks).toMatchObject({ passed: false, problems: ['second problem'] });
+    expect(designFolders(siteId)).toEqual([]);
+    expect((await list(cookie, siteId)).usedCount).toBe(0);
+  });
+
+  it('fails at once, without a retry, when the browser checks cannot run', async () => {
+    const { cookie, siteId } = await newSite();
+    quality.queue.push(() =>
+      Promise.reject(new DesignCheckUnavailableError('the browser could not start')),
+    );
+    await generate(cookie, siteId);
+    expect(generator.calls).toHaveLength(1);
+    const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
+    expect(row).toMatchObject({
+      status: 'failed',
+      attempts: 1,
+      failureReason: 'Quality checks unavailable: the browser could not start',
+      checks: null,
+    });
+    expect(designFolders(siteId)).toEqual([]);
   });
 
   it('stops at once on a generator error that is not retryable', async () => {

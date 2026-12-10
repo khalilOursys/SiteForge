@@ -23,8 +23,7 @@ import {
   siteStylesheet,
 } from './site-page-assets';
 
-/** Default `PUBLIC_SITE_DIR`: the frontend's Vite build, from the backend workspace. */
-export const DEFAULT_PUBLIC_SITE_DIR = '../frontend/dist';
+export { DEFAULT_PUBLIC_SITE_DIR } from './site-page-assets';
 /** Vite's hashed assets, the only other files served on a site's host. */
 const ASSETS_PREFIX = '/assets/';
 

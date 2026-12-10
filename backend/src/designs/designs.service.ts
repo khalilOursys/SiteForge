@@ -30,7 +30,7 @@ import {
   type SiteDesignsResponse,
   type StylePreset,
 } from '@siteforge/shared';
-import type { Site, SiteDesign } from '../generated/prisma/client';
+import type { Prisma, Site, SiteDesign } from '../generated/prisma/client';
 import { parseBody } from '../catalogue/parse-body';
 import { FilesService } from '../files/files.service';
 import { GeneratorError } from '../generation/gemini/gemini.generator';
@@ -48,6 +48,11 @@ import {
   type DesignGenerator,
   type DesignInput,
 } from './design-generator.types';
+import {
+  DesignCheckUnavailableError,
+  DesignQualityService,
+  type DesignCheckReport,
+} from './quality/design-quality.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -64,6 +69,10 @@ export const STALE_GENERATION_MS = 15 * 60_000;
 const FAILURE_REASON_MAX = 1_000;
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+
+/** A report as the `checks` column takes it. */
+const checksJson = (report: DesignCheckReport | null) =>
+  report ? (report as unknown as Prisma.InputJsonObject) : undefined;
 
 /**
  * Midnight in Paris of the day `now` falls in, as an instant: the « 10 per day » of
@@ -135,6 +144,7 @@ export class DesignsService {
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
     private readonly sites: SitesService,
+    private readonly quality: DesignQualityService,
     @Inject(DESIGN_GENERATOR) private readonly generator: DesignGenerator,
   ) {}
 
@@ -200,7 +210,7 @@ export class DesignsService {
     });
 
     const input = toDesignInput(site, brief, site.customDesignCount);
-    const run = this.run(design, input).finally(() => this.running.delete(design.id));
+    const run = this.run(design, site, input).finally(() => this.running.delete(design.id));
     this.running.set(design.id, run);
     return this.toResponse(site.id);
   }
@@ -234,16 +244,18 @@ export class DesignsService {
 
   /**
    * One generation (flow (4) of `design-storage`): up to `MAX_DESIGN_ATTEMPTS` tries, each output
-   * cleaned and checked, the problems sent back with the retry; a good one is written to its
+   * cleaned and checked (`checkDesignTemplate()`, then in the browser: `DesignQualityService`,
+   * decision `design-checks`), the problems sent back with the retry; a good one is written to its
    * folder (`wx`), then one transaction makes the row `ready` with the next number, adds 1 to
    * `custom_design_count` and makes it the draft's design. Otherwise the row is `failed` and no
    * file stays. Never throws: everything is logged (never the files or the prompt).
    */
-  private async run(design: SiteDesign, input: DesignInput): Promise<void> {
+  private async run(design: SiteDesign, site: Site, input: DesignInput): Promise<void> {
     const label = `Site ${design.siteId}, design ${design.id}`;
     let problems: string[] = [];
     let attempts = 0;
     let result: AttemptResult | null = null;
+    let checks: DesignCheckReport | null = null;
     try {
       for (let attempt = 1; attempt <= MAX_DESIGN_ATTEMPTS; attempt++) {
         attempts = attempt;
@@ -263,7 +275,19 @@ export class DesignsService {
           continue;
         }
         result = this.checkOutput(output);
-        if (result.ok) break;
+        if (result.ok) {
+          try {
+            checks = await this.quality.check(site, result.files);
+          } catch (error) {
+            if (!(error instanceof DesignCheckUnavailableError)) throw error;
+            this.logger.error(`${label}: ${error.message}`);
+            problems = [error.message];
+            result = null;
+            break;
+          }
+          if (checks.passed) break;
+          result = { ok: false, problems: checks.problems };
+        }
         problems = result.problems;
         this.logger.warn(
           `${label}, attempt ${attempt}: refused, ${problems.length} problem(s): ${problems
@@ -273,10 +297,10 @@ export class DesignsService {
       }
 
       if (!result?.ok) {
-        await this.fail(design.id, attempts, problems.join('; ') || 'No usable answer');
+        await this.fail(design.id, attempts, problems.join('; ') || 'No usable answer', checks);
         return;
       }
-      await this.save(design, result.files, attempts);
+      await this.save(design, result.files, attempts, checks);
       this.logger.log(
         `${label}: ready after ${attempts} attempt(s) (${this.generator.name}${
           result.removed.length ? `, ${result.removed.length} item(s) cleaned out` : ''
@@ -318,7 +342,12 @@ export class DesignsService {
   }
 
   /** Writes the files, then the one transaction of `design-storage` (4); removes them if it fails. */
-  private async save(design: SiteDesign, files: SiteDesignFiles, attempts: number): Promise<void> {
+  private async save(
+    design: SiteDesign,
+    files: SiteDesignFiles,
+    attempts: number,
+    checks: DesignCheckReport | null,
+  ): Promise<void> {
     const paths = await this.files.saveDesign(design.siteId, design.id, files.html, files.css);
     const template = parseTemplate(files.html);
     try {
@@ -341,6 +370,7 @@ export class DesignsService {
               defines: [...template.defines.keys()].sort(),
               parts: [...template.partials].sort(),
             },
+            checks: checksJson(checks),
             readyAt: new Date(),
           },
         });
@@ -355,10 +385,21 @@ export class DesignsService {
     }
   }
 
-  private async fail(designId: string, attempts: number, reason: string): Promise<void> {
+  /** Marks the row failed; `checks` is the last browser report, when one ran (for the admin). */
+  private async fail(
+    designId: string,
+    attempts: number,
+    reason: string,
+    checks: DesignCheckReport | null = null,
+  ): Promise<void> {
     await this.prisma.siteDesign.updateMany({
       where: { id: designId, status: 'generating' },
-      data: { status: 'failed', attempts, failureReason: reason.slice(0, FAILURE_REASON_MAX) },
+      data: {
+        status: 'failed',
+        attempts,
+        failureReason: reason.slice(0, FAILURE_REASON_MAX),
+        checks: checksJson(checks),
+      },
     });
   }
 
