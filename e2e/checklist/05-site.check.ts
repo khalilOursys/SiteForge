@@ -199,6 +199,23 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   await page.locator('#rbiz-email').fill(sample.email);
   await page.locator('#rbiz-phone').fill(sample.phone);
   await page.locator('#rbiz-city').fill(sample.city);
+  // 4.11 (step 38, T082): the social links of Step 4, checked by the shared rules.
+  const socialsOk = await item(page, testInfo, '4.11', async () => {
+    await page.locator('#rbiz-instagram').fill('https://example.com/atelier');
+    await page.locator('#rbiz-whatsapp').fill('01 23 45 67 89');
+    await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
+    const errors = page.getByRole('alert').filter({ hasText: 'Veuillez corriger' });
+    await expect(errors).toContainText('Lien Instagram invalide');
+    await expect(errors).toContainText('Numéro WhatsApp invalide');
+    await expect(page.getByRole('button', { name: 'Générer mon site avec l’IA' })).toHaveCount(0);
+    await page.locator('#rbiz-instagram').fill('www.Instagram.com/atelier-lin');
+    await page.locator('#rbiz-whatsapp').fill('06 12 34 56 78');
+    return 'Instagram hors domaine et numéro fixe refusés en français ; adresse sans https:// et mobile acceptés';
+  });
+  if (!socialsOk) {
+    await page.locator('#rbiz-instagram').fill('');
+    await page.locator('#rbiz-whatsapp').fill('');
+  }
   await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
   await page.getByRole('button', { name: 'Générer mon site avec l’IA' }).click();
   await expect(page.getByRole('button', { name: 'Régénérer le plan' })).toBeVisible({
@@ -658,6 +675,59 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await title.fill((await title.inputValue()).replace(/ !$/, ''));
     await expect(saveState(page)).toHaveText('Enregistré');
     return 'À propos → /a-propos à la section, Contact → /contact avec le formulaire, bandeau → accueil au bandeau, menu « Services » → /services (aria-current), édition du contact depuis l’accueil → /contact';
+  });
+
+  const reassureTitle = `Retrait en atelier ${Date.now().toString(36)}`;
+  await item(page, testInfo, '5.6j', async () => {
+    // The reassurance strip (step 38, T082): 3 to 4 arguments, written at generation.
+    await goToStep(page, /Aperçu/);
+    await page.getByRole('tab', { name: 'Textes' }).click();
+    const picker = page.locator('#ed-section');
+    const value = await picker
+      .locator('option')
+      .filter({ hasText: /Bandeau de réassurance$/ })
+      .first()
+      .getAttribute('value');
+    await picker.selectOption(value ?? '');
+    // Since step 38 the generator writes the strip (the stub: the sector's set); the « proposés
+    // pour votre secteur » notice only shows for a plan generated before, without one.
+    const notice = page.getByText('Ce sont les arguments proposés pour votre secteur');
+    const items = preview.locator('#sf-reassure .sf-reassure__item');
+    const groups = page.getByRole('group', { name: /^Argument \d$/ });
+    await expect(groups.nth(2)).toBeVisible();
+    const start = await groups.count();
+    await expect(items).toHaveCount(start);
+
+    await page.getByRole('group', { name: 'Argument 1' }).getByLabel('Titre').fill(reassureTitle);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await expect(items.first().locator('.sf-reassure__title')).toHaveText(reassureTitle);
+    await expect(notice).toHaveCount(0);
+
+    // Add then remove (or remove then add when the set already has 4): the frame follows.
+    const add = page.getByRole('button', { name: '+ Ajouter un argument' });
+    if (start < 4) {
+      await add.click();
+      await expect(items).toHaveCount(start + 1);
+      await expect(add).toHaveCount(start + 1 === 4 ? 0 : 1);
+      await page.getByRole('button', { name: `Retirer l’argument ${start + 1}` }).click();
+    } else {
+      await page.getByRole('button', { name: 'Retirer l’argument 4' }).click();
+      await expect(items).toHaveCount(3);
+      await expect(page.getByRole('button', { name: /^Retirer l’argument/ })).toHaveCount(0);
+      await add.click();
+    }
+    await expect(items).toHaveCount(start);
+    await expect(saveState(page)).toHaveText('Enregistré');
+    await expect
+      .poll(async () => {
+        const [row] = await db<{ reassurance: unknown }>(
+          'SELECT reassurance FROM site WHERE id = $1',
+          [siteId],
+        );
+        return JSON.stringify(row?.reassurance ?? null);
+      })
+      .toContain(reassureTitle);
+    return `${start} arguments écrits à la génération ; argument 1 renommé, un ajouté puis retiré, le cadre suit ; \`site.reassurance\` enregistré`;
   });
 
   await item(page, testInfo, '5.6d', async () => {
@@ -1560,6 +1630,32 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     const cookies = await visitor.ctx.cookies();
     expect(cookies.find((c) => c.name === 'sf_session')).toBeUndefined();
     return 'panier, commande (7.1–7.4) et contact (8.5) faits sans compte';
+  });
+
+  await item(page, testInfo, '8.6b', async () => {
+    // The social links of 4.11 and the strip of 5.6j on the published site (step 38, T082).
+    const [row] = await db<{ instagram: string | null; whatsapp: string | null }>(
+      'SELECT instagram, whatsapp FROM site WHERE id = $1',
+      [siteId],
+    );
+    expect(row?.instagram).toBe('https://www.instagram.com/atelier-lin');
+    expect(row?.whatsapp).toMatch(/^0?6 ?12 ?34 ?56 ?78$/);
+    await v.goto(publicUrl);
+    const socials = v.getByRole('list', { name: 'Réseaux sociaux' }).first();
+    const instagram = socials.getByRole('link', { name: /^Instagram de / });
+    await expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/atelier-lin');
+    await expect(instagram).toHaveAttribute('target', '_blank');
+    await expect(socials.getByRole('link', { name: /^WhatsApp de / })).toHaveAttribute(
+      'href',
+      'https://wa.me/33612345678',
+    );
+    await expect(v.locator('#sf-reassure .sf-reassure__title').first()).toHaveText(reassureTitle);
+    await siteMenu(v, /^Contact$/);
+    await expect(v).toHaveURL(/\/contact$/);
+    const card = v.locator('.sf-detail--whatsapp a');
+    await expect(card).toHaveAttribute('href', 'https://wa.me/33612345678');
+    await expect(v.locator('#sf-reassure .sf-reassure__title').first()).toHaveText(reassureTitle);
+    return `en base ${row?.instagram} et ${row?.whatsapp} ; pied de page Instagram et WhatsApp (nouvel onglet), carte WhatsApp sur /contact, bandeau modifié sur l’accueil et /contact`;
   });
 
   await item(page, testInfo, '5.6g', async () => {
