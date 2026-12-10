@@ -127,11 +127,21 @@ describe('detectSector (step 35)', () => {
 });
 
 describe('section variants (step 35)', () => {
-  it('has at least 2 variants per section type, the first by default', () => {
+  it('has 2 variants per section type but the hero, the first by default', () => {
     for (const type of SECTION_TYPES) {
-      expect(SECTION_VARIANTS[type].length).toBeGreaterThanOrEqual(2);
+      expect(SECTION_VARIANTS[type].length).toBe(type === 'hero' ? 1 : 2);
       expect(defaultVariant(type)).toBe(SECTION_VARIANTS[type][0]);
     }
+  });
+
+  it('reads a retired hero « split » as the banner (decision lina-hero-banner)', () => {
+    expect(SECTION_VARIANTS.hero).toEqual(['centered']);
+    expect(sectionVariant({ type: 'hero', variant: 'split' })).toBe('centered');
+    const plan = v2Sample();
+    (plan.pages[0].sections[0] as { variant?: string }).variant = 'split';
+    expect(plan.pages[0].sections[0].type).toBe('hero');
+    expect(sitePlanSchema.safeParse(plan).success).toBe(true);
+    expect(resolvePlanDesign(plan).pages[0].sections[0].variant).toBe('centered');
   });
 
   it('falls back to the default for a missing or unknown variant', () => {
@@ -152,7 +162,7 @@ describe('section variants (step 35)', () => {
     const plan = v2Sample();
     plan.pages[0].sections = plan.pages[0].sections.map((s) => ({
       ...s,
-      variant: SECTION_VARIANTS[s.type][1],
+      variant: SECTION_VARIANTS[s.type].at(-1),
     })) as (typeof plan.pages)[0]['sections'];
     const result = sitePlanSchema.safeParse({ ...plan, sector: 'food', theme: 'tourism' });
     expect(result.error?.issues).toBeUndefined();

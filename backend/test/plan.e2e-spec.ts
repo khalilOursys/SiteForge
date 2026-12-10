@@ -176,7 +176,7 @@ describe('PlanService (e2e)', () => {
     expect([loaded.sector, loaded.theme]).toEqual(['health', 'health']);
     expect(loaded.pages[0].sections.map((s) => s.variant)).toEqual([
       'cards',
-      'split',
+      'centered',
       'split',
       'simple',
     ]);

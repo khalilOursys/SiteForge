@@ -19,7 +19,7 @@ import { SECTION_LABELS } from './SectionContentEditor';
 export const VARIANT_LABELS: {
   [T in SectionType]: Record<(typeof SECTION_VARIANTS)[T][number], string>;
 } = {
-  hero: { split: 'Image à côté', centered: 'Centré' },
+  hero: { centered: 'Bandeau' },
   about: { split: 'Côte à côte', stacked: 'Empilé' },
   services: { cards: 'Cartes', list: 'Liste' },
   contact: { split: 'Côte à côte', stacked: 'Empilé' },
@@ -34,7 +34,7 @@ interface SiteDesignEditorProps {
 
 /**
  * Step 6 « Design » tab (step 35, T070; step 38, T072): the site theme (10, the sector's own marked
- * « Recommandé ») and the layout of each section. Each tile is drawn from the template's theme
+ * « Recommandé ») and the layout of each section that has a choice (not the hero). Each tile is drawn from the template's theme
  * (`templateThemeCard`: `themes/<theme>.json` for the name and fonts, the CSS for the look). Changes
  * go through the plan, so the preview follows at once and the autosave sends them
  * (`PATCH …/theme`, `PATCH …/sections/:id`).
@@ -42,7 +42,10 @@ interface SiteDesignEditorProps {
 export function SiteDesignEditor({ plan, onThemeChange, onVariantChange }: SiteDesignEditorProps) {
   const sector = plan.sector ?? 'general';
   const current = plan.theme ?? sector;
-  const sections = plan.pages.flatMap((page) => page.sections);
+  // A type with one layout has no choice: the hero, Lina's banner since decision `lina-hero-banner`.
+  const sections = plan.pages
+    .flatMap((page) => page.sections)
+    .filter((section) => SECTION_VARIANTS[section.type].length > 1);
 
   const cards = useMemo(() => {
     const template = siteTemplate(DEFAULT_TEMPLATE);

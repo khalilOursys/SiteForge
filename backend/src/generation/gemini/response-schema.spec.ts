@@ -224,7 +224,7 @@ describe('buildGeminiPrompt (T027)', () => {
 
   it('suggests the variants of the style (step 35)', () => {
     expect(prompt).toContain(
-      'Mise en page suggérée : hero « split », about « split », services « cards », contact « stacked », footer « columns »',
+      'Mise en page suggérée : hero « centered », about « split », services « cards », contact « stacked », footer « columns »',
     );
     for (const style of STYLE_PRESETS) {
       expect(buildGeminiPrompt({ ...INPUT, style })).toContain(suggestedVariants(style));

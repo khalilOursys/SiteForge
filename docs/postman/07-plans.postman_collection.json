@@ -73,7 +73,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
-        "description": "Step 35 (T070): changes only the layout of one section, the content stays. The variants per type are in `SECTION_VARIANTS` (`shared/src/plan.ts`): hero `split|centered`, about `split|stacked`, services `cards|list`, contact `split|stacked`, footer `simple|columns`. `sectionId` is the hero (Get plan). Saved in the draft: a published site changes at the next « Republier ». 200 `{ id, type, variant: \"centered\", content }`; 400 unknown variant; 401; 404."
+        "description": "Step 35 (T070): changes only the layout of one section, the content stays. The variants per type are in `SECTION_VARIANTS` (`shared/src/plan.ts`): hero `centered` only (decision `lina-hero-banner`, 2026-12-10: Boutique Lina's banner; the retired `split` gets 400), about `split|stacked`, services `cards|list`, contact `split|stacked`, footer `simple|columns`. `sectionId` is the hero (Get plan). Saved in the draft: a published site changes at the next « Republier ». 200 `{ id, type, variant: \"centered\", content }`; 400 unknown variant; 401; 404."
       }
     },
     {
@@ -352,7 +352,7 @@
               }
             },
             "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{sectionId}}",
-            "description": "400: « Cette mise en page n’existe pas pour ce type de section. » then `variant: expected one of split, centered` (`columns` is a footer layout, not a hero one). Nothing is saved."
+            "description": "400: « Cette mise en page n’existe pas pour ce type de section. » then `variant: expected one of centered` (`columns` is a footer layout, not a hero one; the retired hero `split` gets the same answer). Nothing is saved."
           }
         },
         {

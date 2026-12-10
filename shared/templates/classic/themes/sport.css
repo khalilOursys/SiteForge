@@ -38,13 +38,6 @@
   font-weight: 700;
 }
 
-/* The diagonal cut on the hero picture. */
-@media (min-width: 768px) {
-  .sf-hero--split .sf-hero__media {
-    clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%);
-  }
-}
-
 .sf-card,
 .sf-brand,
 .sf-tile {

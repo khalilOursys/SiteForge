@@ -1149,31 +1149,7 @@ main:focus {
   stroke: var(--sf-accent);
 }
 
-/* ---------------------------------------------------------------- Hero: split */
-.sf-hero--split {
-  background: var(--sf-surface-alt);
-  border-bottom: 1px solid var(--sf-border);
-}
-
-.sf-hero__grid {
-  display: grid;
-  max-width: 1440px;
-  margin-inline: auto;
-}
-
-.sf-hero--split .sf-hero__media {
-  order: -1;
-  aspect-ratio: 4 / 3;
-  border-radius: 0;
-}
-
-.sf-hero--split .sf-hero__text {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 2.5rem 1.25rem 3rem;
-}
-
+/* ---------------------------------------------------------------- Hero: texts */
 .sf-hero__title {
   font-family: var(--sf-font-heading);
   font-weight: var(--sf-display-weight);
@@ -1205,31 +1181,18 @@ main:focus {
   }
 }
 
-@media (min-width: 768px) {
-  .sf-hero--split .sf-hero__grid {
-    grid-template-columns: 1fr 1fr;
-    min-height: min(78vh, 760px);
-  }
-
-  .sf-hero--split .sf-hero__media {
-    order: 0;
-    aspect-ratio: auto;
-    min-height: 100%;
-  }
-
-  .sf-hero--split .sf-hero__text {
-    padding: 4rem clamp(2rem, 6vw, 6rem);
-  }
-}
-
-/* ---------------------------------------------------------------- Hero: banner (centered), per slide */
+/* ---------------------------------------------------------------- Hero: banner, per slide
+   Boutique Lina's .hero-banner, the only hero layout (decision `lina-hero-banner`): full width,
+   white text on the left over the photo and its dark gradient; without a photo, over the theme's
+   dark band with its motif faintly on top, so the banner always reads the same. */
 .sf-hero__banner {
   position: relative;
   display: flex;
   align-items: center;
   min-height: 540px;
   overflow: hidden;
-  background: var(--sf-surface-alt);
+  background: var(--sf-band);
+  color: #ffffff;
 }
 
 .sf-hero__bg {
@@ -1255,21 +1218,16 @@ main:focus {
   max-width: 40rem;
 }
 
-/* Without a photo: the motif, faded, under dark text. */
+/* Without a photo: the motif's lines and shapes, faint, on the dark band (not its light ground). */
 .sf-hero__banner:not(.sf-hero--photo) .sf-hero__bg {
-  opacity: 0.55;
+  opacity: 0.25;
 }
 
-.sf-hero__banner:not(.sf-hero--photo) .sf-hero__content {
-  text-shadow: 0 0 24px var(--sf-surface-alt);
+.sf-hero__banner .sf-ph__bg {
+  fill: transparent;
 }
 
 /* With a photo: the reference's dark gradient (from the left; from the top on mobile). */
-.sf-hero--photo {
-  background: var(--sf-band);
-  color: #ffffff;
-}
-
 .sf-hero--photo .sf-hero__bg::after {
   content: '';
   position: absolute;
@@ -1277,33 +1235,33 @@ main:focus {
   background: linear-gradient(180deg, rgba(18, 18, 18, 0.55) 0%, rgba(18, 18, 18, 0.8) 100%);
 }
 
-.sf-hero--photo .sf-hero__title,
-.sf-hero--photo .sf-eyebrow {
+.sf-hero__banner .sf-hero__title,
+.sf-hero__banner .sf-eyebrow {
   color: #ffffff;
 }
 
-.sf-hero--photo .sf-hero__lead {
+.sf-hero__banner .sf-hero__lead {
   color: rgba(255, 255, 255, 0.9);
 }
 
-.sf .sf-hero--photo .sf-btn--solid {
+.sf .sf-hero__banner .sf-btn--solid {
   background: #ffffff;
   border-color: #ffffff;
   color: #111111;
 }
 
-.sf .sf-hero--photo .sf-btn--outline {
+.sf .sf-hero__banner .sf-btn--outline {
   border-color: #ffffff;
   color: #ffffff;
 }
 
-.sf .sf-hero--photo .sf-btn:hover {
+.sf .sf-hero__banner .sf-btn:hover {
   background: transparent;
   border-color: #ffffff;
   color: #ffffff;
 }
 
-.sf .sf-hero--photo .sf-btn--outline:hover {
+.sf .sf-hero__banner .sf-btn--outline:hover {
   background: #ffffff;
   color: #111111;
 }
@@ -1326,7 +1284,7 @@ main:focus {
 /* ---------------------------------------------------------------- Hero: carousel (2 or 3 slides)
    Lina's #heroCarousel (decision `lina-hero-slides`): one slide per view on the slider's native
    scroll-snap track, round white arrows on the sides (at the bottom on phones, clear of the text)
-   and bar dots on a dark pill, readable over a photo and over the theme's motif alike. */
+   and white bar dots, like the reference's, on the always dark banner. */
 .sf-hero__slider {
   position: relative;
 }
@@ -1380,9 +1338,6 @@ main:focus {
   left: 50%;
   z-index: 3;
   margin: 0;
-  padding-inline: 0.25rem;
-  border-radius: 999px;
-  background: rgba(18, 18, 18, 0.6);
   transform: translateX(-50%);
 }
 
@@ -1399,7 +1354,7 @@ main:focus {
   height: 4px;
   border-radius: 2px;
   background: #ffffff;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .sf-hero__dots .sf-slider__dot[aria-current='true'] {
@@ -1413,7 +1368,6 @@ main:focus {
 }
 
 /* Room under the text for the arrows and the dots. */
-.sf-hero__slider .sf-hero__text,
 .sf-hero__slider .sf-hero__content {
   padding-bottom: 5rem;
 }
@@ -1437,7 +1391,6 @@ main:focus {
     bottom: 1.5rem;
   }
 
-  .sf-hero__slider .sf-hero__text,
   .sf-hero__slider .sf-hero__content {
     padding-inline-start: max(4.5rem, 6vw);
   }
@@ -1462,7 +1415,6 @@ main:focus {
     right: 2rem;
   }
 
-  .sf-hero__slider .sf-hero__text,
   .sf-hero__slider .sf-hero__content {
     padding-inline-start: max(6rem, 6vw);
   }
@@ -2853,8 +2805,10 @@ html:not(.sf-js) .sf-slider__nav {
   opacity: 1;
 }
 
-/* « Nouveautés par rayon » (define arrivals, Lina's 7.5): tabs with a count pill over one slider
-   per category; without the script the tab list stays hidden and the panels stack. */
+/* « Nouveautés par rayon » (define arrivals, Lina's 7.5 and .parent-category-nav): a rounded track
+   of pill tabs, the selected one dark with a shadow, each with its count in a small round badge,
+   over one slider per category; without the script the tab list stays hidden and the panels
+   stack. Lina's row: 2 products on phones, 3 from 768 px, 5 from 992 px. */
 .sf .sf-arrivals {
   background: var(--sf-surface-alt);
 }
@@ -2863,8 +2817,13 @@ html:not(.sf-js) .sf-slider__nav {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1.5rem auto 0;
+  padding: 0.35rem;
+  border-radius: 1.75rem;
+  background: var(--sf-surface-deep);
 }
 
 .sf-tabs[hidden] {
@@ -2876,31 +2835,31 @@ html:not(.sf-js) .sf-slider__nav {
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0.5rem 1.25rem;
-  border: 1px solid var(--sf-border);
-  border-radius: var(--sf-radius-button);
-  background: var(--sf-surface);
+  padding: 0.5rem 1.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--sf-ink);
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-transform: var(--sf-button-case);
-  letter-spacing: var(--sf-button-tracking);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
   cursor: pointer;
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
-    border-color 0.2s ease;
+    box-shadow 0.2s ease;
 }
 
 .sf-tab:hover {
-  border-color: var(--sf-ink);
+  background: var(--sf-surface);
 }
 
-.sf-tab[aria-selected='true'] {
-  border-color: var(--sf-primary);
-  background: var(--sf-primary);
-  color: var(--sf-on-primary);
+.sf .sf-tab[aria-selected='true'] {
+  background: var(--sf-band);
+  color: var(--sf-on-band);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .sf-tab__count {
@@ -2909,14 +2868,34 @@ html:not(.sf-js) .sf-slider__nav {
   min-width: 1.75rem;
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
-  background: var(--sf-surface-deep);
+  background: var(--sf-surface);
   color: var(--sf-ink);
   font-size: 0.75rem;
+  font-weight: 700;
   letter-spacing: 0;
 }
 
 .sf-tab[aria-selected='true'] .sf-tab__count {
-  background: var(--sf-surface);
+  background: rgba(255, 255, 255, 0.25);
+  color: var(--sf-on-band);
+}
+
+.sf .sf-arrivals .sf-slider__track {
+  grid-auto-columns: calc((100% - 1rem) / 2);
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .sf .sf-arrivals .sf-slider__track {
+    grid-auto-columns: calc((100% - 2 * 1.5rem) / 3);
+    gap: 1.5rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf .sf-arrivals .sf-slider__track {
+    grid-auto-columns: calc((100% - 4 * 1.5rem) / 5);
+  }
 }
 
 .sf-arrivals__panel[hidden] {

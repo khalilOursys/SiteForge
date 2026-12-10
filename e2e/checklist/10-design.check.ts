@@ -327,6 +327,7 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
   });
   const sections = plan.pages.flatMap((p) => p.sections);
   const hero = sections.find((s) => s.type === 'hero')!;
+  const footer = sections.find((s) => s.type === 'footer')!;
   const siteRow = async () =>
     (await db<{ theme: string | null }>('SELECT theme FROM site WHERE id = $1', [siteId]))[0];
   const variantOf = async (type: SectionType) =>
@@ -381,33 +382,43 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
 
   await item(page, testInfo, '5.11', async () => {
     await openDesignTab();
+    // The hero has one layout, Lina's banner (decision `lina-hero-banner`): no choice for it.
+    await expect(page.getByRole('group', { name: 'Accueil', exact: true })).toHaveCount(0);
     const heroEl = sectionEl(sitePreview(page), hero.id);
-    const titleBefore = await textOf(heroEl.locator('h1'));
-    const before = await structure(heroEl);
-    const group = page.getByRole('group', { name: 'Accueil', exact: true });
-    await expect(group.locator('input[value="split"]')).toBeChecked();
-    await group.locator('label', { hasText: 'Centré' }).click();
-    await expect.poll(() => structure(heroEl)).not.toBe(before);
-    expect(await textOf(heroEl.locator('h1'))).toBe(titleBefore);
+    await expect(heroEl.locator('.sf-hero__banner').first()).toBeVisible();
+    // The footer is on every page, so the frame shows its change at once.
+    const footerEl = sectionEl(sitePreview(page), footer.id);
+    const nameBefore = await textOf(footerEl.locator('.sf-footer__name').first());
+    const before = await structure(footerEl);
+    const group = page.getByRole('group', { name: 'Pied de page', exact: true });
+    const from = (await variantOf('footer')) ?? 'simple';
+    const to = from === 'simple' ? 'columns' : 'simple';
+    const labels: Record<string, string> = { simple: 'Simple', columns: 'Colonnes' };
+    await expect(group.locator(`input[value="${from}"]`)).toBeChecked();
+    await group.locator('label', { hasText: labels[to] }).click();
+    await expect.poll(() => structure(footerEl)).not.toBe(before);
+    expect(await textOf(footerEl.locator('.sf-footer__name').first())).toBe(nameBefore);
     await saved();
-    await expect.poll(() => variantOf('hero')).toBe('centered');
+    await expect.poll(() => variantOf('footer')).toBe(to);
 
     await page.reload();
     await openDesignTab();
     await expect(
-      page.getByRole('group', { name: 'Accueil', exact: true }).locator('input[value="centered"]'),
+      page
+        .getByRole('group', { name: 'Pied de page', exact: true })
+        .locator(`input[value="${to}"]`),
     ).toBeChecked();
     await expect(preview('food')).toBeVisible();
     const illustrations = await sitePreview(page).locator('svg.sf-ph').count();
     expect(illustrations, 'illustrations des sections sans image').toBeGreaterThan(0);
-    // Back to the default, for 10.3.
+    // Back to the first layout, for 10.3.
     await page
-      .getByRole('group', { name: 'Accueil', exact: true })
-      .locator('label', { hasText: 'Image à côté' })
+      .getByRole('group', { name: 'Pied de page', exact: true })
+      .locator('label', { hasText: labels[from] })
       .click();
     await saved();
-    await expect.poll(() => variantOf('hero')).toBe('split');
-    return `accueil « Centré » : mise en page changée, titre identique, section.variant = centered après rechargement ; ${illustrations} illustration(s) sans image`;
+    await expect.poll(() => variantOf('footer')).toBe(from);
+    return `accueil : bandeau seul, sans choix ; pied de page « ${labels[from]} » → « ${labels[to]} » : mise en page changée, nom identique, section.variant = ${to} après rechargement ; ${illustrations} illustration(s) sans image`;
   });
 
   await item(page, testInfo, '10.3', async () => {
@@ -437,7 +448,8 @@ test('5.10, 5.11, 10.3, 8.4b. Onglet Design, mises en page publiées, instantan�
       }
       renders.push(render);
     }
-    for (const section of sections) {
+    // A type with one layout (the hero, decision `lina-hero-banner`) renders the same in both.
+    for (const section of sections.filter((s) => SECTION_VARIANTS[s.type].length > 1)) {
       expect(
         renders[1][section.type].structure,
         `${section.type} : les deux mises en page sont identiques`,

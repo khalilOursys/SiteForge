@@ -44,15 +44,6 @@
   letter-spacing: 0.12em;
 }
 
-/* A square split hero picture would crop too much at 16:10: frame it like a document. */
-@media (min-width: 768px) {
-  .sf-hero--split .sf-hero__media {
-    margin: 2.5rem 2.5rem 2.5rem 0;
-    border-radius: var(--sf-radius-image);
-    min-height: auto;
-  }
-}
-
 .sf-card:hover,
 .sf-feature:hover {
   border-color: var(--sf-border-strong);
