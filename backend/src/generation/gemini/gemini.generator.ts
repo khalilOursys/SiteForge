@@ -163,19 +163,23 @@ export class GeminiGenerator implements SiteGenerator {
   }
 }
 
-/** One structured-output request to Gemini (`geminiJsonCall()`). */
+/** One request to Gemini (`geminiJsonCall()`). */
 export interface GeminiJsonRequest {
   model: string;
   contents: string;
   systemInstruction: string;
-  responseJsonSchema: Record<string, unknown>;
+  /**
+   * Structured output with this schema; left out, a plain-text answer (the custom designs of step
+   * 37: a whole HTML page inside a JSON string lost its escaping now and then, cutting the page).
+   */
+  responseJsonSchema?: Record<string, unknown>;
   maxOutputTokens: number;
   timeoutMs: number;
 }
 
 /**
- * One structured-output call (the plans, the FAQ drafts, the custom designs of step 37): the parsed
- * JSON, or the raw text when it isn't JSON. Every failure is a `GeneratorError` safe to log; the
+ * One call (the plans and the FAQ drafts as structured output, the custom designs of step 37 as
+ * plain text): the parsed JSON, or the raw text when it isn't JSON or no schema was given. Every failure is a `GeneratorError` safe to log; the
  * log gets token counts and latency only, never the prompt or the answer.
  */
 export async function geminiJsonCall(
@@ -191,8 +195,12 @@ export async function geminiJsonCall(
       contents: request.contents,
       config: {
         systemInstruction: request.systemInstruction,
-        responseMimeType: 'application/json',
-        responseJsonSchema: request.responseJsonSchema,
+        ...(request.responseJsonSchema
+          ? {
+              responseMimeType: 'application/json',
+              responseJsonSchema: request.responseJsonSchema,
+            }
+          : { responseMimeType: 'text/plain' }),
         maxOutputTokens: request.maxOutputTokens,
         httpOptions: { timeout: request.timeoutMs },
       },
@@ -216,6 +224,7 @@ export async function geminiJsonCall(
 
   const text = response.text;
   if (!text) throw new GeneratorError('Gemini returned no text');
+  if (!request.responseJsonSchema) return text;
   try {
     return JSON.parse(text) as unknown;
   } catch {

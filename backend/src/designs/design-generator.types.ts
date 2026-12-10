@@ -2,6 +2,8 @@ import type { PackType, Sector, SitePalette, SiteTheme } from '@siteforge/shared
 
 /** What a design generator gets (step 37, T071), built by `DesignsService` from the site row. */
 export interface DesignInput {
+  /** The site's id: with `previousDesigns`, it picks the layout direction (`designDirection()`). */
+  siteId: string;
   businessName: string;
   activity: string;
   description: string;

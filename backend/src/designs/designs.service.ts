@@ -111,6 +111,7 @@ export function toDesignInput(
     : 'moderne';
   const palette = paletteSchema.safeParse(site.palette);
   return {
+    siteId: site.id,
     businessName: site.name,
     activity: site.activity ?? '',
     description: site.description ?? '',
@@ -323,7 +324,9 @@ export class DesignsService {
     if (typeof raw.html !== 'string' || typeof raw.css !== 'string') {
       return {
         ok: false,
-        problems: ['The answer must be a JSON object { "html": string, "css": string }'],
+        problems: [
+          'The answer must hold the two files, index.html then style.css, each after its own delimiter line, once',
+        ],
       };
     }
     const html = cleanDesignHtml(raw.html);

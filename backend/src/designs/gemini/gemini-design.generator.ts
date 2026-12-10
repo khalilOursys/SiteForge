@@ -1,11 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { geminiJsonCall, type GeminiModelsClient } from '../../generation/gemini/gemini.generator';
 import type { DesignGenerator, DesignInput, DesignRetry } from '../design-generator.types';
-import {
-  buildDesignPrompt,
-  designResponseSchema,
-  GEMINI_DESIGN_INSTRUCTION,
-} from './design-prompt';
+import { buildDesignPrompt, GEMINI_DESIGN_INSTRUCTION, parseDesignAnswer } from './design-prompt';
 
 /** Used when `GEMINI_DESIGN_MODEL` is unset (decision `design-model`). */
 export const DEFAULT_GEMINI_DESIGN_MODEL = 'gemini-3.5-flash';
@@ -23,8 +19,9 @@ export const GEMINI_DESIGN_MAX_OUTPUT_TOKENS = 65_536;
 /**
  * Custom designs written by Gemini (step 37, T071), built in `design-generator.provider.ts` from
  * `GEMINI_API_KEY` and `GEMINI_DESIGN_MODEL`. Same request rules as the plans
- * (`geminiJsonCall()`: structured output, timeout, safe errors, usage logged without content);
- * the answer is returned raw for `DesignsService` to clean and check.
+ * (`geminiJsonCall()`: timeout, safe errors, usage logged without content), but a plain-text
+ * answer, split into `{ html, css }` by `parseDesignAnswer()` and returned for `DesignsService` to
+ * clean and check.
  */
 export class GeminiDesignGenerator implements DesignGenerator {
   readonly name = 'gemini' as const;
@@ -36,14 +33,14 @@ export class GeminiDesignGenerator implements DesignGenerator {
     private readonly timeoutMs = GEMINI_DESIGN_TIMEOUT_MS,
   ) {}
 
-  generate(input: DesignInput, retry?: DesignRetry): Promise<unknown> {
-    return geminiJsonCall(this.client, this.logger, {
+  async generate(input: DesignInput, retry?: DesignRetry): Promise<unknown> {
+    const output = await geminiJsonCall(this.client, this.logger, {
       model: this.model,
       contents: buildDesignPrompt(input, retry),
       systemInstruction: GEMINI_DESIGN_INSTRUCTION,
-      responseJsonSchema: designResponseSchema,
       maxOutputTokens: GEMINI_DESIGN_MAX_OUTPUT_TOKENS,
       timeoutMs: this.timeoutMs,
     });
+    return parseDesignAnswer(output);
   }
 }

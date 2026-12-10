@@ -15,8 +15,13 @@ import type { DesignInput } from './design-generator.types';
 import { parisDayStart } from './designs.service';
 import {
   buildDesignPrompt,
+  DESIGN_CSS_DELIMITER,
+  DESIGN_DIRECTIONS,
+  DESIGN_HTML_DELIMITER,
+  designDirection,
   designFontList,
   GEMINI_DESIGN_INSTRUCTION,
+  parseDesignAnswer,
 } from './gemini/design-prompt';
 import {
   DEFAULT_GEMINI_DESIGN_MODEL,
@@ -32,6 +37,7 @@ import { STUB_LAYOUTS, STUB_MOODS, stubDesign } from './stub/stub-designs';
 const FAKE_KEY = 'AIzaSy-test-key-that-must-never-leak';
 
 const INPUT: DesignInput = {
+  siteId: '6f1c2a3b-0000-4000-8000-000000000001',
   businessName: 'Boulangerie Martin',
   activity: 'Boulangerie artisanale',
   description: 'Pains au levain et viennoiseries pur beurre, au cœur de Nantes.',
@@ -124,10 +130,66 @@ describe('design prompt', () => {
     expect(designFontList()).toContain('Bodoni Moda Variable');
   });
 
+  it('gives each request a layout direction: stable per site, the next one for a new design', () => {
+    const direction = designDirection(INPUT);
+    expect(DESIGN_DIRECTIONS).toContain(direction);
+    expect(designDirection(INPUT)).toBe(direction);
+    expect(buildDesignPrompt(INPUT)).toContain(`Direction de mise en page : ${direction}`);
+    const next = designDirection({ ...INPUT, previousDesigns: 1 });
+    expect(DESIGN_DIRECTIONS.indexOf(next)).toBe(
+      (DESIGN_DIRECTIONS.indexOf(direction) + 1) % DESIGN_DIRECTIONS.length,
+    );
+    // Sites of one sector start apart: 12 site ids cover several directions.
+    const ids = Array.from({ length: 12 }, (_, n) => `site-${n}-6f1c2a3b`);
+    const used = new Set(ids.map((siteId) => designDirection({ siteId, previousDesigns: 0 })));
+    expect(used.size).toBeGreaterThanOrEqual(4);
+  });
+
   it('names every block a design may write and the behaviours it may ask for', () => {
     for (const name of DESIGN_DEFINES) expect(GEMINI_DESIGN_INSTRUCTION).toContain(`« ${name} »`);
     expect(GEMINI_DESIGN_INSTRUCTION).toContain('"slider"');
     expect(siteTemplate().page.defines.has('hero')).toBe(true);
+  });
+});
+
+describe('parseDesignAnswer', () => {
+  const H = DESIGN_HTML_DELIMITER;
+  const C = DESIGN_CSS_DELIMITER;
+  const FENCE = '```';
+
+  it('splits the two files, quotes untouched, fences and blank lines dropped', () => {
+    const text = [
+      '',
+      H,
+      `${FENCE}html`,
+      `<a href="/" title='x'>"y"</a>`,
+      FENCE,
+      '',
+      `${C}\r`,
+      `${FENCE}css`,
+      'a{content:"\\""}',
+      FENCE,
+      '',
+    ].join('\n');
+    expect(parseDesignAnswer(text)).toEqual({
+      html: `<a href="/" title='x'>"y"</a>`,
+      css: 'a{content:"\\""}',
+    });
+  });
+
+  it('takes the files in either order and lenient delimiter lines', () => {
+    expect(parseDesignAnswer('=== style.css ===\nb{}\n==== INDEX.HTML ====\n<b></b>')).toEqual({
+      html: '<b></b>',
+      css: 'b{}',
+    });
+  });
+
+  it('returns the text unchanged when a delimiter is missing or repeated', () => {
+    const missing = `${H}\n<p></p>`;
+    expect(parseDesignAnswer(missing)).toBe(missing);
+    const twice = `${H}\n<p></p>\n${C}\np{}\n${H}\n<i></i>`;
+    expect(parseDesignAnswer(twice)).toBe(twice);
+    expect(parseDesignAnswer({ html: 'x' })).toEqual({ html: 'x' });
   });
 });
 
@@ -138,10 +200,12 @@ describe('GeminiDesignGenerator', () => {
     usageMetadata: { promptTokenCount: 9000, candidatesTokenCount: 8000, totalTokenCount: 17000 },
   });
 
-  it('asks for structured { html, css } with the design model, cap and timeout', async () => {
+  it('asks for a plain-text answer with the design model, cap and timeout', async () => {
     const generateContent = jest.fn(async (params: GenerateContentParameters) => {
       void params;
-      return okResponse(JSON.stringify({ html: '<p>x</p>', css: 'p{}' }));
+      return okResponse(
+        `${DESIGN_HTML_DELIMITER}\n<p class="a">x</p>\n${DESIGN_CSS_DELIMITER}\np{}\n`,
+      );
     });
     const generator = new GeminiDesignGenerator(
       { models: { generateContent } } as never,
@@ -149,7 +213,7 @@ describe('GeminiDesignGenerator', () => {
       1_000,
     );
     await expect(generator.generate(INPUT, { problems: ['Empty index.html'] })).resolves.toEqual({
-      html: '<p>x</p>',
+      html: '<p class="a">x</p>',
       css: 'p{}',
     });
     const params = generateContent.mock.calls[0][0];
@@ -157,11 +221,11 @@ describe('GeminiDesignGenerator', () => {
     expect(params.contents).toContain('- Empty index.html');
     expect(params.config).toMatchObject({
       systemInstruction: GEMINI_DESIGN_INSTRUCTION,
-      responseMimeType: 'application/json',
+      responseMimeType: 'text/plain',
       maxOutputTokens: GEMINI_DESIGN_MAX_OUTPUT_TOKENS,
       httpOptions: { timeout: 1_000 },
     });
-    expect(params.config?.responseJsonSchema).toMatchObject({ required: ['html', 'css'] });
+    expect(params.config?.responseJsonSchema).toBeUndefined();
   });
 
   it('maps a quota error to a GeneratorError that is not retryable, without the SDK text', async () => {
