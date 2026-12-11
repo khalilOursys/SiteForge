@@ -1127,7 +1127,7 @@ export function Step4Brand({
                   className="max-h-full max-w-full object-contain"
                 />
               ) : (
-                <span className="text-center text-xs text-slate-400">Aucun logo</span>
+                <span className="text-center text-xs text-slate-500">Aucun logo</span>
               )}
             </div>
             <div className="flex-1 min-w-[200px] space-y-2">

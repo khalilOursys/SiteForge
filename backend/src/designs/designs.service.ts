@@ -442,7 +442,16 @@ export class DesignsService {
   /** The Design tab's data for a site (its row already checked). */
   private async toResponse(siteId: string): Promise<SiteDesignsResponse> {
     const now = new Date();
-    const [site, designs, last, today] = await Promise.all([
+    // The last attempt first, the list and the site after it: read side by side, a design's save
+    // could commit between them, and the answer would say the last attempt is `ready` without
+    // listing it (found by `e2e/custom-designs.spec.ts` under load). A status only moves forward
+    // and `ready` commits with the number and the site's counters, so whatever the first read saw
+    // is in the second. Not a transaction: under load Prisma's 2 s to start one ran out (P2028).
+    const [last, today] = await Promise.all([
+      this.prisma.siteDesign.findFirst({ where: { siteId }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.siteDesign.count({ where: { siteId, createdAt: { gte: parisDayStart(now) } } }),
+    ]);
+    const [site, designs] = await Promise.all([
       this.prisma.site.findUniqueOrThrow({
         where: { id: siteId },
         select: { activeDesignId: true, customDesignCount: true, publishedSnapshot: true },
@@ -451,8 +460,6 @@ export class DesignsService {
         where: { siteId, status: 'ready' },
         orderBy: { number: 'asc' },
       }),
-      this.prisma.siteDesign.findFirst({ where: { siteId }, orderBy: { createdAt: 'desc' } }),
-      this.prisma.siteDesign.count({ where: { siteId, createdAt: { gte: parisDayStart(now) } } }),
     ]);
     const stale = (row: SiteDesign) =>
       row.status === 'generating' && now.getTime() - row.createdAt.getTime() > STALE_GENERATION_MS;

@@ -339,7 +339,8 @@ export class GeminiDesignGenerator implements DesignGenerator {
     htmlOptional: boolean,
   ): Promise<unknown> {
     const left = deadline - Date.now();
-    if (left < Math.min(GEMINI_DESIGN_MIN_CALL_MS, this.budgetMs)) {
+    // `<= 0` too: with a spent budget (0 ms in the tests) the minimum is 0 and `left` can be 0.
+    if (left <= 0 || left < Math.min(GEMINI_DESIGN_MIN_CALL_MS, this.budgetMs)) {
       throw new GeneratorError(`The design took longer than ${this.budgetMs} ms`, false);
     }
     const output = await geminiJsonCall(this.client, this.logger, {
