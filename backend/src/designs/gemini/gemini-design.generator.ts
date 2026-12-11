@@ -4,6 +4,7 @@ import {
   cleanDesignCss,
   cleanDesignHtml,
   DESIGN_DEFINES,
+  renameReservedClasses,
   type SiteDesignFiles,
 } from '@siteforge/shared';
 import {
@@ -29,7 +30,7 @@ import {
 } from './design-prompt';
 
 /** Used when `GEMINI_DESIGN_MODEL` is unset (decision `design-model`). */
-export const DEFAULT_GEMINI_DESIGN_MODEL = 'gemini-3.5-flash';
+export const DEFAULT_GEMINI_DESIGN_MODEL = 'gemini-4-hydrogen';
 /**
  * Every call of one `generate()` together (3 calls and their retries, or the repair): past it the
  * attempt fails without retry, so a generation (two attempts and their browser checks) stays well
@@ -40,12 +41,23 @@ export const GEMINI_DESIGN_BUDGET_MS = 9 * 60_000;
 export const GEMINI_DESIGN_MIN_CALL_MS = 30_000;
 /** Tries per call: the first and one retry with the server's problems, or after a 5xx. */
 export const DESIGN_CALL_ATTEMPTS = 2;
+/**
+ * After Gemini answers a 5xx (503 UNAVAILABLE: the model is overloaded), the same call is asked
+ * again after each of these pauses, on top of `DESIGN_CALL_ATTEMPTS`: asked at once, it met the
+ * same overload (part J's first runs). A 5xx is not billed. Skipped when the budget can't hold the
+ * pause and one more call.
+ */
+export const DESIGN_SERVER_ERROR_PAUSES_MS: readonly number[] = [20_000, 60_000];
 /** The repair call (a design that failed only in the browser): CSS added, some blocks rewritten. */
 export const DESIGN_REPAIR_LIMITS = { timeoutMs: 150_000, maxOutputTokens: 49_152 } as const;
 
-/** One call's answer merged into the design so far, or why it can't be. */
+/**
+ * One call's answer merged into the design so far, or why it can't be. `renamed`: the `sf-` classes
+ * of its markup renamed `dz-…` (`renameReservedClasses()`).
+ */
 export type DesignStepResult =
-  { ok: true; files: SiteDesignFiles; removed: string[] } | { ok: false; problems: string[] };
+  | { ok: true; files: SiteDesignFiles; removed: string[]; renamed: string[] }
+  | { ok: false; problems: string[] };
 
 function answerFiles(output: unknown): { html: string; css: string } | null {
   const raw = (output && typeof output === 'object' ? output : {}) as {
@@ -97,26 +109,33 @@ export function mergeDesignCall(
       ],
     };
   }
-  const html = cleanDesignHtml(answer.html);
-  const css = cleanDesignCss(answer.css);
-  const removed = [...html.removed, ...css.removed];
-  const written = definesIn(html.text);
+  const cleanHtml = cleanDesignHtml(answer.html);
+  const cleanCss = cleanDesignCss(answer.css);
+  const removed = [...cleanHtml.removed, ...cleanCss.removed];
+  // The whole CSS so far: an earlier call's rule may style a class this answer renames.
+  const { html, css, renamed } = renameReservedClasses(
+    cleanHtml.text,
+    done.css ? `${done.css}\n${cleanCss.text}` : cleanCss.text,
+  );
+  const written = definesIn(html);
   const problems = call.blocks
     .filter((name) => !written.has(name))
     .map((name) => `Missing {{#define ${name}}}…{{/define}}`);
   const merged: SiteDesignFiles = {
     html:
       call.id === 'skeleton'
-        ? withoutDefines(html.text, (name) => call.blocks.includes(name)).trim() + '\n'
+        ? withoutDefines(html, (name) => call.blocks.includes(name)).trim() + '\n'
         : withDefines(
             done.html,
             call.blocks.flatMap((name) => written.get(name) ?? []),
           ),
-    css: done.css ? `${done.css}\n${css.text}` : css.text,
+    css,
   };
   if (call.id === 'skeleton' && !merged.css.trim()) problems.push('Empty style.css');
   problems.push(...checkDesignTemplate({ html: withContractBlocks(merged.html), css: merged.css }));
-  return problems.length ? refused(problems, removed) : { ok: true, files: merged, removed };
+  return problems.length
+    ? refused(problems, removed)
+    : { ok: true, files: merged, removed, renamed };
 }
 
 /**
@@ -133,18 +152,27 @@ export function mergeDesignRepair(files: SiteDesignFiles, output: unknown): Desi
       ],
     };
   }
-  const html = cleanDesignHtml(answer.html);
-  const css = cleanDesignCss(answer.css);
-  const removed = [...html.removed, ...css.removed];
+  const cleanHtml = cleanDesignHtml(answer.html);
+  const cleanCss = cleanDesignCss(answer.css);
+  const removed = [...cleanHtml.removed, ...cleanCss.removed];
   const existing = definesIn(files.html);
-  const blocks = new Map([...definesIn(html.text)].filter(([name]) => existing.has(name)));
-  if (!blocks.size && !css.text.trim()) return refused(['The answer changes nothing'], removed);
+  const rewritesBlock = [...definesIn(cleanHtml.text).keys()].some((name) => existing.has(name));
+  if (!rewritesBlock && !cleanCss.text.trim()) {
+    return refused(['The answer changes nothing'], removed);
+  }
+  const { html, css, renamed } = renameReservedClasses(
+    cleanHtml.text,
+    cleanCss.text.trim() ? `${files.css}\n${cleanCss.text}` : files.css,
+  );
+  const blocks = new Map([...definesIn(html)].filter(([name]) => existing.has(name)));
   const merged: SiteDesignFiles = {
     html: blocks.size ? replaceDefines(files.html, blocks) : files.html,
-    css: css.text.trim() ? `${files.css}\n${css.text}` : files.css,
+    css,
   };
   const problems = checkDesignTemplate(merged);
-  return problems.length ? refused(problems, removed) : { ok: true, files: merged, removed };
+  return problems.length
+    ? refused(problems, removed)
+    : { ok: true, files: merged, removed, renamed };
 }
 
 export interface GeminiDesignOptions {
@@ -152,7 +180,11 @@ export interface GeminiDesignOptions {
   budgetMs?: number;
   /** Replaces every call's own timeout (tests). */
   callTimeoutMs?: number;
+  /** `DESIGN_SERVER_ERROR_PAUSES_MS` by default (tests: zeros). */
+  serverErrorPausesMs?: readonly number[];
 }
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * Custom designs written by Gemini (step 37, T071, part I), built in `design-generator.provider.ts`
@@ -216,7 +248,10 @@ export class GeminiDesignGenerator implements DesignGenerator {
     );
   }
 
-  /** One call, asked again once when refused or after a retryable failure. */
+  /**
+   * One call, asked again once when refused or after a retryable failure, and after a pause on
+   * each 5xx (`DESIGN_SERVER_ERROR_PAUSES_MS`, not counted as an attempt).
+   */
   private async step(
     call: { id: string },
     prompt: (problems: string[]) => string,
@@ -224,6 +259,8 @@ export class GeminiDesignGenerator implements DesignGenerator {
     limits: { timeoutMs: number; maxOutputTokens: number },
     deadline: number,
   ): Promise<SiteDesignFiles> {
+    const pauses = this.options.serverErrorPausesMs ?? DESIGN_SERVER_ERROR_PAUSES_MS;
+    let serverErrors = 0;
     let problems: string[] = [];
     for (let attempt = 1; attempt <= DESIGN_CALL_ATTEMPTS; attempt++) {
       let output: unknown;
@@ -231,13 +268,31 @@ export class GeminiDesignGenerator implements DesignGenerator {
         output = await this.ask(prompt(problems), limits, deadline, call.id === 'repair');
       } catch (error) {
         if (!(error instanceof GeneratorError) || !error.retryable) throw error;
+        const wait = (error.status ?? 0) >= 500 ? pauses[serverErrors] : undefined;
+        const minCall = Math.min(GEMINI_DESIGN_MIN_CALL_MS, this.budgetMs);
+        if (wait !== undefined && deadline - Date.now() - wait >= minCall) {
+          serverErrors++;
+          this.logger.warn(
+            `Design call "${call.id}", try ${attempt}: ${error.message}; asked again in ${Math.round(wait / 1000)} s`,
+          );
+          await pause(wait);
+          attempt--;
+          continue;
+        }
         if (attempt === DESIGN_CALL_ATTEMPTS) throw error;
         this.logger.warn(`Design call "${call.id}", try ${attempt}: ${error.message}`);
         problems = [];
         continue;
       }
       const result = merge(output);
-      if (result.ok) return result.files;
+      if (result.ok) {
+        if (result.renamed.length) {
+          this.logger.log(
+            `Design call "${call.id}", try ${attempt}: sf- classes renamed dz-: ${result.renamed.slice(0, 12).join(', ')}`,
+          );
+        }
+        return result.files;
+      }
       problems = result.problems;
       this.logger.warn(
         `Design call "${call.id}", try ${attempt}: refused, ${problems.length} problem(s): ${problems

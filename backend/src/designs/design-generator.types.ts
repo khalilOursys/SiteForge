@@ -39,7 +39,7 @@ export interface DesignRetry {
 export interface DesignGenerator {
   /** `gemini` or `stub`, saved as the design's `source`. */
   readonly name: 'gemini' | 'stub';
-  /** The model saved on the design (`gemini-3.5-flash`, `stub`). */
+  /** The model saved on the design (`gemini-4-hydrogen`, `stub`). */
   readonly model: string;
   generate(input: DesignInput, retry?: DesignRetry): Promise<unknown>;
 }

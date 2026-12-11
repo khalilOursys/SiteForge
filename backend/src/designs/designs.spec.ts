@@ -480,6 +480,28 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
     expect(checkDesignTemplate(files)).toEqual([]);
   });
 
+  it('renames the sf- classes of an answer dz- instead of refusing it', async () => {
+    // The skeleton styles `.sf-textlink`; the shop call's markup is the first to use it.
+    const skeleton = `${ANSWERS.skeleton}\n.sf-textlink{text-decoration:underline;}`;
+    const shop = ANSWERS.shop
+      .replace(
+        /<li class="([\w-]+)" data-sf-card>/,
+        '<li class="$1 sf-card sf-textlink" data-sf-card>',
+      )
+      .replace(`${C}\n`, `${C}\n.sf-card{gap:0;}`);
+    expect(shop).toContain(' sf-card sf-textlink" data-sf-card>');
+    const fake = scripted(skeleton, shop, ANSWERS.pages);
+    const files = (await new GeminiDesignGenerator(fake.client, 'm').generate(
+      SHOP_INPUT,
+    )) as SiteDesignFiles;
+    expect(fake.generateContent).toHaveBeenCalledTimes(3);
+    expect(files.html).toMatch(/<li class="[\w-]+ dz-card dz-textlink" data-sf-card>/);
+    expect(files.html).not.toMatch(/class="[^"]*\bsf-(card|textlink)\b/);
+    expect(files.css).toContain(':is(.sf-textlink,.dz-textlink){text-decoration:underline;}');
+    expect(files.css).toContain(':is(.sf-card,.dz-card){gap:0;}');
+    expect(checkDesignTemplate(files)).toEqual([]);
+  });
+
   it('gives the design’s earlier problems to every call', async () => {
     const fake = scripted(ANSWERS.skeleton, ANSWERS.showcasePages);
     await new GeminiDesignGenerator(fake.client, 'm').generate(INPUT, {
@@ -511,9 +533,10 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
       ANSWERS.skeleton,
       ANSWERS.showcasePages,
     );
-    await expect(new GeminiDesignGenerator(fake.client, 'm').generate(INPUT)).rejects.toThrow(
-      'Gemini stopped early (MAX_TOKENS)',
-    );
+    const noPause = { serverErrorPausesMs: [] };
+    await expect(
+      new GeminiDesignGenerator(fake.client, 'm', noPause).generate(INPUT),
+    ).rejects.toThrow('Gemini stopped early (MAX_TOKENS)');
     expect(fake.generateContent).toHaveBeenCalledTimes(2);
 
     const quota = scripted(httpError(429));
@@ -525,8 +548,47 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
     expect(quota.generateContent).toHaveBeenCalledTimes(1);
 
     const once = scripted(httpError(500), ANSWERS.skeleton, ANSWERS.showcasePages);
-    await expect(new GeminiDesignGenerator(once.client, 'm').generate(INPUT)).resolves.toBeTruthy();
+    await expect(
+      new GeminiDesignGenerator(once.client, 'm', noPause).generate(INPUT),
+    ).resolves.toBeTruthy();
     expect(once.generateContent).toHaveBeenCalledTimes(3);
+  });
+
+  it('pauses after each 5xx and asks again, on top of the two attempts', async () => {
+    const pauses = { serverErrorPausesMs: [0, 0] };
+    const overloaded = scripted(
+      httpError(503),
+      httpError(503),
+      ANSWERS.skeleton,
+      ANSWERS.showcasePages,
+    );
+    await expect(
+      new GeminiDesignGenerator(overloaded.client, 'm', pauses).generate(INPUT),
+    ).resolves.toBeTruthy();
+    expect(overloaded.generateContent).toHaveBeenCalledTimes(4);
+
+    // Both pauses spent: the two attempts remain, then the 503 fails the design.
+    const down = scripted(httpError(503), httpError(503), httpError(503), httpError(503));
+    const error = (await new GeminiDesignGenerator(down.client, 'm', pauses)
+      .generate(INPUT)
+      .catch((e: unknown) => e)) as GeneratorError;
+    expect(error.message).toBe('Gemini request failed (HTTP 503 X_CODE)');
+    expect(error.retryable).toBe(true);
+    expect(error.status).toBe(503);
+    expect(down.generateContent).toHaveBeenCalledTimes(4);
+  });
+
+  it('skips the pause when the budget can’t hold it and one more call', async () => {
+    const fake = scripted(httpError(503), ANSWERS.skeleton, ANSWERS.showcasePages);
+    const started = Date.now();
+    await expect(
+      new GeminiDesignGenerator(fake.client, 'm', {
+        budgetMs: 70_000,
+        serverErrorPausesMs: [60_000],
+      }).generate(INPUT),
+    ).resolves.toBeTruthy();
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(fake.generateContent).toHaveBeenCalledTimes(3);
   });
 
   it('stops without a call once the budget is spent', async () => {
@@ -596,11 +658,11 @@ describe('createDesignGenerator', () => {
     ).toBe('stub');
   });
 
-  it('uses Gemini with GEMINI_DESIGN_MODEL, else gemini-3.5-flash, and never logs the key', () => {
+  it('uses Gemini with GEMINI_DESIGN_MODEL, else gemini-4-hydrogen, and never logs the key', () => {
     const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const byDefault = createDesignGenerator(config({ GEMINI_API_KEY: FAKE_KEY }));
     expect(byDefault).toMatchObject({ name: 'gemini', model: DEFAULT_GEMINI_DESIGN_MODEL });
-    expect(DEFAULT_GEMINI_DESIGN_MODEL).toBe('gemini-3.5-flash');
+    expect(DEFAULT_GEMINI_DESIGN_MODEL).toBe('gemini-4-hydrogen');
     const chosen = createDesignGenerator(
       config({ GEMINI_API_KEY: FAKE_KEY, GEMINI_DESIGN_MODEL: ' gemini-x ' }),
     );

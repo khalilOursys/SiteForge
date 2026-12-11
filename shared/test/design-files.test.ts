@@ -13,6 +13,7 @@ import {
   designContractSource,
   designFontThemes,
   platformCss,
+  renameReservedClasses,
   themeFontFamilies,
   type SiteDesignFiles,
 } from '../src/design-files.js';
@@ -410,6 +411,38 @@ describe('checkDesignTemplate', () => {
     assert.match(problems[0], /belong to the platform .*: sf-header, sf-container, sf-shop$/);
     assert.ok(DESIGN_HTML.includes('class="sf-visually-hidden"'));
     assert.ok(DESIGN_HTML.includes('class="sf-skip"'));
+  });
+
+  it('renames a design’s own sf- classes dz- and widens their CSS selectors', () => {
+    const html = DESIGN_HTML.replace(
+      '<header class="dz-header"',
+      '<header class="dz-header sf-btn {{#if site.shop}}sf-shop{{/if}} sf-tone--{{theme}}"',
+    );
+    const css = `${DESIGN_CSS}\n.sf-btn,.sf-btn--solid{padding:1rem;}\na.sf-shop:hover::after{content:".sf-shop";}\n.sf-tone--dark .sf-icon-btn{color:red;}`;
+    const files = design(html, css);
+    const fixed = renameReservedClasses(files.html, files.css);
+    assert.deepEqual(fixed.renamed, ['sf-btn', 'sf-shop', 'sf-tone--']);
+    assert.ok(
+      fixed.html.includes(
+        '<header class="dz-header dz-btn {{#if site.shop}}dz-shop{{/if}} dz-tone--{{theme}}"',
+      ),
+    );
+    assert.ok(fixed.html.includes('class="sf-visually-hidden"'));
+    assert.ok(fixed.html.includes('class="sf-skip"'));
+    // `.sf-btn--solid` and `.sf-icon-btn` aren't in the markup: unchanged; the string too.
+    assert.ok(fixed.css.includes(':is(.sf-btn,.dz-btn),.sf-btn--solid{'), fixed.css);
+    assert.ok(fixed.css.includes('a:is(.sf-shop,.dz-shop):hover::after{content:".sf-shop";}'));
+    assert.ok(fixed.css.includes(':is(.sf-tone--dark,.dz-tone--dark) .sf-icon-btn{'));
+    assert.deepEqual(checkDesignTemplate(fixed), []);
+    // A second pass (a later call of the same design) doesn't widen again.
+    const again = renameReservedClasses(html, fixed.css);
+    assert.equal(again.css, fixed.css);
+    // Nothing to rename: the same strings.
+    assert.deepEqual(renameReservedClasses(DESIGN_HTML, DESIGN_CSS), {
+      html: DESIGN_HTML,
+      css: DESIGN_CSS,
+      renamed: [],
+    });
   });
 
   it('refuses unknown blocks, unknown parts, bad markers and big files', () => {

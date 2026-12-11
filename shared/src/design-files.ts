@@ -815,6 +815,55 @@ function reservedClasses(html: string): string[] {
   return [...found];
 }
 
+/** A class name the rename can write in the HTML and match in the CSS (no escapes needed). */
+const RENAMABLE = /^sf-[A-Za-z0-9_-]+$/;
+const CSS_STRING_OR_SF_CLASS = new RegExp(`${STRINGS.source}|\\.(sf-[A-Za-z0-9_-]+)`, 'g');
+
+/**
+ * Renames the `sf-` classes a design's markup may not carry (all but `DESIGN_PLATFORM_CLASSES`)
+ * to `dz-…`: Gemini still writes some of its own (`sf-btn`, `sf-eyebrow`) despite the prompt, and
+ * a refusal cost a whole call (step 37 part I). In `html` only the class attributes change, outside
+ * markers; a name cut by a marker (`sf-btn--{{this.kind}}`) is renamed as a prefix. In `css` every
+ * selector `.sf-x` (or `.sf-x…` for a prefix) becomes `:is(.sf-x,.dz-x)`, same specificity: a
+ * platform part may carry `sf-x` itself and keeps its style. Run on cleaned files, before
+ * `checkDesignTemplate()`; a name with other characters stays and is refused there.
+ */
+export function renameReservedClasses(
+  html: string,
+  css: string,
+): { html: string; css: string; renamed: string[] } {
+  const names = reservedClasses(html).filter((name) => RENAMABLE.test(name));
+  if (!names.length) return { html, css, renamed: [] };
+  const exact = new Set(names);
+  const toDz = (name: string) => `dz-${name.slice(3)}`;
+  const renameTokens = (segment: string) =>
+    segment.replace(/(^|\s)(sf-[A-Za-z0-9_-]+)(?=\s|$)/g, (match, space: string, name: string) =>
+      exact.has(name) ? `${space}${toDz(name)}` : match,
+    );
+  const newHtml = html.replace(
+    /(\sclass\s*=\s*)(["'])([\s\S]*?)\2/gi,
+    (_match, before: string, quote: string, value: string) =>
+      `${before}${quote}${value
+        .split(/(\{\{[\s\S]*?\}\})/)
+        .map((part, index) => (index % 2 ? part : renameTokens(part)))
+        .join('')}${quote}`,
+  );
+  // A prefix is a name the detection cut at a marker: it ends the text before `{{`.
+  const prefixes = names.filter((name) => new RegExp(`[\\s"'}]${name}\\{\\{`).test(html));
+  const newCss = css.replace(
+    CSS_STRING_OR_SF_CLASS,
+    (match, ident: string | undefined, offset: number, whole: string) => {
+      if (!ident) return match;
+      if (!exact.has(ident) && !prefixes.some((prefix) => ident.startsWith(prefix))) return match;
+      const target = toDz(ident);
+      // Already widened by an earlier call of the same design.
+      if (whole.startsWith(`,.${target})`, offset + match.length)) return match;
+      return `:is(.${ident},.${target})`;
+    },
+  );
+  return { html: newHtml, css: newCss, renamed: names };
+}
+
 /** The platform's behaviour-only CSS, the only CSS under a design's own (`platform.css`). */
 export function platformCss(): string {
   return PLATFORM_FILES['platform.css'] ?? '';

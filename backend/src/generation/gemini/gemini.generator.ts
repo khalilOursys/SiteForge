@@ -40,12 +40,14 @@ export interface GeminiModelsClient {
 /**
  * A generator failure with a message that is safe to log: it never contains the API key, the
  * request options or the SDK's own error text (which can echo the request). `retryable` is false
- * when an immediate second attempt can only fail the same way (quota, bad key or model).
+ * when an immediate second attempt can only fail the same way (quota, bad key or model). `status`:
+ * the HTTP status Gemini answered, when there was one (a 503 is worth a pause before asking again).
  */
 export class GeneratorError extends Error {
   constructor(
     message: string,
     readonly retryable = true,
+    readonly status?: number,
   ) {
     super(message);
     this.name = 'GeneratorError';
@@ -88,13 +90,17 @@ export function toSafeGeminiError(error: unknown, timeoutMs = GEMINI_TIMEOUT_MS)
   const code = apiErrorStatus(fields.message);
   const detail = code ? `HTTP ${status} ${code}` : `HTTP ${status}`;
   if (status === 429) {
-    return new GeneratorError(`Gemini quota or rate limit exceeded (${detail})`, false);
+    return new GeneratorError(`Gemini quota or rate limit exceeded (${detail})`, false, status);
   }
   if (status === 402) {
-    return new GeneratorError(`Gemini prepaid balance exhausted (${detail})`, false);
+    return new GeneratorError(`Gemini prepaid balance exhausted (${detail})`, false, status);
   }
   // 5xx and 408 may pass on a second try; other 4xx (bad key, unknown model, schema refused) won't.
-  return new GeneratorError(`Gemini request failed (${detail})`, status >= 500 || status === 408);
+  return new GeneratorError(
+    `Gemini request failed (${detail})`,
+    status >= 500 || status === 408,
+    status,
+  );
 }
 
 /**

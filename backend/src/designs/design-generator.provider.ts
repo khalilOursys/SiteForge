@@ -10,7 +10,7 @@ import { StubDesignGenerator } from './stub/stub-design.generator';
 
 /**
  * Picks the design generator once, at boot (decision `design-model`): Gemini with
- * `GEMINI_DESIGN_MODEL` (default `gemini-3.5-flash`) when `GEMINI_API_KEY` is set, the stub
+ * `GEMINI_DESIGN_MODEL` (default `gemini-4-hydrogen`) when `GEMINI_API_KEY` is set, the stub
  * otherwise or with `SITE_GENERATOR=stub` (the e2e checks). Logs which one, never the key.
  */
 export function createDesignGenerator(config: ConfigService): DesignGenerator {
