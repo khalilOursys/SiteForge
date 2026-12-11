@@ -121,6 +121,25 @@ describe('Account export, site deletion and section images (e2e)', () => {
       .send({ name: 'Léa', email: 'lea@example.fr', message: 'Livrez-vous le dimanche matin ?' })
       .expect(201);
 
+    // Step 37: a custom design's record is exported (not its files, paths or hashes).
+    const design = await prisma.siteDesign.create({
+      data: {
+        siteId,
+        status: 'ready',
+        number: 1,
+        source: 'stub',
+        model: 'stub',
+        brief: 'Plus moderne',
+        htmlPath: `designs/${siteId}/x/index.html`,
+        htmlHash: 'a'.repeat(64),
+        readyAt: new Date(),
+      },
+    });
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { activeDesignId: design.id, customDesignCount: 1 },
+    });
+
     const res = await http()
       .get('/api/me/export')
       .set('Cookie', cookie)
@@ -144,6 +163,12 @@ describe('Account export, site deletion and section images (e2e)', () => {
     expect(site.catalogue.products[0]).toMatchObject({ name: 'Bouquet du marché', price: 35 });
     expect(site.orders[0]).toMatchObject({ total: 35, customer: { name: 'Léa Martin' } });
     expect(site.contactMessages[0]).toMatchObject({ message: 'Livrez-vous le dimanche matin ?' });
+    expect(site).toMatchObject({ activeDesignId: design.id, customDesignCount: 1 });
+    expect(site.designs).toEqual([
+      expect.objectContaining({ id: design.id, number: 1, status: 'ready', brief: 'Plus moderne' }),
+    ]);
+    expect(site.designs[0]).not.toHaveProperty('htmlPath');
+    expect(site.designs[0]).not.toHaveProperty('htmlHash');
 
     const text = JSON.stringify(res.body);
     expect(text).not.toMatch(/passwordHash|password_hash|\$argon2/);

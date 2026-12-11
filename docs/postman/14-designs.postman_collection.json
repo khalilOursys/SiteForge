@@ -1,0 +1,134 @@
+{
+  "info": {
+    "name": "SiteForge 14 - Custom designs",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 37 (T071): a whole design for one site, written by the AI on request (the Step 6 « Design » tab). Run Register or Login (02 Auth), 03 Sites › Create site (saves `siteId`) and 05 Generation (the site needs a plan) first. Every route needs the owner’s session: another client’s site answers 404, no session 401.\n\nWithout `GEMINI_API_KEY` (or with `SITE_GENERATOR=stub`) the stub writes one of three hand-made designs in a few seconds; with Gemini a design takes 1 to 6 minutes. The headless browser checks need Chromium (`npm run e2e:install`). 3 designs are free per site, then `confirm: true` is needed; 10 requests per site per Paris day, failed ones included.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List designs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200 || pm.response.code === 202) {",
+              "  const state = pm.response.json();",
+              "  const last = state.designs[state.designs.length - 1];",
+              "  if (last) pm.environment.set('designId', last.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/designs",
+        "description": "200 `SiteDesignsResponse`: `activeDesignId` (null: the sector’s standard template), `publishedDesignId`, `designs` (the ready ones, by `number`), `generating`, `lastAttempt` (status `generating` / `ready` / `failed`, `busy` when only the AI’s overload stopped it), `usedCount` / `freeCount` (3), `todayCount` / `dailyLimit` (10), `needsConfirmation`. Send it again after « Request design » until `generating` is false. Saves the newest design’s id as `designId`."
+      }
+    },
+    {
+      "name": "Request design",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"brief\": \"Un style chaleureux, avec des tons crème et des titres à empattements.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/designs",
+        "description": "202 `SiteDesignsResponse` with `generating: true` at once; the design is written in the background, checked in a headless browser on every page at 375 and 1280 px, then becomes the active design. `brief` is optional (300 characters at most: 400). 409 « already generating » while one runs; 409 « confirm required » from the 4th successful design (use « Request design (confirmed) »); 429 after 10 requests today."
+      }
+    },
+    {
+      "name": "Request design (confirmed)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"confirm\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/designs",
+        "description": "Same as « Request design », with the confirmation the 4th and later designs need (`billing` `confirmed` instead of `free`)."
+      }
+    },
+    {
+      "name": "Use a design",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"designId\": \"{{designId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/designs/active",
+        "description": "200 `SiteDesignsResponse` with this design active in the draft (the published site keeps its design until the next publish). Free: the counter never moves. 404 when it isn’t a ready design of this site; 400 for a malformed id."
+      }
+    },
+    {
+      "name": "Use the standard template",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"designId\": null\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/designs/active",
+        "description": "200 `SiteDesignsResponse` with `activeDesignId: null`: the draft goes back to the sector’s standard template. Every design stays in the list."
+      }
+    },
+    {
+      "name": "Design source",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/designs/{{designId}}/source",
+        "description": "200 `{ id, html, css }`: the cleaned `index.html` (with its markers) and `style.css`, which the Step 6 preview renders with `renderSitePage()`. `Cache-Control: private, no-store`. 404 for a design of another site or one that isn’t ready."
+      }
+    }
+  ]
+}

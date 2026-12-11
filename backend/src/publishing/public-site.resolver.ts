@@ -10,9 +10,11 @@ import {
   visibleCatalogue,
   type PublicSite,
   type ShopCatalogue,
+  type SiteDesignFiles,
 } from '@siteforge/shared';
 import type { Site } from '../generated/prisma/client';
 import { CatalogueService } from '../catalogue/catalogue.service';
+import { DesignsService } from '../designs/designs.service';
 import { FILES_URL_PREFIX } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitesUrlService } from '../sites/sites-url.service';
@@ -40,6 +42,7 @@ export class PublicSiteResolver {
     private readonly prisma: PrismaService,
     private readonly urls: SitesUrlService,
     private readonly catalogue: CatalogueService,
+    private readonly designs: DesignsService,
   ) {}
 
   /** The published site behind `host`, or null. */
@@ -73,14 +76,25 @@ export class PublicSiteResolver {
   }
 
   /**
-   * `GET /api/public/site`: the snapshot (plan, logo, domain) and, for a Pack 2 shop, the live
-   * public catalogue (`visibleCatalogue()`).
+   * The files of the custom design the snapshot was published with (step 37); null for the
+   * standard template, or when they can't be read (logged): the site then shows the standard one.
+   */
+  async designOf({ snapshot }: ResolvedSite): Promise<SiteDesignFiles | null> {
+    return snapshot.design ? this.designs.filesOf(snapshot.design) : null;
+  }
+
+  /**
+   * `GET /api/public/site`: the snapshot (plan, logo, domain, design files) and, for a Pack 2 shop,
+   * the live public catalogue (`visibleCatalogue()`).
    */
   async publicSite(host: string | undefined): Promise<PublicSite> {
     const resolved = await this.resolve(host);
     const { site } = resolved;
-    const catalogue = site.pack === 'ecommerce' ? await this.catalogueOf(site) : null;
-    return { ...publishedContent(resolved), catalogue };
+    const [catalogue, design] = await Promise.all([
+      site.pack === 'ecommerce' ? this.catalogueOf(site) : null,
+      this.designOf(resolved),
+    ]);
+    return { ...publishedContent(resolved), catalogue, design };
   }
 }
 
@@ -89,7 +103,10 @@ export class PublicSiteResolver {
  * the server renders, step 38). Snapshots taken before step 35 have no sector, theme nor
  * variants: filled in here, the sector from the site's activity.
  */
-export function publishedContent({ site, snapshot }: ResolvedSite): Omit<PublicSite, 'catalogue'> {
+export function publishedContent({
+  site,
+  snapshot,
+}: ResolvedSite): Omit<PublicSite, 'catalogue' | 'design'> {
   return {
     id: site.id,
     pack: site.pack,

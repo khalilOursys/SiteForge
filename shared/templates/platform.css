@@ -1,0 +1,149 @@
+/* The platform's behaviour-only CSS (step 37, T071, decision `design-full`): the only CSS a custom
+   design gets under its own `style.css` (the standard templates' `base.css` and theme CSS are not
+   loaded under it). It makes the platform's script (`frontend/src/site-runtime/`) and parts work
+   whatever the design: hidden states, the overlays of `data-sf="menu"` and `"drawer"`, the
+   sliders' scrolling, the reveal, reduced motion. No colour, font or page layout: the design
+   styles everything it shows, the platform parts included. Hooks are attributes (`data-sf…`,
+   `hidden`) or the few platform classes the script and the parts write (`sf-js`, `sf-reveal`,
+   `sf-visually-hidden`, `sf-skip`, `sf-toast`, `sf-qty__btn`). */
+
+/* The `hidden` attribute always wins over a design's display. */
+[hidden] {
+  display: none !important;
+}
+
+/* Text for screen readers only. */
+.sf-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* « Aller au contenu »: off screen until it has the keyboard focus. */
+.sf-skip {
+  position: absolute;
+  top: -200px;
+  left: 1rem;
+  z-index: 100;
+}
+
+.sf-skip:focus {
+  top: 1rem;
+}
+
+main:focus {
+  outline: none;
+}
+
+/* data-sf="menu" (the mobile menu, the search window, the mini-cart, the quick view and quick add
+   windows): a full-window overlay while open; a click on the overlay itself closes it. The design
+   places and styles the panel (its first child) and the overlay's background. */
+[data-sf='menu'] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* data-sf="drawer" (a listing's filters): inline from 992 px; below, with the script, folded until
+   opened (`.is-active`), then a full-window overlay like a menu. */
+@media (max-width: 991.98px) {
+  .sf-js [data-sf='drawer']:not(.is-active) {
+    display: none;
+  }
+
+  .sf-js [data-sf='drawer'].is-active {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* data-sf="dropdown": its `[data-sf-panel]` is folded while closed once the script runs (without
+   it the list shows). A design may also open it on hover, e.g.
+   `[data-sf='dropdown']:hover:not(.is-dismissed) [data-sf-panel] { display: block; }`. */
+.sf-js [data-sf='dropdown']:not(.is-open) [data-sf-panel] {
+  display: none;
+}
+
+/* Buttons that only work with the script: a menu or drawer opener (a link opener stays: it goes to
+   its page without the script), the sliders' arrows, the quantity steppers. */
+html:not(.sf-js) button[data-sf-open],
+html:not(.sf-js) [data-sf-nav],
+html:not(.sf-js) .sf-qty__btn {
+  display: none;
+}
+
+/* data-sf="slider": the track scrolls sideways with snap points, so swipe works without the
+   script; the design sets how many cards show (grid or flex, gap, widths). */
+[data-sf-track] {
+  /* The containing block of what its cards place absolutely (text for screen readers, badges),
+     so nothing of a scrolled card widens the page. */
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+[data-sf-track]::-webkit-scrollbar {
+  display: none;
+}
+
+[data-sf-track] > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* data-sf="reveal": the script adds .sf-reveal only below the first screen and never with reduced
+   motion, so nothing stays hidden without it. */
+.sf-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s ease;
+}
+
+.sf-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* The toast the script shows after a quick add: fixed at the bottom of the window. */
+.sf-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 60;
+  margin-inline: auto;
+  max-width: 28rem;
+}
+
+/* It holds the message (an alert) only while it shows. */
+.sf-toast:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

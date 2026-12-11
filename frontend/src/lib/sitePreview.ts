@@ -1,6 +1,7 @@
 // The Step 6 preview of a generated site (step 38, T072): the same page as the published one,
 // written by the shared `renderSitePage()` from the plan being edited, shown in an `<iframe srcdoc>`.
 import {
+  designFontThemes,
   SITE_RUNTIME_ENTRY,
   siteFontsEntry,
   type SitePageAssets,
@@ -44,11 +45,19 @@ function readAssets(): SiteAssets {
   return assets;
 }
 
-/** The runtime and the theme's fonts, linked by the preview page like the published one. */
-export function sitePreviewAssets(theme: SiteTheme): SitePageAssets {
+/**
+ * The runtime and the fonts, linked by the preview page like the published one: the theme's, and
+ * those of the other themes a custom design's CSS names (step 37, as the server does).
+ */
+export function sitePreviewAssets(theme: SiteTheme, designCss?: string | null): SitePageAssets {
   const { runtime, fonts } = readAssets();
-  const font = fonts[theme] ?? (import.meta.env.DEV ? `/${siteFontsEntry(theme)}` : undefined);
-  return { runtimeSrc: runtime, fontStylesheets: font ? [font] : [] };
+  const fontStylesheets: string[] = [];
+  for (const fontTheme of designFontThemes(theme, designCss)) {
+    const font =
+      fonts[fontTheme] ?? (import.meta.env.DEV ? `/${siteFontsEntry(fontTheme)}` : undefined);
+    if (font) fontStylesheets.push(font);
+  }
+  return { runtimeSrc: runtime, fontStylesheets };
 }
 
 const linkedFonts = new Set<string>();

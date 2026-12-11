@@ -178,7 +178,8 @@ Sur le site publié (`http://<sous-domaine>.localhost:3000`), en visiteur non co
 
 Ajouté à l’étape 36. Les points 5.10, 5.11, 7.6 et 8.4b couvrent déjà l’onglet **Design**, la
 boutique et les anciens instantanés ; ceux-ci couvrent les secteurs, chacun des 10 thèmes et chaque
-mise en page sur le site publié.
+mise en page sur le site publié. Les points 10.5 à 10.9 (étape 37, T071) couvrent les designs écrits par
+l’IA à la demande, avec le générateur simulé ; les vrais designs de Gemini sont l’étape 43.
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
@@ -186,6 +187,11 @@ mise en page sur le site publié.
 | 10.2 | Chacun des 10 thèmes, choisi à l’étape 6 puis republié : le site publié porte le thème (`body[data-theme]` depuis l’étape 38, `data-site-theme` avant), ses deux polices se chargent (servies par le site, aucune requête vers Google Fonts), pas de défilement horizontal, aucune violation axe grave ou critique, contraste suffisant même avec une couleur principale pâle. | OK | OK | Étape 38 : principale #facc15 ; pour chaque thème `body[data-theme]`, les deux polices chargées depuis le site (aucune requête Google Fonts), pas de débordement, 0 violation axe grave ou critique. |
 | 10.3 | Chaque mise en page sur le site publié : accueil `split` / `centered`, à propos `split` / `stacked`, services `cards` / `list`, contact `split` / `stacked`, pied de page `simple` / `columns` ; titres, textes, coordonnées et liens de navigation présents dans les deux cas. | OK | OK | Étape 38 : les deux mises en page de chaque section ont une structure différente sur la page serveur, avec tous les textes (à propos, services et contact lus sur leur page depuis la partie I ; les deux mises en page du contact ne diffèrent que par la classe de la section : côte à côte ou l’un sous l’autre dès 992 px) ; le pied de page `columns` reprend la navigation. |
 | 10.4 | Génération avec Gemini (`GEMINI_API_KEY`, sans `SITE_GENERATOR=stub`) : le plan reçu a un secteur parmi les 10, conforme à l’activité, et une mise en page valide pour chaque section ; aucun thème n’est imposé par l’IA (`site.theme` null). | OK | s.o. | Étape 38 (2026-12-08) : API sur :3202 avec Gemini (`gemini-3.5-flash-lite`), « Garage automobile » → auto, « Institut de beauté » (Pack 2) → beauty, 1 tentative chacun ; mises en page valides ; `site.theme` null en base ; les deux sites publiés rendus par le serveur (200, CSP, `data-theme` du secteur, un seul `h1`, aucun marqueur restant ; `/boutique` 200 pour le Pack 2, 404 pour la vitrine). Étape 39 (2026-12-10) : même vérification, « Garage automobile » → auto (2e tentative, après deux réponses HTTP 503 de Google sur les deux premiers appels), « Institut de beauté » (Pack 2) → beauty (1 tentative) ; une seule page `accueil` avec des mises en page valides, bandeau de réassurance et FAQ écrits par l’IA ; `site.theme` null ; publiés, `/`, `/a-propos`, `/services`, `/contact`, `/mentions-legales` et `/faq` en 200 avec CSP, thème du secteur, un seul `h1`, aucun marqueur ni valeur brute ; `/boutique` 200 (Pack 2), 404 « Site introuvable » (vitrine, voulu). |
+| 10.5 | Designs IA à la demande (étape 37, T071), onglet **Design** de l’étape 6 : un nouveau site utilise « Design standard du secteur » (« Utilisé »), « 0 design gratuit utilisé sur 3 ». Un souhait puis « Générer un design avec l’IA » : message d’attente, bouton « Création en cours… » désactivé ; puis « Design IA n° 1 » utilisé et appliqué à l’aperçu, son souhait affiché, compteur à 1. En base, `site_design` `ready`, `free`, rapport des contrôles `passed`. | OK | OK | Étape 37 (2026-12-11) : « Design standard du secteur » utilisé au départ, « 0 design gratuit utilisé sur 3 » ; « Création en cours… » désactivé avec le message d’attente ; « Design IA n° 1 » (simulateur « kiosque ») utilisé et appliqué à l’aperçu, souhait affiché, compteur à 1 ; en base `ready`, `free`, contrôles passés. |
+| 10.6 | Retour et instantané : « Utiliser le design standard du secteur » rend l’aperçu au thème du secteur ; le site publié garde le design publié jusqu’à « Republier », puis prend le thème ; « Utiliser le Design IA n° 1 » le remet sans toucher au compteur. | OK | OK | Étape 37 : publié avec « kiosque » ; retour au design standard : aperçu standard, `activeDesignId` null, le site publié garde « kiosque » jusqu’à « Republier », puis prend le thème du secteur ; retour au « Design IA n° 1 » sans changer le compteur. |
+| 10.7 | À partir du 4e design : sans confirmation l’API refuse (409, message en français) ; « Générer un design avec l’IA » ouvre « Générer un design supplémentaire ? » avec le texte de la bêta ; « Annuler » ne lance rien ; « Confirmer » crée le « Design IA n° 2 », « 4 designs créés au total », facturation `confirmed`. | OK | OK | Étape 37 : compteur mis à 3 en base ; API sans `confirm` → 409 « Vos 3 designs gratuits sont utilisés… » ; « Annuler » ne lance rien ; « Confirmer » → « Design IA n° 2 » utilisé, « 4 designs créés au total », `billing` `confirmed`. Le dialogue ne prend pas le focus : T084. |
+| 10.8 | Limites et accès : souhait de plus de 300 caractères → 400 ; une 2e demande pendant la 1re → 409 ; 10 essais par site et par jour (échecs compris) → 429, sans toucher au compteur gratuit ; un autre client → 404 sur la liste, les fichiers, « Utiliser » et la demande ; sans session → 401. | OK | s.o. | Étape 37 : 301 caractères → 400 en français ; 2e demande → 409 « Un design est déjà en cours de création… » ; 10 essais du jour (9 échecs insérés) → 429 « …limite de 10 designs par jour… », compteur gratuit resté à 1 ; autre client → 404 (liste, fichiers, « Utiliser », demande), design d’un autre site → 404 ; sans session → 401. |
+| 10.9 | Les trois designs du simulateur (« kiosque », « nuit », « bloc ») : trois demandes donnent trois designs différents (en-têtes de structure différente), fichiers nettoyés (ni script, ni adresse externe, aucune classe du modèle standard) ; sur l’accueil publié un seul `h1`, pas de défilement horizontal, 0 violation axe grave ou critique ; rapport des contrôles à 375 et 1280 px en base. Toutes les pages des deux packs : `e2e/custom-designs.spec.ts`. | OK | OK | Étape 37 : « kiosque », « nuit », « bloc », trois en-têtes de structure différente ; ni script, ni gestionnaire `on…`, ni adresse externe, aucune classe du modèle standard ; un seul `h1`, pas de débordement, 0 violation axe grave ou critique ; rapport en base à 375 et 1280 px (14 pages). Toutes les pages des deux packs : `e2e/custom-designs.spec.ts` (4 tests sur 4). |
 
 ## 11. Panneau d’administration de la plateforme (étape 40, T075)
 
@@ -214,6 +220,43 @@ session (cookie `sf_admin`). Déjà couverts par des tests automatiques à l’�
 | 11.13 | Deux fenêtres, un client en A et l’administrateur en B : A supprime un site → B le voit sur la fiche avec « Purge le … » et le restaure → A, après rechargement, le revoit en brouillon ; B dépublie un site → A le voit en brouillon. La session du client reste valide tout du long ; les deux actions sont au journal. | OK | OK | Étape 41 : A supprime → B voit « Purge le … » et restaure → A le revoit en brouillon ; B dépublie → A voit un brouillon ; session du client gardée ; les deux actions au journal. |
 | 11.14 | Au clavier seul, de la connexion à une action (Clients → recherche → fiche → « Export RGPD » → téléchargement). Chaque dialogue (Export RGPD, Restaurer le site, Dépublier, Restaurer depuis la vue d’ensemble) : le focus y entre, Tab et Maj+Tab n’atteignent jamais la page derrière, Échap le ferme et rend le focus au bouton. | OK | OK | Étape 41 : de la connexion à l’export RGPD au clavier seul ; 4 dialogues (`<dialog>` natif) : le focus n’atteint jamais la page derrière, Échap ferme, focus rendu au bouton. Titre coupé à 375 px avec un e-mail long : T078 (11.15). |
 | 11.15 | États vides (aucun client, aucun site, aucune entrée du journal, fiche sans site ni commande) ; valeurs longues (e-mail de 254 caractères, noms de 100) sans débordement ; texte en français partout (titres, `aria-label`, `title`, `placeholder`, aucune valeur brute du type `undefined`). | OK | OK | Étape 41 : listes vides et fiche sans site ni commande ; e-mail de 254 caractères (titre de dialogue compris) et noms de 100 sans débordement (6 écrans) ; français partout (20 écrans). Après correction de T077 et T078 (2026-12-04). |
+
+## Résultat du passage du 2026-12-11 (étape 37)
+
+Après les designs écrits par l’IA à la demande (étape 37 : T071), avec le générateur simulé : toute
+la liste, rejouée aux deux tailles (`npm run e2e:checklist`, 30 tests sur 30 en 13,7 minutes), sur
+la même pile de test (API sur :3201 avec `SITE_GENERATOR=stub`, Vite sur :3200). L’étape 37 a ajouté
+les points **10.5 à 10.9** (onglet **Design**, retour au design standard et instantané publié,
+confirmation à partir du 4e, limites et accès, les trois designs du simulateur).
+
+**121 points** : tous passent aux deux tailles (ou une fois pour les vérifications serveur, `s.o.`
+à 375 px), après une correction du test 5.6g : depuis le 2026-12-10 (« Nouveautés par rayon » comme
+Boutique Lina), la rangée montre 5 cartes par écran à partir de 992 px, et le test n’ajoutait que
+5 produits, donc à 1280 px tout tenait sur un écran et les flèches restaient cachées, comme prévu. Le
+test ajoute maintenant 7 produits ; 5.6g passe aux deux tailles. Les vrais designs de Gemini ne sont
+pas joués ici : c’est l’étape 43 (décision `gemini-designs-later`).
+
+- **Bogue consigné : T084** (mineure, déjà présent avant l’étape 37) : le dialogue de confirmation
+  partagé du créateur (`App.tsx`, « Générer un design supplémentaire ? » en 10.7) ne prend pas le
+  focus et ne le rend pas au bouton à la fermeture.
+- **Bogue consigné et corrigé : T085** (mineure, présent depuis l’étape 05) : à 1280 px, l’écran
+  `v04-activite` de `npm run e2e`, pris juste après l’envoi du logo, montrait encore « Aucun logo »,
+  dont le contraste était de 2,51:1 (`text-slate-400`) : passé à `text-slate-500` (environ 4,6:1).
+- **Bogue corrigé pendant le passage** (`DesignsService.toResponse()`) : ses quatre lectures en
+  parallèle pouvaient encadrer l’enregistrement d’un design (dernière tentative `ready` sans le
+  design dans la liste) ; une première correction en transaction donnait 500 sous charge (P2028,
+  délai de 2 s de Prisma pour ouvrir une transaction) ; les lectures se font maintenant dans l’ordre,
+  la dernière tentative d’abord.
+- Les trois designs du simulateur sur toutes les pages des deux packs, aux deux tailles :
+  `e2e/custom-designs.spec.ts` (4 tests sur 4), écrans `t-dz-<design>-<page>` audités comme les sites
+  d’exemple : aucun débordement, aucune cible sous 44 px, aucune violation axe grave ou critique.
+- Captures après l’étape 37 : `e2e/.baseline/after-step-37/stub/` (`npm run e2e`, 18 tests sur 18
+  en 19,2 minutes, 228 écrans par largeur), comparées à `after-step-38/stub/`
+  (`npm run e2e:compare -- after-step-38/stub after-step-37/stub`) : les 170 écrans communs sont
+  là des deux côtés ; les 58 nouveaux sont ceux de l’étape 37 (l’onglet **Design** `37-design-…` et
+  les 54 pages des trois designs du simulateur `t-dz-…`). Sur les pages des sites générés (designs
+  compris) : aucun débordement, aucune cible sous 44 px, aucun texte sous 12 px, aucune violation axe
+  grave ou critique ; dans le créateur, la seule violation grave était T085.
 
 ## Résultat du passage du 2026-12-10 (étape 39)
 
@@ -366,3 +409,5 @@ automatisé.
 | T077 | 11.12, 11.15 | Un nom long sans espace déborde de la vue d’ensemble et de la fiche client (mobile, étape 41 ; corrigé le 2026-12-04) | Mineure |
 | T078 | 11.15 | Titre des dialogues de confirmation coupé avec un e-mail long (mobile, étape 41 ; corrigé le 2026-12-04) | Mineure |
 | T083 | 11.12 | Lien d’un nom court trop étroit dans « Suppressions en cours » et le journal du panneau d’administration (étape 38 ; corrigé le 2026-12-09) | Mineure |
+| T084 | 10.7 | Le dialogue de confirmation du créateur ne prend pas le focus et ne le rend pas (étape 37) | Mineure |
+| T085 | `npm run e2e` (`v04-activite`) | Texte « Aucun logo » de l’étape 4 trop peu contrasté (2,51:1 ; étape 37 ; corrigé le 2026-12-11) | Mineure |

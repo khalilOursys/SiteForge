@@ -51,7 +51,8 @@ export default defineConfig({
       command: 'npm run build -w shared && npm run start -w backend',
       url: `http://127.0.0.1:${E2E_API_PORT}/api/health`,
       cwd: root,
-      timeout: 180_000,
+      // 5 min: `nest start` compiles the backend first (2 min alone on the dev machine under load).
+      timeout: 300_000,
       reuseExistingServer: false,
       stdout: 'ignore',
       stderr: 'pipe',

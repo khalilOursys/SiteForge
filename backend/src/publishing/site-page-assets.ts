@@ -13,6 +13,9 @@ import {
   type SiteTheme,
 } from '@siteforge/shared';
 
+/** Default `PUBLIC_SITE_DIR`: the frontend's Vite build, from the backend workspace. */
+export const DEFAULT_PUBLIC_SITE_DIR = '../frontend/dist';
+
 /** Vite's manifest in the frontend build (`build.manifest`, step 38). */
 export const VITE_MANIFEST = '.vite/manifest.json';
 

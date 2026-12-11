@@ -85,6 +85,8 @@ async function renderPage(
     socials: site.socials,
     siteId: site.id,
     origin: `http://${host}`,
+    // The custom design it was published with (step 37); null: the standard template.
+    design: site.design ?? null,
     hasShop: site.pack === 'ecommerce',
     route,
     filters:
@@ -95,7 +97,9 @@ async function renderPage(
     assets: {
       // Vite serves the sources: the theme's font CSS and the runtime module. The template's CSS
       // is inlined (the server links it from /_sf/ in production).
-      fontStylesheets: [`/${shared.siteFontsEntry(theme)}`],
+      fontStylesheets: shared
+        .designFontThemes(theme, site.design?.css)
+        .map((name) => `/${shared.siteFontsEntry(name)}`),
       runtimeSrc: `/${shared.SITE_RUNTIME_ENTRY}`,
     },
   });

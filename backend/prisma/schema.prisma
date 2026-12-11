@@ -48,6 +48,34 @@ enum ProductStatus {
   @@map("product_status")
 }
 
+/// A custom design's state (step 37, T071, decision `design-storage`): generating = being written
+/// by the AI and checked, ready = usable (files saved), failed = not used (no files).
+enum DesignStatus {
+  generating
+  ready
+  failed
+
+  @@map("design_status")
+}
+
+/// Who wrote a custom design: Gemini, or the stub (no API key, or `SITE_GENERATOR=stub`).
+enum DesignSource {
+  gemini
+  stub
+
+  @@map("design_source")
+}
+
+/// How a custom design was granted (decision `custom-design-access`): free = one of the first 3,
+/// confirmed = from the 4th, after the confirmation modal, paid = after payment (step 27).
+enum DesignBilling {
+  free
+  confirmed
+  paid
+
+  @@map("design_billing")
+}
+
 /// Order status (step 12): new = « nouvelle ». Step 25 adds the rest of the workflow.
 enum OrderStatus {
   new
@@ -124,11 +152,11 @@ model Site {
   postalCode  String? @map("postal_code")
   // Social links (step 38, T082), optional: profile addresses (`https:` on the network's own
   // domain) and a French mobile number for WhatsApp, checked by the shared `socials.ts`.
-  facebook  String?
-  instagram String?
-  tiktok    String?
-  linkedin  String?
-  whatsapp  String?
+  facebook    String?
+  instagram   String?
+  tiktok      String?
+  linkedin    String?
+  whatsapp    String?
 
   // Chosen domain (DomainInfo): label + tld = fullDomain, e.g. "boulangerie-martin" + ".fr".
   domainLabel       String?       @map("domain_label")
@@ -142,14 +170,14 @@ model Site {
 
   // Site plan header (step 06). The plan itself is the Page and Section rows; its businessName
   // is `name` and its palette is `palette`.
-  tagline  String?
+  tagline     String?
   /// Plan `meta` (generatedAt, pack, style, usedLogo, source), set by the generator.
-  planMeta Json?   @map("plan_meta")
+  planMeta    Json?   @map("plan_meta")
   /// Business sector (step 35, T070; `SECTORS` in `shared`), chosen by the generator. Null for
   /// sites generated before step 35: the API works it out from `activity` and `description`.
-  sector   String?
+  sector      String?
   /// Site theme (`SITE_THEMES`), changed by the client in Step 6. Null: the sector's own theme.
-  theme    String?
+  theme       String?
   /// The plan's reassurance strip (step 38, T082): 3–4 `{ icon, title, text }`, checked by the
   /// shared `reassuranceSchema`. Null for sites generated before: they show the sector's set.
   reassurance Json?
@@ -179,6 +207,12 @@ model Site {
   /// What the public site shows (step 13, decision `publish-model`): `PublishedSnapshot` in
   /// `src/publishing/` (plan, logo, domain at the last publication). Null while not published.
   publishedSnapshot Json?     @map("published_snapshot")
+  /// The custom design the draft uses (step 37, T071): null = the sector's standard template.
+  /// Set to null if that design row goes.
+  activeDesignId    String?   @unique @map("active_design_id") @db.Uuid
+  /// Successful custom designs ever made for the site (decision `custom-design-access`: 3 free,
+  /// then a confirmation). Never decremented, kept through deletion and restore.
+  customDesignCount Int       @default(0) @map("custom_design_count")
   /// Soft deletion (step 22, T047): set by « Supprimer », hidden from every query, restorable for
   /// `RECOVERY_DAYS` (shared), then erased with its files by the daily purge. Null otherwise.
   deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
@@ -192,6 +226,8 @@ model Site {
   products        Product[]
   orders          Order[]
   customers       ShopCustomer[]
+  designs         SiteDesign[]     @relation("SiteDesigns")
+  activeDesign    SiteDesign?      @relation("SiteActiveDesign", fields: [activeDesignId], references: [id], onDelete: SetNull)
 
   @@index([clientId])
   @@index([deletedAt])
@@ -378,7 +414,7 @@ model Order {
 
   /// The shop customer logged in when the order was placed (step 38, T080); null for a guest order
   /// (decision `customer-account-optional`: never linked afterwards) and once the account is deleted.
-  customerId         String?     @map("customer_id") @db.Uuid
+  customerId String? @map("customer_id") @db.Uuid
 
   site     Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
   customer ShopCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
@@ -488,28 +524,28 @@ model AdminAction {
 /// the same e-mail on two shops is two accounts. Deleted with the site; deleting the account keeps
 /// its orders for the shop, unlinked.
 model ShopCustomer {
-  id                 String    @id @default(uuid()) @db.Uuid
-  siteId             String    @map("site_id") @db.Uuid
-  firstName          String    @map("first_name")
-  lastName           String    @map("last_name")
+  id                 String   @id @default(uuid()) @db.Uuid
+  siteId             String   @map("site_id") @db.Uuid
+  firstName          String   @map("first_name")
+  lastName           String   @map("last_name")
   /// Lowercased; unique per site.
   email              String
   /// French number, stored as « 06 12 34 56 78 ».
   phone              String
   /// Argon2id hash (PHC string). Never the raw password.
-  passwordHash       String    @map("password_hash")
+  passwordHash       String   @map("password_hash")
   /// Set by the owner's temporary password (decision `customer-password-reset`): the customer must
   /// choose a new one before using the account.
-  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  mustChangePassword Boolean  @default(false) @map("must_change_password")
   /// Saved delivery address: the three are set together or all null.
   address            String?
-  postalCode         String?   @map("postal_code")
+  postalCode         String?  @map("postal_code")
   city               String?
   /// When the customer accepted the shop's privacy policy, and which version (`SHOP_PRIVACY_VERSION`).
-  privacyAcceptedAt  DateTime  @map("privacy_accepted_at") @db.Timestamptz(3)
-  privacyVersion     String    @map("privacy_version")
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  privacyAcceptedAt  DateTime @map("privacy_accepted_at") @db.Timestamptz(3)
+  privacyVersion     String   @map("privacy_version")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   site     Site                  @relation(fields: [siteId], references: [id], onDelete: Cascade)
   sessions ShopCustomerSession[]
@@ -535,4 +571,45 @@ model ShopCustomerSession {
 
   @@index([customerId])
   @@map("session_client_boutique")
+}
+
+/// A custom design written by the AI for one site (step 37, T071, decisions `site-design-files`,
+/// `design-storage`): `index.html` + `style.css` under `DATA_DIR/designs/<siteId>/<id>/`, written
+/// once and never changed, never served raw (only filled by `renderSitePage()`). Every successful
+/// design is kept; every row (whatever its status) counts toward the 10 per site per day.
+model SiteDesign {
+  id            String        @id @default(uuid()) @db.Uuid
+  siteId        String        @map("site_id") @db.Uuid
+  status        DesignStatus  @default(generating)
+  /// 1, 2, 3… among the site's successful designs (« Design IA n° 1 »); null until ready.
+  number        Int?
+  source        DesignSource
+  /// The model that wrote it (e.g. `gemini-3.5-flash`), or `stub`.
+  model         String
+  /// The client's optional wish (« Votre souhait », decision `design-tab`).
+  brief         String?
+  /// Generation tries (1, or 2 after the retry).
+  attempts      Int           @default(0)
+  /// Paths relative to DATA_DIR; set only when ready.
+  htmlPath      String?       @map("html_path")
+  cssPath       String?       @map("css_path")
+  /// Hex SHA-256 of the files' contents.
+  htmlHash      String?       @map("html_hash")
+  cssHash       String?       @map("css_hash")
+  /// The markers and parts the HTML uses (the server's check).
+  markers       Json?
+  /// The quality report at 375 and 1280 px (decision `design-checks`).
+  checks        Json?
+  /// Why a failed design was not used (English, for the logs and the admin; never shown raw).
+  failureReason String?       @map("failure_reason")
+  billing       DesignBilling @default(free)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  readyAt       DateTime?     @map("ready_at") @db.Timestamptz(3)
+
+  site     Site  @relation("SiteDesigns", fields: [siteId], references: [id], onDelete: Cascade)
+  activeIn Site? @relation("SiteActiveDesign")
+
+  @@unique([siteId, number])
+  @@index([siteId, createdAt])
+  @@map("site_design")
 }

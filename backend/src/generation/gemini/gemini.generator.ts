@@ -40,12 +40,14 @@ export interface GeminiModelsClient {
 /**
  * A generator failure with a message that is safe to log: it never contains the API key, the
  * request options or the SDK's own error text (which can echo the request). `retryable` is false
- * when an immediate second attempt can only fail the same way (quota, bad key or model).
+ * when an immediate second attempt can only fail the same way (quota, bad key or model). `status`:
+ * the HTTP status Gemini answered, when there was one (a 503 is worth a pause before asking again).
  */
 export class GeneratorError extends Error {
   constructor(
     message: string,
     readonly retryable = true,
+    readonly status?: number,
   ) {
     super(message);
     this.name = 'GeneratorError';
@@ -88,13 +90,17 @@ export function toSafeGeminiError(error: unknown, timeoutMs = GEMINI_TIMEOUT_MS)
   const code = apiErrorStatus(fields.message);
   const detail = code ? `HTTP ${status} ${code}` : `HTTP ${status}`;
   if (status === 429) {
-    return new GeneratorError(`Gemini quota or rate limit exceeded (${detail})`, false);
+    return new GeneratorError(`Gemini quota or rate limit exceeded (${detail})`, false, status);
   }
   if (status === 402) {
-    return new GeneratorError(`Gemini prepaid balance exhausted (${detail})`, false);
+    return new GeneratorError(`Gemini prepaid balance exhausted (${detail})`, false, status);
   }
   // 5xx and 408 may pass on a second try; other 4xx (bad key, unknown model, schema refused) won't.
-  return new GeneratorError(`Gemini request failed (${detail})`, status >= 500 || status === 408);
+  return new GeneratorError(
+    `Gemini request failed (${detail})`,
+    status >= 500 || status === 408,
+    status,
+  );
 }
 
 /**
@@ -147,64 +153,105 @@ export class GeminiGenerator implements SiteGenerator {
     return completeFaq(faq);
   }
 
-  /** One structured-output call: the parsed JSON, or the raw text when it isn't JSON. */
-  private async request(
+  private request(
     contents: string,
     systemInstruction: string,
     responseJsonSchema: Record<string, unknown>,
   ): Promise<unknown> {
-    const started = Date.now();
-    let response: GenerateContentResponse;
-    try {
-      response = await this.client.models.generateContent({
-        model: this.model,
-        contents,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseJsonSchema,
-          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-          httpOptions: { timeout: this.timeoutMs },
-        },
-      });
-    } catch (error) {
-      throw toSafeGeminiError(error, this.timeoutMs);
-    }
-    this.logUsage(response, Date.now() - started);
-
-    const blockReason = response.promptFeedback?.blockReason;
-    if (blockReason) {
-      throw new GeneratorError(
-        `Gemini blocked the prompt (${apiCode(blockReason) ?? 'unknown reason'})`,
-        false,
-      );
-    }
-    const finishReason = response.candidates?.[0]?.finishReason;
-    if (finishReason && finishReason !== FinishReason.STOP) {
-      throw new GeneratorError(
-        `Gemini stopped early (${apiCode(finishReason) ?? 'unknown reason'})`,
-      );
-    }
-
-    const text = response.text;
-    if (!text) throw new GeneratorError('Gemini returned no text');
-    try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      return text; // not JSON: validation rejects it and the service retries
-    }
+    return geminiJsonCall(this.client, this.logger, {
+      model: this.model,
+      contents,
+      systemInstruction,
+      responseJsonSchema,
+      maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+      timeoutMs: this.timeoutMs,
+    });
   }
+}
 
-  /** Token counts and latency only: never the prompt or the answer. */
-  private logUsage(response: GenerateContentResponse, ms: number): void {
-    const usage = response.usageMetadata;
-    const count = (value: number | undefined) => (typeof value === 'number' ? value : '?');
-    this.logger.log(
-      usage
-        ? `${this.model}: ${ms} ms, tokens in ${count(usage.promptTokenCount)}, out ${count(
-            usage.candidatesTokenCount,
-          )}, thinking ${usage.thoughtsTokenCount ?? 0}, total ${count(usage.totalTokenCount)}`
-        : `${this.model}: ${ms} ms, no usage metadata`,
+/** One request to Gemini (`geminiJsonCall()`). */
+export interface GeminiJsonRequest {
+  model: string;
+  contents: string;
+  systemInstruction: string;
+  /**
+   * Structured output with this schema; left out, a plain-text answer (the custom designs of step
+   * 37: a whole HTML page inside a JSON string lost its escaping now and then, cutting the page).
+   */
+  responseJsonSchema?: Record<string, unknown>;
+  maxOutputTokens: number;
+  timeoutMs: number;
+}
+
+/**
+ * One call (the plans and the FAQ drafts as structured output, the custom designs of step 37 as
+ * plain text): the parsed JSON, or the raw text when it isn't JSON or no schema was given. Every failure is a `GeneratorError` safe to log; the
+ * log gets token counts and latency only, never the prompt or the answer.
+ */
+export async function geminiJsonCall(
+  client: GeminiModelsClient,
+  logger: Logger,
+  request: GeminiJsonRequest,
+): Promise<unknown> {
+  const started = Date.now();
+  let response: GenerateContentResponse;
+  try {
+    response = await client.models.generateContent({
+      model: request.model,
+      contents: request.contents,
+      config: {
+        systemInstruction: request.systemInstruction,
+        ...(request.responseJsonSchema
+          ? {
+              responseMimeType: 'application/json',
+              responseJsonSchema: request.responseJsonSchema,
+            }
+          : { responseMimeType: 'text/plain' }),
+        maxOutputTokens: request.maxOutputTokens,
+        httpOptions: { timeout: request.timeoutMs },
+      },
+    });
+  } catch (error) {
+    throw toSafeGeminiError(error, request.timeoutMs);
+  }
+  logUsage(logger, request.model, response, Date.now() - started);
+
+  const blockReason = response.promptFeedback?.blockReason;
+  if (blockReason) {
+    throw new GeneratorError(
+      `Gemini blocked the prompt (${apiCode(blockReason) ?? 'unknown reason'})`,
+      false,
     );
   }
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (finishReason && finishReason !== FinishReason.STOP) {
+    throw new GeneratorError(`Gemini stopped early (${apiCode(finishReason) ?? 'unknown reason'})`);
+  }
+
+  const text = response.text;
+  if (!text) throw new GeneratorError('Gemini returned no text');
+  if (!request.responseJsonSchema) return text;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text; // not JSON: validation rejects it and the service retries
+  }
+}
+
+/** Token counts and latency only: never the prompt or the answer. */
+function logUsage(
+  logger: Logger,
+  model: string,
+  response: GenerateContentResponse,
+  ms: number,
+): void {
+  const usage = response.usageMetadata;
+  const count = (value: number | undefined) => (typeof value === 'number' ? value : '?');
+  logger.log(
+    usage
+      ? `${model}: ${ms} ms, tokens in ${count(usage.promptTokenCount)}, out ${count(
+          usage.candidatesTokenCount,
+        )}, thinking ${usage.thoughtsTokenCount ?? 0}, total ${count(usage.totalTokenCount)}`
+      : `${model}: ${ms} ms, no usage metadata`,
+  );
 }

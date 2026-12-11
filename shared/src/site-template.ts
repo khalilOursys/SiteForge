@@ -93,10 +93,11 @@ export const DEFINE_PARTS: Readonly<Record<string, readonly PlatformPart[]>> = {
   account: ['account-page'],
 };
 
-type Node = ParsedTemplate['body'][number];
+export type TemplateNodeOf = ParsedTemplate['body'][number];
+type Node = TemplateNodeOf;
 
-/** The platform parts a define asks for, at any depth. */
-function partsIn(nodes: readonly Node[]): Set<string> {
+/** The platform parts (and fragments) a list of template nodes asks for, at any depth. */
+export function partsIn(nodes: readonly Node[]): Set<string> {
   const parts = new Set<string>();
   const walk = (list: readonly Node[]) => {
     for (const node of list) {
@@ -110,6 +111,29 @@ function partsIn(nodes: readonly Node[]): Set<string> {
   };
   walk(nodes);
   return parts;
+}
+
+/**
+ * The first names of the view paths a list of template nodes reads (`nav` for `{{#each nav}}`,
+ * `site` for `{{site.name}}`), at any depth; `this`, `section` and `@…` included as they are.
+ */
+export function rootPathsIn(nodes: readonly Node[]): Set<string> {
+  const names = new Set<string>();
+  const walk = (list: readonly Node[]) => {
+    for (const node of list) {
+      if (node.kind === 'value') names.add(node.path[0]);
+      else if (node.kind === 'each') {
+        names.add(node.path[0]);
+        walk(node.body);
+      } else if (node.kind === 'if') {
+        names.add(node.path[0]);
+        walk(node.then);
+        walk(node.otherwise);
+      } else if (node.kind === 'variant') walk(node.body);
+    }
+  };
+  walk(nodes);
+  return names;
 }
 
 /** The variant names a define's blocks name, and whether it reads `section.variant` itself. */
@@ -190,10 +214,18 @@ export function checkSiteTemplate(template: ParsedTemplate): string[] {
 export interface SiteTemplate {
   id: string;
   page: ParsedTemplate;
-  /** `base.css`: layout, components and states, through the `--sf-*` variables. */
+  /**
+   * `base.css`: layout, components and states, through the `--sf-*` variables; for a custom design
+   * (step 37), the platform's behaviour-only `platform.css`.
+   */
   baseCss: string;
   /** `themes/<theme>.css`, for the themes the template has a file for. */
   themeCss: Partial<Record<SiteTheme, string>>;
+  /**
+   * A custom design's `style.css` (step 37, `customSiteTemplate()`), loaded after the platform's
+   * CSS (no theme CSS under it, decision `design-full`); absent for a standard template.
+   */
+  designCss?: string;
 }
 
 const cache = new Map<string, SiteTemplate>();
@@ -247,6 +279,7 @@ export function themeContrastSurface(template: SiteTemplate, theme: SiteTheme): 
   const surfaces = {
     ...rootSurfaces(template.baseCss),
     ...rootSurfaces(template.themeCss[theme] ?? ''),
+    ...rootSurfaces(template.designCss ?? ''),
   };
   return darkestColor(Object.values(surfaces));
 }
@@ -319,8 +352,15 @@ export function templateThemeCard(template: SiteTemplate, theme: SiteTheme): Tem
   };
 }
 
-/** The CSS of a site in `theme`: the template's base, then the theme's file (when it has one). */
+/**
+ * The CSS of a site in `theme`: the template's base, then the theme's file (when it has one); for
+ * a custom design (step 37) the platform's CSS, then the design's `style.css`.
+ */
 export function siteCss(template: SiteTemplate, theme: SiteTheme): string {
-  return `${template.baseCss}
+  const css = `${template.baseCss}
 ${template.themeCss[theme] ?? ''}`;
+  return template.designCss
+    ? `${css}
+${template.designCss}`
+    : css;
 }

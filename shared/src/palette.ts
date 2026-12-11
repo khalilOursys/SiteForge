@@ -119,6 +119,12 @@ export function renderablePalette(
   };
 }
 
+/** Whether a `#rrggbb` colour is light (relative luminance above 0.5, as `ensureContrast()`). */
+export function isLightColor(hex: string): boolean {
+  const rgb = hexToRgb(hex);
+  return !rgb || relativeLuminance(rgb) > 0.5;
+}
+
 /** The darkest of some light colors (invalid ones skipped); white when none is valid. */
 export function darkestColor(colors: readonly string[]): string {
   let best = '#ffffff';

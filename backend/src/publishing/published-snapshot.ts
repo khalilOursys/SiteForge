@@ -26,6 +26,55 @@ export interface PublishedSnapshot {
    * taken before them still equal the draft (no « modifications non publiées »).
    */
   socials?: SiteSocials;
+  /**
+   * The custom design the site was published with (step 37, decision `design-storage` (3)): its
+   * files' paths and hashes. Left out for the standard template, so older snapshots still equal
+   * the draft. The files are written once and never changed, so the snapshot needs no copy.
+   */
+  design?: SnapshotDesign;
+}
+
+/** A ready design's files, as the snapshot and the draft point to them. */
+export interface SnapshotDesign {
+  id: string;
+  htmlPath: string;
+  cssPath: string;
+  /** Hex SHA-256 of each file (checked when the files are read). */
+  htmlHash: string;
+  cssHash: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DESIGN_FILE = /^designs\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/(?:index\.html|style\.css)$/;
+const HASH = /^[0-9a-f]{64}$/;
+
+/** A stored snapshot's design, re-validated; null when absent or not of the expected shape. */
+export function readSnapshotDesign(value: unknown): SnapshotDesign | null {
+  if (!value || typeof value !== 'object') return null;
+  const design = value as Partial<Record<keyof SnapshotDesign, unknown>>;
+  const { id, htmlPath, cssPath, htmlHash, cssHash } = design;
+  if (
+    typeof id !== 'string' ||
+    !UUID.test(id) ||
+    typeof htmlPath !== 'string' ||
+    !DESIGN_FILE.test(htmlPath) ||
+    !htmlPath.endsWith('/index.html') ||
+    typeof cssPath !== 'string' ||
+    !DESIGN_FILE.test(cssPath) ||
+    !cssPath.endsWith('/style.css') ||
+    typeof htmlHash !== 'string' ||
+    !HASH.test(htmlHash) ||
+    typeof cssHash !== 'string' ||
+    !HASH.test(cssHash)
+  ) {
+    return null;
+  }
+  return { id, htmlPath, cssPath, htmlHash, cssHash };
+}
+
+/** `{ design }` when there is one, else nothing (see `PublishedSnapshot.design`). */
+function designField(design: SnapshotDesign | null | undefined): { design?: SnapshotDesign } {
+  return design ? { design } : {};
 }
 
 /**
@@ -64,6 +113,7 @@ export function readSnapshot(value: unknown): PublishedSnapshot | null {
     logoAlt: text(candidate.logoAlt),
     domain: text(candidate.domain),
     ...socialsField(readSocials(candidate.socials)),
+    ...designField(readSnapshotDesign(candidate.design)),
   };
 }
 
@@ -72,10 +122,14 @@ function socialsField(socials: SiteSocials | null): { socials?: SiteSocials } {
   return socials && Object.keys(socials).length ? { socials } : {};
 }
 
-/** The snapshot of `site` with `plan` (the draft as it is now). */
+/**
+ * The snapshot of `site` with `plan` and its active custom design (`DesignsService.activeDesign()`,
+ * none for the standard template): the draft as it is now.
+ */
 export function takeSnapshot(
   site: Pick<Site, 'logoPath' | 'logoAlt' | 'fullDomain'> & Partial<Pick<Site, SocialField>>,
   plan: SitePlanV2,
+  design?: SnapshotDesign | null,
 ): PublishedSnapshot {
   return {
     version: 1,
@@ -84,6 +138,7 @@ export function takeSnapshot(
     logoAlt: site.logoAlt,
     domain: site.fullDomain,
     ...socialsField(readSocials(site)),
+    ...designField(design),
   };
 }
 

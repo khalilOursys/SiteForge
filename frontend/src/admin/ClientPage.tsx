@@ -1,10 +1,12 @@
-import type {
-  AdminAccount,
-  AdminActionKind,
-  AdminActionRow,
-  AdminClientPage,
-  AdminClientSite,
-  AdminOrderRow,
+import {
+  designLabel,
+  STANDARD_DESIGN_LABEL,
+  type AdminAccount,
+  type AdminActionKind,
+  type AdminActionRow,
+  type AdminClientPage,
+  type AdminClientSite,
+  type AdminOrderRow,
 } from '@siteforge/shared';
 import { ChevronLeft, Download, ExternalLink, EyeOff, RotateCcw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -425,6 +427,18 @@ function SiteCard({
               : 'Jamais publié'}
         </Row>
         <Row label="Domaine choisi">{site.domain ?? 'Aucun'}</Row>
+        <Row label="Design">
+          {site.activeDesignNumber === null
+            ? STANDARD_DESIGN_LABEL
+            : designLabel(site.activeDesignNumber)}
+          {site.customDesignCount > 0 && (
+            <span className="block font-normal text-slate-600">
+              {site.customDesignCount > 1
+                ? `${site.customDesignCount} designs IA créés`
+                : '1 design IA créé'}
+            </span>
+          )}
+        </Row>
         {site.pack === 'ecommerce' && <Row label="Commandes">{site.orderCount}</Row>}
         {site.deletedAt && site.purgeAt && (
           <Row label="Supprimé le">

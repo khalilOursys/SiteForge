@@ -1660,8 +1660,9 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
 
   await item(page, testInfo, '5.6g', async () => {
     // Part N (decision lina-home-blocks): « Nouveautés par rayon » and the partner brands on the
-    // published home. A level-1 category of 5 products (more than one screenful at both widths,
-    // so the slider's arrows show) is added for the item and removed after it.
+    // published home. A level-1 category of 7 products (more than one screenful at both widths:
+    // the row shows 5 cards from 992 px, 2 at 375 px, so the slider's arrows show) is added for
+    // the item and removed after it.
     const created: string[] = [];
     const cat = await page.request.post(`/api/sites/${siteId}/categories`, {
       data: { name: 'Linge de table', visible: true },
@@ -1669,7 +1670,15 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     expect(cat.status(), await cat.text()).toBe(201);
     const categoryId = ((await cat.json()) as { id: string }).id;
     try {
-      for (const name of ['Nappe', 'Serviettes', 'Chemin de table', 'Torchons', 'Sets de table']) {
+      for (const name of [
+        'Nappe',
+        'Serviettes',
+        'Chemin de table',
+        'Torchons',
+        'Tablier',
+        'Housse de coussin',
+        'Sets de table',
+      ]) {
         const res = await page.request.post(`/api/sites/${siteId}/products`, {
           data: { name: `${name} en lin`, categoryId, price: 29, stock: 5 },
         });
@@ -1696,11 +1705,11 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       await table.click();
       await expect(table).toHaveAttribute('aria-selected', 'true');
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'false');
-      await expect(table.locator('.sf-tab__count')).toHaveText('5');
+      await expect(table.locator('.sf-tab__count')).toHaveText('7');
       await expect(shownPanels).toHaveCount(1);
       const panel = arrivals.getByRole('tabpanel', { name: /^Linge de table/ });
       await expect(panel).toBeVisible();
-      await expect(panel.getByText('5 nouveautés Linge de table')).toBeVisible();
+      await expect(panel.getByText('7 nouveautés Linge de table')).toBeVisible();
       await expect(panel.locator('.sf-product__name').first()).toHaveText('Sets de table en lin');
 
       // Keyboard: arrows, Home and End move the focus and the selection.
@@ -1752,7 +1761,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       await expect(brand.getByRole('heading', { level: 3, name: 'Atelier du Lin' })).toBeVisible();
       await expect(brand.getByText('Lin lavé tissé en France')).toBeVisible();
       await expect(brand.locator('.sf-brand__place')).toHaveText('Roubaix');
-      return `${names.length} onglets (${names.join(', ')}) : souris, →, Début, Fin, ← ; un seul panneau visible ; « Linge de table » 5, le plus récent d’abord ; ${dotCount} points, flèches désactivées aux bouts ; marque « Atelier du Lin » publiée, pas de bandeau « Un projet, une question ? »`;
+      return `${names.length} onglets (${names.join(', ')}) : souris, →, Début, Fin, ← ; un seul panneau visible ; « Linge de table » 7, le plus récent d’abord ; ${dotCount} points, flèches désactivées aux bouts ; marque « Atelier du Lin » publiée, pas de bandeau « Un projet, une question ? »`;
     } finally {
       for (const id of created) await page.request.delete(`/api/sites/${siteId}/products/${id}`);
       await page.request.delete(`/api/sites/${siteId}/categories/${categoryId}`);

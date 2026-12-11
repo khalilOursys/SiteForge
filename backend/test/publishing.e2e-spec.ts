@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  platformCss,
   PUBLISH_MESSAGES,
   SECTION_VARIANTS,
   SITE_RUNTIME_ENTRY,
@@ -17,11 +18,13 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
+import { FilesService } from '../src/files/files.service';
 import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SITE_NOT_FOUND_MESSAGE } from '../src/sites/sites.service';
 import { v2Sample } from './plan-fixtures';
 import { TERMS } from './auth-fixtures';
+import { createReadyDesign, DESIGN_CSS, DESIGN_HTML } from './design-fixtures';
 
 // Step 13: publish on a subdomain, unpublish, draft protection (T021–T023), against the local
 // PostgreSQL 16, with DATA_DIR pointed at a temporary folder, SITES_BASE_URL at the dev value and
@@ -47,6 +50,7 @@ describe('Publishing on a subdomain (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let plans: PlanService;
+  let files: FilesService;
   let dataDir: string;
   let bundleDir: string;
   const previousEnv = {
@@ -132,6 +136,7 @@ describe('Publishing on a subdomain (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     plans = app.get(PlanService);
+    files = app.get(FilesService);
   });
 
   afterAll(async () => {
@@ -761,4 +766,71 @@ describe('Publishing on a subdomain (e2e)', () => {
     expect(existsSync(diskPath(logo2))).toBe(false);
     expect(existsSync(diskPath(image3))).toBe(true);
   }, 60_000);
+  it('publishes the active custom design and keeps it until « Republier » (step 37)', async () => {
+    const cookie = await newClient();
+    const name = `Design Perso ${run}`;
+    const { siteId } = await siteWithPlan(cookie, name);
+    const subdomain = `design-perso-${run}`;
+    const dashboardChanges = async () => {
+      const res = await http().get('/api/dashboard').set('Cookie', cookie).expect(200);
+      const site = (res.body.sites as { id: string; unpublishedChanges: boolean }[]).find(
+        (s) => s.id === siteId,
+      );
+      return site?.unpublishedChanges;
+    };
+    await publish(cookie, siteId).expect(200);
+    expect((await page(subdomain).expect(200)).text).not.toContain('dz-header');
+    expect((await visit(subdomain).expect(200)).body.design).toBeNull();
+
+    // A new active design stays in the draft: « modifications non publiées ».
+    const designId = await createReadyDesign(prisma, files, siteId);
+    expect(await dashboardChanges()).toBe(true);
+    expect((await page(subdomain).expect(200)).text).not.toContain('dz-header');
+
+    await publish(cookie, siteId).expect(200);
+    expect(await dashboardChanges()).toBe(false);
+    const stored = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
+    expect((stored.publishedSnapshot as { design?: { id: string } }).design?.id).toBe(designId);
+    const home = await page(subdomain).expect(200);
+    expect(home.text).toContain('class="dz-header"');
+    expect(home.text).toContain('class="dz-hero"');
+    expect(home.text).not.toContain('{{');
+    // Its CSS is inlined over the platform's behaviour CSS alone (no standard stylesheet, decision
+    // `design-full`), and allowed by its hash only.
+    const designCss = `${platformCss()}\n\n${DESIGN_CSS}`;
+    expect(home.text).toContain(`<style>${designCss}</style>`);
+    expect(home.text).not.toContain('/_sf/');
+    const cssHash = createHash('sha256').update(designCss).digest('base64');
+    expect(home.headers['content-security-policy']).toContain(`'sha256-${cssHash}'`);
+    // It names the « food » theme's font: that stylesheet is linked too.
+    expect(home.text).toContain('href="/assets/site-fonts-food-abc123.css"');
+    // Every page comes from the design; the contact form is the platform's.
+    const about = await page(subdomain, '/a-propos').expect(200);
+    expect(about.text).toContain('class="dz-band"');
+    expect(about.text).not.toContain('sf-about');
+    expect((await page(subdomain, '/contact').expect(200)).text).toContain(`data-site="${siteId}"`);
+    const site = await visit(subdomain).expect(200);
+    expect((site.body as PublicSite).design).toEqual({ html: DESIGN_HTML, css: DESIGN_CSS });
+
+    // Back to the standard template: still the design online until the next publication.
+    await prisma.site.update({ where: { id: siteId }, data: { activeDesignId: null } });
+    expect(await dashboardChanges()).toBe(true);
+    expect((await page(subdomain).expect(200)).text).toContain('dz-header');
+    await publish(cookie, siteId).expect(200);
+    expect((await page(subdomain).expect(200)).text).not.toContain('dz-header');
+    // Every design is kept (decision `design-storage`).
+    expect(await prisma.siteDesign.count({ where: { siteId } })).toBe(1);
+  });
+
+  it('shows the standard template when a published design’s files are missing (step 37)', async () => {
+    const cookie = await newClient();
+    const { siteId } = await siteWithPlan(cookie, `Design Perdu ${run}`);
+    const subdomain = `design-perdu-${run}`;
+    const designId = await createReadyDesign(prisma, files, siteId);
+    await publish(cookie, siteId).expect(200);
+    rmSync(join(dataDir, 'designs', siteId, designId), { recursive: true, force: true });
+    const home = await page(subdomain).expect(200);
+    expect(home.text).not.toContain('dz-header');
+    expect(home.text).toContain('class="sf-header"');
+  });
 });
