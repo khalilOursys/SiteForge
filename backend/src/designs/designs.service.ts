@@ -47,7 +47,9 @@ import {
   MAX_DESIGN_ATTEMPTS,
   type DesignGenerator,
   type DesignInput,
+  type DesignPartial,
 } from './design-generator.types';
+import { DesignCallError } from './gemini/gemini-design.generator';
 import {
   DesignCheckUnavailableError,
   DesignQualityService,
@@ -65,6 +67,17 @@ const FILES_CACHE_SIZE = 64;
  * 9 minutes, then up to 1.5 minutes of browser checks) take at most about 21 minutes.
  */
 export const STALE_GENERATION_MS = 25 * 60_000;
+
+/** Gemini answered a 5xx: the model is overloaded (Google's side), nothing to do with the design. */
+const isServerError = (error: unknown) =>
+  error instanceof GeneratorError && (error.status ?? 0) >= 500;
+
+/**
+ * A failure reason that is only Gemini's overload (`GeneratorError` message « … (HTTP 5xx …) »):
+ * the Design tab then says to try again in a few minutes (`DESIGN_MESSAGES.busy`).
+ */
+export const isBusyFailure = (reason: string | null) =>
+  !!reason && /^Gemini request failed \(HTTP 5\d\d\b/.test(reason);
 
 /** Longest `failure_reason` kept (English, for the logs and the admin). */
 const FAILURE_REASON_MAX = 1_000;
@@ -260,12 +273,18 @@ export class DesignsService {
     let checks: DesignCheckReport | null = null;
     // Files that passed `checkDesignTemplate()` but not the browser: the retry repairs them.
     let toRepair: SiteDesignFiles | undefined;
+    // The calls a failed attempt finished (`DesignCallError`): the retry goes on from there.
+    let partial: DesignPartial | undefined;
+    // The last generator error, kept for the failure reason when it isn't a design problem.
+    let lastError: string | undefined;
     try {
       for (let attempt = 1; attempt <= MAX_DESIGN_ATTEMPTS; attempt++) {
         attempts = attempt;
         let output: unknown;
-        const retry = problems.length ? { problems, files: toRepair } : undefined;
+        const retry =
+          problems.length || partial ? { problems, files: toRepair, partial } : undefined;
         toRepair = undefined;
+        partial = undefined;
         try {
           output = await this.generator.generate(input, retry);
         } catch (error) {
@@ -276,7 +295,10 @@ export class DesignsService {
           this.logger.warn(
             `${label}, attempt ${attempt}: ${this.generator.name} failed: ${reason}`,
           );
-          problems = [reason];
+          lastError = reason;
+          if (error instanceof DesignCallError) partial = error.partial;
+          // Gemini overloaded (5xx) says nothing about the design: the retry gets no problem.
+          problems = isServerError(error) ? [] : [reason];
           if (error instanceof GeneratorError && !error.retryable) break;
           continue;
         }
@@ -304,7 +326,12 @@ export class DesignsService {
       }
 
       if (!result?.ok) {
-        await this.fail(design.id, attempts, problems.join('; ') || 'No usable answer', checks);
+        await this.fail(
+          design.id,
+          attempts,
+          problems.join('; ') || lastError || 'No usable answer',
+          checks,
+        );
         return;
       }
       await this.save(design, result.files, attempts, checks);
@@ -444,7 +471,14 @@ export class DesignsService {
       generating: lastStatus === 'generating',
       lastAttempt:
         last && lastStatus
-          ? { id: last.id, status: lastStatus, createdAt: last.createdAt.toISOString() }
+          ? {
+              id: last.id,
+              status: lastStatus,
+              createdAt: last.createdAt.toISOString(),
+              ...(last.status === 'failed' && isBusyFailure(last.failureReason)
+                ? { busy: true }
+                : {}),
+            }
           : null,
       usedCount: site.customDesignCount,
       freeCount: FREE_CUSTOM_DESIGNS,

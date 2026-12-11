@@ -38,6 +38,7 @@ import {
 } from './gemini/design-prompt';
 import {
   DEFAULT_GEMINI_DESIGN_MODEL,
+  DesignCallError,
   GeminiDesignGenerator,
 } from './gemini/gemini-design.generator';
 import { StubDesignGenerator } from './stub/stub-design.generator';
@@ -576,6 +577,54 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
     expect(error.retryable).toBe(true);
     expect(error.status).toBe(503);
     expect(down.generateContent).toHaveBeenCalledTimes(4);
+  });
+
+  it('hands back the finished calls when a later one fails, and goes on from them', async () => {
+    const noPause = { serverErrorPausesMs: [] };
+    const full = scripted(ANSWERS.skeleton, ANSWERS.shop, ANSWERS.pages);
+    const expected = await new GeminiDesignGenerator(full.client, 'm', noPause).generate(
+      SHOP_INPUT,
+    );
+
+    // The skeleton passes, then Gemini is overloaded for the shop call (both tries).
+    const down = scripted(ANSWERS.skeleton, httpError(503), httpError(503));
+    const error = (await new GeminiDesignGenerator(down.client, 'm', noPause)
+      .generate(SHOP_INPUT)
+      .catch((e: unknown) => e)) as DesignCallError;
+    expect(error).toBeInstanceOf(DesignCallError);
+    expect(error).toBeInstanceOf(GeneratorError);
+    expect(error.message).toBe('Gemini request failed (HTTP 503 X_CODE)');
+    expect(error.status).toBe(503);
+    expect(error.retryable).toBe(true);
+    expect(error.partial.callsDone).toBe(1);
+    expect(definesIn(error.partial.files.html).size).toBe(SKELETON.blocks.length);
+
+    // The next attempt asks only the shop and pages calls, as steps 2 and 3, with the CSS so far.
+    const rest = scripted(ANSWERS.shop, ANSWERS.pages);
+    const resumed = await new GeminiDesignGenerator(rest.client, 'm', noPause).generate(
+      SHOP_INPUT,
+      { problems: [], partial: error.partial },
+    );
+    expect(rest.generateContent).toHaveBeenCalledTimes(2);
+    expect(rest.prompts()[0]).toMatch(/^Étape 2 sur 3/);
+    expect(rest.prompts()[0]).toContain(error.partial.files.css.trim().slice(0, 200));
+    expect(rest.prompts()[0]).not.toContain('Un essai précédent');
+    expect(resumed).toEqual(expected);
+
+    // A failure of the resumed attempt hands back everything done so far (skeleton + shop).
+    const again = scripted(ANSWERS.shop, httpError(503), httpError(503));
+    const second = (await new GeminiDesignGenerator(again.client, 'm', noPause)
+      .generate(SHOP_INPUT, { problems: [], partial: error.partial })
+      .catch((e: unknown) => e)) as DesignCallError;
+    expect(second.partial.callsDone).toBe(2);
+
+    // A failure of the first call has nothing to hand back: a plain GeneratorError.
+    const first = scripted(httpError(503), httpError(503));
+    const plain = await new GeminiDesignGenerator(first.client, 'm', noPause)
+      .generate(SHOP_INPUT)
+      .catch((e: unknown) => e);
+    expect(plain).toBeInstanceOf(GeneratorError);
+    expect(plain).not.toBeInstanceOf(DesignCallError);
   });
 
   it('skips the pause when the budget can’t hold it and one more call', async () => {

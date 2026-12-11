@@ -29,6 +29,18 @@ export interface DesignRetry {
    * in the browser: Gemini then repairs them in one call instead of writing a new design.
    */
   files?: SiteDesignFiles;
+  /**
+   * The calls the previous attempt finished before one failed (`DesignCallError`, step 37 part J:
+   * Gemini overloaded midway): the retry goes on from there instead of writing them again.
+   */
+  partial?: DesignPartial;
+}
+
+/** A design written in several calls, stopped midway: what is merged so far. */
+export interface DesignPartial {
+  files: SiteDesignFiles;
+  /** How many of `designCalls(pack)` are in `files`, in order. */
+  callsDone: number;
 }
 
 /**

@@ -12,7 +12,12 @@ import {
   GeneratorError,
   type GeminiModelsClient,
 } from '../../generation/gemini/gemini.generator';
-import type { DesignGenerator, DesignInput, DesignRetry } from '../design-generator.types';
+import type {
+  DesignGenerator,
+  DesignInput,
+  DesignPartial,
+  DesignRetry,
+} from '../design-generator.types';
 import {
   contractDefines,
   definesIn,
@@ -44,10 +49,10 @@ export const DESIGN_CALL_ATTEMPTS = 2;
 /**
  * After Gemini answers a 5xx (503 UNAVAILABLE: the model is overloaded), the same call is asked
  * again after each of these pauses, on top of `DESIGN_CALL_ATTEMPTS`: asked at once, it met the
- * same overload (part J's first runs). A 5xx is not billed. Skipped when the budget can't hold the
- * pause and one more call.
+ * same overload (part J's first runs), and 20 s then 60 s weren't always enough either. A 5xx is
+ * not billed. Skipped when the budget can't hold the pause and one more call.
  */
-export const DESIGN_SERVER_ERROR_PAUSES_MS: readonly number[] = [20_000, 60_000];
+export const DESIGN_SERVER_ERROR_PAUSES_MS: readonly number[] = [20_000, 60_000, 120_000];
 /** The repair call (a design that failed only in the browser): CSS added, some blocks rewritten. */
 export const DESIGN_REPAIR_LIMITS = { timeoutMs: 150_000, maxOutputTokens: 49_152 } as const;
 
@@ -175,6 +180,20 @@ export function mergeDesignRepair(files: SiteDesignFiles, output: unknown): Desi
     : { ok: true, files: merged, removed, renamed };
 }
 
+/**
+ * A call failed after some calls of the design were done: `partial` holds them, so the service's
+ * next attempt goes on from there (`DesignRetry.partial`) instead of paying for them again.
+ */
+export class DesignCallError extends GeneratorError {
+  constructor(
+    error: GeneratorError,
+    readonly partial: DesignPartial,
+  ) {
+    super(error.message, error.retryable, error.status);
+    this.name = 'DesignCallError';
+  }
+}
+
 export interface GeminiDesignOptions {
   /** `GEMINI_DESIGN_BUDGET_MS` by default. */
   budgetMs?: number;
@@ -213,21 +232,29 @@ export class GeminiDesignGenerator implements DesignGenerator {
     const deadline = Date.now() + this.budgetMs;
     if (retry?.files) return this.repair(input, retry.files, retry.problems, deadline);
     const calls = designCalls(input.pack);
-    let files: SiteDesignFiles = { html: '', css: '' };
-    for (const [index, call] of calls.entries()) {
-      files = await this.step(
-        call,
-        (thisCall) =>
-          buildDesignCallPrompt(
-            input,
-            call,
-            { number: index + 1, of: calls.length, css: files.css },
-            { thisCall, design: retry?.problems },
-          ),
-        (output) => mergeDesignCall(call, files, output),
-        { timeoutMs: call.timeoutMs, maxOutputTokens: call.maxOutputTokens },
-        deadline,
-      );
+    // A previous attempt stopped midway: its finished calls stay, the next one is asked again.
+    const resumed = retry?.partial && retry.partial.callsDone < calls.length ? retry.partial : null;
+    let files: SiteDesignFiles = resumed?.files ?? { html: '', css: '' };
+    for (let index = resumed?.callsDone ?? 0; index < calls.length; index++) {
+      const call = calls[index];
+      try {
+        files = await this.step(
+          call,
+          (thisCall) =>
+            buildDesignCallPrompt(
+              input,
+              call,
+              { number: index + 1, of: calls.length, css: files.css },
+              { thisCall, design: retry?.problems },
+            ),
+          (output) => mergeDesignCall(call, files, output),
+          { timeoutMs: call.timeoutMs, maxOutputTokens: call.maxOutputTokens },
+          deadline,
+        );
+      } catch (error) {
+        if (index === 0 || !(error instanceof GeneratorError)) throw error;
+        throw new DesignCallError(error, { files, callsDone: index });
+      }
     }
     // A showcase design's shop blocks: the contract's bare markup (`designCalls()`).
     return { html: withContractBlocks(files.html), css: files.css };

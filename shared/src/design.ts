@@ -79,6 +79,11 @@ export interface SiteDesignAttempt {
   status: DesignStatus;
   /** ISO date the request was made. */
   createdAt: string;
+  /**
+   * Set on a `failed` attempt when only the AI service's overload stopped it (Gemini 5xx): the
+   * Design tab shows `DESIGN_MESSAGES.busy` instead of `failed`.
+   */
+  busy?: true;
 }
 
 /** `GET /api/sites/:id/designs`. */
@@ -168,6 +173,7 @@ export const DESIGN_MESSAGES = {
     'Un design est déjà en cours de création pour ce site. Patientez quelques instants.',
   failed:
     'Le design n’a pas pu être créé. Votre site garde son design actuel, et cet essai n’est pas compté. Veuillez réessayer.',
+  busy: 'Le service de création de designs est très sollicité en ce moment. Votre site garde son design actuel, et cet essai n’est pas compté. Réessayez dans quelques minutes.',
   generating:
     'Création de votre design en cours… Cela peut prendre quelques minutes. Vous pouvez continuer à modifier votre site.',
   ready: 'Votre nouveau design est prêt et appliqué à l’aperçu.',

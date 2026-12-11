@@ -2,7 +2,7 @@
 // sector (both packs), against the running dev stack (`npm run dev`, GEMINI_API_KEY set; decision
 // `gemini-tier`: fictional businesses only). Creates one e2e account and its sites the first time
 // (kept in e2e/.output/gemini-37/state.json), generates one design per site through the real API,
-// publishes, and screens each site's pages at 375 and 1280 px with the server's check report.
+// publishes, and screens every page of each site's pack at 375 and 1280 px with the server's check report.
 //
 //   npx tsx e2e/gemini-designs-37.ts               → new account and sites, one design each
 //   npx tsx e2e/gemini-designs-37.ts --regen       → a new design on the same sites (prompt tuning)
@@ -13,7 +13,16 @@
 // Output: e2e/.output/gemini-37/ (open index.html there).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, type Browser } from '@playwright/test';
+import {
+  ACCOUNT_PATH,
+  CART_PATH,
+  CART_STORAGE_KEY,
+  CHECKOUT_PATH,
+  FAQ_PAGE_PATH,
+  LEGAL_PAGE_PATH,
+  LOGIN_PATH,
+} from '@siteforge/shared';
 import { e2eDatabase } from './db';
 import { E2E_EMAIL_DOMAIN, E2E_PASSWORD } from './flows';
 
@@ -241,6 +250,40 @@ async function designRows(db: Awaited<ReturnType<typeof e2eDatabase>>, siteId: s
   return rows as Record<string, unknown>[];
 }
 
+let inCart: string | undefined;
+
+/**
+ * Every page of the site's pack (as the server's check, `pagesToCheck()`): the shop's first
+ * category and product are read from its published shop page; the not-found page is a missing path.
+ */
+async function sitePages(browser: Browser, site: SiteState): Promise<string[]> {
+  const pages = ['/', '/a-propos', '/services', '/contact', LEGAL_PAGE_PATH, FAQ_PAGE_PATH];
+  inCart = undefined;
+  if (site.pack !== 'ecommerce') return [...pages, '/page-introuvable'];
+  const page = await browser.newPage();
+  await page.goto(`${site.publicUrl}/boutique`, { waitUntil: 'networkidle' });
+  const first = (prefix: string) =>
+    page.evaluate(
+      (p) => document.querySelector<HTMLAnchorElement>(`a[href^="${p}"]`)?.getAttribute('href'),
+      prefix,
+    );
+  const category = await first('/categorie/');
+  const product = await first('/produit/');
+  await page.close();
+  inCart = product?.split('/').pop();
+  return [
+    ...pages,
+    '/boutique',
+    ...(category ? [category] : []),
+    ...(product ? [product] : []),
+    CART_PATH,
+    CHECKOUT_PATH,
+    LOGIN_PATH,
+    ACCOUNT_PATH,
+    '/produit/introuvable',
+  ];
+}
+
 async function screens(state: State): Promise<void> {
   const browser = await chromium.launch();
   const db = await e2eDatabase();
@@ -251,13 +294,18 @@ async function screens(state: State): Promise<void> {
     if (!site.publicUrl) continue;
     const rows = await designRows(db, site.id);
     writeFileSync(path.join(OUT, `site-${site.index}-designs.json`), JSON.stringify(rows, null, 2));
-    const pages =
-      site.pack === 'ecommerce' ? ['/', '/boutique', '/contact'] : ['/', '/a-propos', '/contact'];
+    const pages = await sitePages(browser, site);
     const shots: string[] = [];
     for (const width of WIDTHS) {
       const context = await browser.newContext({
         viewport: { width, height: width === 375 ? 812 : 900 },
       });
+      if (inCart) {
+        const carts = JSON.stringify({ [site.id]: [{ productId: inCart, quantity: 2 }] });
+        await context.addInitScript(
+          `try{localStorage.setItem(${JSON.stringify(CART_STORAGE_KEY)},${JSON.stringify(carts)})}catch(e){}`,
+        );
+      }
       const page = await context.newPage();
       for (const pagePath of pages) {
         const response = await page.goto(`${site.publicUrl}${pagePath}`, {
@@ -267,7 +315,9 @@ async function screens(state: State): Promise<void> {
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
-        const file = `site-${site.index}-${width}${pagePath === '/' ? '-accueil' : pagePath.replace('/', '-')}.png`;
+        const name =
+          pagePath === '/' ? 'accueil' : pagePath.slice(1).replace(/\W+/g, '-').slice(0, 40);
+        const file = `site-${site.index}-${width}-${name}.png`;
         await page.screenshot({ path: path.join(OUT, file), fullPage: true });
         shots.push(
           `<figure><figcaption>${width} px ${pagePath} (HTTP ${response?.status()}, overflow ${overflow} px)</figcaption><img src="${file}" loading="lazy"></figure>`,

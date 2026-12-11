@@ -26,6 +26,7 @@ import {
   DesignQualityService,
   type DesignCheckReport,
 } from '../src/designs/quality/design-quality.service';
+import { DesignCallError } from '../src/designs/gemini/gemini-design.generator';
 import { StubDesignGenerator } from '../src/designs/stub/stub-design.generator';
 import { GeneratorError } from '../src/generation/gemini/gemini.generator';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -354,6 +355,46 @@ describe('Custom design generation (e2e)', () => {
     const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
     expect(row).toMatchObject({ status: 'failed', attempts: 1 });
     expect(row.failureReason).toBe('Gemini quota (HTTP 429)');
+  });
+
+  it('goes on from the finished calls after Gemini overloads midway, with no problem to fix', async () => {
+    const { cookie, siteId } = await newSite();
+    const partial = { files: { html: '<!doctype html>', css: ':root{}' }, callsDone: 1 };
+    generator.queue.push(() =>
+      Promise.reject(
+        new DesignCallError(
+          new GeneratorError('Gemini request failed (HTTP 503 UNAVAILABLE)', true, 503),
+          partial,
+        ),
+      ),
+    );
+    await generate(cookie, siteId);
+    expect(generator.calls).toHaveLength(2);
+    // An overload says nothing about the design: no problem sent, the finished calls kept.
+    expect(generator.calls[1].retry).toEqual({ problems: [], files: undefined, partial });
+    expect((await list(cookie, siteId)).lastAttempt).toMatchObject({ status: 'ready' });
+  });
+
+  it('says the AI is busy when only Gemini’s overload stopped the design', async () => {
+    const { cookie, siteId } = await newSite();
+    const overloaded = () =>
+      Promise.reject(new GeneratorError('Gemini request failed (HTTP 503 UNAVAILABLE)', true, 503));
+    generator.queue.push(overloaded, overloaded);
+    await generate(cookie, siteId);
+    const after = await list(cookie, siteId);
+    expect(after.lastAttempt).toMatchObject({ status: 'failed', busy: true });
+    expect(after.usedCount).toBe(0);
+    const row = await prisma.siteDesign.findFirstOrThrow({ where: { siteId } });
+    expect(row).toMatchObject({ attempts: 2 });
+    expect(row.failureReason).toBe('Gemini request failed (HTTP 503 UNAVAILABLE)');
+
+    // Any other failure keeps the plain message.
+    generator.queue.push(
+      () => Promise.resolve('pas du JSON'),
+      () => Promise.resolve('pas du JSON'),
+    );
+    await generate(cookie, siteId);
+    expect((await list(cookie, siteId)).lastAttempt).not.toHaveProperty('busy');
   });
 
   it('runs one generation at a time per site', async () => {

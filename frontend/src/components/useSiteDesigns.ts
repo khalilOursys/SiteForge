@@ -82,7 +82,7 @@ export function useSiteDesigns(
     if (!followed || next.generating) return;
     followedRef.current = null;
     if (next.lastAttempt?.id === followed && next.lastAttempt.status === 'failed') {
-      setError(DESIGN_MESSAGES.failed);
+      setError(next.lastAttempt.busy ? DESIGN_MESSAGES.busy : DESIGN_MESSAGES.failed);
     } else if (next.activeDesignId && next.lastAttempt?.status === 'ready') {
       setChosen(null);
       toastRef.current(DESIGN_MESSAGES.ready);

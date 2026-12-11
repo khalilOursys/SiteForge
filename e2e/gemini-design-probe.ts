@@ -1,6 +1,7 @@
 // Step 37 parts F and I (T071): one Gemini design (since part I its 2 or 3 calls, each cleaned and
 // checked as it comes, then merged), saved, then the server's cleaning and template checks run on
-// it again, to tune `design-prompt.ts`. Each refused call is logged by the generator. Fictional business
+// it again, to tune `design-prompt.ts`. Each refused call is logged by the generator. Gemini
+// overloaded midway: a second attempt goes on from the finished calls, as the service does. Fictional business
 // only (decision `gemini-tier`). Needs GEMINI_API_KEY in backend/.env.
 //
 //   npx tsx e2e/gemini-design-probe.ts [--pack=ecommerce] [--brief="…"]
@@ -10,7 +11,11 @@ import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import { parse } from 'dotenv';
 import { checkDesignTemplate, cleanDesignCss, cleanDesignHtml } from '@siteforge/shared';
-import { GeminiDesignGenerator } from '../backend/src/designs/gemini/gemini-design.generator';
+import type { DesignInput } from '../backend/src/designs/design-generator.types';
+import {
+  DesignCallError,
+  GeminiDesignGenerator,
+} from '../backend/src/designs/gemini/gemini-design.generator';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'e2e', '.output', 'gemini-37');
@@ -24,7 +29,7 @@ const generator = new GeminiDesignGenerator(
   env.GEMINI_DESIGN_MODEL || 'gemini-4-hydrogen',
 );
 const started = Date.now();
-const raw = (await generator.generate({
+const input: DesignInput = {
   siteId: arg('site') ?? crypto.randomUUID(),
   businessName: 'Le Fournil des Pentes',
   activity: 'Boulangerie artisanale',
@@ -36,6 +41,15 @@ const raw = (await generator.generate({
   palette: { primary: '#9a4a12', secondary: '#2f2a24', accent: '#d9a441' },
   brief: arg('brief') ?? null,
   previousDesigns: 0,
+};
+// As the service: a second attempt goes on from the calls the first one finished.
+const raw = (await generator.generate(input).catch((error: unknown) => {
+  if (!(error instanceof DesignCallError) || !error.retryable) throw error;
+  console.log(`attempt 1 stopped after ${error.partial.callsDone} call(s): ${error.message}`);
+  return generator.generate(input, {
+    problems: error.status && error.status >= 500 ? [] : [error.message],
+    partial: error.partial,
+  });
 })) as { html?: string; css?: string };
 
 mkdirSync(OUT, { recursive: true });
