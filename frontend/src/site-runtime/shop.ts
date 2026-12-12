@@ -447,6 +447,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 /** A small stroke icon (fixed paths only). */
 function icon(paths: string[]): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'sf-svg'); // the line-icon default of platform.css (custom designs)
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');

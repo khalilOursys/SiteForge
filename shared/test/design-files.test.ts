@@ -510,6 +510,13 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
       /(?:^|[\s;{])(?:color|background(?:-color)?|font(?:-family|-size)?)\s*:/,
     );
     assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|rgba?\(/i);
+    // The placeholder's SVG parts get a neutral default (no black boxes): text colour or clear.
+    for (const [, value] of css.matchAll(/(?:fill|stroke)\s*:\s*([^;]+);/g)) {
+      assert.match(value.trim(), /^(?:currentColor|transparent|none)$/);
+    }
+    assert.ok(css.includes(':where(.sf-ph__bg)'));
+    assert.ok(css.includes(':where(svg.sf-svg, svg.sf-icon)'));
+    assert.ok(!css.includes('{{'), 'inlined in every page: no marker, even in a comment');
   });
 
   const showcaseRoutes: SiteRoute[] = [

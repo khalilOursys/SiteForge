@@ -119,6 +119,36 @@ html:not(.sf-js) .sf-qty__btn {
   transform: none;
 }
 
+/* The platform's line icons (header buttons, cart, account, the icon part…; class sf-svg or sf-icon):
+   with no fill rule, an SVG shape is filled black, so a design that styled only some of them got
+   blobs (step 43). Zero specificity: a design rule wins. A design's own SVGs never carry these
+   classes, so their fill attributes stay. */
+:where(svg.sf-svg, svg.sf-icon) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The placeholder part (the picture of a missing image, an inline SVG): an SVG shape with no fill is
+   black, so a design that doesn't style its parts got black boxes (step 43). By default its
+   background is clear (the design's .sf-ph background shows) and its motif takes the text colour;
+   :where() keeps this at zero specificity, so any design rule wins. */
+:where(.sf-ph__bg) {
+  fill: transparent;
+}
+
+:where(.sf-ph__p, .sf-ph__a) {
+  fill: currentColor;
+  fill-opacity: 0.25;
+}
+
+:where(.sf-ph__ps, .sf-ph__as) {
+  fill: none;
+  stroke: currentColor;
+}
+
 /* The toast the script shows after a quick add: fixed at the bottom of the window. */
 .sf-toast {
   position: fixed;

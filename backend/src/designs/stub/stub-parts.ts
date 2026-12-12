@@ -28,6 +28,9 @@ export const STUB_PARTS_SECTIONS = {
 .sf-textlink{color:inherit;text-decoration:underline;text-underline-offset:3px;}
 .sf-eyebrow{font-size:.875rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sf-ink-muted);}
 .sf-ph{display:block;width:100%;height:auto;max-height:24rem;color:var(--sf-ink-muted);background:var(--sf-surface-alt);}
+.sf-ph__bg{fill:var(--sf-surface-alt);}
+.sf-ph__p,.sf-ph__a{fill:currentColor;fill-opacity:.3;}
+.sf-ph__ps,.sf-ph__as{fill:none;stroke:currentColor;}
 .sf-icon{width:1.75rem;height:1.75rem;}
 .sf-input,.sf-sort__select,.sf-qty__input{display:block;width:100%;min-height:44px;padding:.625rem .75rem;font-family:inherit;font-size:inherit;color:var(--sf-ink);background:var(--dz-field);border:1px solid var(--sf-ink-muted);border-radius:var(--dz-radius);}
 textarea.sf-input{min-height:8rem;resize:vertical;}
