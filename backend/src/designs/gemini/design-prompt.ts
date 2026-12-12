@@ -117,8 +117,9 @@ LE DESIGN
 /**
  * Layout directions (step 37 part F): left free, Gemini copied the reference's composition and
  * four businesses of one sector differed only in colours and fonts. Each request gets one
- * direction, from the site and its count of designs (`designDirection()`), so sites of one sector
- * start apart and a new request for the same site moves to the next one. The client's wish wins.
+ * direction from the count of requests already made in its sector (`designDirection()`): the
+ * sector's consecutive requests rotate through them, a new request for the same site moves on too.
+ * The client's wish wins.
  */
 export const DESIGN_DIRECTIONS: readonly string[] = [
   'Éditorial : logo centré au-dessus du menu ; héros en très grande typographie sur fond uni, l’image décalée à côté ou dessous ; sections en colonnes asymétriques (texte étroit, image large) ; services en liste numérotée avec de fins filets ; pied de page centré.',
@@ -129,11 +130,10 @@ export const DESIGN_DIRECTIONS: readonly string[] = [
   'Magazine : en-tête compact sur une ligne, le menu à droite ; héros avec une grande image et le titre en surimpression dans un encart ; à propos en deux colonnes de texte sur grand écran avec une image en encart ; services avec de grands numéros à côté du texte ; contact sur un fond foncé.',
 ];
 
-/** The direction of one request: a stable hash of the site, moved on by its count of designs. */
-export function designDirection(input: Pick<DesignInput, 'siteId' | 'previousDesigns'>): string {
-  let hash = 0;
-  for (const char of input.siteId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return DESIGN_DIRECTIONS[(hash + input.previousDesigns) % DESIGN_DIRECTIONS.length];
+/** The direction of one request: the sector's requests so far, round the list. */
+export function designDirection(input: Pick<DesignInput, 'directionIndex'>): string {
+  const index = Math.max(0, Math.floor(input.directionIndex)) % DESIGN_DIRECTIONS.length;
+  return DESIGN_DIRECTIONS[index];
 }
 
 /** One line per palette colour, with its CSS variable. */

@@ -170,6 +170,23 @@ async function api<T = unknown>(method: string, url: string, body?: unknown): Pr
 
 const log = (...args: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...args);
 
+/**
+ * The plan (step 43): the plan model (`gemini-3.5-flash-lite`) answered 503 now and then, and the
+ * API retries once at once before its 502, so the script waits 10 s and asks again (12 tries).
+ */
+async function generatePlan(siteId: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await api('POST', '/generate-site', { siteId });
+      return;
+    } catch (error) {
+      if (attempt === 12 || !String(error).includes('→ 502')) throw error;
+      log(`plan: 502, try ${attempt + 1} in 10 s`);
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+    }
+  }
+}
+
 async function createSites(): Promise<State> {
   const email = `e2e-gemini37-${Date.now()}@${E2E_EMAIL_DOMAIN}`;
   await api('POST', '/auth/register', {
@@ -189,7 +206,7 @@ async function createSites(): Promise<State> {
     });
     await api('PATCH', `/sites/${site.id}`, { ...business.info, style: business.style });
     log(`site ${index + 1} ${business.info.name}: plan…`);
-    await api('POST', '/generate-site', { siteId: site.id });
+    await generatePlan(site.id);
     for (const group of business.catalogue ?? []) {
       const category = await api<{ id: string }>('POST', `/sites/${site.id}/categories`, {
         name: group.category,
