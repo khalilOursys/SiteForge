@@ -4,7 +4,7 @@
 // overloaded midway: a second attempt goes on from the finished calls, as the service does. Fictional business
 // only (decision `gemini-tier`). Needs GEMINI_API_KEY in backend/.env.
 //
-//   npx tsx e2e/gemini-design-probe.ts [--pack=ecommerce] [--brief="…"]
+//   npx tsx e2e/gemini-design-probe.ts [--pack=ecommerce] [--brief="…"] [--direction=0…5]
 //   → e2e/.output/gemini-37/probe-<time>.{json,html,css}, problems printed
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -41,6 +41,7 @@ const input: DesignInput = {
   palette: { primary: '#9a4a12', secondary: '#2f2a24', accent: '#d9a441' },
   brief: arg('brief') ?? null,
   previousDesigns: 0,
+  directionIndex: Number(arg('direction') ?? 0),
 };
 // As the service: a second attempt goes on from the calls the first one finished.
 const raw = (await generator.generate(input).catch((error: unknown) => {

@@ -586,3 +586,23 @@ Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/che
 - **Critères d'acceptation :** `text-slate-500` (environ 4,6:1) ; aucune violation axe grave ou critique sur `v04-activite`.
 - **Correction :** 2026-12-11, `text-slate-400` → `text-slate-500`.
 - **Dépendances :** T006
+
+### T086 : Cases d’image noires et icônes pleines sous un design sur mesure
+- **Phase :** Later | **Priorité :** Indispensable | **Estimation :** 0.2 jours | **Statut :** Terminé
+- **Gravité :** Majeure (designs Gemini réels de l’étape 43, sites 2 à 4, toutes les pages ; trouvé par l’étape 43 le 2026-12-12 ; présent depuis l’étape 37)
+- **Étapes :** Générer un design sur mesure pour un site sans images, sans que le CSS du design ne règle le remplissage des SVG ; publier ; ouvrir l’accueil et la boutique.
+- **Résultat attendu :** Les cases sans image montrent l’illustration de remplacement ; les icônes de la plateforme (en-tête, panier, compte, bandeau de réassurance) sont des dessins au trait.
+- **Résultat obtenu :** Cases d’image entièrement noires et icônes en formes pleines (la loupe devient un disque) : sous un design sur mesure, ni `base.css` ni le CSS du thème ne sont chargés, et une forme SVG sans `fill` est noire. Le site 1 y échappait seulement grâce à sa règle `svg{fill:none}`.
+- **Critères d'acceptation :** `platform.css` donne aux SVG de la plateforme un style neutre (`currentColor`, transparent, à spécificité nulle, que le design peut remplacer) ; les SVG propres d’un design gardent leurs couleurs ; la feuille d’exemple envoyée à Gemini nomme les classes de l’illustration.
+- **Correction :** 2026-12-12, `:where(.sf-ph__…)` et `:where(svg.sf-svg, svg.sf-icon)` dans `shared/templates/platform.css`, classe `sf-svg` sur toutes les icônes de la plateforme (`site-parts.ts`, `account-parts.ts`, `site-runtime/shop.ts`), classes `.sf-ph__…` dans `stub-parts.ts`.
+- **Dépendances :** T071
+
+### T087 : Plusieurs sites du même secteur reçoivent la même mise en page sur mesure
+- **Phase :** Later | **Priorité :** Indispensable | **Estimation :** 0.1 jours | **Statut :** Terminé
+- **Gravité :** Majeure (étape 43, designs Gemini réels des 4 commerces fictifs ; trouvé le 2026-12-12 ; présent depuis l’étape 37)
+- **Étapes :** Demander un design sur mesure pour plusieurs sites du même secteur.
+- **Résultat attendu :** Des mises en page différentes (décision `design-full` : chaque design est unique, et différent des autres).
+- **Résultat obtenu :** La direction de mise en page venait d’un hachage de l’identifiant du site modulo 6 : 3 des 4 sites de test ont reçu « Écran partagé », et les sites 1 et 2 ne différaient que par les couleurs et les polices.
+- **Critères d'acceptation :** les demandes successives d’un même secteur parcourent les 6 directions ; une nouvelle demande pour le même site passe à la suivante.
+- **Correction :** 2026-12-12, `DesignInput.directionIndex` = nombre de designs déjà demandés pour des sites du même secteur, `designDirection()` = direction `directionIndex % 6`.
+- **Dépendances :** T071

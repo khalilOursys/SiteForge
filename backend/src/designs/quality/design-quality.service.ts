@@ -187,7 +187,9 @@ export function measureProblems(
   if (measure.smallTargets.length) {
     problems.push(
       `${measure.smallTargets.length} link(s) or button(s) smaller than 44 × 44 px: ${list(
-        measure.smallTargets.map((t) => `${t.selector} (${t.width} × ${t.height} px)`),
+        measure.smallTargets.map(
+          (t) => `${t.selector}${t.text ? ` "${t.text}"` : ''} (${t.width} × ${t.height} px)`,
+        ),
       )}`,
     );
   }

@@ -24,13 +24,24 @@ export interface PageMeasure {
 
 export function measurePage(parts: PlatformPart[]): PageMeasure {
   const vw = window.innerWidth;
-  const describe = (el: Element): string => {
+  const describeOne = (el: Element): string => {
     const id = el.id ? `#${el.id}` : '';
     const label = el.getAttribute('aria-label');
     const cls = typeof el.className === 'string' ? el.className.split(/\s+/).slice(0, 3) : [];
     return `${el.tagName.toLowerCase()}${id}${label ? `[aria-label="${label}"]` : ''}${
       cls.length && cls[0] ? `.${cls.join('.')}` : ''
     }`;
+  };
+  // An element with no id, label or class (a bare « a ») is named after its nearest ancestor that
+  // has one, so the repair call can find it (step 43: « a (43 × 44 px) » alone was never fixed).
+  const describe = (el: Element): string => {
+    const own = describeOne(el);
+    if (own !== el.tagName.toLowerCase()) return own;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const named = describeOne(p);
+      if (named !== p.tagName.toLowerCase()) return `${named} ${own}`;
+    }
+    return own;
   };
   const isShown = (el: Element): boolean => {
     if (el.closest('[aria-hidden="true"]')) return false; // honeypot, decorative

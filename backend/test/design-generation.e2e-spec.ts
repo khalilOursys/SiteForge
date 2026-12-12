@@ -458,6 +458,19 @@ describe('Custom design generation (e2e)', () => {
     expect(generator.calls[0].input.previousDesigns).toBe(3);
   });
 
+  it('moves the layout direction on with each request of the same sector', async () => {
+    const first = await newSite();
+    const second = await newSite();
+    const sector = `step43-${Date.now()}`; // unique: the test database keeps earlier runs' rows
+    for (const { siteId } of [first, second]) {
+      await prisma.site.update({ where: { id: siteId }, data: { sector } });
+    }
+    await generate(first.cookie, first.siteId);
+    await generate(second.cookie, second.siteId);
+    await generate(first.cookie, first.siteId);
+    expect(generator.calls.map((call) => call.input.directionIndex)).toEqual([0, 1, 2]);
+  });
+
   it(`refuses the ${DESIGNS_PER_DAY + 1}th request of the day, whatever the outcomes`, async () => {
     const { cookie, siteId } = await newSite();
     await prisma.siteDesign.createMany({

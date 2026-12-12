@@ -411,3 +411,5 @@ automatisé.
 | T083 | 11.12 | Lien d’un nom court trop étroit dans « Suppressions en cours » et le journal du panneau d’administration (étape 38 ; corrigé le 2026-12-09) | Mineure |
 | T084 | 10.7 | Le dialogue de confirmation du créateur ne prend pas le focus et ne le rend pas (étape 37) | Mineure |
 | T085 | `npm run e2e` (`v04-activite`) | Texte « Aucun logo » de l’étape 4 trop peu contrasté (2,51:1 ; étape 37 ; corrigé le 2026-12-11) | Mineure |
+| T086 | `e2e/gemini-designs-37.ts` | Cases d’image noires et icônes pleines sous un design sur mesure (étape 43 ; corrigé le 2026-12-12) | Majeure |
+| T087 | `e2e/gemini-designs-37.ts` | Plusieurs sites du même secteur reçoivent la même mise en page sur mesure (étape 43 ; corrigé le 2026-12-12) | Majeure |

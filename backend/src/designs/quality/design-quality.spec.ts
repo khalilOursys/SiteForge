@@ -92,7 +92,7 @@ describe('DesignQualityService', () => {
     expect(problems).toEqual([
       'the page is 500 px wide on a 375 px screen (horizontal scrolling)',
       '1 element(s) stick out of the screen: div.a (0 to 500 px)',
-      '7 link(s) or button(s) smaller than 44 × 44 px: a.l0 (20 × 20 px), a.l1 (20 × 20 px), a.l2 (20 × 20 px), a.l3 (20 × 20 px), a.l4 (20 × 20 px), …',
+      '7 link(s) or button(s) smaller than 44 × 44 px: a.l0 "x" (20 × 20 px), a.l1 "x" (20 × 20 px), a.l2 "x" (20 × 20 px), a.l3 "x" (20 × 20 px), a.l4 "x" (20 × 20 px), …',
       'text smaller than 12 px: p.small (10 px)',
       "the platform's contact form is missing or hidden by the CSS",
       'accessibility rule color-contrast (serious): Contrast: h1',
@@ -170,7 +170,8 @@ describe('DesignQualityService', () => {
     expect(report.passed).toBe(false);
     const text = report.problems.join('\n');
     expect(text).toContain('horizontal scrolling');
-    expect(text).toMatch(/smaller than 44 × 44 px: a \(\d+ × \d+ px\)/);
+    // A bare footer link is named after its nearest ancestor with a class, and its text is given.
+    expect(text).toMatch(/smaller than 44 × 44 px: [\w.#-]+ a "[^"]+" \(\d+ × \d+ px\)/);
     expect(text).toContain('text smaller than 12 px');
     expect(text).toContain(
       "At 375 px on /contact, at 1280 px on /contact: the platform's contact form is missing or hidden by the CSS",
