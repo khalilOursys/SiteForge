@@ -110,7 +110,7 @@ ${reassurance(P)}
 
 {{#define about}}
 <section class="kq-story" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <div class="kq-story__media">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
+  <div class="kq-story__media" data-sf="reveal" data-sf-anim="zoom">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
   <div class="kq-story__text">
     <p class="kq-kicker">{{section.eyebrow}}</p>
     <h2 class="kq-title">{{section.title}}</h2>
@@ -137,7 +137,7 @@ ${reassurance(P)}
     <h2 class="kq-title">{{section.title}}</h2>
     {{#if section.intro}}<p class="kq-sechead__intro">{{section.intro}}</p>{{/if}}
   </div>
-  <ol class="kq-carte__list">
+  <ol class="kq-carte__list" data-sf="reveal" data-sf-anim="stagger">
     {{#each section.items}}
     <li class="kq-carte__row">
       <h3 class="kq-carte__name">{{this.title}}</h3>

@@ -356,12 +356,19 @@ function initTabs(root: HTMLElement): void {
 /**
  * `data-sf="reveal"`: the element fades and rises in the first time it scrolls into view. Only
  * elements below the first screen are hidden, and only by this script, so a page without it (or
- * with reduced motion) shows everything at once.
+ * with reduced motion) shows everything at once. `data-sf-anim` picks another entrance (fade,
+ * slide-left, slide-right, zoom; the CSS is in platform.css); with `stagger` the children appear
+ * one after another, each numbered in `--sf-i`.
  */
 function initReveal(el: HTMLElement): void {
   // Not in the Step 6 preview: it reloads on every edit, which would replay the entrance each time.
   if (isPreview() || reducedMotion() || !('IntersectionObserver' in window)) return;
   if (el.getBoundingClientRect().top < window.innerHeight) return;
+  if (el.dataset.sfAnim === 'stagger') {
+    Array.from(el.children).forEach((child, index) => {
+      if (child instanceof HTMLElement) child.style.setProperty('--sf-i', String(index));
+    });
+  }
   el.classList.add('sf-reveal');
   const observer = new IntersectionObserver(
     (entries) => {

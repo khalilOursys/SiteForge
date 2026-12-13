@@ -109,7 +109,7 @@ ${reassurance(P)}
 
 {{#define about}}
 <section class="bk-about" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <div class="bk-frame bk-about__media">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
+  <div class="bk-frame bk-about__media" data-sf="reveal" data-sf-anim="slide-left">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
   <div class="bk-about__card">
     <p class="bk-tag">{{section.eyebrow}}</p>
     <h2 class="bk-title">{{section.title}}</h2>
@@ -136,7 +136,7 @@ ${reassurance(P)}
     <h2 class="bk-title">{{section.title}}</h2>
     {{#if section.intro}}<p class="bk-heading__intro">{{section.intro}}</p>{{/if}}
   </div>
-  <ul class="bk-services__grid">
+  <ul class="bk-services__grid" data-sf="reveal" data-sf-anim="stagger">
     {{#each section.items}}
     <li class="bk-service">
       <h3>{{this.title}}</h3>

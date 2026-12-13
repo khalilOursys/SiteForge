@@ -270,6 +270,20 @@ export const DESIGN_BEHAVIOURS: readonly string[] = [
   'gallery',
 ];
 
+/**
+ * The entrance effects a design may put next to `data-sf="reveal"` with `data-sf-anim` (step 43
+ * part B, `shared/templates/platform.css`); without it the element fades up. `stagger`: the
+ * element's children fade up one after another (the runtime numbers them in `--sf-i`).
+ */
+export const DESIGN_ANIMATIONS: readonly string[] = [
+  'fade-up',
+  'fade',
+  'slide-left',
+  'slide-right',
+  'zoom',
+  'stagger',
+];
+
 const ANCHOR = /^#[A-Za-z0-9_-]+$/;
 /** A page of the site itself (not `//host`, not our API), with an optional anchor. */
 const SITE_PAGE = /^\/(?![/\\]|api\/)[A-Za-z0-9\-._~/]*(?:#[A-Za-z0-9_-]+)?$/;
@@ -380,6 +394,8 @@ function cleanAttributes(
       ok = urlAllowed(value) && !(name === 'src' && value.indexOf(OPEN) !== 0);
     } else if (name === 'data-sf') {
       ok = DESIGN_BEHAVIOURS.includes(value);
+    } else if (name === 'data-sf-anim') {
+      ok = DESIGN_ANIMATIONS.includes(value);
     } else if (name in ATTRIBUTE_VALUES) {
       // `loading` may also be the view's own value (`{{this.loading}}` of a hero slide).
       ok =

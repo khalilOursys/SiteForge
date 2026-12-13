@@ -12,6 +12,7 @@ import {
   customSiteTemplate,
   designContractSource,
   designFontThemes,
+  DESIGN_ANIMATIONS,
   platformCss,
   renameReservedClasses,
   themeFontFamilies,
@@ -244,6 +245,31 @@ describe('cleanDesignHtml', () => {
       '<div data-sf="slider">x</div>',
     );
     assert.equal(cleanDesignHtml('<div data-sf="contact-form">x</div>').text, '<div>x</div>');
+  });
+
+  it('keeps the entrance effects of data-sf-anim and drops any other value', () => {
+    for (const effect of DESIGN_ANIMATIONS) {
+      const html = `<div data-sf="reveal" data-sf-anim="${effect}">x</div>`;
+      assert.deepEqual(cleanDesignHtml(html), { text: html, removed: [] });
+    }
+    const { text, removed } = cleanDesignHtml('<div data-sf="reveal" data-sf-anim="spin">x</div>');
+    assert.equal(text, '<div data-sf="reveal">x</div>');
+    assert.deepEqual(removed, ['attribute "data-sf-anim" value']);
+  });
+
+  it('keeps the soft & premium effects: color-mix, backdrop-filter, layered shadows', () => {
+    const css =
+      `.a { background: color-mix(in srgb, var(--sf-ink) 45%, transparent); backdrop-filter: blur(6px); ` +
+      `-webkit-backdrop-filter: blur(6px); box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px -8px rgb(0 0 0 / 18%) }`;
+    const { text, removed } = cleanDesignCss(css);
+    assert.deepEqual(removed, []);
+    for (const part of [
+      'color-mix(in srgb, var(--sf-ink) 45%, transparent)',
+      'backdrop-filter:blur(6px)',
+      '0 12px 32px -8px',
+    ]) {
+      assert.ok(text.includes(part), `${part} in ${text}`);
+    }
   });
 
   it('escapes stray brackets and drops an unclosed tag and unknown elements', () => {
@@ -501,7 +527,11 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
   });
 
   it('keeps platform.css to behaviour: no colour, font or background', () => {
-    const css = platformCss();
+    // The one exception: the windows' black see-through backdrop, at zero specificity.
+    const backdrop =
+      /:where\(\[data-sf='menu'\]\)\s*\{\s*background-color:\s*rgb\(0 0 0 \/ 0\.5\);\s*\}/;
+    assert.match(platformCss(), backdrop);
+    const css = platformCss().replace(backdrop, '');
     assert.ok(css.includes('[hidden]'));
     assert.ok(css.includes("[data-sf='menu']"));
     assert.ok(css.includes('[data-sf-track]'));
@@ -517,6 +547,19 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
     assert.ok(css.includes(':where(.sf-ph__bg)'));
     assert.ok(css.includes(':where(svg.sf-svg, svg.sf-icon)'));
     assert.ok(!css.includes('{{'), 'inlined in every page: no marker, even in a comment');
+  });
+
+  it('gives every entrance effect a start state, and none under reduced motion', () => {
+    const css = platformCss();
+    for (const effect of DESIGN_ANIMATIONS.filter((name) => name !== 'fade-up')) {
+      assert.ok(css.includes(`.sf-reveal[data-sf-anim='${effect}']`), effect);
+    }
+    assert.ok(css.includes("[data-sf-anim='stagger'] > *"));
+    assert.ok(css.includes('var(--sf-i, 0)'));
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    for (const rule of ['transition-delay: 0s !important', 'animation-delay: 0s !important']) {
+      assert.ok(reduced.includes(rule), rule);
+    }
   });
 
   const showcaseRoutes: SiteRoute[] = [

@@ -8,6 +8,7 @@
 //   npx tsx e2e/gemini-designs-37.ts --regen       → a new design on the same sites (prompt tuning)
 //   npx tsx e2e/gemini-designs-37.ts --regen --only=2,4
 //   npx tsx e2e/gemini-designs-37.ts --screens     → screens only (no generation)
+//   npx tsx e2e/gemini-designs-37.ts --screens --out=before-43b → into e2e/.output/gemini-37/before-43b/
 //   npx tsx e2e/gemini-designs-37.ts --cleanup     → delete the account and its sites
 //
 // Output: e2e/.output/gemini-37/ (open index.html there).
@@ -27,8 +28,11 @@ import { e2eDatabase } from './db';
 import { E2E_EMAIL_DOMAIN, E2E_PASSWORD } from './flows';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const OUT = path.join(ROOT, 'e2e', '.output', 'gemini-37');
-const STATE = path.join(OUT, 'state.json');
+const BASE = path.join(ROOT, 'e2e', '.output', 'gemini-37');
+const STATE = path.join(BASE, 'state.json');
+const OUT_ARG = process.argv.find((arg) => arg.startsWith('--out='))?.slice(6);
+/** The screens' folder: `--out=<name>` keeps a set (« before » screens) apart from the next run. */
+const OUT = OUT_ARG ? path.join(BASE, OUT_ARG.replace(/[^\w-]/g, '')) : BASE;
 const API = process.env.API_URL ?? 'http://localhost:3001/api';
 const WIDTHS = [375, 1280] as const;
 
@@ -188,7 +192,9 @@ async function generatePlan(siteId: string): Promise<void> {
 }
 
 async function createSites(): Promise<State> {
-  const email = `e2e-gemini37-${Date.now()}@${E2E_EMAIL_DOMAIN}`;
+  // Not `e2e-…`: the Playwright teardown deletes those (it removed this account twice, steps 43 A
+  // and B); `--cleanup` removes this one.
+  const email = `gemini-designs-${Date.now()}@${E2E_EMAIL_DOMAIN}`;
   await api('POST', '/auth/register', {
     name: 'Test Gemini 37',
     email,
@@ -301,6 +307,95 @@ async function sitePages(browser: Browser, site: SiteState): Promise<string[]> {
   ];
 }
 
+/**
+ * The platform's windows (step 43 part B), opened by clicking their opener as a visitor would and
+ * screened at the viewport size: `page` is a path, or `product` for the shop's first product page.
+ * The window is the element whose id the opener's `data-sf-open` names (or the quick view's and
+ * quick add's fixed ids); `widths` limits a window to the widths where its opener shows.
+ */
+const WINDOWS: {
+  name: string;
+  page: string;
+  opener: string;
+  window?: string;
+  widths?: number[];
+  ecommerce?: boolean;
+}[] = [
+  {
+    name: 'menu',
+    page: '/',
+    opener: '[data-sf-open="sf-menu"], header [data-sf-open][aria-controls]',
+    widths: [375],
+  },
+  { name: 'recherche', page: '/', opener: '[data-sf-open="sf-search"]', ecommerce: true },
+  {
+    name: 'apercu',
+    page: '/boutique',
+    opener: '[data-sf-quick-view]',
+    window: 'sf-quickview',
+    ecommerce: true,
+  },
+  {
+    name: 'ajout-rapide',
+    page: '/boutique',
+    opener: '.sf-quickadd__btn',
+    window: 'sf-quickadd',
+    ecommerce: true,
+  },
+  {
+    name: 'filtres',
+    page: '/boutique',
+    opener: '[data-sf-open="sf-filterpanel"]',
+    widths: [375],
+    ecommerce: true,
+  },
+  {
+    name: 'mini-panier',
+    page: 'product',
+    opener: 'form.sf-buy[data-sf="add-to-cart"]:not(.sf-quickaddwin__buy) [type="submit"]',
+    window: 'sf-minicart',
+    ecommerce: true,
+  },
+];
+
+async function windowShots(
+  page: import('@playwright/test').Page,
+  site: SiteState,
+  width: number,
+  product: string | undefined,
+): Promise<string[]> {
+  const shots: string[] = [];
+  for (const win of WINDOWS) {
+    if (win.ecommerce && site.pack !== 'ecommerce') continue;
+    if (win.widths && !win.widths.includes(width)) continue;
+    const pagePath = win.page === 'product' ? product : win.page;
+    if (!pagePath) continue;
+    await page.goto(`${site.publicUrl}${pagePath}`, { waitUntil: 'networkidle' });
+    const opener = page.locator(`:is(${win.opener}) >> visible=true`).first();
+    let note: string;
+    if ((await opener.count()) === 0) {
+      note = 'opener not found';
+    } else {
+      const target = win.window ?? (await opener.getAttribute('data-sf-open')) ?? '';
+      await opener.click();
+      await page.waitForTimeout(800);
+      const open = target
+        ? await page.evaluate((id) => {
+            const el = document.getElementById(id);
+            return !!el && !el.hidden && el.getBoundingClientRect().height > 0;
+          }, target)
+        : false;
+      note = open ? `#${target} open` : `#${target || '?'} NOT open`;
+    }
+    const file = `site-${site.index}-${width}-fenetre-${win.name}.png`;
+    await page.screenshot({ path: path.join(OUT, file) });
+    shots.push(
+      `<figure><figcaption>${width} px window « ${win.name} » on ${pagePath} (${note})</figcaption><img src="${file}" loading="lazy"></figure>`,
+    );
+  }
+  return shots;
+}
+
 async function screens(state: State): Promise<void> {
   const browser = await chromium.launch();
   const db = await e2eDatabase();
@@ -328,7 +423,20 @@ async function screens(state: State): Promise<void> {
         const response = await page.goto(`${site.publicUrl}${pagePath}`, {
           waitUntil: 'networkidle',
         });
-        await page.waitForTimeout(600);
+        // Scroll the whole page once so the entrance effects (`data-sf="reveal"`) play, as a
+        // visitor's scrolling would; a full-page screenshot alone never scrolls.
+        await page.evaluate(async () => {
+          const step = Math.max(200, Math.round(window.innerHeight * 0.6));
+          for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+            window.scrollTo({ top: y, behavior: 'instant' });
+            await new Promise((resolve) => setTimeout(resolve, 120));
+          }
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        });
+        await page.waitForTimeout(1000);
+        const hidden = await page.evaluate(
+          () => document.querySelectorAll('.sf-reveal:not(.is-visible)').length,
+        );
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
@@ -337,9 +445,11 @@ async function screens(state: State): Promise<void> {
         const file = `site-${site.index}-${width}-${name}.png`;
         await page.screenshot({ path: path.join(OUT, file), fullPage: true });
         shots.push(
-          `<figure><figcaption>${width} px ${pagePath} (HTTP ${response?.status()}, overflow ${overflow} px)</figcaption><img src="${file}" loading="lazy"></figure>`,
+          `<figure><figcaption>${width} px ${pagePath} (HTTP ${response?.status()}, overflow ${overflow} px${hidden ? `, ${hidden} entrance(s) never shown` : ''})</figcaption><img src="${file}" loading="lazy"></figure>`,
         );
       }
+      const product = pages.find((p) => p.startsWith('/produit/') && p !== '/produit/introuvable');
+      shots.push(...(await windowShots(page, site, width, product)));
       await context.close();
     }
     const ready = rows.filter((row) => row.status === 'ready').length;
@@ -357,7 +467,7 @@ async function screens(state: State): Promise<void> {
   writeFileSync(STATE, JSON.stringify(state, null, 2));
   writeFileSync(
     path.join(OUT, 'index.html'),
-    `<!doctype html><meta charset="utf-8"><title>Gemini designs, step 37</title><style>body{font:14px system-ui;margin:16px}.row{display:flex;gap:12px;overflow-x:auto;align-items:flex-start}figure{margin:0;flex:none}img{width:320px;border:1px solid #ccc}</style>${cards.join('')}`,
+    `<!doctype html><meta charset="utf-8"><title>Gemini designs, step 43</title><style>body{font:14px system-ui;margin:16px}.row{display:flex;gap:12px;overflow-x:auto;align-items:flex-start}figure{margin:0;flex:none}img{width:320px;border:1px solid #ccc}</style>${cards.join('')}`,
   );
 }
 
@@ -373,6 +483,7 @@ async function cleanup(state: State): Promise<void> {
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
+  mkdirSync(BASE, { recursive: true });
   const args = process.argv.slice(2);
   const only = args
     .find((arg) => arg.startsWith('--only='))

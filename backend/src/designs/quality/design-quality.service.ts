@@ -374,6 +374,9 @@ export class DesignQualityService {
         const context = await browser.newContext({
           viewport: { width, height: VIEWPORT_HEIGHT[width] },
           serviceWorkers: 'block',
+          // Measured as the pages end up: under reduced motion platform.css ends every transition
+          // and animation (delays included) at once, so a half-faded entrance never fails contrast.
+          reducedMotion: 'reduce',
         });
         await context.route('**/*', (route) => this.answer(route, rendered, site.id, catalogue));
         // Under tsx (the scripts), esbuild wraps named functions in `__name()`, which the page
