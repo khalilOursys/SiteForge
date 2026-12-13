@@ -13,6 +13,7 @@ import {
   designContractSource,
   designFontThemes,
   DESIGN_ANIMATIONS,
+  invalidGridTemplates,
   platformCss,
   renameReservedClasses,
   themeFontFamilies,
@@ -374,6 +375,37 @@ describe('design fonts', () => {
 });
 
 describe('checkDesignTemplate', () => {
+  it('refuses a grid track list the browser would drop (auto-fit next to fr)', () => {
+    assert.deepEqual(
+      invalidGridTemplates(
+        '.a{grid-template-columns:1.4fr repeat(auto-fit, minmax(11rem, 1fr));}' +
+          '.b{grid-template-columns:repeat(auto-fill,minmax(12rem,1fr)) auto;}' +
+          '.c{grid-template-rows:repeat(auto-fit,10rem) repeat(auto-fill,5rem);}',
+      ),
+      [
+        'grid-template-columns: 1.4fr repeat(auto-fit, minmax(11rem, 1fr))',
+        'grid-template-columns: repeat(auto-fill,minmax(12rem,1fr)) auto',
+        'grid-template-rows: repeat(auto-fit,10rem) repeat(auto-fill,5rem)',
+      ],
+    );
+    assert.deepEqual(
+      invalidGridTemplates(
+        '.a{grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr));}' +
+          '.b{grid-template-columns:minmax(16rem, 1.4fr) repeat(auto-fit, minmax(11rem, 1fr));}' +
+          '.c{grid-template-columns:[full-start] 18rem repeat(auto-fill, 10rem) [full-end];}' +
+          '.d{grid-template-columns:1.4fr 1fr 1fr;}' +
+          '.e{grid-template-columns:var(--cols) repeat(auto-fit, 10rem);}',
+      ),
+      [],
+    );
+    const problems = checkDesignTemplate({
+      ...design(),
+      css: `${DESIGN_CSS}\n.f{grid-template-columns:1.4fr repeat(auto-fit, minmax(11rem, 1fr));}`,
+    });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /grid-template-columns: 1\.4fr repeat.*invalid CSS.*one column/);
+  });
+
   it('accepts the sample design and the bare contract', () => {
     assert.deepEqual(checkDesignTemplate(design()), []);
     assert.deepEqual(
@@ -527,9 +559,9 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
   });
 
   it('keeps platform.css to behaviour: no colour, font or background', () => {
-    // The one exception: the windows' black see-through backdrop, at zero specificity.
+    // The one exception: every window's black see-through backdrop, which no design can change.
     const backdrop =
-      /:where\(\[data-sf='menu'\]\)\s*\{\s*background-color:\s*rgb\(0 0 0 \/ 0\.5\);\s*\}/;
+      /\[data-sf='menu'\]\s*\{\s*background-color:\s*rgb\(0 0 0 \/ 0\.5\) !important;\s*\}/;
     assert.match(platformCss(), backdrop);
     const css = platformCss().replace(backdrop, '');
     assert.ok(css.includes('[hidden]'));

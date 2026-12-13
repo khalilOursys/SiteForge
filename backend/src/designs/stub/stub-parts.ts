@@ -69,13 +69,14 @@ textarea.sf-input{min-height:8rem;resize:vertical;}
 .sf-tag--ok{color:#0f5132;background:#d1e7dd;border-color:#a3cfbb;}
 `,
   /**
-   * The Pack 2 windows (step 43 part B, « soft & premium »): a dimmed, blurred backdrop; the search
+   * The Pack 2 windows (step 43 part B, « soft & premium »): a blurred backdrop (its black see-through
+   * colour comes from platform.css); the search
    * as a top sheet with a large field, the mini-cart as a full-height drawer on the right, the quick
    * view, quick add and dialogs centred (a bottom sheet under 576 px), each with an entrance
    * animation only when the visitor accepts motion.
    */
   windows: `
-.sf-menu{background:color-mix(in srgb,var(--sf-ink) 45%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+.sf-menu{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
 .sf-menu__panel{position:relative;color:var(--sf-ink);background:var(--sf-surface);box-shadow:var(--dz-shadow-lg,0 1px 2px rgb(0 0 0/.06),0 12px 24px -8px rgb(0 0 0/.14),0 32px 64px -16px rgb(0 0 0/.3));}
 .sf-menu__head{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-bottom:.75rem;margin-bottom:1.25rem;border-bottom:1px solid var(--sf-line);}
 .sf-menu__title{margin:0;font-size:1.25rem;font-weight:700;}

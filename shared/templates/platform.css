@@ -76,8 +76,8 @@ main:focus {
 }
 
 /* data-sf="dropdown": its `[data-sf-panel]` is folded while closed once the script runs (without
-   it the list shows). A design may also open it on hover, e.g.
-   `[data-sf='dropdown']:hover:not(.is-dismissed) [data-sf-panel] { display: block; }`. */
+   it the list shows). With `data-sf-float` the script also opens it (`.is-open`) when a mouse
+   enters it and folds it 250 ms after the mouse leaves. */
 .sf-js [data-sf='dropdown']:not(.is-open) [data-sf-panel] {
   display: none;
 }

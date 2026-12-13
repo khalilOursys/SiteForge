@@ -831,6 +831,64 @@ function reservedClasses(html: string): string[] {
   return [...found];
 }
 
+/** Splits a track list at its top level (spaces outside brackets and parentheses). */
+function topLevelTracks(value: string): string[] {
+  const tracks: string[] = [];
+  let depth = 0;
+  let current = '';
+  for (const char of value) {
+    if (char === '(' || char === '[') depth += 1;
+    if (char === ')' || char === ']') depth -= 1;
+    if (/\s/.test(char) && depth === 0) {
+      if (current) tracks.push(current);
+      current = '';
+    } else current += char;
+  }
+  if (current) tracks.push(current);
+  return tracks;
+}
+
+/** A fixed breadth: a length or a percentage (not fr, auto or a content size). */
+const FIXED_BREADTH =
+  /^-?(?:\d*\.)?\d+(?:px|r?em|%|ch|ex|vw|vh|vmin|vmax|svw|svh|dvw|dvh|lvw|lvh|cqw|cqi|pt|cm|mm|in)$|^0$|^(?:calc|clamp|min|max)\(/i;
+
+/** A track that may sit next to `repeat(auto-fill|auto-fit, …)` (CSS Grid's « fixed size »). */
+function isFixedTrack(track: string): boolean {
+  if (track.startsWith('[')) return true;
+  const minmax = /^minmax\((.*)\)$/i.exec(track);
+  if (minmax) {
+    const parts = topLevelTracks(minmax[1].replace(/,/, ' '));
+    return parts.some((part) => FIXED_BREADTH.test(part));
+  }
+  if (/^repeat\(/i.test(track)) {
+    const inner = /^repeat\(\s*[^,]+,(.*)\)$/i.exec(track);
+    return !!inner && topLevelTracks(inner[1]).every(isFixedTrack);
+  }
+  return FIXED_BREADTH.test(track);
+}
+
+/**
+ * The `grid-template-columns` / `-rows` declarations that CSS refuses because they put a
+ * `repeat(auto-fill|auto-fit, …)` next to a flexible or content-sized track (`1.4fr repeat(auto-fit,
+ * minmax(11rem, 1fr))`): the browser drops them and the grid falls back to one column (step 43
+ * part B, a Gemini footer). Values with `var()` are left alone (only known at computed time).
+ */
+export function invalidGridTemplates(css: string): string[] {
+  const found: string[] = [];
+  for (const match of css.matchAll(
+    /(?:^|[;{\s])(grid-template-(?:columns|rows))\s*:\s*([^;{}]+)/gi,
+  )) {
+    const value = match[2].replace(/\s*!important\s*$/i, '').trim();
+    if (/var\(/i.test(value)) continue;
+    const tracks = topLevelTracks(value);
+    const auto = tracks.filter((track) => /^repeat\(\s*auto-(?:fill|fit)\s*,/i.test(track));
+    if (!auto.length) continue;
+    const others = tracks.filter((track) => !auto.includes(track));
+    if (auto.length > 1 || !others.every(isFixedTrack)) found.push(`${match[1]}: ${value}`);
+  }
+  return [...new Set(found)];
+}
+
 /** A class name the rename can write in the HTML and match in the CSS (no escapes needed). */
 const RENAMABLE = /^sf-[A-Za-z0-9_-]+$/;
 const CSS_STRING_OR_SF_CLASS = new RegExp(`${STRINGS.source}|\\.(sf-[A-Za-z0-9_-]+)`, 'g');
@@ -937,6 +995,11 @@ export function checkDesignTemplate(files: SiteDesignFiles): string[] {
   }
   if (!rootSurfaces(files.css).surface) {
     problems.push('style.css must declare the page background as --sf-surface: #rrggbb; in :root');
+  }
+  for (const declaration of invalidGridTemplates(files.css).slice(0, 6)) {
+    problems.push(
+      `style.css: "${declaration}" is invalid CSS, so the browser ignores it and the grid becomes one column: repeat(auto-fill|auto-fit, …) can only sit next to fixed sizes (18rem, minmax(12rem, 1fr)), never next to fr, auto or content sizes; use e.g. minmax(16rem, 1.4fr) repeat(auto-fit, minmax(11rem, 1fr)) or a plain column count in a media query`,
+    );
   }
   return [...problems, ...checkSiteTemplate(design)];
 }
