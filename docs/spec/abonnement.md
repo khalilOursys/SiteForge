@@ -87,7 +87,7 @@ Fonctionnement retenu :
 - « Gérer mon abonnement » ouvre le **portail client Stripe** (changement de carte, résiliation, factures).
 - **Webhooks** sur `POST /api/webhooks/billing` : corps brut, signature vérifiée avec `STRIPE_WEBHOOK_SECRET`, chaque événement enregistré une seule fois (table `billing_event`, identifiant d'événement unique) pour qu'un renvoi ne change rien, réponse rapide. Événements utilisés : `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Comme Stripe ne garantit pas l'ordre des événements, le serveur relit l'abonnement chez Stripe avant de mettre l'état à jour.
 - Les clés ne viennent que de `backend/.env` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, les quatre prix) ; `backend/.env.example` les liste, vides. Jamais de donnée de carte chez SiteForge.
-- En développement, la **CLI Stripe** transfère les webhooks du mode test vers l'API locale (`stripe listen --forward-to localhost:3001/api/webhooks/billing`).
+- En développement, la **CLI Stripe** transfère les webhooks du mode test vers l'API locale (`stripe listen --all-snapshot --forward-to localhost:3001/api/webhooks/billing`).
 - Suivre la documentation officielle et le SDK `stripe` à jour au moment de l'implémentation (par exemple, depuis la version d'API 2025-03-31, la fin de période se lit sur les éléments de l'abonnement et non plus sur l'abonnement lui-même).
 
 ## 7. TVA et factures
@@ -108,3 +108,4 @@ Fonctionnement retenu :
 
 - Étape 15 (hébergement, domaine de base, HTTPS) : l'adresse publique du webhook `https://<domaine>/api/webhooks/billing` déclarée dans le compte Stripe réel, son secret dans l'environnement de production.
 - Avant la bêta (étape 20) : les clés **réelles** de Stripe, les quatre prix réels, les informations de la société sur les factures, les CGV (T066), le réglage des relances et de la fin des abonnements impayés dans Stripe.
+- **Pays du compte Stripe** : le compte de test utilisé en développement est un compte **américain** (devise par défaut USD, sans la capacité « Cartes Bancaires » ; constaté le 2026-12-14). Il suffit pour les tests, mais la mise en ligne demande un compte Stripe **France** au nom de la société : réseau CB, virements en euros, factures conformes. Les produits, les quatre prix, le portail client et le webhook sont à recréer dans ce compte.

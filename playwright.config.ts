@@ -60,6 +60,8 @@ export default defineConfig({
         PORT: String(E2E_API_PORT),
         SITE_GENERATOR: 'stub',
         SITES_BASE_URL: `http://localhost:${E2E_WEB_PORT}`,
+        // Stripe's return links (step 45): back to this run's builder, not to :3000.
+        BUILDER_URL: `http://localhost:${E2E_WEB_PORT}`,
         DATA_DIR: path.join(root, 'e2e', '.data'),
       },
     },

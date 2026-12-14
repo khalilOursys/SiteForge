@@ -646,3 +646,12 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Description :** À la fin de l’essai sans paiement (ou quand un abonnement se termine impayé), le site public est bloqué et un lien mène au paiement.
 - **Critères d'acceptation :** Les visiteurs voient une page française « site suspendu » à la place du site, et les routes publiques de la boutique (contact, commandes, comptes clients) sont refusées ; le propriétaire voit le blocage dans le créateur et le tableau de bord, avec le lien pour payer ; après le paiement, le site revient aussitôt, sans republier.
 - **Dépendances :** T091, T092, T022
+
+### T094 : Cartes sombres du créateur sans fond : texte blanc sur fond clair
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Majeure (étapes 1, 5 et 8 du créateur ; trouvé par l’étape 45 le 2026-12-14 ; présent depuis le premier commit du prototype React)
+- **Étapes :** Publier un site, puis regarder la carte « Statut de publication » de l’étape 8 (aussi : les deux cartes de droite de l’étape 1 et la carte du plan généré à l’étape 5).
+- **Résultat attendu :** Une carte sombre avec un texte clair lisible.
+- **Résultat obtenu :** La classe `studio-dark-panel` (`frontend/src/components/WizardSteps.tsx`, 4 endroits) n’est définie dans aucune feuille de style : la carte n’a pas de fond, et son texte blanc, l’adresse du site et les boutons « Republier » / « Dépublier » sont presque invisibles sur le fond clair. axe ne le signale pas.
+- **Critères d'acceptation :** la classe a un fond sombre dans `frontend/src/index.css` ; textes et boutons des 4 cartes à au moins 4,5:1, vérifiés sur les captures à 375 et 1280 px.
+- **Dépendances :** T006
