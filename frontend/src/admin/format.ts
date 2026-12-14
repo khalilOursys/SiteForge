@@ -1,4 +1,9 @@
-import { ADMIN_ACTION_LABELS, type AdminActionKind, type AdminActionRow } from '@siteforge/shared';
+import {
+  ADMIN_ACTION_LABELS,
+  type AdminActionKind,
+  type AdminActionRow,
+  type BillingState,
+} from '@siteforge/shared';
 
 /** French display helpers of the admin panel. */
 
@@ -102,6 +107,17 @@ export const ACTION_TONES: Record<AdminActionKind, BadgeTone> = {
   'client.restore': 'green',
   'site.unpublish': 'rose',
   'site.restore': 'green',
+  'site.extend-trial': 'blue',
+};
+
+/** Badge colors of a site's subscription (step 45). */
+export const BILLING_TONES: Record<BillingState, BadgeTone> = {
+  none: 'slate',
+  trial: 'blue',
+  active: 'green',
+  past_due: 'amber',
+  canceled: 'amber',
+  blocked: 'rose',
 };
 
 export const actionLabel = (action: AdminActionKind) => ADMIN_ACTION_LABELS[action] ?? action;
@@ -126,11 +142,15 @@ export function actionTarget(entry: AdminActionRow): { main: string; note: strin
   return { main: entry.admin.email, note: '' };
 }
 
-/** The details column: the reason, the orders page read, the export's size. */
+/** The details column: the reason, the days added, the orders page read, the export's size. */
 export function actionDetails(entry: AdminActionRow): string {
   const parts: string[] = [];
   const details = entry.details;
   if (details?.reason) parts.push(`Motif : ${details.reason}`);
+  if (entry.action === 'site.extend-trial' && details?.days) {
+    const until = details.trialEndsAt ? `, jusqu’au ${formatDateTime(details.trialEndsAt)}` : '';
+    parts.unshift(`${plural(details.days, 'jour', 'jours')} de plus${until}`);
+  }
   if (details?.part === 'orders') parts.push(`Commandes, page ${details.page ?? 1}`);
   if (entry.action === 'client.export' && typeof details?.sites === 'number') {
     parts.push(plural(details.sites, 'site exporté', 'sites exportés', 'Aucun site exporté'));

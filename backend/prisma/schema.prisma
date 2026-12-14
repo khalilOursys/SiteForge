@@ -648,6 +648,9 @@ model Subscription {
   currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(3)
   /// Cancelled in the portal: ends at `current_period_end`.
   cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  /// That cancellation came from deleting the site or the account (step 22), not from the portal:
+  /// restoring it within the recovery window takes the cancellation back.
+  canceledByDeletion   Boolean   @default(false) @map("canceled_by_deletion")
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 

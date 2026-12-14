@@ -40,6 +40,7 @@ const DOTS: Record<AdminActionKind, string> = {
   'client.restore': 'bg-emerald-700',
   'site.unpublish': 'bg-rose-700',
   'site.restore': 'bg-emerald-700',
+  'site.extend-trial': 'bg-blue-700',
 };
 
 /** The line under a row of « Suppressions en cours ». */

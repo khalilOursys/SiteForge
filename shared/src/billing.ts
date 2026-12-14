@@ -100,6 +100,42 @@ export function billingHasPortal(state: BillingState): boolean {
   return state === 'active' || state === 'past_due' || state === 'canceled';
 }
 
+/** The trial is « about to end » in its last day: the builder then shows a banner (T093). */
+export const TRIAL_WARNING_MS = DAY_MS;
+
+/** What the builder's banner warns about (dashboard and Steps 6–8), or nothing. */
+export type BillingAlert = 'trial-ending' | 'past-due' | 'blocked';
+
+export function billingAlertOf(
+  billing: Pick<SiteBillingSummary, 'state' | 'trialEndsAt'> | null | undefined,
+  now: Date = new Date(),
+): BillingAlert | null {
+  if (!billing) return null;
+  if (billing.state === 'blocked') return 'blocked';
+  if (billing.state === 'past_due') return 'past-due';
+  if (billing.state !== 'trial') return null;
+  const end = time(billing.trialEndsAt);
+  if (end === null || end - now.getTime() > TRIAL_WARNING_MS) return null;
+  // Read while the trial still ran: the page stayed open past its end.
+  return end <= now.getTime() ? 'blocked' : 'trial-ending';
+}
+
+/** An admin's « Prolonger l'essai » (decision `billing-admin-extend`): whole days, 1 to 30. */
+export const TRIAL_EXTENSION_MAX_DAYS = 30;
+
+/** The extended trial's end: `days` from now, or from its current end if that is later. */
+export function extendedTrialEnd(trialEndsAt: Date, days: number, now: Date = new Date()): Date {
+  return new Date(Math.max(trialEndsAt.getTime(), now.getTime()) + days * DAY_MS);
+}
+
+/**
+ * States where the trial can be extended: the trial runs, or the site is blocked. With a running
+ * subscription there is nothing to extend, and a site never published has no trial yet.
+ */
+export function canExtendTrial(state: BillingState): boolean {
+  return state === 'trial' || state === 'blocked';
+}
+
 /**
  * The key that limits a client to one trial per business name (decision `billing-scope`):
  * `Boulangerie  Lefèvre ` and `boulangerie lefevre` give the same key. Deleting a site and
@@ -179,8 +215,8 @@ export const BILLING_MESSAGES = {
     'Paiement reçu : la confirmation arrive dans quelques secondes. Cette page se met à jour toute seule.',
   paymentConfirmed: 'Merci ! Votre abonnement est actif.',
   paymentCanceled: 'Paiement annulé : rien n’a été prélevé.',
-  blocked: 'Votre site est suspendu : réactivez-le en payant l’abonnement.',
+  blocked: 'Votre site est suspendu : réactivez-le en payant l’abonnement.',
   pastDue:
-    'Le dernier paiement a échoué : mettez à jour votre carte pour garder votre site en ligne.',
+    'Le dernier paiement a échoué : mettez à jour votre carte pour garder votre site en ligne.',
   invalidSignature: 'Signature du webhook invalide.',
 } as const;

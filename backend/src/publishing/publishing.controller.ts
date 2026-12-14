@@ -59,6 +59,7 @@ export class PublicSiteController {
   /**
    * `GET /api/public/site` on `<sub>.<base>`: the published snapshot and, for a shop, its public
    * catalogue. 404 « Site introuvable. » for a draft, an unpublished site or an unknown host;
+   * 503 with `code: 'site-unavailable'` and `ownerUrl` for a site blocked unpaid (T093);
    * 429 `public-site`. `req.hostname` honors X-Forwarded-Host from a trusted proxy (TRUST_PROXY).
    */
   @RateLimit('public-site')

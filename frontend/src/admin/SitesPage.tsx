@@ -3,10 +3,11 @@ import {
   ADMIN_SITE_FILTERS,
   type AdminSiteFilter,
   type AdminSiteRow,
+  BILLING_STATE_LABELS,
 } from '@siteforge/shared';
 import { ChevronRight } from 'lucide-react';
 import { fetchSites } from './adminApi';
-import { formatDateTime, formatDay, PACK_LABELS, purgeLabel } from './format';
+import { BILLING_TONES, formatDateTime, formatDay, PACK_LABELS, purgeLabel } from './format';
 import { AdminLink, adminHref, navigate } from './router';
 import {
   Badge,
@@ -90,7 +91,7 @@ export function SitesPage({ params }: { params: URLSearchParams }) {
       {list.data && (
         <>
           <TableBox label="Liste des sites" busy={list.loading}>
-            <table className="w-full min-w-[860px] border-collapse">
+            <table className="w-full min-w-[980px] border-collapse">
               <caption className="sr-only">Sites, du plus récemment modifié au plus ancien</caption>
               <thead className="bg-slate-50">
                 <tr className="border-b border-slate-200">
@@ -105,6 +106,9 @@ export function SitesPage({ params }: { params: URLSearchParams }) {
                   </th>
                   <th scope="col" className={TH}>
                     Statut
+                  </th>
+                  <th scope="col" className={TH}>
+                    Abonnement
                   </th>
                   <th scope="col" className={TH}>
                     Dernière publication
@@ -152,6 +156,11 @@ export function SitesPage({ params }: { params: URLSearchParams }) {
                         ) : (
                           <Badge tone="slate">Brouillon</Badge>
                         )}
+                      </td>
+                      <td className={TD}>
+                        <Badge tone={BILLING_TONES[site.billingState]}>
+                          {BILLING_STATE_LABELS[site.billingState]}
+                        </Badge>
                       </td>
                       <td className={TD}>
                         <span className="flex flex-col">

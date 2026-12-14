@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccountModule } from '../account/account.module';
 import { AuthModule } from '../auth/auth.module';
+import { BillingModule } from '../billing/billing.module';
 import { PublishingModule } from '../publishing/publishing.module';
 import { SitesModule } from '../sites/sites.module';
 import { AdminActionsService } from './admin-actions.service';
@@ -18,7 +19,7 @@ import { AdminPanelController } from './admin.controller';
  * the existing tables and acts through the existing services (publishing, sites, auth, account).
  */
 @Module({
-  imports: [SitesModule, PublishingModule, AuthModule, AccountModule],
+  imports: [SitesModule, PublishingModule, AuthModule, AccountModule, BillingModule],
   controllers: [AdminAuthController, AdminPanelController],
   providers: [
     AdminAuthService,

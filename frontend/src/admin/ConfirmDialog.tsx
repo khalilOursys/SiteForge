@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ADMIN_REASON_MAX_LENGTH } from '@siteforge/shared';
+import { ADMIN_MESSAGES, ADMIN_REASON_MAX_LENGTH } from '@siteforge/shared';
 import { apiErrorMessage } from '../lib/api';
 import { BTN_DANGER, BTN_OUTLINE, BTN_PRIMARY, INPUT } from './ui';
 
@@ -12,14 +12,21 @@ export interface ConfirmRequest {
   /** `danger` for « Dépublier », `primary` for restore and export. */
   tone: 'danger' | 'primary';
   icon: ReactNode;
-  /** Runs the action with the « Motif » (may be empty); throws an `ApiError` to show its message. */
-  run: (reason: string) => Promise<void>;
+  /** The « Motif » can't be left empty (« Prolonger l'essai »). */
+  reasonRequired?: boolean;
+  /** A whole number asked before the « Motif » (« Nombre de jours »). */
+  number?: { label: string; min: number; max: number; initial: number };
+  /**
+   * Runs the action with the « Motif » (may be empty unless required) and the number asked;
+   * throws an `ApiError` to show its message.
+   */
+  run: (reason: string, number: number) => Promise<void>;
 }
 
 /**
  * The confirmation dialog of every admin action (design: « Confirmation dialogs »): a real modal
  * `<dialog>`, focus moved into it, Escape closes it, focus back on the button that opened it. The
- * optional « Motif » goes into the log entry.
+ * « Motif » (optional unless `reasonRequired`) goes into the log entry.
  */
 export function ConfirmDialog({
   request,
@@ -31,6 +38,7 @@ export function ConfirmDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [reason, setReason] = useState('');
+  const [number, setNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ids = useId();
@@ -41,6 +49,7 @@ export function ConfirmDialog({
     if (request && !element.open) {
       opener.current = document.activeElement as HTMLElement | null;
       setReason('');
+      setNumber(String(request.number?.initial ?? ''));
       setError('');
       setBusy(false);
       element.showModal();
@@ -59,10 +68,14 @@ export function ConfirmDialog({
 
   const confirm = async () => {
     if (!request || busy) return;
+    if (request.reasonRequired && !reason.trim()) {
+      setError(ADMIN_MESSAGES.reasonRequired);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      await request.run(reason.trim());
+      await request.run(reason.trim(), Number(number));
       dialog.current?.close();
     } catch (err) {
       setError(apiErrorMessage(err, 'L’action a échoué. Veuillez réessayer.'));
@@ -108,13 +121,33 @@ export function ConfirmDialog({
           <p id={`${ids}-desc`} className="m-0 text-slate-600">
             {request.description}
           </p>
+          {request.number && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`${ids}-number`} className="text-[13px] font-semibold text-slate-900">
+                {request.number.label}
+              </label>
+              <input
+                id={`${ids}-number`}
+                type="number"
+                inputMode="numeric"
+                required
+                min={request.number.min}
+                max={request.number.max}
+                step={1}
+                value={number}
+                onChange={(event) => setNumber(event.target.value)}
+                className={`${INPUT} max-w-32`}
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${ids}-reason`} className="text-[13px] font-semibold text-slate-900">
-              Motif, inscrit dans le journal (facultatif)
+              Motif, inscrit dans le journal{request.reasonRequired ? '' : ' (facultatif)'}
             </label>
             <textarea
               id={`${ids}-reason`}
               rows={2}
+              required={request.reasonRequired}
               maxLength={ADMIN_REASON_MAX_LENGTH}
               value={reason}
               onChange={(event) => setReason(event.target.value)}

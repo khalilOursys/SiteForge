@@ -17,6 +17,7 @@ import {
   SOCIAL_URL_MAX_LENGTH,
   WHATSAPP_MAX_LENGTH,
   type PlanSection,
+  type SiteBillingSummary,
 } from '@siteforge/shared';
 import type {
   AiSimMode,
@@ -69,6 +70,8 @@ export type AuthSubmitError = string | { message: string; purgeAt: string };
 
 interface Step1AccountProps {
   user: AuthClient | null;
+  /** The form shown first when logged out (a blocked site's owner link asks for the login). */
+  initialMode?: 'signup' | 'login';
   userSitesCount: number;
   totalGenerations: number;
   onAuthSubmit: (
@@ -83,6 +86,7 @@ interface Step1AccountProps {
 
 export function Step1Account({
   user,
+  initialMode = 'signup',
   userSitesCount,
   totalGenerations,
   onAuthSubmit,
@@ -91,7 +95,7 @@ export function Step1Account({
   onGoToStep,
   onGoToSites,
 }: Step1AccountProps) {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [mode, setMode] = useState<'signup' | 'login'>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -1900,11 +1904,17 @@ export function Step8Publish({
   onSetStatus,
   onToast,
   billingReturn = null,
+  onBillingLoaded,
+  suspended = false,
 }: {
   site: SiteProject;
   domainSimMode: DomainSimMode;
   /** `?paiement=` the Stripe payment page came back with (step 45), or null. */
   billingReturn?: string | null;
+  /** The subscription's fresh state, for the banner above the step (step 45, T093). */
+  onBillingLoaded?: (siteId: string, billing: SiteBillingSummary) => void;
+  /** Published, but blocked for its unpaid subscription (step 45, T093). */
+  suspended?: boolean;
   onUpdateSite: (next: SiteProject) => void;
   /**
    * Publishes (or republishes) or unpublishes the site on the API (step 13); the French error to
@@ -1971,8 +1981,8 @@ export function Step8Publish({
       status === 'draft'
         ? 'Le site a été dépublié : il n’est plus accessible en ligne.'
         : isPublished
-          ? 'Vos modifications sont en ligne.'
-          : 'Votre site est en ligne.',
+          ? 'Vos modifications sont publiées.'
+          : 'Votre site est publié.',
       'success',
     );
   };
@@ -2121,19 +2131,22 @@ export function Step8Publish({
               Statut de publication
             </h2>
             <span
-              className={`text-xs font-semibold ${site.status === 'published' ? 'text-emerald-400' : 'text-slate-600'}`}
+              className={`text-xs font-semibold ${!isPublished ? 'text-slate-600' : suspended ? 'text-red-300' : 'text-emerald-400'}`}
             >
-              {site.status === 'published' ? 'Publié' : 'Brouillon'}
+              {!isPublished ? 'Brouillon' : suspended ? 'Suspendu' : 'Publié'}
             </span>
           </div>
 
           {isPublished ? (
             <>
               <div className="space-y-1.5 rounded-xl border border-white/10 bg-white/[0.05] p-4 text-sm text-slate-200">
-                <p className="font-bold text-white">Votre site est en ligne</p>
+                <p className="font-bold text-white">
+                  {suspended ? 'Votre site est suspendu' : 'Votre site est en ligne'}
+                </p>
                 <p>Adresse : {publicLink}</p>
                 <p className="text-xs text-slate-400 tabular-nums">
-                  En ligne depuis le {formatDateTimeFr(site.publishedAt)}
+                  {suspended ? 'Publié le' : 'En ligne depuis le'}{' '}
+                  {formatDateTimeFr(site.publishedAt)}
                   {site.lastPublishedAt && site.lastPublishedAt !== site.publishedAt && (
                     <> · dernière publication le {formatDateTimeFr(site.lastPublishedAt)}</>
                   )}
@@ -2226,6 +2239,7 @@ export function Step8Publish({
           isPublished={isPublished}
           returnResult={billingReturn}
           onToast={onToast}
+          onLoaded={onBillingLoaded}
         />
       </MotionBlock>
 

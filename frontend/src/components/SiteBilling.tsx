@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { AlertTriangle, Clock, ExternalLink, Loader2 } from 'lucide-react';
 import {
   BILLING_INTERVAL_LABELS,
   BILLING_MESSAGES,
   BILLING_RETURN_SUCCESS,
+  billingAlertOf,
   billingHasPortal,
   billingNeedsCheckout,
   TRIAL_DAYS,
+  type BillingAlert,
   type BillingInterval,
   type BillingPrice,
   type SiteBillingResponse,
@@ -38,6 +40,16 @@ function goTo(url: string) {
   window.location.assign(url);
 }
 
+/** Step 8's « Abonnement » panel, where the banner's button leads. */
+const BILLING_PANEL_ID = 'abonnement';
+
+/** Step 8 is already open: shows and focuses its « Abonnement » panel. */
+export function showBillingPanel() {
+  const panel = document.getElementById(BILLING_PANEL_ID);
+  panel?.scrollIntoView({ block: 'start' });
+  panel?.focus({ preventScroll: true });
+}
+
 const BUTTON_PRIMARY =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer';
 const BUTTON_SECONDARY =
@@ -53,6 +65,7 @@ export function SiteBillingPanel({
   isPublished,
   returnResult,
   onToast,
+  onLoaded,
 }: {
   siteId: string;
   /** Re-read when the site is published (the first publication starts the trial). */
@@ -60,6 +73,8 @@ export function SiteBillingPanel({
   /** `?paiement=` the Stripe page came back with (`succes` | `annule`), or null. */
   returnResult: string | null;
   onToast: (message: string, tone?: 'success' | 'error') => void;
+  /** Each fresh state, for the banner above the step (a stable function). */
+  onLoaded?: (siteId: string, billing: SiteBillingSummary) => void;
 }) {
   const [billing, setBilling] = useState<SiteBillingResponse | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -97,6 +112,10 @@ export function SiteBillingPanel({
       cancelled = true;
     };
   }, [siteId, isPublished]);
+
+  useEffect(() => {
+    if (billing) onLoaded?.(siteId, billing);
+  }, [billing, siteId, onLoaded]);
 
   // After a payment the webhook may come a few seconds later: read again until it is active.
   useEffect(() => {
@@ -177,7 +196,12 @@ export function SiteBillingPanel({
   const canPay = billing.configured && billing.prices.length > 0;
 
   return (
-    <section className="studio-surface space-y-4 rounded-2xl p-6" aria-label="Abonnement">
+    <section
+      id={BILLING_PANEL_ID}
+      tabIndex={-1}
+      className="studio-surface scroll-mt-24 space-y-4 rounded-2xl p-6"
+      aria-label="Abonnement"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         {heading}
         {state === 'active' && (
@@ -217,10 +241,7 @@ export function SiteBillingPanel({
         </p>
       )}
       {state === 'blocked' && (
-        <p
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900"
-          role="alert"
-        >
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">
           {BILLING_MESSAGES.blocked}
         </p>
       )}
@@ -239,10 +260,7 @@ export function SiteBillingPanel({
         </p>
       )}
       {state === 'past_due' && (
-        <p
-          className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-          role="alert"
-        >
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           {BILLING_MESSAGES.pastDue}
         </p>
       )}
@@ -397,7 +415,6 @@ export function SiteBillingLine({
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${tone}`}
-      role={state === 'blocked' || state === 'past_due' ? 'alert' : undefined}
     >
       <p className={state === 'blocked' ? 'font-semibold' : undefined}>{text}</p>
       {billingNeedsCheckout(state) ? (
@@ -419,6 +436,75 @@ export function SiteBillingLine({
           Gérer mon abonnement
         </button>
       )}
+    </div>
+  );
+}
+
+export interface BillingBannerSite {
+  siteId: string;
+  /** Shown on the dashboard, where the banner covers every site. */
+  name?: string;
+  billing: SiteBillingSummary;
+}
+
+const ALERT_TONES: Record<BillingAlert, string> = {
+  'trial-ending': 'border-amber-300 bg-amber-50 text-amber-950',
+  'past-due': 'border-amber-300 bg-amber-50 text-amber-950',
+  blocked: 'border-red-300 bg-red-50 text-red-900',
+};
+
+/**
+ * The banner of the dashboard and of Steps 6–8 (step 45, T093): the trial ends within a day, a
+ * renewal failed, or the site is suspended, with the way to pay. One line per site concerned,
+ * nothing otherwise.
+ */
+export function SiteBillingBanner({
+  sites,
+  onPay,
+}: {
+  sites: BillingBannerSite[];
+  /** Opens Step 8 of the site, where the period is chosen or the subscription managed. */
+  onPay: (siteId: string) => void;
+}) {
+  const alerts = sites.flatMap((site) => {
+    const alert = billingAlertOf(site.billing);
+    return alert ? [{ ...site, alert }] : [];
+  });
+  if (alerts.length === 0) return null;
+  const urgent = alerts.some(({ alert }) => alert !== 'trial-ending');
+  return (
+    <div role={urgent ? 'alert' : 'status'} className="mb-6 space-y-2.5">
+      {alerts.map(({ siteId, name, billing, alert }) => {
+        const Icon = alert === 'trial-ending' ? Clock : AlertTriangle;
+        return (
+          <div
+            key={siteId}
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${ALERT_TONES[alert]}`}
+          >
+            <p className="flex min-w-0 flex-1 basis-60 items-start gap-2.5">
+              <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                {name && <strong className="font-semibold">{name} : </strong>}
+                {alert === 'blocked' ? (
+                  BILLING_MESSAGES.blocked
+                ) : alert === 'past-due' ? (
+                  BILLING_MESSAGES.pastDue
+                ) : (
+                  <>
+                    Votre essai gratuit se termine le{' '}
+                    <span className="tabular-nums">{formatDateTimeFr(billing.trialEndsAt)}</span>.
+                    Payez l’abonnement pour que votre site reste en ligne.
+                  </>
+                )}
+              </span>
+            </p>
+            <button type="button" onClick={() => onPay(siteId)} className={BUTTON_PRIMARY}>
+              {alert === 'past-due' ? 'Mettre à jour ma carte' : 'Payer'}
+              {name && <span className="sr-only"> l’abonnement de {name}</span>}
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -25,7 +25,7 @@ import type { Category, Prisma } from '../generated/prisma/client';
 import { FilesService } from '../files/files.service';
 import { checkUploadedImage, PRODUCT_IMAGE_RULES } from '../files/uploaded-image';
 import { PrismaService } from '../prisma/prisma.service';
-import { isPubliclyReachable } from '../publishing/published-snapshot';
+import { isPubliclyReachable, reachableSelect } from '../publishing/published-snapshot';
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
 import { toShopCategory, toShopProduct, type ProductWithImages } from './catalogue.mappers';
 import { parseBody } from './parse-body';
@@ -86,14 +86,14 @@ export class CatalogueService {
   }
 
   /**
-   * A Pack 2 site for the public routes, or 404: unknown, not published (unless `viewerClientId`
-   * owns it; step 13, T022–T023) or not a shop.
+   * A Pack 2 site for the public routes, or 404: unknown, not published or blocked for its unpaid
+   * subscription (unless `viewerClientId` owns it; T022–T023, T093), or not a shop.
    */
   async findShop(siteId: string, viewerClientId: string | null): Promise<{ id: string }> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
     const site = await this.prisma.site.findFirst({
       where: { id: siteId, deletedAt: null },
-      select: { id: true, pack: true, status: true, clientId: true },
+      select: { id: true, pack: true, ...reachableSelect },
     });
     if (!site || !isPubliclyReachable(site, viewerClientId)) {
       throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);

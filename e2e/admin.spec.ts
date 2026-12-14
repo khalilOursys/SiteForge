@@ -236,6 +236,20 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(exportButton).toBeFocused();
 
+  // « Prolonger l'essai » (step 45): days and a required reason; the site's card follows.
+  const extendButton = page.getByRole('button', { name: /^Prolonger l’essai/ });
+  await extendButton.click();
+  const extendDialog = page.getByRole('dialog');
+  await expect(extendDialog.getByLabel('Nombre de jours (1 à 30)')).toBeFocused();
+  await extendDialog.getByLabel('Nombre de jours (1 à 30)').fill('5');
+  await extendDialog.getByLabel('Motif, inscrit dans le journal').fill('Cliente de la bêta (test)');
+  await audit(page, testInfo, 'a10-dialogue-prolonger-essai');
+  await extendDialog.getByRole('button', { name: 'Prolonger l’essai' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'prolongé' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Journal de ce client' })).toContainText(
+    '5 jours de plus',
+  );
+
   // Unpublish, with a reason.
   await page.getByRole('button', { name: /^Dépublier/ }).click();
   const dialog = page.getByRole('dialog');
@@ -303,7 +317,13 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   await expect(page).toHaveURL(/[?&]target=/);
   await settled(page, 'Entrées du journal');
   const table = page.getByRole('table');
-  for (const label of ['Fiche consultée', 'Site dépublié', 'Restauration du site', 'Export RGPD']) {
+  for (const label of [
+    'Fiche consultée',
+    'Essai prolongé',
+    'Site dépublié',
+    'Restauration du site',
+    'Export RGPD',
+  ]) {
     await expect(table.getByText(label, { exact: true }).first()).toBeVisible();
   }
   await expect(table).toContainText('Motif : Contenu signalé (test)');

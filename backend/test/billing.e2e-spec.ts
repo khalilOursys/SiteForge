@@ -5,7 +5,15 @@ import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { BILLING_MESSAGES, TRIAL_DAYS, type BillingInterval } from '@siteforge/shared';
+import {
+  ADMIN_ACTION_MESSAGES,
+  ADMIN_MESSAGES,
+  BILLING_MESSAGES,
+  PUBLISH_MESSAGES,
+  SUSPENDED_RETRY_AFTER_SECONDS,
+  TRIAL_DAYS,
+  type BillingInterval,
+} from '@siteforge/shared';
 import Stripe from 'stripe';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -16,14 +24,17 @@ import {
   type ProviderSubscription,
   type ResolvedPrice,
 } from '../src/billing/stripe.gateway';
+import { BillingDeletionService } from '../src/billing/billing-deletion.service';
+import { DeletionPurgeService } from '../src/deletion/deletion-purge.service';
 import type { PackType } from '../src/generated/prisma/client';
 import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { adminCookie, createTestAdmin, removeTestAdmins } from './admin-fixtures';
 import { TERMS } from './auth-fixtures';
 import { v2Sample } from './plan-fixtures';
 
-// Step 45 (T091–T092): the trial at the first publication, « Payer » (Checkout), the portal and
-// the signed webhooks, against the local PostgreSQL 16. Stripe itself is replaced by a fake
+// Step 45 (T091–T093): the trial at the first publication, « Payer » (Checkout), the portal, the
+// signed webhooks, the blocked sites, deletions and the admin panel's extension, against the local PostgreSQL 16. Stripe itself is replaced by a fake
 // gateway (no network); the webhook signatures are real (`STRIPE_WEBHOOK_SECRET` set below).
 
 const WEBHOOK_SECRET = 'whsec_e2e_billing_secret';
@@ -42,6 +53,8 @@ class FakeStripeGateway extends StripeGateway {
   customersCreated = 0;
   /** Makes the next `retrieveSubscription()` throw (a Stripe outage while handling a webhook). */
   failNextRetrieve = false;
+  /** Every change of a subscription fails (Stripe is down). */
+  down = false;
 
   async price(pack: PackType, interval: BillingInterval): Promise<ResolvedPrice> {
     const amountCents = (pack === 'ecommerce' ? 4000 : 2000) * (interval === 'year' ? 10 : 1);
@@ -77,6 +90,23 @@ class FakeStripeGateway extends StripeGateway {
     if (!sub) throw new Error(`No such subscription: ${id}`);
     return sub;
   }
+
+  private change(id: string, patch: Partial<ProviderSubscription>): ProviderSubscription {
+    if (this.down) throw new Error('Stripe is down');
+    const sub = this.subscriptions.get(id);
+    if (!sub) throw new Error(`No such subscription: ${id}`);
+    const changed = { ...sub, ...patch };
+    this.subscriptions.set(id, changed);
+    return changed;
+  }
+
+  async setCancelAtPeriodEnd(id: string, cancel: boolean): Promise<ProviderSubscription> {
+    return this.change(id, { cancelAtPeriodEnd: cancel });
+  }
+
+  async cancelNow(id: string): Promise<ProviderSubscription> {
+    return this.change(id, { status: 'canceled', cancelAtPeriodEnd: false });
+  }
 }
 
 describe('Subscription billing (e2e)', () => {
@@ -88,6 +118,7 @@ describe('Subscription billing (e2e)', () => {
   const signer = new Stripe('sk_test_e2e_signer');
   const emails: string[] = [];
   const eventIds: string[] = [];
+  const adminIds: string[] = [];
   const run = randomUUID().slice(0, 8);
   const previousEnv = {
     DATA_DIR: process.env.DATA_DIR,
@@ -186,6 +217,31 @@ describe('Subscription billing (e2e)', () => {
       metadata: { siteId },
     });
 
+  /** A published site whose free trial is over, unpaid. */
+  async function blockedSite(cookie: string, businessName: string, pack: PackType = 'showcase') {
+    const siteId = await newSite(cookie, businessName, pack);
+    const subdomain = (await publish(cookie, siteId)).body.subdomain as string;
+    await endTrial(siteId);
+    return { siteId, subdomain };
+  }
+  const endTrial = (siteId: string) =>
+    prisma.subscription.update({
+      where: { siteId },
+      data: { trialEndsAt: new Date(Date.now() - DAY_MS) },
+    });
+  const onHost = (subdomain: string, path: string) =>
+    http().get(path).set('Host', `${subdomain}.localhost:3000`);
+  const publicSite = (subdomain: string) => onHost(subdomain, '/api/public/site');
+  /** A published site with a running paid subscription, its trial over. */
+  async function paidSite(cookie: string, businessName: string) {
+    const site = await blockedSite(cookie, businessName);
+    const sub = remoteSubscription(site.siteId);
+    await checkoutCompleted(site.siteId, sub.id).post().expect(200);
+    return { ...site, sub };
+  }
+  const subscriptionOf = (siteId: string) =>
+    prisma.subscription.findUniqueOrThrow({ where: { siteId } });
+
   beforeAll(async () => {
     dataDir = mkdtempSync(join(tmpdir(), 'siteforge-data-'));
     process.env.DATA_DIR = dataDir;
@@ -207,6 +263,7 @@ describe('Subscription billing (e2e)', () => {
   afterAll(async () => {
     await prisma.client.deleteMany({ where: { email: { in: emails } } });
     await prisma.billingEvent.deleteMany({ where: { id: { in: eventIds } } });
+    await removeTestAdmins(prisma, adminIds);
     await app.close();
     rmSync(dataDir, { recursive: true, force: true });
     for (const [key, value] of Object.entries(previousEnv)) {
@@ -477,5 +534,255 @@ describe('Subscription billing (e2e)', () => {
     })
       .post()
       .expect(200);
+  });
+
+  it('blocks every page and public route of a site whose trial ended unpaid (T093)', async () => {
+    const { cookie } = await newClient();
+    const { siteId, subdomain } = await blockedSite(cookie, `Primeur ${run}`, 'ecommerce');
+    const ownerUrl = `http://localhost:3000/?site=${siteId}`;
+
+    const neutral = await publicSite(subdomain).expect(503);
+    expect(neutral.body).toEqual({
+      statusCode: 503,
+      error: 'Service Unavailable',
+      message: PUBLISH_MESSAGES.siteSuspended,
+      code: 'site-unavailable',
+      ownerUrl,
+    });
+    for (const path of [
+      '/',
+      '/contact',
+      '/boutique',
+      `/produit/${randomUUID()}`,
+      '/panier',
+      '/mentions-legales',
+    ]) {
+      const page = await onHost(subdomain, path).expect(503);
+      expect(page.headers['retry-after']).toBe(String(SUSPENDED_RETRY_AFTER_SECONDS));
+      expect(page.headers['cache-control']).toBe('no-store');
+      expect(page.headers['content-security-policy']).toContain("default-src 'none'");
+      expect(page.text).toContain('Ce site est momentanément indisponible');
+      expect(page.text).toContain(`<a href="${ownerUrl}">Réactiver le site</a>`);
+      // Neutral: nothing about the client's billing, nor their business.
+      expect(page.text).not.toMatch(/abonnement|impayé|Primeur/i);
+    }
+
+    // The public routes by site id: 404 like an unpublished site, but not for the owner's preview.
+    const other = await newClient();
+    const base = `/api/public/sites/${siteId}`;
+    const message = { name: 'Zoé', email: 'zoe@example.com', message: 'Êtes-vous ouverts ?' };
+    const contact = () => http().post(`/api/public/sites/${siteId}/contact`).send(message);
+    await http().get(`${base}/catalogue`).expect(404);
+    await http().get(`${base}/catalogue`).set('Cookie', other.cookie).expect(404);
+    await http().post(`${base}/orders`).send({}).expect(404);
+    await http()
+      .post(`${base}/account/login`)
+      .send({ email: 'zoe@example.com', password: 'motdepasse' })
+      .expect(404);
+    await contact().expect(404);
+    await http().get(`${base}/catalogue`).set('Cookie', cookie).expect(200);
+    await contact().set('Cookie', cookie).expect(201);
+    expect((await billing(cookie, siteId).expect(200)).body.state).toBe('blocked');
+
+    // Republishing doesn't unblock it.
+    await publish(cookie, siteId);
+    await publicSite(subdomain).expect(503);
+
+    // Paying does, at once and without publishing again.
+    const sub = remoteSubscription(siteId);
+    await checkoutCompleted(siteId, sub.id).post().expect(200);
+    await publicSite(subdomain).expect(200);
+    await http().get(`${base}/catalogue`).expect(200);
+    await contact().expect(201);
+
+    // The paid period ends without renewal: blocked again.
+    stripe.subscriptions.set(sub.id, { ...sub, status: 'canceled' });
+    await sendEvent('customer.subscription.deleted', {
+      id: sub.id,
+      object: 'subscription',
+      metadata: { siteId },
+    })
+      .post()
+      .expect(200);
+    await publicSite(subdomain).expect(503);
+
+    // Unpublished: « Site introuvable », like any draft.
+    await http().post(`/api/sites/${siteId}/unpublish`).set('Cookie', cookie).expect(200);
+    await publicSite(subdomain).expect(404);
+  });
+
+  it('cancels the subscription of a deleted site at the period end, and takes it back on restore', async () => {
+    const { cookie } = await newClient();
+    const { siteId, sub } = await paidSite(cookie, `Menuiserie ${run}`);
+    const trialEndsAt = (await subscriptionOf(siteId)).trialEndsAt;
+    const remove = () => http().delete(`/api/sites/${siteId}`).set('Cookie', cookie).expect(204);
+    const restore = () =>
+      http().post(`/api/sites/${siteId}/restore`).set('Cookie', cookie).expect(200);
+
+    await remove();
+    expect(stripe.subscriptions.get(sub.id)?.cancelAtPeriodEnd).toBe(true);
+    expect(await subscriptionOf(siteId)).toMatchObject({
+      cancelAtPeriodEnd: true,
+      canceledByDeletion: true,
+    });
+    await restore();
+    expect(stripe.subscriptions.get(sub.id)?.cancelAtPeriodEnd).toBe(false);
+    expect((await billing(cookie, siteId).expect(200)).body.state).toBe('active');
+    // No new trial.
+    expect((await subscriptionOf(siteId)).trialEndsAt).toEqual(trialEndsAt);
+
+    // Cancelled by the client in the portal first: deleting and restoring leaves it cancelled.
+    await stripe.setCancelAtPeriodEnd(sub.id, true);
+    await sendEvent('customer.subscription.updated', {
+      id: sub.id,
+      object: 'subscription',
+      metadata: { siteId },
+    })
+      .post()
+      .expect(200);
+    await remove();
+    await restore();
+    expect(stripe.subscriptions.get(sub.id)?.cancelAtPeriodEnd).toBe(true);
+    expect((await billing(cookie, siteId).expect(200)).body.state).toBe('canceled');
+  });
+
+  it('restores an unpaid site without a new trial: still blocked once published', async () => {
+    const { cookie } = await newClient();
+    const { siteId, subdomain } = await blockedSite(cookie, `Serrurier ${run}`);
+    await http().delete(`/api/sites/${siteId}`).set('Cookie', cookie).expect(204);
+    await http().post(`/api/sites/${siteId}/restore`).set('Cookie', cookie).expect(200);
+    await publish(cookie, siteId);
+    await publicSite(subdomain).expect(503);
+  });
+
+  it('does the same for a deleted and restored account', async () => {
+    const { cookie, clientId } = await newClient();
+    const kept = await paidSite(cookie, `Toiture ${run}`);
+    const alone = await paidSite(cookie, `Peinture ${run}`);
+    await http().delete(`/api/sites/${alone.siteId}`).set('Cookie', cookie).expect(204);
+    const { email } = await prisma.client.findUniqueOrThrow({ where: { id: clientId } });
+    const password = 'motdepasse-solide';
+    await http().delete('/api/auth/account').set('Cookie', cookie).send({ password }).expect(204);
+    expect(stripe.subscriptions.get(kept.sub.id)?.cancelAtPeriodEnd).toBe(true);
+
+    await http().post('/api/auth/restore').send({ email, password }).expect(200);
+    expect(stripe.subscriptions.get(kept.sub.id)?.cancelAtPeriodEnd).toBe(false);
+    // The site deleted on its own before stays deleted, and cancelled.
+    expect(stripe.subscriptions.get(alone.sub.id)?.cancelAtPeriodEnd).toBe(true);
+  });
+
+  it('deletes a site while Stripe is down, then cancels later and before the purge', async () => {
+    const { cookie } = await newClient();
+    const { siteId, sub } = await paidSite(cookie, `Vitrier ${run}`);
+    stripe.down = true;
+    await http().delete(`/api/sites/${siteId}`).set('Cookie', cookie).expect(204);
+    expect((await subscriptionOf(siteId)).cancelAtPeriodEnd).toBe(false);
+
+    // Past the recovery window, still down: the site waits, or its subscription would go on.
+    await prisma.site.update({
+      where: { id: siteId },
+      data: { deletedAt: new Date(Date.now() - 31 * DAY_MS) },
+    });
+    const purge = app.get(DeletionPurgeService);
+    await purge.purge();
+    expect(await prisma.site.count({ where: { id: siteId } })).toBe(1);
+
+    // Stripe answers again: the daily job cancels it, then the purge ends it and erases the site.
+    stripe.down = false;
+    const deletion = app.get(BillingDeletionService);
+    expect(await deletion.cancelMissed()).toBeGreaterThanOrEqual(1);
+    expect(stripe.subscriptions.get(sub.id)?.cancelAtPeriodEnd).toBe(true);
+    await purge.purge();
+    expect(await prisma.site.count({ where: { id: siteId } })).toBe(0);
+    expect(stripe.subscriptions.get(sub.id)?.status).toBe('canceled');
+    // The row stays, without its site: the business name keeps its used trial.
+    const left = await prisma.subscription.findUniqueOrThrow({
+      where: { stripeSubscriptionId: sub.id },
+    });
+    expect(left).toMatchObject({ siteId: null, status: 'canceled' });
+  });
+
+  it('shows the billing on the admin panel and extends a trial, logged (T093)', async () => {
+    const admin = await createTestAdmin(prisma);
+    adminIds.push(admin.id);
+    const login = await http()
+      .post('/api/admin/auth/login')
+      .send({ email: admin.email, password: admin.password })
+      .expect(200);
+    const asAdmin = adminCookie(login);
+    const { cookie, clientId } = await newClient();
+    const { siteId, subdomain } = await blockedSite(cookie, `Cordonnier ${run}`);
+    const extend = (id: string, body: object) =>
+      http().post(`/api/admin/sites/${id}/extend-trial`).set('Cookie', asAdmin).send(body);
+
+    const list = await http()
+      .get(`/api/admin/sites?q=${encodeURIComponent(`Cordonnier ${run}`)}`)
+      .set('Cookie', asAdmin)
+      .expect(200);
+    expect(list.body.items[0]).toMatchObject({ id: siteId, billingState: 'blocked' });
+
+    // Admin session only, then the checks.
+    await http()
+      .post(`/api/admin/sites/${siteId}/extend-trial`)
+      .set('Cookie', cookie)
+      .send({ days: 3, reason: 'Essai' })
+      .expect(401);
+    for (const days of [0, 31, 1.5, '3', undefined]) {
+      const res = await extend(siteId, { days, reason: 'Bêta' }).expect(400);
+      expect(res.body.message).toContain(ADMIN_MESSAGES.extensionDaysInvalid);
+    }
+    expect((await extend(siteId, { days: 3, reason: '  ' }).expect(400)).body.message).toContain(
+      ADMIN_MESSAGES.reasonRequired,
+    );
+    await extend(randomUUID(), { days: 3, reason: 'Bêta' }).expect(404);
+
+    // Blocked since yesterday: 3 days from now, and the site is back at once.
+    await publicSite(subdomain).expect(503);
+    const before = Date.now();
+    const card = await extend(siteId, { days: 3, reason: ' Cliente de la bêta ' }).expect(200);
+    expect(card.body.billing).toMatchObject({ state: 'trial', subscriptionReference: null });
+    const end = new Date(card.body.billing.trialEndsAt as string).getTime();
+    expect(end).toBeGreaterThanOrEqual(before + 3 * DAY_MS);
+    expect(end).toBeLessThanOrEqual(Date.now() + 3 * DAY_MS);
+    await publicSite(subdomain).expect(200);
+    // Still running: from its current end.
+    const again = await extend(siteId, { days: 1, reason: 'Encore un jour' }).expect(200);
+    expect(new Date(again.body.billing.trialEndsAt as string).getTime()).toBe(end + DAY_MS);
+
+    const log = await prisma.adminAction.findMany({
+      where: { adminId: admin.id, action: 'site.extend-trial' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(log).toHaveLength(2);
+    expect(log[0]).toMatchObject({
+      clientId,
+      siteId,
+      details: { reason: 'Cliente de la bêta', days: 3, trialEndsAt: new Date(end).toISOString() },
+    });
+
+    // Paid: Stripe's reference is shown, nothing left to extend.
+    const sub = remoteSubscription(siteId);
+    await checkoutCompleted(siteId, sub.id).post().expect(200);
+    const page = await http()
+      .get(`/api/admin/clients/${clientId}`)
+      .set('Cookie', asAdmin)
+      .expect(200);
+    expect(page.body.sites[0].billing).toEqual({
+      state: 'active',
+      trialEndsAt: again.body.billing.trialEndsAt,
+      currentPeriodEnd: sub.currentPeriodEnd!.toISOString(),
+      interval: 'month',
+      subscriptionReference: sub.id,
+    });
+    expect((await extend(siteId, { days: 3, reason: 'Trop tard' }).expect(409)).body.message).toBe(
+      ADMIN_ACTION_MESSAGES.noTrialToExtend,
+    );
+    // Never published, then deleted: refused too.
+    const draft = await newSite(cookie, `Jamais ${run}`);
+    await extend(draft, { days: 3, reason: 'Essai' }).expect(409);
+    await http().delete(`/api/sites/${draft}`).set('Cookie', cookie).expect(204);
+    expect((await extend(draft, { days: 3, reason: 'Essai' }).expect(409)).body.message).toBe(
+      ADMIN_ACTION_MESSAGES.siteDeleted,
+    );
   });
 });

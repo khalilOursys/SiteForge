@@ -236,6 +236,23 @@ export class StripeGateway {
     return toProviderSubscription(await this.client().subscriptions.retrieve(id));
   }
 
+  /** Asks for the end of a subscription at the end of its paid period, or takes that back. */
+  async setCancelAtPeriodEnd(id: string, cancel: boolean): Promise<ProviderSubscription> {
+    return toProviderSubscription(
+      await this.client().subscriptions.update(id, { cancel_at_period_end: cancel }),
+    );
+  }
+
+  /**
+   * Ends a subscription at once, without a refund (the purge of a deleted site). One that Stripe
+   * already ended is returned as it is.
+   */
+  async cancelNow(id: string): Promise<ProviderSubscription> {
+    const current = await this.retrieveSubscription(id);
+    if (current.status === 'canceled' || current.status === 'incomplete_expired') return current;
+    return toProviderSubscription(await this.client().subscriptions.cancel(id));
+  }
+
   /**
    * Checks the `Stripe-Signature` header against the raw body (`STRIPE_WEBHOOK_SECRET`) and returns
    * the event. `InvalidSignatureError` for a bad or missing signature.

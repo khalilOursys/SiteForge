@@ -1,11 +1,14 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   ADMIN_ACTION_MESSAGES,
+  type AdminActionDetails,
+  type AdminActionKind,
   type AdminClientPage,
   type AdminClientSite,
 } from '@siteforge/shared';
 import { AccountService, type AccountExport } from '../account/account.service';
 import { AuthService } from '../auth/auth.service';
+import { BillingService } from '../billing/billing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PublishingService } from '../publishing/publishing.service';
 import { SitesService } from '../sites/sites.service';
@@ -36,6 +39,7 @@ export class AdminActionsService {
     private readonly sites: SitesService,
     private readonly auth: AuthService,
     private readonly account: AccountService,
+    private readonly billing: BillingService,
   ) {}
 
   /** « Dépublier »: `PublishingService.unpublish()`. 409 when the site isn't online. */
@@ -61,6 +65,22 @@ export class AdminActionsService {
     }
     await this.sites.restore(site.clientId, site.id);
     await this.log(actor, 'site.restore', site.clientId, site.id);
+    return this.read.clientSite(site.id);
+  }
+
+  /**
+   * « Prolonger l'essai » (step 45): `BillingService.extendTrial()`. 409 when the site is deleted,
+   * or has no trial to extend (never published, or a subscription runs).
+   */
+  async extendTrial(actor: AdminActor, siteId: string, days: number): Promise<AdminClientSite> {
+    const site = await this.findSite(siteId);
+    if (site.deletedAt) throw new ConflictException(ADMIN_ACTION_MESSAGES.siteDeleted);
+    const trialEndsAt = await this.billing.extendTrial(site.id, days);
+    if (!trialEndsAt) throw new ConflictException(ADMIN_ACTION_MESSAGES.noTrialToExtend);
+    await this.log(actor, 'site.extend-trial', site.clientId, site.id, {
+      days,
+      trialEndsAt: trialEndsAt.toISOString(),
+    });
     return this.read.clientSite(site.id);
   }
 
@@ -108,10 +128,10 @@ export class AdminActionsService {
 
   private async log(
     actor: AdminActor,
-    action: 'site.unpublish' | 'site.restore' | 'client.restore' | 'client.export',
+    action: Exclude<AdminActionKind, 'admin.login' | 'admin.password' | 'client.view'>,
     clientId: string,
     siteId: string | null,
-    extra: { sites?: number } = {},
+    extra: Pick<AdminActionDetails, 'sites' | 'days' | 'trialEndsAt'> = {},
   ): Promise<void> {
     const details = { ...(actor.reason ? { reason: actor.reason } : {}), ...extra };
     await this.audit.log({

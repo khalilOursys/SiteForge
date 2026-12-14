@@ -6,6 +6,7 @@ import {
   parseDomain,
   purgeCutoff,
 } from '@siteforge/shared';
+import { BillingDeletionService } from '../billing/billing-deletion.service';
 import { DOMAIN_MESSAGES } from '../domains/dto';
 import { Prisma, type Site } from '../generated/prisma/client';
 import { FILES_URL_PREFIX, FilesService } from '../files/files.service';
@@ -113,6 +114,7 @@ export class SitesService {
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
     private readonly urls: SitesUrlService,
+    private readonly billing: BillingDeletionService,
   ) {}
 
   /** The API shape of a site (with its public URL). */
@@ -279,7 +281,8 @@ export class SitesService {
    * Deletes the site with a recovery window (step 22, T047): `deletedAt` is set and the site goes
    * offline at once (back to draft, no snapshot, so its public site answers 404); its subdomain
    * stays reserved. Every route then answers 404 for it, except `restore()`. The daily purge
-   * (`DeletionPurgeService`) erases its rows and files `RECOVERY_DAYS` later.
+   * (`DeletionPurgeService`) erases its rows and files `RECOVERY_DAYS` later. Its subscription is
+   * cancelled at the end of the paid period (step 45).
    */
   async remove(clientId: string, siteId: string): Promise<void> {
     const current = await this.findOwned(clientId, siteId);
@@ -287,12 +290,14 @@ export class SitesService {
       where: { id: current.id },
       data: { deletedAt: new Date(), ...OFFLINE },
     });
+    await this.billing.onDeleted({ siteId: current.id });
   }
 
   /**
    * « Restaurer » (step 22): brings a deleted site back as a draft, within the recovery window.
    * 404 for an unknown site, another client's, or one past the window; a site that isn't deleted
-   * is returned as it is.
+   * is returned as it is. The cancellation of its subscription is taken back while the paid period
+   * runs; its trial keeps its dates (step 45).
    */
   async restore(clientId: string, siteId: string): Promise<SiteResponse> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
@@ -302,9 +307,12 @@ export class SitesService {
     if (!isRestorable(site.deletedAt)) {
       throw new NotFoundException(DELETION_MESSAGES.restoreExpired);
     }
-    return this.toResponse(
-      await this.prisma.site.update({ where: { id: site.id }, data: { deletedAt: null } }),
-    );
+    const restored = await this.prisma.site.update({
+      where: { id: site.id },
+      data: { deletedAt: null },
+    });
+    await this.billing.onRestored({ siteId: site.id });
+    return this.toResponse(restored);
   }
 
   /** The client's deleted sites that can still be restored, most recently deleted first. */

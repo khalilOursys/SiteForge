@@ -1,6 +1,6 @@
 # Abonnement SiteForge : essai gratuit, paiement, blocage
 
-Étape 45 (tickets T091, T092, T093). Rédigé le 2026-12-14. Décisions : `subscription-billing-step`, `billing-price`, `billing-trial-length`, `billing-scope`, `billing-block-page`, `billing-existing-sites`, `billing-provider`, `billing-test-account` (`docs/steps/decisions.md`).
+Étape 45 (tickets T091, T092, T093). Rédigé le 2026-12-14. Décisions : `subscription-billing-step`, `billing-price`, `billing-trial-length`, `billing-scope`, `billing-block-page`, `billing-existing-sites`, `billing-provider`, `billing-test-account`, `billing-admin-extend` (`docs/steps/decisions.md`).
 
 Ce document décrit ce que **le client paie à SiteForge** pour son site. Il ne concerne pas les paiements des boutiques à leurs propres visiteurs (étapes 27 et 28, décision `step27-wait`).
 
@@ -57,7 +57,10 @@ Transitions :
 - Le blocage **ne supprime jamais rien** : le site, son plan, ses images, son catalogue, ses commandes et ses comptes clients restent intacts. Seule la suppression de l'étape 22 supprime des données.
 - Le propriétaire garde l'accès complet au constructeur dans tous les états (modifier, prévisualiser, publier, dépublier). Un site bloqué peut être republié, mais reste bloqué jusqu'au paiement.
 - Site bloqué : chaque page publique (accueil, pages, boutique, produit, panier, compte client, mentions légales…) sert la page de blocage ; les routes publiques par identifiant de site (contact, catalogue, commandes, comptes clients) répondent 404 comme pour un site non publié, sauf pour la session du propriétaire (aperçu dans le constructeur).
-- Supprimer un site (étape 22) demande à Stripe de **résilier l'abonnement à la fin de la période** ; le restaurer dans les 30 jours annule cette résiliation si la période n'est pas finie, sans nouvel essai. La purge définitive résilie immédiatement ce qui resterait.
+- Supprimer un site (étape 22) demande à Stripe de **résilier l'abonnement à la fin de la période** ; le restaurer dans les 30 jours annule cette résiliation si la période n'est pas finie, sans nouvel essai. La purge définitive résilie immédiatement ce qui resterait, sans remboursement. Une résiliation demandée par le client dans le portail n'est jamais annulée par une restauration.
+- Si Stripe ne répond pas, la suppression et la restauration se font quand même : une résiliation manquée est refaite par la tâche quotidienne (3 h), avant la purge ; un site dont l'abonnement continuerait à être renouvelé n'est pas purgé tant que Stripe n'a pas répondu. Une reprise d'abonnement manquée laisse l'abonnement « résilié » : le client peut le reprendre dans le portail (jamais de prélèvement inattendu).
+- **« Prolonger l'essai »** (panneau d'administration, décision `billing-admin-extend`) : un administrateur ajoute 1 à 30 jours avec un motif obligatoire, inscrit dans le journal. L'essai se termine ce nombre de jours après maintenant, ou après sa fin actuelle si elle est plus tardive : un site bloqué revient aussitôt. Impossible si le site n'a jamais été publié ou si un abonnement est en cours. Le panneau montre sinon l'état, les dates et la référence Stripe, en lecture seule.
+- Bandeau du constructeur (tableau de bord et étapes 6 à 8) : dans les dernières 24 heures de l'essai, après un paiement refusé et quand le site est suspendu.
 
 ## 5. La page de blocage
 
@@ -102,6 +105,7 @@ Fonctionnement retenu :
 - **Droit de rétractation** : les clients sont des professionnels, en principe sans droit de rétractation ; à vérifier pour les très petites entreprises (article L221-3 du Code de la consommation) avec l'avocat.
 - **Facturation électronique** : la réforme française impose l'émission de factures électroniques entre entreprises via une plateforme agréée (échéance annoncée pour les PME et micro-entreprises : 1er septembre 2027) ; vérifier comment les factures Stripe s'y intègrent.
 - **Politique de confidentialité** : ajouter Stripe comme sous-traitant (paiement, facturation).
+- **Effacement des données chez Stripe** : la purge d'un compte résilie ses abonnements mais ne supprime pas le client Stripe (nom, e-mail, factures), à cause de l'obligation de conservation des pièces comptables ; à confirmer et à écrire dans la politique de confidentialité.
 - Ce qu'il advient des données d'un site bloqué longtemps : rien n'est supprimé par le blocage ; une durée maximale de suspension avant suppression peut être décidée plus tard (non prévue aujourd'hui).
 
 ## 9. Mise en ligne

@@ -9,7 +9,8 @@ import {
   subdomainSlug,
 } from '@siteforge/shared';
 import { Prisma, type Site } from '../generated/prisma/client';
-import { BillingService, billingSummaryOf } from '../billing/billing.service';
+import { billingSummaryOf } from '../billing/billing-row';
+import { BillingService } from '../billing/billing.service';
 import { DesignsService } from '../designs/designs.service';
 import { FilesService } from '../files/files.service';
 import { PlanService } from '../plans/plan.service';

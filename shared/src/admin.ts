@@ -3,6 +3,13 @@
 // their own session cookie scoped to /api/admin. Every action and every client page opened is
 // written to the `admin_action` log, which the purge of a client leaves alone.
 
+import {
+  TRIAL_EXTENSION_MAX_DAYS,
+  type BillingInterval,
+  type BillingState,
+  type SiteBillingSummary,
+} from './billing.js';
+
 /** Minimum admin password length: for the first admin from `backend/.env` and for a new password. */
 export const ADMIN_PASSWORD_MIN_LENGTH = 12;
 /** Caps the work Argon2 does on a hostile input (same cap as client passwords). */
@@ -21,6 +28,7 @@ export const ADMIN_ACTIONS = [
   'client.restore',
   'site.unpublish',
   'site.restore',
+  'site.extend-trial',
 ] as const;
 export type AdminActionKind = (typeof ADMIN_ACTIONS)[number];
 
@@ -33,6 +41,7 @@ export const ADMIN_ACTION_LABELS: Record<AdminActionKind, string> = {
   'client.restore': 'Restauration du compte',
   'site.unpublish': 'Site dépublié',
   'site.restore': 'Restauration du site',
+  'site.extend-trial': 'Essai prolongé',
 };
 
 export function isAdminActionKind(value: unknown): value is AdminActionKind {
@@ -61,6 +70,8 @@ export const ADMIN_MESSAGES = {
   newPasswordTooShort: `Le nouveau mot de passe doit contenir au moins ${ADMIN_PASSWORD_MIN_LENGTH} caractères.`,
   newPasswordTooLong: `Le nouveau mot de passe ne doit pas dépasser ${ADMIN_PASSWORD_MAX_LENGTH} caractères.`,
   newPasswordSame: 'Le nouveau mot de passe doit être différent de l’actuel.',
+  reasonRequired: 'Indiquez le motif : il est inscrit dans le journal.',
+  extensionDaysInvalid: `Indiquez un nombre de jours entre 1 et ${TRIAL_EXTENSION_MAX_DAYS}.`,
   reasonTooLong: `Le motif ne doit pas dépasser ${ADMIN_REASON_MAX_LENGTH} caractères.`,
 } as const;
 
@@ -126,6 +137,8 @@ export interface AdminSiteRow {
   clientId: string;
   ownerEmail: string;
   lastAdminAction: AdminLastSiteAction | null;
+  /** The site's subscription to SiteForge (step 45). */
+  billingState: BillingState;
 }
 
 export interface AdminSiteList extends AdminPage<AdminSiteRow> {
@@ -141,6 +154,9 @@ export interface AdminActionDetails {
   page?: number;
   /** `client.export`: how many sites the export held. */
   sites?: number;
+  /** `site.extend-trial`: days added, and the trial's new end (ISO). */
+  days?: number;
+  trialEndsAt?: string;
 }
 
 /** A log entry, its target resolved now: `client` / `site` are null once purged. */
@@ -176,6 +192,16 @@ export interface AdminOrderRow {
   status: 'new';
 }
 
+/**
+ * A site's subscription to SiteForge on the admin panel (step 45, T093): read-only, the state, the
+ * dates and Stripe's reference. Never card data, a key nor a secret.
+ */
+export interface AdminSiteBilling extends SiteBillingSummary {
+  interval: BillingInterval | null;
+  /** Stripe subscription id (`sub_…`), null before any payment. */
+  subscriptionReference: string | null;
+}
+
 /** A site card of the client page. */
 export interface AdminClientSite {
   id: string;
@@ -197,6 +223,7 @@ export interface AdminClientSite {
   activeDesignNumber: number | null;
   /** Custom designs made for the site (never decremented, step 37). */
   customDesignCount: number;
+  billing: AdminSiteBilling;
   deletedAt: string | null;
   purgeAt: string | null;
   /** Deleted and still within the recovery window. */
@@ -274,6 +301,9 @@ export const ADMIN_ACTION_MESSAGES = {
   siteNotFound: 'Site introuvable.',
   notPublished: 'Ce site n’est pas publié.',
   siteNotDeleted: 'Ce site n’est pas supprimé.',
+  siteDeleted: 'Ce site est supprimé : restaurez-le d’abord.',
+  noTrialToExtend:
+    'L’essai de ce site ne peut pas être prolongé : il n’a jamais été publié, ou un abonnement est en cours.',
   accountNotDeleted: 'Ce compte n’est pas supprimé.',
   accountDeletedFirst:
     'Le compte de ce client est supprimé : restaurez d’abord le compte, puis le site.',

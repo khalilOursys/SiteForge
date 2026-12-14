@@ -3,8 +3,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  billingAlertOf,
   billingHasPortal,
   billingNeedsCheckout,
+  canExtendTrial,
+  extendedTrialEnd,
   isBillingInterval,
   isSiteBlocked,
   siteBillingState,
@@ -13,10 +16,13 @@ import {
   trialKeyOf,
   type SiteBillingRow,
 } from '../src/billing.js';
+import { publicSiteStatusPage } from '../src/publish.js';
 
 const NOW = new Date('2026-12-14T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const later = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
+
+const ALL_STATES = ['none', 'trial', 'active', 'past_due', 'canceled', 'blocked'] as const;
 
 function row(patch: Partial<SiteBillingRow> = {}): SiteBillingRow {
   return {
@@ -94,9 +100,39 @@ describe('subscription billing states (T091–T093)', () => {
   });
 
   it('opens Checkout in trial and blocked, the portal while a subscription runs', () => {
-    const states = ['none', 'trial', 'active', 'past_due', 'canceled', 'blocked'] as const;
-    assert.deepEqual(states.filter(billingNeedsCheckout), ['trial', 'blocked']);
-    assert.deepEqual(states.filter(billingHasPortal), ['active', 'past_due', 'canceled']);
+    assert.deepEqual(ALL_STATES.filter(billingNeedsCheckout), ['trial', 'blocked']);
+    assert.deepEqual(ALL_STATES.filter(billingHasPortal), ['active', 'past_due', 'canceled']);
+  });
+
+  it('warns in the last day of the trial, when a payment failed and when blocked', () => {
+    const alertOf = (state: (typeof ALL_STATES)[number], hours: number) =>
+      billingAlertOf({ state, trialEndsAt: later(hours).toISOString() }, NOW);
+    assert.equal(alertOf('trial', 25), null);
+    assert.equal(alertOf('trial', 24), 'trial-ending');
+    assert.equal(alertOf('trial', 1), 'trial-ending');
+    // The page stayed open past the trial's end.
+    assert.equal(alertOf('trial', 0), 'blocked');
+    assert.equal(alertOf('blocked', -1), 'blocked');
+    assert.equal(alertOf('past_due', -100), 'past-due');
+    assert.equal(alertOf('active', -1), null);
+    assert.equal(alertOf('canceled', -1), null);
+    assert.equal(billingAlertOf({ state: 'none', trialEndsAt: null }, NOW), null);
+    assert.equal(billingAlertOf(null, NOW), null);
+  });
+
+  it('extends a trial from now, or from its current end if that is later', () => {
+    assert.deepEqual(extendedTrialEnd(later(-72), 3, NOW), later(72));
+    assert.deepEqual(extendedTrialEnd(later(24), 3, NOW), later(96));
+    assert.deepEqual(ALL_STATES.filter(canExtendTrial), ['trial', 'blocked']);
+  });
+
+  it('shows visitors of a blocked site a neutral page with the owner’s link', () => {
+    const html = publicSiteStatusPage('suspended', 'http://localhost:3000/?site=a&b="><script>');
+    assert.match(html, /<h1>Ce site est momentanément indisponible<\/h1>/);
+    assert.match(html, /Vous êtes le propriétaire \? <a href="[^"<>]+">Réactiver le site<\/a>/);
+    assert.match(html, /<meta name="robots" content="noindex" \/>/);
+    assert.doesNotMatch(html, /abonnement|pay[ée]|<script/i);
+    assert.doesNotMatch(publicSiteStatusPage('not-found'), /propriétaire/);
   });
 
   it('keys the trial on the normalised business name', () => {

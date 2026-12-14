@@ -5,7 +5,8 @@ import {
   type SiteSocials,
   type SocialField,
 } from '@siteforge/shared';
-import type { Site } from '../generated/prisma/client';
+import { billingStateSelect, isBlocked } from '../billing/billing-row';
+import type { Site, Subscription } from '../generated/prisma/client';
 
 /**
  * `site.published_snapshot` (step 13, decision `publish-model`): what the public site shows,
@@ -181,16 +182,27 @@ export function isPublishedFile(
   return snapshotFiles(readSnapshot(site.publishedSnapshot), pathFromUrl).has(path);
 }
 
+/** What `isPubliclyReachable()` reads of a site. */
+export const reachableSelect = {
+  status: true,
+  clientId: true,
+  subscription: { select: billingStateSelect },
+} as const;
+
 /**
- * The public routes of a generated site by id (contact form, catalogue, orders) answer only for a
- * published site (T022, T023), or for its owner, who tests them in the builder's preview of a
- * draft. Everyone else gets the same 404 as for an unknown site.
+ * The public routes of a generated site by id (contact form, catalogue, orders, customer accounts)
+ * answer only for a published site (T022, T023) that isn't blocked for its unpaid subscription
+ * (T093), or for its owner, who tests them in the builder's preview. Everyone else gets the same
+ * 404 as for an unknown site.
  */
 export function isPubliclyReachable(
-  site: Pick<Site, 'status' | 'clientId'>,
+  site: Pick<Site, 'status' | 'clientId'> & {
+    subscription: Pick<Subscription, keyof typeof billingStateSelect> | null;
+  },
   viewerClientId: string | null | undefined,
 ): boolean {
-  return site.status === 'published' || (!!viewerClientId && site.clientId === viewerClientId);
+  if (viewerClientId && site.clientId === viewerClientId) return true;
+  return site.status === 'published' && !isBlocked(site.subscription);
 }
 
 /** `value` as JSON with object keys sorted, so key order (jsonb reorders keys) doesn't count. */

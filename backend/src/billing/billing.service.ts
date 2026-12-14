@@ -15,53 +15,24 @@ import {
   billingNeedsCheckout,
   isBillingInterval,
   siteBillingState,
+  canExtendTrial,
+  extendedTrialEnd,
   trialEndOf,
   trialKeyOf,
-  type BillingInterval,
   type BillingPrice,
   type BillingRedirectResponse,
   type SiteBillingResponse,
-  type SiteBillingRow,
-  type SiteBillingSummary,
 } from '@siteforge/shared';
-import { Prisma, type Site, type Subscription } from '../generated/prisma/client';
+import { Prisma, type Site } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitesService } from '../sites/sites.service';
-import {
-  BillingNotConfiguredError,
-  StripeGateway,
-  type ProviderEvent,
-  type ProviderSubscription,
-} from './stripe.gateway';
-
-/** Where the builder lives, for the payment page's return links. Default: the dev Vite server. */
-export const DEFAULT_BUILDER_URL = 'http://localhost:3000';
-
-/** Stripe statuses where a subscription still runs (a newer ended one never replaces it). */
-const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
+import { LIVE_STATUSES, subscriptionColumns } from './billing-deletion.service';
+import { billingRowOf, billingSummaryOf, intervalOf } from './billing-row';
+import { builderUrlOf, siteBillingUrl } from './builder-url';
+import { BillingNotConfiguredError, StripeGateway, type ProviderEvent } from './stripe.gateway';
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
-
-/** The row `siteBillingState()` reads. */
-export function billingRowOf(sub: Subscription | null): SiteBillingRow | null {
-  if (!sub) return null;
-  return {
-    trialEndsAt: sub.trialEndsAt,
-    providerStatus: sub.status,
-    currentPeriodEnd: sub.currentPeriodEnd,
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-  };
-}
-
-/** The dashboard card's billing summary (T091). */
-export function billingSummaryOf(sub: Subscription | null, now = new Date()): SiteBillingSummary {
-  return {
-    state: siteBillingState(billingRowOf(sub), now),
-    trialEndsAt: sub?.trialEndsAt.toISOString() ?? null,
-    currentPeriodEnd: sub?.currentPeriodEnd?.toISOString() ?? null,
-  };
 }
 
 /**
@@ -80,10 +51,7 @@ export class BillingService {
     private readonly stripe: StripeGateway,
     config: ConfigService,
   ) {
-    this.builderUrl = (config.get<string>('BUILDER_URL')?.trim() || DEFAULT_BUILDER_URL).replace(
-      /\/+$/,
-      '',
-    );
+    this.builderUrl = builderUrlOf(config);
   }
 
   /**
@@ -97,7 +65,8 @@ export class BillingService {
     const trialKey = trialKeyOf(site.name);
     const earlier = await this.prisma.subscription.findFirst({
       where: { clientId: site.clientId, trialKey },
-      orderBy: { trialStartedAt: 'asc' },
+      // The latest end: an admin may have extended one of them.
+      orderBy: { trialEndsAt: 'desc' },
     });
     try {
       await this.prisma.subscription.create({
@@ -115,15 +84,27 @@ export class BillingService {
     }
   }
 
+  /**
+   * The admin panel's « Prolonger l'essai » (decision `billing-admin-extend`): the trial ends
+   * `days` from now, or from its current end if that is later, so a blocked site is back at once.
+   * Null when there is no trial to extend (never published, or a subscription runs).
+   */
+  async extendTrial(siteId: string, days: number, now = new Date()): Promise<Date | null> {
+    const sub = await this.prisma.subscription.findUnique({ where: { siteId } });
+    if (!sub || !canExtendTrial(siteBillingState(billingRowOf(sub), now))) return null;
+    const trialEndsAt = extendedTrialEnd(sub.trialEndsAt, days, now);
+    await this.prisma.subscription.update({ where: { id: sub.id }, data: { trialEndsAt } });
+    return trialEndsAt;
+  }
+
   /** `GET /api/sites/:id/billing`. */
   async get(clientId: string, siteId: string, now = new Date()): Promise<SiteBillingResponse> {
     const site = await this.sites.findOwned(clientId, siteId);
     const sub = await this.prisma.subscription.findUnique({ where: { siteId: site.id } });
-    const interval = sub?.interval;
     return {
       ...billingSummaryOf(sub, now),
       cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
-      interval: isBillingInterval(interval) ? interval : null,
+      interval: intervalOf(sub?.interval),
       prices: await this.pricesOf(site),
       configured: this.stripe.isConfigured(),
     };
@@ -202,10 +183,11 @@ export class BillingService {
 
   /** Step 8 of the site, where the payment and the portal come back to. */
   private returnUrl(siteId: string, result?: string): string {
-    const url = new URL(`${this.builderUrl}/`);
-    url.searchParams.set('site', siteId);
-    if (result) url.searchParams.set(BILLING_RETURN_PARAM, result);
-    return url.toString();
+    return siteBillingUrl(
+      this.builderUrl,
+      siteId,
+      result ? { [BILLING_RETURN_PARAM]: result } : {},
+    );
   }
 
   /** The client's Stripe customer, created at their first « Payer » (one per account). */
@@ -276,8 +258,8 @@ export class BillingService {
       row.stripeSubscriptionId &&
       row.stripeSubscriptionId !== remote.id &&
       row.status &&
-      LIVE_STATUSES.has(row.status) &&
-      !LIVE_STATUSES.has(remote.status)
+      LIVE_STATUSES.includes(row.status) &&
+      !LIVE_STATUSES.includes(remote.status)
     ) {
       this.logger.warn(
         `Stripe subscription ${remote.id} ignored: site keeps ${row.stripeSubscriptionId}`,
@@ -286,21 +268,10 @@ export class BillingService {
     }
     await this.prisma.subscription.update({
       where: { id: row.id },
-      data: this.columnsOf(remote),
+      data: subscriptionColumns(remote),
     });
     this.logger.log(
       `Site ${row.siteId ?? '(purged)'}: subscription ${remote.id} is ${remote.status}`,
     );
-  }
-
-  private columnsOf(remote: ProviderSubscription): Prisma.SubscriptionUpdateInput {
-    return {
-      stripeSubscriptionId: remote.id,
-      stripePriceId: remote.priceId,
-      interval: remote.interval satisfies BillingInterval | null,
-      status: remote.status,
-      currentPeriodEnd: remote.currentPeriodEnd,
-      cancelAtPeriodEnd: remote.cancelAtPeriodEnd,
-    };
   }
 }
