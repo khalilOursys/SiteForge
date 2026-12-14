@@ -53,6 +53,7 @@ import {
 import { getActiveProducts } from '../lib/storefront';
 import { DesignBriefField } from './DesignBriefField';
 import { MotionBlock } from './MotionBlock';
+import { SiteBillingPanel } from './SiteBilling';
 import { SECTION_LABELS } from './SectionContentEditor';
 import { useSiteDesigns } from './useSiteDesigns';
 
@@ -1898,9 +1899,12 @@ export function Step8Publish({
   onGoToSites,
   onSetStatus,
   onToast,
+  billingReturn = null,
 }: {
   site: SiteProject;
   domainSimMode: DomainSimMode;
+  /** `?paiement=` the Stripe payment page came back with (step 45), or null. */
+  billingReturn?: string | null;
   onUpdateSite: (next: SiteProject) => void;
   /**
    * Publishes (or republishes) or unpublishes the site on the API (step 13); the French error to
@@ -2215,6 +2219,15 @@ export function Step8Publish({
           )}
         </MotionBlock>
       </div>
+
+      <MotionBlock delay={0.16}>
+        <SiteBillingPanel
+          siteId={site.id}
+          isPublished={isPublished}
+          returnResult={billingReturn}
+          onToast={onToast}
+        />
+      </MotionBlock>
 
       <MotionBlock
         delay={0.18}

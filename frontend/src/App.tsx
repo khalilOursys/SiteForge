@@ -29,7 +29,12 @@ import {
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
-import { RECOVERY_DAYS, TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
+import {
+  BILLING_RETURN_PARAM,
+  RECOVERY_DAYS,
+  TERMS_MESSAGES,
+  TERMS_VERSION,
+} from '@siteforge/shared';
 import { businessInfoPatch } from './lib/businessInfo';
 import { loadClientSites, loadSiteDetails, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
@@ -105,6 +110,19 @@ export default function App() {
   );
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
+  /**
+   * Back from a Stripe page (step 45): `/?site=<id>&paiement=succes|annule` opens that site's
+   * Step 8, which waits for the payment's confirmation. Read once, then removed from the URL.
+   */
+  const [billingReturn, setBillingReturn] = useState<{
+    siteId: string;
+    result: string | null;
+  } | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const siteId = params.get('site');
+    return siteId ? { siteId, result: params.get(BILLING_RETURN_PARAM) } : null;
+  });
+  const billingReturnOpened = useRef(false);
 
   const [domainSimMode, setDomainSimMode] = useState<DomainSimMode>('live');
   /** The page of the site the Step 6 preview shows (`/`, a Pack 2 shop's `/boutique`…). */
@@ -212,6 +230,30 @@ export default function App() {
       setActiveSiteId(userSites[0].id);
     }
   }, [currentUser, sitesStatus, userSites, activeSiteId, showToast]);
+
+  // Back from Stripe: open the site's Step 8 once its sites are loaded, and clean the URL.
+  useEffect(() => {
+    if (!billingReturn || billingReturnOpened.current) return;
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
+    if (!currentUser || sitesStatus !== 'ready') return;
+    billingReturnOpened.current = true;
+    if (!userSites.some((s) => s.id === billingReturn.siteId)) {
+      setBillingReturn(null);
+      return;
+    }
+    setActiveSiteId(billingReturn.siteId);
+    setWizardStep(8);
+    setView('wizard');
+  }, [billingReturn, currentUser, sitesStatus, userSites]);
+
+  // The return message belongs to that visit of Step 8 only: once shown, leaving it clears it.
+  const billingReturnShown = useRef(false);
+  useEffect(() => {
+    if (!billingReturn) return;
+    const onIt = view === 'wizard' && wizardStep === 8 && activeSiteId === billingReturn.siteId;
+    if (onIt) billingReturnShown.current = true;
+    else if (billingReturnShown.current) setBillingReturn(null);
+  }, [billingReturn, view, wizardStep, activeSiteId]);
 
   // Close the confirm modal on Escape
   useEffect(() => {
@@ -1139,6 +1181,9 @@ export default function App() {
                 onGoToSites={() => setView('sites')}
                 onSetStatus={handleSetStatus}
                 onToast={showToast}
+                billingReturn={
+                  billingReturn?.siteId === activeSite.id ? billingReturn.result : null
+                }
               />
             )}
           </motion.div>

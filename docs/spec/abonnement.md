@@ -38,7 +38,7 @@ L'état est **calculé** à partir des dates et du statut Stripe enregistrés (`
 | `trial` | essai en cours, pas d'abonnement actif | en ligne | « Essai gratuit jusqu'au … », bouton « Payer » |
 | `active` | abonnement Stripe `active`, période en cours | en ligne | « Abonnement actif », bouton « Gérer mon abonnement » |
 | `past_due` | paiement d'un renouvellement refusé, Stripe réessaie | en ligne | bandeau « Le dernier paiement a échoué », bouton « Gérer mon abonnement » |
-| `canceled` | résiliation demandée, période payée pas encore finie | en ligne jusqu'à la fin de la période | « Abonnement résilié, site en ligne jusqu'au … », bouton « Payer » pour reprendre |
+| `canceled` | résiliation demandée, période payée pas encore finie | en ligne jusqu’à la fin de la période | « Abonnement résilié, site en ligne jusqu’au … », bouton « Gérer mon abonnement » pour le reprendre (« Renouveler » dans le portail Stripe, sans second paiement) |
 | `blocked` | essai fini sans abonnement actif, ou abonnement terminé / impayé (`canceled` après la fin de période, `unpaid`, `incomplete_expired`) | page « momentanément indisponible » (HTTP 503) | bandeau « Votre site est suspendu : réactivez-le en payant l'abonnement », bouton « Payer » |
 
 Transitions :

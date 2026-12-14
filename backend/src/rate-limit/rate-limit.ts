@@ -6,7 +6,7 @@ import type { AuthRequest } from '../auth/auth.types';
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
  * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site'
- * | 'admin-auth' | 'admin-password' | 'customer-auth')`, and then by
+ * | 'admin-auth' | 'admin-password' | 'customer-auth' | 'billing')`, and then by
  * every rule of that group. Counters are shared by all the routes of a group (register and login
  * draw on one budget).
  */
@@ -20,7 +20,8 @@ export type RateLimitGroup =
   | 'public-site'
   | 'admin-auth'
   | 'admin-password'
-  | 'customer-auth';
+  | 'customer-auth'
+  | 'billing';
 
 export interface RateLimitRule {
   /** Prefix of the counter key; unique across rules. */
@@ -53,6 +54,7 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   'admin-auth': ADMIN_MESSAGES.tooManyAttempts,
   'admin-password': ADMIN_MESSAGES.tooManyAttempts,
   'customer-auth': CUSTOMER_MESSAGES.tooManyAttempts,
+  billing: 'Trop de demandes de paiement. Veuillez patienter quelques minutes avant de réessayer.',
 };
 
 /**
@@ -99,6 +101,9 @@ export function clientOrIp(req: AuthRequest): string {
 }
 
 export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
+  // « Payer » and « Gérer mon abonnement » (step 45) each create a Stripe session: 20 per hour
+  // per client.
+  billing: [{ name: 'billing', limit: 20, windowMs: HOUR_MS, tracker: clientOrIp }],
   auth: [
     // Brute force on one account: 5 per minute per IP + email.
     {

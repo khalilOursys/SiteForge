@@ -85,26 +85,30 @@ enum OrderStatus {
 
 /// A customer account (UserAccount in the prototype).
 model Client {
-  id              String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(uuid()) @db.Uuid
   /// Stored lowercased: the application lowercases it before every write and lookup.
-  email           String    @unique
-  name            String
+  email            String    @unique
+  name             String
   /// Argon2id hash (PHC string, salt included). Never the raw password (decision `password-hash`).
-  passwordHash    String    @map("password_hash")
+  passwordHash     String    @map("password_hash")
   /// When the client accepted the CGU and the privacy policy at sign-up (step 18, T026). Null for
   /// accounts created before step 18.
-  termsAcceptedAt DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  termsAcceptedAt  DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
   /// The accepted version (`TERMS_VERSION` in `shared`).
-  termsVersion    String?   @map("terms_version")
+  termsVersion     String?   @map("terms_version")
   /// Account deletion (step 22, decision `account-deletion-effect`): login is blocked and its
   /// sites are offline; logging in through « Restaurer mon compte » within `RECOVERY_DAYS` clears
   /// it, after which the daily purge erases the account, its sites and their files.
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// The client's Stripe customer (step 45, decision `billing-provider`: one per client account),
+  /// created at their first « Payer ». Never card data.
+  stripeCustomerId String?   @unique @map("stripe_customer_id")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sites    Site[]
-  sessions Session[]
+  sites         Site[]
+  sessions      Session[]
+  subscriptions Subscription[]
 
   @@index([deletedAt])
   @@map("client")
@@ -227,6 +231,7 @@ model Site {
   orders          Order[]
   customers       ShopCustomer[]
   designs         SiteDesign[]     @relation("SiteDesigns")
+  subscription    Subscription?
   activeDesign    SiteDesign?      @relation("SiteActiveDesign", fields: [activeDesignId], references: [id], onDelete: SetNull)
 
   @@index([clientId])
@@ -615,4 +620,50 @@ model SiteDesign {
   @@unique([siteId, number])
   @@index([siteId, createdAt])
   @@map("site_design")
+}
+
+/// A site's subscription to SiteForge (step 45, T091–T093, spec docs/spec/abonnement.md, decisions
+/// `billing-*`): one per published site, created by its first publication with the free trial.
+/// The billing state is computed from it (shared `siteBillingState()`), never stored. The row
+/// outlives the site's purge (`site_id` set to null) so that recreating a site under the same
+/// business name doesn't give a new trial (`trial_key`, decision `billing-scope`).
+model Subscription {
+  id                   String    @id @default(uuid()) @db.Uuid
+  /// Null once the site is purged (step 22): the row only keeps the trial then.
+  siteId               String?   @unique @map("site_id") @db.Uuid
+  clientId             String    @map("client_id") @db.Uuid
+  /// Shared `trialKeyOf(business name)`: one trial per client account and business name.
+  trialKey             String    @map("trial_key")
+  trialStartedAt       DateTime  @map("trial_started_at") @db.Timestamptz(3)
+  trialEndsAt          DateTime  @map("trial_ends_at") @db.Timestamptz(3)
+  /// Stripe subscription (`sub_…`), set by the first paid Checkout; replaced if the client pays
+  /// again after the subscription ended.
+  stripeSubscriptionId String?   @unique @map("stripe_subscription_id")
+  /// Stripe price (`price_…`) and its period (`month` | `year`).
+  stripePriceId        String?   @map("stripe_price_id")
+  interval             String?
+  /// Stripe `Subscription.Status` as last read from Stripe (`active`, `past_due`, `canceled`…).
+  status               String?
+  /// End of the paid period (the subscription item's `current_period_end`).
+  currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(3)
+  /// Cancelled in the portal: ends at `current_period_end`.
+  cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site   Site?  @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, trialKey])
+  @@map("abonnement")
+}
+
+/// A Stripe webhook event already handled (step 45): its unique id makes a replay change nothing.
+model BillingEvent {
+  /// Stripe event id (`evt_…`).
+  id         String   @id
+  type       String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("evenement_facturation")
 }

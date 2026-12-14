@@ -27,6 +27,10 @@ import {
   type DesignRequest,
   type SiteDesignSource,
   type SiteDesignsResponse,
+  type BillingInterval,
+  type BillingRedirectResponse,
+  type SiteBillingResponse,
+  type SiteBillingSummary,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
@@ -258,6 +262,8 @@ export function listSites() {
 export interface ApiDashboardSite extends ApiSite {
   /** Published, and the draft differs from what the public site shows (« Republier » needed). */
   unpublishedChanges: boolean;
+  /** Subscription state and trial end (step 45, T091). */
+  billing: SiteBillingSummary;
 }
 
 /** A deleted site still restorable (step 22). */
@@ -663,4 +669,26 @@ export function checkDomain(
   if (options.fresh) query.set('fresh', 'true');
   if (options.simulate) query.set('simulate', options.simulate);
   return apiRequest<DomainCheckResult>('GET', `/domains/check?${query.toString()}`);
+}
+
+/** The site's subscription (step 45, T091–T092): state, trial end, the pack's prices. */
+export function fetchSiteBilling(siteId: string) {
+  return apiRequest<SiteBillingResponse>('GET', `/sites/${encodeURIComponent(siteId)}/billing`);
+}
+
+/** « Payer »: the Stripe payment page to open (`url`). */
+export function startBillingCheckout(siteId: string, interval: BillingInterval) {
+  return apiRequest<BillingRedirectResponse>(
+    'POST',
+    `/sites/${encodeURIComponent(siteId)}/billing/checkout`,
+    { interval },
+  );
+}
+
+/** « Gérer mon abonnement »: the Stripe customer portal to open (`url`). */
+export function openBillingPortal(siteId: string) {
+  return apiRequest<BillingRedirectResponse>(
+    'POST',
+    `/sites/${encodeURIComponent(siteId)}/billing/portal`,
+  );
 }

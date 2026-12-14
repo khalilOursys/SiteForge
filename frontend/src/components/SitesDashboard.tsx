@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
-import { RECOVERY_DAYS } from '@siteforge/shared';
+import { RECOVERY_DAYS, type SiteBillingSummary } from '@siteforge/shared';
 import {
   fetchDashboard,
   type ApiDashboardSite,
@@ -10,6 +10,7 @@ import {
 import type { SiteProject, SiteStatus } from '../types/builder';
 import { formatDateTimeFr, logoSrc } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
+import { SiteBillingLine } from './SiteBilling';
 
 /** A confirmation the app shows in its modal (same shape as `App`'s `ConfirmModalState`). */
 interface ConfirmRequest {
@@ -82,6 +83,8 @@ export function SitesDashboard({
 }: SitesDashboardProps) {
   /** Site id → draft differs from the published snapshot, from `GET /api/dashboard`. */
   const [unpublished, setUnpublished] = useState<Record<string, boolean>>({});
+  /** Site id → subscription state and trial end (step 45, T091), from `GET /api/dashboard`. */
+  const [billing, setBilling] = useState<Record<string, SiteBillingSummary>>({});
   const [freshStatus, setFreshStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   /** Deleted sites still restorable (step 22, T047). */
   const [deletedSites, setDeletedSites] = useState<ApiDeletedSite[]>([]);
@@ -97,6 +100,7 @@ export function SitesDashboard({
   const apply = useCallback(
     (fresh: { sites: ApiDashboardSite[]; deletedSites: ApiDeletedSite[] }) => {
       setUnpublished(Object.fromEntries(fresh.sites.map((s) => [s.id, s.unpublishedChanges])));
+      setBilling(Object.fromEntries(fresh.sites.map((s) => [s.id, s.billing])));
       setDeletedSites(fresh.deletedSites);
       onDashboardLoaded(fresh.sites);
       setFreshStatus('ready');
@@ -159,6 +163,8 @@ export function SitesDashboard({
       return;
     }
     setUnpublished((prev) => ({ ...prev, [site.id]: false }));
+    // The first publication starts the free trial (step 45): fetch the card's billing line.
+    if (!republish) refresh();
     onToast(
       republish
         ? `Site republié le ${formatDateTimeFr(Date.now())} : vos modifications sont en ligne.`
@@ -422,6 +428,15 @@ export function SitesDashboard({
                       </dd>
                     </div>
                   </dl>
+
+                  {billing[site.id] && (
+                    <SiteBillingLine
+                      siteId={site.id}
+                      billing={billing[site.id]}
+                      onPay={() => onOpenSite(site.id, 8)}
+                      onToast={onToast}
+                    />
+                  )}
 
                   {status === 'changed' && (
                     <p className="text-xs text-amber-900">
