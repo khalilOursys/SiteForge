@@ -217,6 +217,7 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await page.locator('#rbiz-whatsapp').fill('');
   }
   await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
+  await page.getByRole('radio', { name: /^Design standard/ }).check();
   await page.getByRole('button', { name: 'Générer mon site avec l’IA' }).click();
   await expect(page.getByRole('button', { name: 'Régénérer le plan' })).toBeVisible({
     timeout: 60_000,

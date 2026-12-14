@@ -34,7 +34,10 @@ describe('custom designs (T071)', () => {
   it('refuses a wish over the limit and a confirm that is not a boolean', () => {
     const long = designRequestSchema.safeParse({ brief: 'a'.repeat(DESIGN_BRIEF_MAX_LENGTH + 1) });
     assert.equal(long.success, false);
-    assert.match(long.error!.issues[0].message, /300 caractères/);
+    assert.match(
+      long.error!.issues[0].message,
+      /^Votre description fait 2\s000 caractères au plus\.$/u,
+    );
     assert.equal(designRequestSchema.safeParse({ confirm: 'yes' }).success, false);
     assert.equal(
       designRequestSchema.safeParse({ brief: 'a'.repeat(DESIGN_BRIEF_MAX_LENGTH) }).success,

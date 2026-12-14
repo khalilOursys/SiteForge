@@ -352,6 +352,7 @@ test('4. Logo, informations et sortie IA invalide', async ({ page, context }, te
 
   await item(page, testInfo, '4.7', async () => {
     const response = page.waitForResponse((r) => r.url().includes('/api/generate-site'));
+    await page.getByRole('radio', { name: /^Design standard/ }).check();
     await generate.click();
     expect((await response).status()).toBe(200);
     await expect(page.getByRole('button', { name: 'Régénérer le plan' })).toBeVisible({

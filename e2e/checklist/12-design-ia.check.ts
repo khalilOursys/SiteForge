@@ -148,7 +148,7 @@ test('10.5, 10.6, 10.7. Design IA à la demande, retour, instantané, confirmati
     await expect(page.getByText(freeDesignsUsedLabel(0))).toBeVisible();
     await expect.poll(() => previewDesign(page)).toBe('std');
     const wish = 'plus chaleureux, beaucoup de blanc';
-    await page.getByLabel('Votre souhait (facultatif)').fill(wish);
+    await page.getByLabel('Décrivez le design que vous souhaitez (facultatif)').fill(wish);
     await generate.click();
     await expect(page.getByText(DESIGN_MESSAGES.generating)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Création en cours…' })).toBeDisabled();

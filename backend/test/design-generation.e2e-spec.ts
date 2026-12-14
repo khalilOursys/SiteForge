@@ -6,6 +6,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import {
+  DESIGN_BRIEF_MAX_LENGTH,
   DESIGN_MESSAGES,
   designRecipeCode,
   designRecipeDistance,
@@ -626,8 +627,10 @@ describe('Custom design generation (e2e)', () => {
     const long = await http()
       .post(`/api/sites/${owner.siteId}/designs`)
       .set('Cookie', owner.cookie)
-      .send({ brief: 'x'.repeat(301) })
+      .send({ brief: 'x'.repeat(DESIGN_BRIEF_MAX_LENGTH + 1) })
       .expect(400);
-    expect(long.body.message).toEqual(['Votre souhait fait 300 caractères au plus.']);
+    expect(long.body.message).toEqual([
+      `Votre description fait ${(2000).toLocaleString('fr-FR')} caractères au plus.`,
+    ]);
   });
 });

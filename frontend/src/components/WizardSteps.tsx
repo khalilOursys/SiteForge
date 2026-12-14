@@ -1,12 +1,16 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { Check, ExternalLink, Loader2 } from 'lucide-react';
 import {
+  DESIGN_MESSAGES,
+  designLabel,
   DOMAIN_TLDS,
   domainPolicyError,
+  FREE_CUSTOM_DESIGNS,
   isValidDomainLabel,
   missingImageAlts,
   PUBLISH_MESSAGES,
   sanitizeDomainLabel,
+  STANDARD_DESIGN_LABEL,
   SOCIAL_FIELDS,
   SOCIAL_LABELS,
   SOCIAL_PLACEHOLDERS,
@@ -47,8 +51,10 @@ import {
   DOMAIN_CHECKS_PER_MINUTE,
 } from '../lib/domainCheck';
 import { getActiveProducts } from '../lib/storefront';
+import { DesignBriefField } from './DesignBriefField';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS } from './SectionContentEditor';
+import { useSiteDesigns } from './useSiteDesigns';
 
 /* ==========================================================================
    Step 1: Account (Sign up, Log in, GDPR JSON Download)
@@ -1485,6 +1491,14 @@ export function Step5Generate({
   const [errorMessage, setErrorMessage] = useState('');
   /** The API refused the site's business info (400): offer to go back to step 4. */
   const [needsBusinessInfo, setNeedsBusinessInfo] = useState(false);
+  // The site's first design (step 44, T090, decisions `design-at-creation` and
+  // `design-at-creation-mockup`): chosen before the first plan only, the AI's pre-selected.
+  const designs = useSiteDesigns(site.id, onToast);
+  const [designChoice, setDesignChoice] = useState<'standard' | 'custom'>('custom');
+  const [brief, setBrief] = useState('');
+  /** A design was asked from this screen: its failure shows the standard-design fallback. */
+  const [designAsked, setDesignAsked] = useState(false);
+  const [designRefusal, setDesignRefusal] = useState<string | null>(null);
 
   // The server validates the output, retries once and saves the plan (step 07). Invalid output
   // never comes back, so whatever the API returns can go straight to the preview.
@@ -1498,6 +1512,8 @@ export function Step5Generate({
     // Dev only (decision `generation-sim`): the API ignores it in production anyway.
     const simulate = import.meta.env.DEV && aiSimMode !== 'normal' ? aiSimMode : undefined;
 
+    // Only the first plan comes with a design: « Régénérer le plan » never uses a free design.
+    const withDesign = !site.plan && designChoice === 'custom';
     try {
       const result = await onGenerate(site, simulate);
       onUpdateSite({
@@ -1512,6 +1528,14 @@ export function Step5Generate({
           : 'Plan de site généré et validé avec succès.',
       );
       onToast('Plan de site généré avec succès.', 'success');
+      if (withDesign) {
+        // The plan is saved: the design request reads its name and colours. It answers at once
+        // (202) and the hook follows the design; any refusal leaves the standard design.
+        setDesignAsked(true);
+        setDesignRefusal(null);
+        const outcome = await designs.generate(brief, false);
+        if (outcome === 'confirm') setDesignRefusal(DESIGN_MESSAGES.confirmRequired);
+      }
     } catch (error) {
       setStatusMessage('');
       setErrorMessage(
@@ -1526,6 +1550,11 @@ export function Step5Generate({
   };
 
   const plan = site.plan;
+  const designData = designs.data;
+  const designGenerating = designData?.generating ?? false;
+  const designFailure = designAsked && !designGenerating ? (designRefusal ?? designs.error) : null;
+  const activeDesign = designData?.designs.find((d) => d.id === designData.activeDesignId);
+  const showDesignChoice = !plan && !designGenerating;
 
   return (
     <div className="space-y-6">
@@ -1588,6 +1617,43 @@ export function Step5Generate({
           </button>
         </div>
 
+        {showDesignChoice && (
+          <fieldset className="space-y-3" disabled={loading}>
+            <legend className="pb-3 text-base font-bold text-slate-950">Design du site</legend>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <DesignChoice
+                checked={designChoice === 'standard'}
+                onSelect={() => setDesignChoice('standard')}
+                title="Design standard"
+                text="Le modèle de votre secteur, prêt tout de suite. Vous pourrez demander un design IA plus tard dans l’onglet « Design »."
+              />
+              <DesignChoice
+                checked={designChoice === 'custom'}
+                onSelect={() => setDesignChoice('custom')}
+                title="Design sur mesure par l’IA"
+                badge="Unique"
+                text="Un design créé pour votre site seul. Comptez quelques minutes : vous pouvez continuer pendant ce temps."
+                note={`Compte pour 1 de vos ${FREE_CUSTOM_DESIGNS} designs gratuits`}
+              />
+            </div>
+            {designChoice === 'custom' && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <DesignBriefField value={brief} onChange={setBrief} disabled={loading} />
+              </div>
+            )}
+          </fieldset>
+        )}
+
+        {plan && !designGenerating && designData && (
+          <p className="text-sm text-slate-700">
+            Design du site :{' '}
+            <strong className="text-slate-900">
+              {activeDesign ? designLabel(activeDesign.number) : STANDARD_DESIGN_LABEL}
+            </strong>{' '}
+            · à changer dans l’onglet « Design » de l’aperçu.
+          </p>
+        )}
+
         {loading && (
           <MotionBlock
             variant="item"
@@ -1605,6 +1671,35 @@ export function Step5Generate({
           >
             {statusMessage}
           </MotionBlock>
+        )}
+
+        <div aria-live="polite" className="empty:hidden">
+          {designGenerating && (
+            <p className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-relaxed text-blue-950">
+              <Loader2
+                className="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <span>{DESIGN_MESSAGES.creating}</span>
+            </p>
+          )}
+          {designAsked && !designGenerating && !designFailure && activeDesign && (
+            <p className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{DESIGN_MESSAGES.ready}</span>
+            </p>
+          )}
+        </div>
+
+        {designFailure && (
+          <div
+            role="alert"
+            className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+          >
+            <p className="font-bold">{DESIGN_MESSAGES.standardFallback}</p>
+            <p>{designFailure}</p>
+            <p>{DESIGN_MESSAGES.retryInDesignTab}</p>
+          </div>
         )}
 
         {!loading && errorMessage && (
@@ -1740,6 +1835,53 @@ export function Step5Generate({
         </button>
       </MotionBlock>
     </div>
+  );
+}
+
+/** One option of Step 5's « Design du site » (a radio card, the whole card is the label). */
+function DesignChoice({
+  checked,
+  onSelect,
+  title,
+  text,
+  badge,
+  note,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  text: string;
+  badge?: string;
+  note?: string;
+}) {
+  return (
+    <label
+      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border bg-white p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-700 ${
+        checked
+          ? 'border-blue-700 bg-blue-50 ring-1 ring-blue-700'
+          : 'border-slate-300 hover:border-slate-400'
+      }`}
+    >
+      <input
+        type="radio"
+        name="site-design-choice"
+        checked={checked}
+        onChange={onSelect}
+        className="mt-0.5 h-5 w-5 shrink-0 accent-blue-700"
+      />
+      <span className="space-y-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-bold text-slate-950">{title}</span>
+          {badge && (
+            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-900">
+              {badge}
+            </span>
+          )}
+        </span>
+        <span className="block text-sm leading-relaxed text-slate-600">{text}</span>
+        {note && <span className="block text-xs text-slate-700">{note}</span>}
+      </span>
+    </label>
   );
 }
 

@@ -49,7 +49,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/designs",
-        "description": "202 `SiteDesignsResponse` with `generating: true` at once; the design is written in the background, checked in a headless browser on every page at 375 and 1280 px, then becomes the active design. `brief` is optional (300 characters at most: 400). 409 « already generating » while one runs; 409 « confirm required » from the 4th successful design (use « Request design (confirmed) »); 429 after 10 requests today."
+        "description": "202 `SiteDesignsResponse` with `generating: true` at once; the design is written in the background, checked in a headless browser on every page at 375 and 1280 px, then becomes the active design. `brief` is optional: the client's description of the design, quoted as data in the prompt (2,000 characters at most since step 44: 400). 409 « already generating » while one runs; 409 « confirm required » from the 4th successful design (use « Request design (confirmed) »); 429 after 10 requests today."
       }
     },
     {

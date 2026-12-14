@@ -417,7 +417,9 @@ export async function buildSite(page: Page, testInfo: TestInfo, pack: SamplePack
   await auditScreen(page, testInfo, `${prefix}04-activite`);
   await page.getByRole('button', { name: 'Continuer vers la génération IA →' }).click();
 
-  // Step 5: generation (the stub generator, SITE_GENERATOR=stub).
+  // Step 5: generation (the stub generator, SITE_GENERATOR=stub). The AI design is pre-selected
+  // since step 44: these flows keep the standard design (`e2e/design-at-creation.spec.ts`).
+  await page.getByRole('radio', { name: /^Design standard/ }).check();
   await page.getByRole('button', { name: 'Générer mon site avec l’IA' }).click();
   await expect(page.getByRole('button', { name: 'Régénérer le plan' })).toBeVisible({
     timeout: 60_000,
