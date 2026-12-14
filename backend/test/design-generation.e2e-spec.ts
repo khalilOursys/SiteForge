@@ -7,7 +7,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import {
   DESIGN_MESSAGES,
+  designRecipeCode,
+  designRecipeDistance,
+  designRecipeSchema,
   DESIGNS_PER_DAY,
+  pickDesignRecipe,
   type SiteDesignFiles,
   type SiteDesignsResponse,
 } from '@siteforge/shared';
@@ -107,6 +111,19 @@ describe('Custom design generation (e2e)', () => {
       .post('/api/sites')
       .set('Cookie', cookie)
       .send({ name: `Boulangerie ${randomUUID().slice(0, 6)}`, pack })
+      .expect(201);
+    return { cookie, siteId: site.body.id as string };
+  }
+
+  /** Another site of the same client (the sign-up route has its own rate limit). */
+  async function addSite(
+    cookie: string,
+    pack = 'showcase',
+  ): Promise<{ cookie: string; siteId: string }> {
+    const site = await http()
+      .post('/api/sites')
+      .set('Cookie', cookie)
+      .send({ name: `Épicerie ${randomUUID().slice(0, 6)}`, pack })
       .expect(201);
     return { cookie, siteId: site.body.id as string };
   }
@@ -458,17 +475,69 @@ describe('Custom design generation (e2e)', () => {
     expect(generator.calls[0].input.previousDesigns).toBe(3);
   });
 
-  it('moves the layout direction on with each request of the same sector', async () => {
-    const first = await newSite();
-    const second = await newSite();
-    const sector = `step43-${Date.now()}`; // unique: the test database keeps earlier runs' rows
-    for (const { siteId } of [first, second]) {
+  it('gives two shops of one sector recipes far apart, a failed request in between changing nothing', async () => {
+    const first = await newSite('ecommerce');
+    const failing = await addSite(first.cookie, 'ecommerce');
+    const second = await addSite(first.cookie, 'ecommerce');
+    const showcase = await addSite(first.cookie, 'showcase');
+    const sector = `step44-${randomUUID()}`; // unique: the test database keeps earlier runs' rows
+    for (const { siteId } of [first, failing, second, showcase]) {
       await prisma.site.update({ where: { id: siteId }, data: { sector } });
     }
     await generate(first.cookie, first.siteId);
+    // A failed request (both attempts refused): its recipe is saved but never counts.
+    generator.queue.push(
+      () => Promise.resolve('pas du JSON'),
+      () => Promise.resolve('toujours pas'),
+    );
+    await generate(failing.cookie, failing.siteId);
     await generate(second.cookie, second.siteId);
+    await generate(showcase.cookie, showcase.siteId);
+
+    const rows = await prisma.siteDesign.findMany({
+      where: { siteId: { in: [first.siteId, failing.siteId, second.siteId, showcase.siteId] } },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((row) => row.status)).toEqual(['ready', 'failed', 'ready', 'ready']);
+    const [a, failed, b, own] = rows.map((row) => designRecipeSchema.parse(row.recipe));
+    // The generator got the saved recipe.
+    expect(generator.calls[0].input.recipe).toEqual(a);
+    expect(generator.calls.at(-1)!.input.recipe).toEqual(own);
+    // The failed request's recipe was picked against the first only, like the second's: the
+    // second is the same pick, so the failure changed nothing.
+    expect(designRecipeDistance(a, b)).toBeGreaterThanOrEqual(3);
+    expect(b).toEqual(pickDesignRecipe([a], [], second.siteId));
+    expect(failed).toEqual(pickDesignRecipe([a], [], failing.siteId));
+    // The showcase pack is picked on its own: nothing used yet there.
+    expect(own).toEqual(pickDesignRecipe([], [], showcase.siteId));
+    // A new design of the first shop avoids both ready recipes.
     await generate(first.cookie, first.siteId);
-    expect(generator.calls.map((call) => call.input.directionIndex)).toEqual([0, 1, 2]);
+    const again = await prisma.siteDesign.findFirstOrThrow({
+      where: { siteId: first.siteId },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(again.recipe).toEqual(pickDesignRecipe([a, b], [a], first.siteId));
+    expect(again.recipe).not.toEqual(a);
+  });
+
+  it('gives designs requested at the same time in one sector different recipes', async () => {
+    const owner = await newSite();
+    const sites = [owner, await addSite(owner.cookie), await addSite(owner.cookie)];
+    const sector = `step44-${randomUUID()}`;
+    for (const { siteId } of sites) {
+      await prisma.site.update({ where: { id: siteId }, data: { sector } });
+    }
+    await Promise.all(
+      sites.map(({ cookie, siteId }) =>
+        http().post(`/api/sites/${siteId}/designs`).set('Cookie', cookie).send({}).expect(202),
+      ),
+    );
+    await designs.settled();
+    const rows = await prisma.siteDesign.findMany({
+      where: { siteId: { in: sites.map((site) => site.siteId) } },
+    });
+    const codes = rows.map((row) => designRecipeCode(designRecipeSchema.parse(row.recipe)));
+    expect(new Set(codes).size).toBe(3);
   });
 
   it(`refuses the ${DESIGNS_PER_DAY + 1}th request of the day, whatever the outcomes`, async () => {

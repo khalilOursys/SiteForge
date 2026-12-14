@@ -27,4 +27,5 @@ export * from './site-parts.js';
 export * from './site-template.js';
 export * from './site-page.js';
 export * from './design.js';
+export * from './design-recipe.js';
 export * from './design-files.js';

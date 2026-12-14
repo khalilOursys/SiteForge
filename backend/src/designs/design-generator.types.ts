@@ -1,4 +1,11 @@
-import type { PackType, Sector, SiteDesignFiles, SitePalette, SiteTheme } from '@siteforge/shared';
+import type {
+  DesignRecipe,
+  PackType,
+  Sector,
+  SiteDesignFiles,
+  SitePalette,
+  SiteTheme,
+} from '@siteforge/shared';
 
 /** What a design generator gets (step 37, T071), built by `DesignsService` from the site row. */
 export interface DesignInput {
@@ -16,11 +23,11 @@ export interface DesignInput {
   /** The site's successful designs so far: the stub moves on to another design with it. */
   previousDesigns: number;
   /**
-   * The design requests already made on the platform for sites of the same sector: it picks the
-   * layout direction (`designDirection()`), so consecutive requests in a sector rotate through them
-   * (step 43: a hash of the site id gave 3 of 4 test sites the same one).
+   * The layout recipe (step 44, T088: header, hero, cards, rhythm, shapes, mood), picked by
+   * `pickDesignRecipe()` as far as possible from the ready designs of the same sector and pack and
+   * saved on the design's row. The Gemini prompt gives it as lines; the stub ignores it.
    */
-  directionIndex: number;
+  recipe: DesignRecipe;
 }
 
 /**

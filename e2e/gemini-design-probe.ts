@@ -2,15 +2,26 @@
 // checked as it comes, then merged), saved, then the server's cleaning and template checks run on
 // it again, to tune `design-prompt.ts`. Each refused call is logged by the generator. Gemini
 // overloaded midway: a second attempt goes on from the finished calls, as the service does. Fictional business
-// only (decision `gemini-tier`). Needs GEMINI_API_KEY in backend/.env.
+// only (decision `gemini-tier`). Needs GEMINI_API_KEY in backend/.env. Since step 44 (T088) the
+// layout recipe: `--recipe=0…5759` (its code), or `--recipe=header:side,mood:dark` (those choices
+// over the pick for the site id), else the pick for the site id.
 //
-//   npx tsx e2e/gemini-design-probe.ts [--pack=ecommerce] [--brief="…"] [--direction=0…5]
+//   npx tsx e2e/gemini-design-probe.ts [--pack=ecommerce] [--brief="…"] [--recipe=…] [--site=<uuid>]
 //   → e2e/.output/gemini-37/probe-<time>.{json,html,css}, problems printed
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import { parse } from 'dotenv';
-import { checkDesignTemplate, cleanDesignCss, cleanDesignHtml } from '@siteforge/shared';
+import {
+  checkDesignTemplate,
+  cleanDesignCss,
+  cleanDesignHtml,
+  type DesignRecipe,
+  designRecipeFromCode,
+  designRecipeSchema,
+  designRecipeSummary,
+  pickDesignRecipe,
+} from '@siteforge/shared';
 import type { DesignInput } from '../backend/src/designs/design-generator.types';
 import {
   DesignCallError,
@@ -29,8 +40,24 @@ const generator = new GeminiDesignGenerator(
   env.GEMINI_DESIGN_MODEL || 'gemini-4-hydrogen',
 );
 const started = Date.now();
+const siteId = arg('site') ?? crypto.randomUUID();
+
+/** `--recipe`: a code, or `axis:option` pairs over the site's pick. */
+function recipeArg(): DesignRecipe {
+  const value = arg('recipe');
+  if (value && /^\d+$/.test(value)) return designRecipeFromCode(Number(value));
+  const pairs = (value ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((pair) => pair.split(':'));
+  return designRecipeSchema.parse({
+    ...pickDesignRecipe([], [], siteId),
+    ...Object.fromEntries(pairs),
+  });
+}
+
 const input: DesignInput = {
-  siteId: arg('site') ?? crypto.randomUUID(),
+  siteId,
   businessName: 'Le Fournil des Pentes',
   activity: 'Boulangerie artisanale',
   description:
@@ -41,8 +68,9 @@ const input: DesignInput = {
   palette: { primary: '#9a4a12', secondary: '#2f2a24', accent: '#d9a441' },
   brief: arg('brief') ?? null,
   previousDesigns: 0,
-  directionIndex: Number(arg('direction') ?? 0),
+  recipe: recipeArg(),
 };
+console.log(`recipe: ${designRecipeSummary(input.recipe)}`);
 // As the service: a second attempt goes on from the calls the first one finished.
 const raw = (await generator.generate(input).catch((error: unknown) => {
   if (!(error instanceof DesignCallError) || !error.retryable) throw error;
