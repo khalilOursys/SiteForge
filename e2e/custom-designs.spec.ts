@@ -140,6 +140,55 @@ async function visit(
   return design;
 }
 
+/**
+ * Step 43 part B: the entrance effects (`data-sf="reveal"` + `data-sf-anim`). Below the first
+ * screen a stagger list is hidden until it scrolls in, its children numbered in `--sf-i`; above it,
+ * or under reduced motion (the config's default for every other check), nothing is ever hidden.
+ */
+async function checkEntrances(page: Page, url: string): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(url);
+  const list = page.locator('[data-sf="reveal"][data-sf-anim="stagger"]').first();
+  await expect(list).toHaveCount(1);
+  const below = await list.evaluate((el) => el.getBoundingClientRect().top >= window.innerHeight);
+  if (below) {
+    await expect(list).toHaveClass(/\bsf-reveal\b/);
+    expect(
+      await list.evaluate((el) =>
+        Array.from(el.children).map((child) =>
+          (child as HTMLElement).style.getPropertyValue('--sf-i'),
+        ),
+      ),
+    ).toEqual(await list.evaluate((el) => Array.from(el.children, (_, i) => String(i))));
+    await list.scrollIntoViewIfNeeded();
+    await expect(list).toHaveClass(/\bis-visible\b/);
+    await expect
+      .poll(() => list.evaluate((el) => getComputedStyle(el.lastElementChild!).opacity))
+      .toBe('1');
+  } else {
+    await expect(list).not.toHaveClass(/\bsf-reveal\b/);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url);
+  expect(await page.locator('.sf-reveal').count()).toBe(0);
+}
+
+/** Opens a platform window by its first visible opener, audits it, and closes it with Escape. */
+async function openWindow(
+  page: Page,
+  testInfo: Parameters<typeof auditScreen>[1],
+  opener: string,
+  id: string,
+  screen: string,
+): Promise<void> {
+  await page.locator(`${opener} >> visible=true`).first().click();
+  const win = page.locator(`#${id}`);
+  await expect(win).toBeVisible();
+  await auditScreen(page, testInfo, `t-dz-${screen}`);
+  await page.keyboard.press('Escape');
+  await expect(win).toBeHidden();
+}
+
 test('the stub’s 3 custom designs on every showcase page (T071)', async ({
   page,
   context,
@@ -163,6 +212,7 @@ test('the stub’s 3 custom designs on every showcase page (T071)', async ({
     expect(seen.has(design!), `le design « ${design} » est déjà venu`).toBe(false);
     seen.add(design!);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await checkEntrances(page, publicUrl);
     for (const [name, pathname] of [
       ['a-propos', SHOWCASE_PATHS.about],
       ['services', SHOWCASE_PATHS.services],
@@ -249,6 +299,21 @@ test('the stub’s 3 custom designs on every shop page (T071)', async ({
     ] as const) {
       expect(await visit(page, testInfo, at(pathname), name)).toBe(design);
     }
+    // Step 43 part B: the example sheet's windows, open (centred or a bottom sheet, a drawer).
+    await openWindow(
+      page,
+      testInfo,
+      '.sf-quickadd__btn',
+      'sf-quickadd',
+      `${design}-fenetre-ajout-rapide`,
+    );
+    await openWindow(
+      page,
+      testInfo,
+      '[data-sf-quick-view]',
+      'sf-quickview',
+      `${design}-fenetre-apercu`,
+    );
     // The category's address from the shop's links (the first may sit in the header's closed
     // « Boutique » dropdown, hidden: read it rather than click it).
     const categoryHref = await page.locator('a[href^="/categorie/"]').first().getAttribute('href');
@@ -256,6 +321,8 @@ test('the stub’s 3 custom designs on every shop page (T071)', async ({
     expect(await visit(page, testInfo, at(categoryHref!), 'categorie')).toBe(design);
     expect(await visit(page, testInfo, at(productPath(productId)), 'produit')).toBe(design);
     await page.getByRole('button', { name: 'Ajouter au panier' }).first().click();
+    await expect(page.locator('#sf-minicart')).toBeVisible();
+    await auditScreen(page, testInfo, `t-dz-${design}-fenetre-mini-panier`);
     await page.keyboard.press('Escape');
     expect(await visit(page, testInfo, at(CART_PATH), 'panier')).toBe(design);
     await expect(page.getByText('Chemise en lin naturel').first()).toBeVisible();

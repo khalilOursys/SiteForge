@@ -117,6 +117,7 @@ export function toDesignInput(
   site: Site,
   brief: string | null,
   previousDesigns: number,
+  directionIndex = 0,
 ): DesignInput {
   const text = [site.activity, site.description].filter(Boolean).join(' ') || site.name;
   const sector = isSector(site.sector) ? site.sector : detectSector(text);
@@ -135,6 +136,7 @@ export function toDesignInput(
     palette: palette.success ? palette.data : { ...STYLE_PALETTES[style] },
     brief,
     previousDesigns,
+    directionIndex,
   };
 }
 
@@ -181,7 +183,7 @@ export class DesignsService {
     const owned = await this.sites.findOwned(clientId, siteId);
     const now = new Date();
 
-    const { design, site } = await this.prisma.$transaction(async (tx) => {
+    const { design, site, directionIndex } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM site WHERE id = ${owned.id}::uuid FOR UPDATE`;
       await tx.siteDesign.updateMany({
         where: {
@@ -212,6 +214,10 @@ export class DesignsService {
       if (needsConfirmation && !confirm) {
         throw new ConflictException(DESIGN_MESSAGES.confirmRequired);
       }
+      // The layout direction rotates over the sector's requests (`designDirection()`).
+      const directionIndex = await tx.siteDesign.count({
+        where: { site: { sector: site.sector } },
+      });
       const design = await tx.siteDesign.create({
         data: {
           siteId: site.id,
@@ -221,10 +227,10 @@ export class DesignsService {
           billing: needsConfirmation ? 'confirmed' : 'free',
         },
       });
-      return { design, site };
+      return { design, site, directionIndex };
     });
 
-    const input = toDesignInput(site, brief, site.customDesignCount);
+    const input = toDesignInput(site, brief, site.customDesignCount, directionIndex);
     const run = this.run(design, site, input).finally(() => this.running.delete(design.id));
     this.running.set(design.id, run);
     return this.toResponse(site.id);

@@ -13,7 +13,11 @@
     The markers are the template engine's (shared/src/template.ts): values, url values, if / else,
     each with this and @number / @first, platform parts, and one define per block. Classes starting
     with « sf- » belong to the platform: a design uses its own prefix, and only the platform classes
-    sf-skip and sf-visually-hidden in its markup. Behaviour comes from data-sf attributes only. }}
+    sf-skip and sf-visually-hidden in its markup. Behaviour comes from data-sf attributes only.
+    Entrances: data-sf="reveal" on any block or list, with an optional data-sf-anim: fade-up (the
+    default), fade, slide-left, slide-right, zoom, or stagger (its children appear one after
+    another). Only below the first screen, never under reduced motion, shown at once without the
+    script. }}
 {{! The skip link: class sf-skip keeps it off screen until it has the keyboard focus. }}
 <a class="sf-skip" href="#sf-main">Aller au contenu</a>
 
@@ -30,7 +34,7 @@
 {{! The header (data-sf="header": the script adds .is-scrolled once the page scrolls). The menu
     button opens the mobile menu (data-sf-open="sf-menu"); the navigation lists `nav`; an item
     with `menu` (Pack 2's « Boutique ») has a data-sf="dropdown": its [data-sf-toggle] button folds
-    and unfolds its [data-sf-panel] (data-sf-float: the design may open it on hover too). Pack 2
+    and unfolds its [data-sf-panel] (data-sf-float: the platform's script also opens it on hover, with .is-open). Pack 2
     also shows the search, account and cart parts, each an icon button of the platform. }}
 <header data-sf="header">
   <button type="button" aria-controls="sf-menu" aria-expanded="false" data-sf-open="sf-menu">
@@ -222,7 +226,7 @@
   <p>{{section.eyebrow}}</p>
   <h2>{{section.title}}</h2>
   {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
-  <ul>
+  <ul data-sf="reveal" data-sf-anim="stagger">
     {{#each section.items}}
     <li>
       <h3>{{this.title}}</h3>

@@ -2,7 +2,6 @@ import type { PackType, Sector, SiteDesignFiles, SitePalette, SiteTheme } from '
 
 /** What a design generator gets (step 37, T071), built by `DesignsService` from the site row. */
 export interface DesignInput {
-  /** The site's id: with `previousDesigns`, it picks the layout direction (`designDirection()`). */
   siteId: string;
   businessName: string;
   activity: string;
@@ -16,6 +15,12 @@ export interface DesignInput {
   brief: string | null;
   /** The site's successful designs so far: the stub moves on to another design with it. */
   previousDesigns: number;
+  /**
+   * The design requests already made on the platform for sites of the same sector: it picks the
+   * layout direction (`designDirection()`), so consecutive requests in a sector rotate through them
+   * (step 43: a hash of the site id gave 3 of 4 test sites the same one).
+   */
+  directionIndex: number;
 }
 
 /**

@@ -52,6 +52,13 @@ main:focus {
   overscroll-behavior: contain;
 }
 
+/* The one colour the platform gives (step 43 part B, the user's request): every window has a
+   black see-through backdrop, whatever the design writes (a design may still blur it with
+   `backdrop-filter`, never change its colour). */
+[data-sf='menu'] {
+  background-color: rgb(0 0 0 / 0.5) !important;
+}
+
 /* data-sf="drawer" (a listing's filters): inline from 992 px; below, with the script, folded until
    opened (`.is-active`), then a full-window overlay like a menu. */
 @media (max-width: 991.98px) {
@@ -69,8 +76,8 @@ main:focus {
 }
 
 /* data-sf="dropdown": its `[data-sf-panel]` is folded while closed once the script runs (without
-   it the list shows). A design may also open it on hover, e.g.
-   `[data-sf='dropdown']:hover:not(.is-dismissed) [data-sf-panel] { display: block; }`. */
+   it the list shows). With `data-sf-float` the script also opens it (`.is-open`) when a mouse
+   enters it and folds it 250 ms after the mouse leaves. */
 .sf-js [data-sf='dropdown']:not(.is-open) [data-sf-panel] {
   display: none;
 }
@@ -105,18 +112,92 @@ html:not(.sf-js) .sf-qty__btn {
 }
 
 /* data-sf="reveal": the script adds .sf-reveal only below the first screen and never with reduced
-   motion, so nothing stays hidden without it. */
+   motion, so nothing stays hidden without it. data-sf-anim picks the entrance (step 43 part B):
+   fade-up (default), fade, slide-left (comes from the left), slide-right, zoom, or stagger (the
+   children fade up one after another, numbered --sf-i by the script, at most 8 steps of 90 ms). */
 .sf-reveal {
+  --sf-reveal-from: translateY(18px);
   opacity: 0;
-  transform: translateY(18px);
+  transform: var(--sf-reveal-from);
   transition:
     opacity 0.7s ease,
-    transform 0.7s ease;
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sf-reveal[data-sf-anim='fade'] {
+  --sf-reveal-from: none;
+}
+
+.sf-reveal[data-sf-anim='slide-left'] {
+  --sf-reveal-from: translateX(-32px);
+}
+
+.sf-reveal[data-sf-anim='slide-right'] {
+  --sf-reveal-from: translateX(32px);
+}
+
+.sf-reveal[data-sf-anim='zoom'] {
+  --sf-reveal-from: scale(0.94);
 }
 
 .sf-reveal.is-visible {
   opacity: 1;
   transform: none;
+}
+
+.sf-reveal[data-sf-anim='stagger'] {
+  opacity: 1;
+  transform: none;
+}
+
+.sf-reveal[data-sf-anim='stagger'] > * {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(min(var(--sf-i, 0), 8) * 90ms);
+}
+
+.sf-reveal[data-sf-anim='stagger'].is-visible > * {
+  opacity: 1;
+  transform: none;
+}
+
+/* A slide from the side must not widen the page while it plays. clip, not hidden: no scroll
+   container, so a sticky header still sticks. */
+html:has(.sf-reveal) body {
+  overflow-x: clip;
+}
+
+/* The platform's line icons (header buttons, cart, account, the icon part…; class sf-svg or sf-icon):
+   with no fill rule, an SVG shape is filled black, so a design that styled only some of them got
+   blobs (step 43). Zero specificity: a design rule wins. A design's own SVGs never carry these
+   classes, so their fill attributes stay. */
+:where(svg.sf-svg, svg.sf-icon) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The placeholder part (the picture of a missing image, an inline SVG): an SVG shape with no fill is
+   black, so a design that doesn't style its parts got black boxes (step 43). By default its
+   background is clear (the design's .sf-ph background shows) and its motif takes the text colour;
+   :where() keeps this at zero specificity, so any design rule wins. */
+:where(.sf-ph__bg) {
+  fill: transparent;
+}
+
+:where(.sf-ph__p, .sf-ph__a) {
+  fill: currentColor;
+  fill-opacity: 0.25;
+}
+
+:where(.sf-ph__ps, .sf-ph__as) {
+  fill: none;
+  stroke: currentColor;
 }
 
 /* The toast the script shows after a quick add: fixed at the bottom of the window. */
@@ -144,6 +225,9 @@ html:not(.sf-js) .sf-qty__btn {
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
   }
 }

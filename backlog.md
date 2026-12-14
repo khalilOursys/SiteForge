@@ -7,7 +7,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 |---|---|---|
 | MVP | 50 | 61.85 |
 | V1 | 14 | 26.1 |
-| Plus tard | 12 | 33.0 |
+| Plus tard | 15 | 38.5 |
 
 ## E01 Fondations
 
@@ -498,6 +498,24 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Critères d'acceptation :** Le client valide le modèle sur les sites d'exemple, en regard de la référence ; chaque type de section et ses deux mises en page existent dans le modèle ; il passe à 375 px et 1280 px sans violation axe grave ou critique et avec un contraste WCAG AA, dans chaque secteur où il est proposé ; les points 5.10, 5.11, 7.6, 8.4b et 10.1 à 10.3 de `docs/qa/checklist-backend.md` passent avec lui ; les sites et instantanés publiés sans champ `template` s'affichent toujours avec `classic`.
 - **Dépendances :** T072
 
+### T088 : Designs sur mesure tous différents, même avec des centaines de boutiques
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Description :** Deux boutiques du secteur alimentation ont reçu des designs sur mesure qui se ressemblent (2026-12-12) : la direction de mise en page de T087 dépend du nombre de toutes les demandes du secteur, échecs compris, et 6 directions ne suffisent pas pour des centaines de sites (environ 167 sites par mise en page pour 1 000 boutiques). Remplacer les 6 directions par une **recette** de choix indépendants (en-tête, héros, carte produit, rythme des sections, formes, ambiance claire / foncée / colorée ; environ 5 760 combinaisons), enregistrée avec chaque design ; chaque nouvelle demande reçoit la combinaison la plus éloignée des recettes des designs réussis du même secteur et du même pack, jamais une recette déjà utilisée par le site. Le souhait du client l'emporte toujours. Étape 44, partie A (décision `design-scale-step`).
+- **Critères d'acceptation :** La recette est enregistrée dans `site_design` (migration) et envoyée à Gemini à la place de la direction ; les demandes échouées ne changent pas le choix suivant ; deux designs réussis d'un même secteur et d'un même pack n'ont jamais la même recette tant qu'il reste des combinaisons (test de 1 000 tirages) ; deux boutiques du même secteur, avec un échec entre les deux, reçoivent des recettes qui diffèrent sur au moins 3 choix ; le client valide des designs Gemini réels d'un même secteur, côte à côte.
+- **Dépendances :** T071, T087
+
+### T089 : Gemini écrit aussi le HTML des parties actives (formulaires, panier, commande, compte)
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Aujourd'hui, un design sur mesure est tout entier écrit par Gemini, sauf le balisage des parties actives, écrit par la plateforme et seulement stylé par le design : formulaire de contact, « Ajouter au panier », panier, commande, connexion et « Mon compte ». Le client veut un design complet par Gemini, sans fichier des modèles du projet. Gemini écrit aussi ces parties, avec les champs et les attributs `data-sf` dont la bibliothèque JS de la plateforme a besoin, vérifiés par le serveur. Le JavaScript reste celui de la plateforme (sécurité des commandes, adresses et comptes clients) ; la feuille `platform.css` reste (comportements seulement). À décider par le client au début de l'étape 44 (question `design-parts-by-ai`).
+- **Critères d'acceptation :** Un contrat par partie (champs `name`, attributs `data-sf…`, zones `aria-live`) ; le serveur refuse un design dont une partie en manque ; la bibliothèque JS ne dépend que de ces attributs ; les vérifications dans le navigateur envoient le formulaire de contact, ajoutent au panier et passent une commande sans compte sur chaque nouveau design ; contact, panier, commande et compte client fonctionnent à 375 px et 1280 px ; les designs déjà enregistrés s'affichent toujours avec les parties de la plateforme.
+- **Dépendances :** T071, T080
+
+### T090 : Choisir un design sur mesure par l'IA dès la création du site
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 2 jours | **Statut :** À faire
+- **Description :** Aujourd'hui, un site commence toujours sur le modèle standard de son secteur, et le design sur mesure se demande ensuite dans l'onglet « Design » de l'étape 6. À la fin de l'assistant, proposer « Design standard » ou « Design sur mesure par l'IA » : avec le second, le site est créé directement avec son propre design Gemini. Ajouté le 2026-12-12 : le client peut aussi décrire le design voulu dans un vrai texte, comme dans Google AI Studio (aujourd'hui un souhait de 300 caractères au plus ; proposé : 2 000), avec des exemples de textes. À décider par l'utilisateur au début de l'étape 44 (questions `design-at-creation` et `design-long-brief`).
+- **Critères d'acceptation :** Le choix apparaît dans l'assistant aux deux tailles ; avec « Design sur mesure par l'IA », le plan puis le design sont générés et le design devient le design actif quand il est prêt ; un écran d'attente, et le client peut passer à l'étape 6 pendant la génération ; le compteur de designs gratuits et la limite par jour s'appliquent ; si Gemini échoue ou si le quota est atteint, le site garde le modèle standard avec un message en français ; la liste de vérification manuelle de `frontend/README.md` est mise à jour.
+- **Dépendances :** T071
+
 ## E12 Bogues du test complet (étape 36)
 
 Trouvés en rejouant la liste `docs/qa/checklist-backend.md` après le nouveau design des sites (étape 36). T067 à T069 (étape 19) échouent toujours de la même façon : l'étape 35 ne les a pas changés.
@@ -586,3 +604,23 @@ Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/che
 - **Critères d'acceptation :** `text-slate-500` (environ 4,6:1) ; aucune violation axe grave ou critique sur `v04-activite`.
 - **Correction :** 2026-12-11, `text-slate-400` → `text-slate-500`.
 - **Dépendances :** T006
+
+### T086 : Cases d’image noires et icônes pleines sous un design sur mesure
+- **Phase :** Later | **Priorité :** Indispensable | **Estimation :** 0.2 jours | **Statut :** Terminé
+- **Gravité :** Majeure (designs Gemini réels de l’étape 43, sites 2 à 4, toutes les pages ; trouvé par l’étape 43 le 2026-12-12 ; présent depuis l’étape 37)
+- **Étapes :** Générer un design sur mesure pour un site sans images, sans que le CSS du design ne règle le remplissage des SVG ; publier ; ouvrir l’accueil et la boutique.
+- **Résultat attendu :** Les cases sans image montrent l’illustration de remplacement ; les icônes de la plateforme (en-tête, panier, compte, bandeau de réassurance) sont des dessins au trait.
+- **Résultat obtenu :** Cases d’image entièrement noires et icônes en formes pleines (la loupe devient un disque) : sous un design sur mesure, ni `base.css` ni le CSS du thème ne sont chargés, et une forme SVG sans `fill` est noire. Le site 1 y échappait seulement grâce à sa règle `svg{fill:none}`.
+- **Critères d'acceptation :** `platform.css` donne aux SVG de la plateforme un style neutre (`currentColor`, transparent, à spécificité nulle, que le design peut remplacer) ; les SVG propres d’un design gardent leurs couleurs ; la feuille d’exemple envoyée à Gemini nomme les classes de l’illustration.
+- **Correction :** 2026-12-12, `:where(.sf-ph__…)` et `:where(svg.sf-svg, svg.sf-icon)` dans `shared/templates/platform.css`, classe `sf-svg` sur toutes les icônes de la plateforme (`site-parts.ts`, `account-parts.ts`, `site-runtime/shop.ts`), classes `.sf-ph__…` dans `stub-parts.ts`.
+- **Dépendances :** T071
+
+### T087 : Plusieurs sites du même secteur reçoivent la même mise en page sur mesure
+- **Phase :** Later | **Priorité :** Indispensable | **Estimation :** 0.1 jours | **Statut :** Terminé
+- **Gravité :** Majeure (étape 43, designs Gemini réels des 4 commerces fictifs ; trouvé le 2026-12-12 ; présent depuis l’étape 37)
+- **Étapes :** Demander un design sur mesure pour plusieurs sites du même secteur.
+- **Résultat attendu :** Des mises en page différentes (décision `design-full` : chaque design est unique, et différent des autres).
+- **Résultat obtenu :** La direction de mise en page venait d’un hachage de l’identifiant du site modulo 6 : 3 des 4 sites de test ont reçu « Écran partagé », et les sites 1 et 2 ne différaient que par les couleurs et les polices.
+- **Critères d'acceptation :** les demandes successives d’un même secteur parcourent les 6 directions ; une nouvelle demande pour le même site passe à la suivante.
+- **Correction :** 2026-12-12, `DesignInput.directionIndex` = nombre de designs déjà demandés pour des sites du même secteur, `designDirection()` = direction `directionIndex % 6`.
+- **Dépendances :** T071

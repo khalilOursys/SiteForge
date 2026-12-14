@@ -12,6 +12,8 @@ import {
   customSiteTemplate,
   designContractSource,
   designFontThemes,
+  DESIGN_ANIMATIONS,
+  invalidGridTemplates,
   platformCss,
   renameReservedClasses,
   themeFontFamilies,
@@ -246,6 +248,31 @@ describe('cleanDesignHtml', () => {
     assert.equal(cleanDesignHtml('<div data-sf="contact-form">x</div>').text, '<div>x</div>');
   });
 
+  it('keeps the entrance effects of data-sf-anim and drops any other value', () => {
+    for (const effect of DESIGN_ANIMATIONS) {
+      const html = `<div data-sf="reveal" data-sf-anim="${effect}">x</div>`;
+      assert.deepEqual(cleanDesignHtml(html), { text: html, removed: [] });
+    }
+    const { text, removed } = cleanDesignHtml('<div data-sf="reveal" data-sf-anim="spin">x</div>');
+    assert.equal(text, '<div data-sf="reveal">x</div>');
+    assert.deepEqual(removed, ['attribute "data-sf-anim" value']);
+  });
+
+  it('keeps the soft & premium effects: color-mix, backdrop-filter, layered shadows', () => {
+    const css =
+      `.a { background: color-mix(in srgb, var(--sf-ink) 45%, transparent); backdrop-filter: blur(6px); ` +
+      `-webkit-backdrop-filter: blur(6px); box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px -8px rgb(0 0 0 / 18%) }`;
+    const { text, removed } = cleanDesignCss(css);
+    assert.deepEqual(removed, []);
+    for (const part of [
+      'color-mix(in srgb, var(--sf-ink) 45%, transparent)',
+      'backdrop-filter:blur(6px)',
+      '0 12px 32px -8px',
+    ]) {
+      assert.ok(text.includes(part), `${part} in ${text}`);
+    }
+  });
+
   it('escapes stray brackets and drops an unclosed tag and unknown elements', () => {
     assert.equal(cleanDesignHtml('<p>1 < 2</p>').text, '<p>1 &lt; 2</p>');
     assert.equal(cleanDesignHtml('<p>a</p><img src="x').text, '<p>a</p>');
@@ -348,6 +375,37 @@ describe('design fonts', () => {
 });
 
 describe('checkDesignTemplate', () => {
+  it('refuses a grid track list the browser would drop (auto-fit next to fr)', () => {
+    assert.deepEqual(
+      invalidGridTemplates(
+        '.a{grid-template-columns:1.4fr repeat(auto-fit, minmax(11rem, 1fr));}' +
+          '.b{grid-template-columns:repeat(auto-fill,minmax(12rem,1fr)) auto;}' +
+          '.c{grid-template-rows:repeat(auto-fit,10rem) repeat(auto-fill,5rem);}',
+      ),
+      [
+        'grid-template-columns: 1.4fr repeat(auto-fit, minmax(11rem, 1fr))',
+        'grid-template-columns: repeat(auto-fill,minmax(12rem,1fr)) auto',
+        'grid-template-rows: repeat(auto-fit,10rem) repeat(auto-fill,5rem)',
+      ],
+    );
+    assert.deepEqual(
+      invalidGridTemplates(
+        '.a{grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr));}' +
+          '.b{grid-template-columns:minmax(16rem, 1.4fr) repeat(auto-fit, minmax(11rem, 1fr));}' +
+          '.c{grid-template-columns:[full-start] 18rem repeat(auto-fill, 10rem) [full-end];}' +
+          '.d{grid-template-columns:1.4fr 1fr 1fr;}' +
+          '.e{grid-template-columns:var(--cols) repeat(auto-fit, 10rem);}',
+      ),
+      [],
+    );
+    const problems = checkDesignTemplate({
+      ...design(),
+      css: `${DESIGN_CSS}\n.f{grid-template-columns:1.4fr repeat(auto-fit, minmax(11rem, 1fr));}`,
+    });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /grid-template-columns: 1\.4fr repeat.*invalid CSS.*one column/);
+  });
+
   it('accepts the sample design and the bare contract', () => {
     assert.deepEqual(checkDesignTemplate(design()), []);
     assert.deepEqual(
@@ -501,7 +559,11 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
   });
 
   it('keeps platform.css to behaviour: no colour, font or background', () => {
-    const css = platformCss();
+    // The one exception: every window's black see-through backdrop, which no design can change.
+    const backdrop =
+      /\[data-sf='menu'\]\s*\{\s*background-color:\s*rgb\(0 0 0 \/ 0\.5\) !important;\s*\}/;
+    assert.match(platformCss(), backdrop);
+    const css = platformCss().replace(backdrop, '');
     assert.ok(css.includes('[hidden]'));
     assert.ok(css.includes("[data-sf='menu']"));
     assert.ok(css.includes('[data-sf-track]'));
@@ -510,6 +572,26 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
       /(?:^|[\s;{])(?:color|background(?:-color)?|font(?:-family|-size)?)\s*:/,
     );
     assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b|rgba?\(/i);
+    // The placeholder's SVG parts get a neutral default (no black boxes): text colour or clear.
+    for (const [, value] of css.matchAll(/(?:fill|stroke)\s*:\s*([^;]+);/g)) {
+      assert.match(value.trim(), /^(?:currentColor|transparent|none)$/);
+    }
+    assert.ok(css.includes(':where(.sf-ph__bg)'));
+    assert.ok(css.includes(':where(svg.sf-svg, svg.sf-icon)'));
+    assert.ok(!css.includes('{{'), 'inlined in every page: no marker, even in a comment');
+  });
+
+  it('gives every entrance effect a start state, and none under reduced motion', () => {
+    const css = platformCss();
+    for (const effect of DESIGN_ANIMATIONS.filter((name) => name !== 'fade-up')) {
+      assert.ok(css.includes(`.sf-reveal[data-sf-anim='${effect}']`), effect);
+    }
+    assert.ok(css.includes("[data-sf-anim='stagger'] > *"));
+    assert.ok(css.includes('var(--sf-i, 0)'));
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    for (const rule of ['transition-delay: 0s !important', 'animation-delay: 0s !important']) {
+      assert.ok(reduced.includes(rule), rule);
+    }
   });
 
   const showcaseRoutes: SiteRoute[] = [

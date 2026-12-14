@@ -110,7 +110,7 @@ ${reassurance(P)}
 
 {{#define about}}
 <section class="nt-about" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <div class="nt-about__head">
+  <div class="nt-about__head" data-sf="reveal" data-sf-anim="fade">
     <p class="nt-pill">{{section.eyebrow}}</p>
     <h2 class="nt-title">{{section.title}}</h2>
   </div>
@@ -120,7 +120,7 @@ ${reassurance(P)}
   </div>
   <div class="nt-about__media">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
   {{#if section.values}}
-  <ul class="nt-tiles">
+  <ul class="nt-tiles" data-sf="reveal" data-sf-anim="stagger">
     {{#each section.values}}
     <li class="nt-tile">
       <h3>{{this.title}}</h3>
@@ -139,7 +139,7 @@ ${reassurance(P)}
     <h2 class="nt-title">{{section.title}}</h2>
     {{#if section.intro}}<p class="nt-head2__intro">{{section.intro}}</p>{{/if}}
   </div>
-  <ul class="nt-tiles">
+  <ul class="nt-tiles" data-sf="reveal" data-sf-anim="stagger">
     {{#each section.items}}
     <li class="nt-tile nt-tile--service">
       <h3>{{this.title}}</h3>

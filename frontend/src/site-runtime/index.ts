@@ -172,21 +172,29 @@ function initMenu(menu: HTMLElement): void {
  * categories and the same list in the mobile menu. Escape folds it and puts the focus back on the
  * button. With `data-sf-float` (the desktop menu that floats over the page) it also folds when the
  * focus or a click goes elsewhere, and Escape stops the hover from opening it until the pointer
- * leaves (CSS `.is-dismissed`).
+ * leaves (CSS `.is-dismissed`). It also opens when a mouse enters it, whatever the design's CSS
+ * (step 43 part B: a Gemini design never opened on hover), and folds 250 ms after the mouse
+ * leaves, so a gap between the link and the panel doesn't close it; a click on the button while
+ * hover-opened keeps it open.
  */
 function initDropdown(block: HTMLElement): void {
   const button = block.querySelector<HTMLButtonElement>('[data-sf-toggle]');
   if (!button) return;
   const floating = block.hasAttribute('data-sf-float');
   const isOpen = () => block.classList.contains('is-open');
+  let hoverOpened = false;
+  let leaveTimer = 0;
   const set = (open: boolean) => {
+    hoverOpened = false;
+    window.clearTimeout(leaveTimer);
     block.classList.toggle('is-open', open);
     button.setAttribute('aria-expanded', String(open));
   };
 
   button.addEventListener('click', () => {
     block.classList.remove('is-dismissed');
-    set(!isOpen());
+    if (hoverOpened) hoverOpened = false;
+    else set(!isOpen());
   });
   block.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
@@ -199,7 +207,19 @@ function initDropdown(block: HTMLElement): void {
     button.focus();
   });
   if (!floating) return;
-  block.addEventListener('mouseleave', () => block.classList.remove('is-dismissed'));
+  const fineHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+  block.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse' || !fineHover.matches) return;
+    window.clearTimeout(leaveTimer);
+    if (isOpen() || block.classList.contains('is-dismissed')) return;
+    set(true);
+    hoverOpened = true;
+  });
+  block.addEventListener('pointerleave', (event) => {
+    block.classList.remove('is-dismissed');
+    if (event.pointerType !== 'mouse' || !hoverOpened) return;
+    leaveTimer = window.setTimeout(() => set(false), 250);
+  });
   block.addEventListener('focusout', (event) => {
     const next = event.relatedTarget;
     if (isOpen() && !(next instanceof Node && block.contains(next))) set(false);
@@ -356,12 +376,19 @@ function initTabs(root: HTMLElement): void {
 /**
  * `data-sf="reveal"`: the element fades and rises in the first time it scrolls into view. Only
  * elements below the first screen are hidden, and only by this script, so a page without it (or
- * with reduced motion) shows everything at once.
+ * with reduced motion) shows everything at once. `data-sf-anim` picks another entrance (fade,
+ * slide-left, slide-right, zoom; the CSS is in platform.css); with `stagger` the children appear
+ * one after another, each numbered in `--sf-i`.
  */
 function initReveal(el: HTMLElement): void {
   // Not in the Step 6 preview: it reloads on every edit, which would replay the entrance each time.
   if (isPreview() || reducedMotion() || !('IntersectionObserver' in window)) return;
   if (el.getBoundingClientRect().top < window.innerHeight) return;
+  if (el.dataset.sfAnim === 'stagger') {
+    Array.from(el.children).forEach((child, index) => {
+      if (child instanceof HTMLElement) child.style.setProperty('--sf-i', String(index));
+    });
+  }
   el.classList.add('sf-reveal');
   const observer = new IntersectionObserver(
     (entries) => {

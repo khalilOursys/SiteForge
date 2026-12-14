@@ -6,6 +6,7 @@ import {
   checkDesignTemplate,
   cleanDesignCss,
   cleanDesignHtml,
+  DESIGN_ANIMATIONS,
   DESIGN_DEFINES,
   type SiteDesignFiles,
 } from '@siteforge/shared';
@@ -61,6 +62,7 @@ const INPUT: DesignInput = {
   palette: { primary: '#7c2d12', secondary: '#1c1917', accent: '#ca8a04' },
   brief: null,
   previousDesigns: 0,
+  directionIndex: 0,
 };
 
 const COMBINATIONS = STUB_DESIGNS.length;
@@ -269,21 +271,18 @@ describe('design prompts', () => {
     expect(designFontList()).toContain('Bodoni Moda Variable');
   });
 
-  it('gives each request a layout direction: stable per site, the next one for a new design', () => {
+  it('gives each request a layout direction: the next one for each request of the sector', () => {
     const direction = designDirection(INPUT);
-    expect(DESIGN_DIRECTIONS).toContain(direction);
-    expect(designDirection(INPUT)).toBe(direction);
+    expect(direction).toBe(DESIGN_DIRECTIONS[0]);
     expect(buildDesignCallPrompt(INPUT, SKELETON, step)).toContain(
       `Direction de mise en page : ${direction}`,
     );
-    const next = designDirection({ ...INPUT, previousDesigns: 1 });
-    expect(DESIGN_DIRECTIONS.indexOf(next)).toBe(
-      (DESIGN_DIRECTIONS.indexOf(direction) + 1) % DESIGN_DIRECTIONS.length,
-    );
-    // Sites of one sector start apart: 12 site ids cover several directions.
-    const ids = Array.from({ length: 12 }, (_, n) => `site-${n}-6f1c2a3b`);
-    const used = new Set(ids.map((siteId) => designDirection({ siteId, previousDesigns: 0 })));
-    expect(used.size).toBeGreaterThanOrEqual(4);
+    // Consecutive requests of a sector all differ, round the list.
+    const count = DESIGN_DIRECTIONS.length;
+    const used = Array.from({ length: count }, (_, n) => designDirection({ directionIndex: n }));
+    expect(new Set(used).size).toBe(count);
+    expect(designDirection({ directionIndex: count + 2 })).toBe(DESIGN_DIRECTIONS[2]);
+    expect(designDirection({ directionIndex: -1 })).toBe(DESIGN_DIRECTIONS[0]);
   });
 
   it('states the rules: own classes, the platform’s two, the behaviours, the files', () => {
@@ -292,6 +291,25 @@ describe('design prompts', () => {
     expect(GEMINI_DESIGN_INSTRUCTION).toContain('« dz- »');
     expect(GEMINI_DESIGN_INSTRUCTION).toContain('--sf-surface: #rrggbb');
     expect(GEMINI_DESIGN_INSTRUCTION).not.toContain('CSS standard');
+  });
+
+  it('asks for the « soft & premium » look and the entrance effects (step 43 part B)', () => {
+    for (const effect of DESIGN_ANIMATIONS) {
+      expect(GEMINI_DESIGN_INSTRUCTION).toContain(`"${effect}"`);
+    }
+    for (const rule of [
+      'data-sf-anim',
+      'backdrop-filter',
+      'color-mix',
+      'border-radius: 999px',
+      'feuille du bas sous 576 px',
+      'tiroir pleine hauteur',
+      'un minimum à dépasser, pas un modèle à recopier',
+      '« Lina »',
+      'prefers-reduced-motion',
+    ]) {
+      expect(GEMINI_DESIGN_INSTRUCTION).toContain(rule);
+    }
   });
 
   it('asks a repair with the files, the problems and the answer’s form', () => {
