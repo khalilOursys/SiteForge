@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import {
-  DESIGN_BRIEF_MAX_LENGTH,
   DESIGN_MESSAGES,
   designLabel,
   freeDesignsUsedLabel,
@@ -9,6 +8,7 @@ import {
 } from '@siteforge/shared';
 import { Check, LoaderCircle, Sparkles } from 'lucide-react';
 import type { ConfirmModalState } from '../App';
+import { DesignBriefField } from './DesignBriefField';
 
 /** « 10/12/2026 ». */
 const formatDateFr = (iso: string) =>
@@ -30,7 +30,7 @@ interface SiteCustomDesignsProps {
  * The « Design du site » block of the Step 6 « Design » tab (step 37, T071, decisions `design-tab`
  * and `custom-design-access`): the sector's standard template, then each custom design the AI
  * wrote (« Design IA n° N »), each with a small preview and « Utilisé » / « Utiliser »; the
- * optional wish and « Générer un design avec l'IA », with the free designs used; from the 4th
+ * optional description (`DesignBriefField`, step 44) and « Générer un design avec l'IA », with the free designs used; from the 4th
  * design, the app's confirmation modal first. The design is written in the background: the block
  * says so and the new design is applied when it is ready (`useSiteDesigns`).
  */
@@ -38,8 +38,6 @@ export function SiteCustomDesigns({ state, renderThumbnail, onConfirm }: SiteCus
   const { data, error, activeId, sources, requesting } = state;
   const [brief, setBrief] = useState('');
   const titleId = useId();
-  const briefId = useId();
-  const briefHintId = useId();
 
   const generating = data?.generating ?? false;
   const dailyLimitReached = data ? data.todayCount >= data.dailyLimit : false;
@@ -116,26 +114,7 @@ export function SiteCustomDesigns({ state, renderThumbnail, onConfirm }: SiteCus
 
       {data && (
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-          <div className="space-y-1.5">
-            <label htmlFor={briefId} className="block text-xs font-semibold text-slate-800">
-              Votre souhait (facultatif)
-            </label>
-            <textarea
-              id={briefId}
-              value={brief}
-              onChange={(e) => setBrief(e.target.value)}
-              maxLength={DESIGN_BRIEF_MAX_LENGTH}
-              rows={2}
-              disabled={busy}
-              placeholder="Ex. : plus moderne, tons sombres, très aéré"
-              aria-describedby={briefHintId}
-              className="block w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-700 focus:outline-2 focus:outline-blue-700 disabled:bg-slate-100"
-            />
-            <p id={briefHintId} className="text-xs text-slate-600">
-              L’IA s’en inspire pour la mise en page et le style. {brief.length} /{' '}
-              {DESIGN_BRIEF_MAX_LENGTH} caractères.
-            </p>
-          </div>
+          <DesignBriefField value={brief} onChange={setBrief} disabled={busy} rows={4} />
 
           <button
             type="button"

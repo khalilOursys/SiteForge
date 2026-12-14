@@ -600,6 +600,9 @@ model SiteDesign {
   markers       Json?
   /// The quality report at 375 and 1280 px (decision `design-checks`).
   checks        Json?
+  /// The layout recipe sent to the AI (step 44, T088, shared `designRecipeSchema`): header, hero,
+  /// cards, rhythm, shapes, mood. Null for the designs made before step 44.
+  recipe        Json?
   /// Why a failed design was not used (English, for the logs and the admin; never shown raw).
   failureReason String?       @map("failure_reason")
   billing       DesignBilling @default(free)

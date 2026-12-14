@@ -15,6 +15,8 @@ import {
   DESIGN_MESSAGES,
   designActivateSchema,
   designNeedsConfirmation,
+  type DesignRecipe,
+  designRecipeSchema,
   designRequestSchema,
   DESIGNS_PER_DAY,
   detectSector,
@@ -23,6 +25,7 @@ import {
   isSiteTheme,
   paletteSchema,
   parseTemplate,
+  pickDesignRecipe,
   STYLE_PRESETS,
   themeForSector,
   type SiteDesignFiles,
@@ -30,7 +33,7 @@ import {
   type SiteDesignsResponse,
   type StylePreset,
 } from '@siteforge/shared';
-import type { Prisma, Site, SiteDesign } from '../generated/prisma/client';
+import { Prisma, type Site, type SiteDesign } from '../generated/prisma/client';
 import { parseBody } from '../catalogue/parse-body';
 import { FilesService } from '../files/files.service';
 import { GeneratorError } from '../generation/gemini/gemini.generator';
@@ -89,6 +92,47 @@ const checksJson = (report: DesignCheckReport | null) =>
   report ? (report as unknown as Prisma.InputJsonObject) : undefined;
 
 /**
+ * The layout recipe of a new design of `site` (step 44, T088, decision `design-recipe`): the
+ * combination furthest from the recipes of the ready designs of every site of the same sector and
+ * pack (oldest first), never one of this site's own. Failed designs never count; designs still
+ * generating do (two shops asking at once get different recipes), unless lost. A transaction-wide
+ * advisory lock per sector and pack makes concurrent requests of other sites wait for this pick.
+ * Designs made before step 44 have no recipe and are ignored.
+ */
+async function pickRecipe(
+  tx: Prisma.TransactionClient,
+  site: Site,
+  now: Date,
+): Promise<DesignRecipe> {
+  const group = `design-recipe:${site.sector ?? ''}:${site.pack}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${group}))`;
+  const rows = await tx.siteDesign.findMany({
+    where: {
+      recipe: { not: Prisma.AnyNull },
+      site: { sector: site.sector, pack: site.pack },
+      OR: [
+        { status: 'ready' },
+        {
+          status: 'generating',
+          createdAt: { gte: new Date(now.getTime() - STALE_GENERATION_MS) },
+        },
+      ],
+    },
+    select: { recipe: true, siteId: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  const used: DesignRecipe[] = [];
+  const siteUsed: DesignRecipe[] = [];
+  for (const row of rows) {
+    const parsed = designRecipeSchema.safeParse(row.recipe);
+    if (!parsed.success) continue;
+    used.push(parsed.data);
+    if (row.siteId === site.id) siteUsed.push(parsed.data);
+  }
+  return pickDesignRecipe(used, siteUsed, site.id);
+}
+
+/**
  * Midnight in Paris of the day `now` falls in, as an instant: the « 10 per day » of
  * `custom-design-access` follows the French calendar day (« Réessayez demain »). The offset is the
  * one of `now`, which is off by an hour only on the two nights the clocks change.
@@ -117,7 +161,7 @@ export function toDesignInput(
   site: Site,
   brief: string | null,
   previousDesigns: number,
-  directionIndex = 0,
+  recipe: DesignRecipe = pickDesignRecipe([], [], site.id),
 ): DesignInput {
   const text = [site.activity, site.description].filter(Boolean).join(' ') || site.name;
   const sector = isSector(site.sector) ? site.sector : detectSector(text);
@@ -136,7 +180,7 @@ export function toDesignInput(
     palette: palette.success ? palette.data : { ...STYLE_PALETTES[style] },
     brief,
     previousDesigns,
-    directionIndex,
+    recipe,
   };
 }
 
@@ -183,7 +227,7 @@ export class DesignsService {
     const owned = await this.sites.findOwned(clientId, siteId);
     const now = new Date();
 
-    const { design, site, directionIndex } = await this.prisma.$transaction(async (tx) => {
+    const { design, site, recipe } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM site WHERE id = ${owned.id}::uuid FOR UPDATE`;
       await tx.siteDesign.updateMany({
         where: {
@@ -214,10 +258,7 @@ export class DesignsService {
       if (needsConfirmation && !confirm) {
         throw new ConflictException(DESIGN_MESSAGES.confirmRequired);
       }
-      // The layout direction rotates over the sector's requests (`designDirection()`).
-      const directionIndex = await tx.siteDesign.count({
-        where: { site: { sector: site.sector } },
-      });
+      const recipe = await pickRecipe(tx, site, now);
       const design = await tx.siteDesign.create({
         data: {
           siteId: site.id,
@@ -225,12 +266,13 @@ export class DesignsService {
           model: this.generator.model,
           brief,
           billing: needsConfirmation ? 'confirmed' : 'free',
+          recipe,
         },
       });
-      return { design, site, directionIndex };
+      return { design, site, recipe };
     });
 
-    const input = toDesignInput(site, brief, site.customDesignCount, directionIndex);
+    const input = toDesignInput(site, brief, site.customDesignCount, recipe);
     const run = this.run(design, site, input).finally(() => this.running.delete(design.id));
     this.running.set(design.id, run);
     return this.toResponse(site.id);

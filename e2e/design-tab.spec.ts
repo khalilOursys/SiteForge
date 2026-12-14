@@ -96,7 +96,9 @@ test('Step 6 « Design »: a custom design on request, used, and back (T071)', a
   await auditScreen(page, testInfo, '37-design-tab');
 
   // « Générer un design avec l'IA » with a wish: the waiting state, then the design, applied.
-  await page.getByLabel('Votre souhait (facultatif)').fill('plus moderne, très aéré');
+  await page
+    .getByLabel('Décrivez le design que vous souhaitez (facultatif)')
+    .fill('plus moderne, très aéré');
   await page.getByRole('button', { name: 'Générer un design avec l’IA' }).click();
   await expect(page.getByText(DESIGN_MESSAGES.generating)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Création en cours…' })).toBeDisabled();

@@ -12,8 +12,24 @@ import { TEMPLATE_DEFINES, TEMPLATE_FRAGMENTS } from './site-template.js';
 export const DESIGN_HTML_MAX_BYTES = 200 * 1024;
 export const DESIGN_CSS_MAX_BYTES = 100 * 1024;
 
-/** The client's optional wish sent to the AI (« Votre souhait », decision `design-tab`). */
-export const DESIGN_BRIEF_MAX_LENGTH = 300;
+/**
+ * The client's optional description of the design they want, sent to the AI as quoted data
+ * (decision `design-tab`; 300 characters until step 44, then a real prompt, decision
+ * `design-long-brief`). It changes the look, never the rules: the prompt quotes it, the cleaning
+ * and the browser checks still apply.
+ */
+export const DESIGN_BRIEF_MAX_LENGTH = 2000;
+
+/**
+ * Example descriptions to start from (decision `design-at-creation-mockup`), shown as buttons
+ * under the field in the wizard's « Design sur mesure » choice and in the Design tab.
+ */
+export const DESIGN_BRIEF_EXAMPLES: readonly string[] = [
+  'Un site sombre et élégant : fond presque noir, titres fins en majuscules, beaucoup d’espace et de grandes photos.',
+  'Chaleureux et artisanal : tons crème et terre cuite, coins arrondis, l’ambiance d’une boutique de village.',
+  'Moderne et coloré : grands aplats de couleur vive, très gros titres, des prix bien visibles sur les produits.',
+  'Minimaliste et lumineux : beaucoup de blanc, une seule couleur d’accent, une mise en page en colonnes comme un magazine.',
+];
 
 /** Successful designs per site before each new one needs a confirmation (`custom-design-access`). */
 export const FREE_CUSTOM_DESIGNS = 3;
@@ -46,7 +62,7 @@ export const designRequestSchema = z.object({
     .string()
     .trim()
     .max(DESIGN_BRIEF_MAX_LENGTH, {
-      error: `Votre souhait fait ${DESIGN_BRIEF_MAX_LENGTH} caractères au plus.`,
+      error: `Votre description fait ${DESIGN_BRIEF_MAX_LENGTH.toLocaleString('fr-FR')} caractères au plus.`,
     })
     .nullish()
     .transform((brief) => brief || null),
@@ -181,4 +197,11 @@ export const DESIGN_MESSAGES = {
   confirmText: `Vous avez utilisé vos ${FREE_CUSTOM_DESIGNS} designs gratuits pour ce site. Ce nouveau design est offert pendant la bêta.`,
   inUse:
     'Ce design est utilisé par votre site ou sa version publiée : il ne peut pas être supprimé.',
+  /** The wizard's waiting panel, after the plan (step 44, decision `design-at-creation`). */
+  creating:
+    'Création de votre design sur mesure… (quelques minutes). Vous pouvez ouvrir l’aperçu dès maintenant : votre site y garde le design standard, puis le nouveau design s’applique tout seul dès qu’il est prêt. Vous le retrouverez dans l’onglet « Design ».',
+  /** The wizard's fallback title when the design at creation could not be made. */
+  standardFallback: 'Votre site utilise le design standard',
+  retryInDesignTab:
+    'Vous pourrez demander un design sur mesure dans l’onglet « Design » de l’aperçu.',
 } as const;
