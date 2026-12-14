@@ -499,7 +499,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Dépendances :** T072
 
 ### T088 : Designs sur mesure tous différents, même avec des centaines de boutiques
-- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Deux boutiques du secteur alimentation ont reçu des designs sur mesure qui se ressemblent (2026-12-12) : la direction de mise en page de T087 dépend du nombre de toutes les demandes du secteur, échecs compris, et 6 directions ne suffisent pas pour des centaines de sites (environ 167 sites par mise en page pour 1 000 boutiques). Remplacer les 6 directions par une **recette** de choix indépendants (en-tête, héros, carte produit, rythme des sections, formes, ambiance claire / foncée / colorée ; environ 5 760 combinaisons), enregistrée avec chaque design ; chaque nouvelle demande reçoit la combinaison la plus éloignée des recettes des designs réussis du même secteur et du même pack, jamais une recette déjà utilisée par le site. Le souhait du client l'emporte toujours. Étape 44, partie A (décision `design-scale-step`).
 - **Critères d'acceptation :** La recette est enregistrée dans `site_design` (migration) et envoyée à Gemini à la place de la direction ; les demandes échouées ne changent pas le choix suivant ; deux designs réussis d'un même secteur et d'un même pack n'ont jamais la même recette tant qu'il reste des combinaisons (test de 1 000 tirages) ; deux boutiques du même secteur, avec un échec entre les deux, reçoivent des recettes qui diffèrent sur au moins 3 choix ; le client valide des designs Gemini réels d'un même secteur, côte à côte.
 - **Dépendances :** T071, T087
@@ -511,7 +511,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Dépendances :** T071, T080
 
 ### T090 : Choisir un design sur mesure par l'IA dès la création du site
-- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 2 jours | **Statut :** En cours
+- **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 2 jours | **Statut :** Terminé
 - **Description :** Aujourd'hui, un site commence toujours sur le modèle standard de son secteur, et le design sur mesure se demande ensuite dans l'onglet « Design » de l'étape 6. À la fin de l'assistant, proposer « Design standard » ou « Design sur mesure par l'IA » : avec le second, le site est créé directement avec son propre design Gemini. Ajouté le 2026-12-12 : le client peut aussi décrire le design voulu dans un vrai texte, comme dans Google AI Studio (aujourd'hui un souhait de 300 caractères au plus ; proposé : 2 000), avec des exemples de textes. À décider par l'utilisateur au début de l'étape 44 (questions `design-at-creation` et `design-long-brief`).
 - **Critères d'acceptation :** Le choix apparaît dans l'assistant aux deux tailles ; avec « Design sur mesure par l'IA », le plan puis le design sont générés et le design devient le design actif quand il est prêt ; un écran d'attente, et le client peut passer à l'étape 6 pendant la génération ; le compteur de designs gratuits et la limite par jour s'appliquent ; si Gemini échoue ou si le quota est atteint, le site garde le modèle standard avec un message en français ; la liste de vérification manuelle de `frontend/README.md` est mise à jour.
 - **Dépendances :** T071
