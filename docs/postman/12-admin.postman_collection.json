@@ -87,7 +87,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/admin/clients/{{clientId}}",
-        "description": "« Fiche client ». Writes `client.view` in `admin_action` first, then 200 `AdminClientPage`: `client` (with deletion dates), `viewedAt` (that entry’s date), every site, deleted ones too (status, pack, subdomain, `publicUrl` only when online, dates, `orderCount`, `restorable`), `orders` (the 6 newest, `total`, `totalAmount` in euros) and `actions` (this client’s 20 newest log entries). 404 « Client introuvable. » (also for a malformed id; nothing logged). Each site has its billing state, trial end and Stripe references, read-only (step 45)."
+        "description": "« Fiche client ». Writes `client.view` in `admin_action` first, then 200 `AdminClientPage`: `client` (with deletion dates), `viewedAt` (that entry’s date), every site, deleted ones too (status, pack, subdomain, `publicUrl` only when online, dates, `orderCount`, `restorable`), `orders` (the 6 newest, `total`, `totalAmount` in euros) and `actions` (this client’s 20 newest log entries). 404 « Client introuvable. » (also for a malformed id; nothing logged). Each site has its billing state, trial end and Stripe references, read-only (step 45), and `extraDesigns` (step 47, T095: the paid extra AI designs to bill, on the next invoice and paid, the « Designs IA payants » row)."
       }
     },
     {

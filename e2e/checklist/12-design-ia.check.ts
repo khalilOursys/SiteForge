@@ -251,6 +251,27 @@ test('10.5, 10.6, 10.7. Design IA à la demande, retour, instantané, confirmati
     await expect(page.getByText(toBill)).toBeVisible();
     return `compteur mis à 3 en base : API sans confirm → 409 « ${DESIGN_MESSAGES.confirmRequired} » ; « ${DESIGN_MESSAGES.confirmTitle} » avec « ${confirmPriceText(price)} » ; « Annuler » ne lance rien ; « ${DESIGN_MESSAGES.confirmButton} » → ${designLabel(2)} utilisé, « 4 designs créés au total », billing pending, « ${toBill} ».`;
   });
+
+  // Step 47 (T095): a site suspended at the end of its trial can't get an extra design; the tab
+  // says why and links to Step 8.
+  await item(page, testInfo, '12.18', async () => {
+    if (!firstOk) throw new Error('10.5 a échoué');
+    await db("UPDATE abonnement SET trial_ends_at = now() - interval '1 hour' WHERE site_id = $1", [
+      siteId,
+    ]);
+    const refused = await api.post(`/api/sites/${siteId}/designs`, { data: { confirm: true } });
+    expect(refused.status()).toBe(409);
+    expect((await refused.json()).message).toBe(DESIGN_MESSAGES.extraRefused.blocked);
+    await openDesignTab(page);
+    const message = page.getByText(DESIGN_MESSAGES.extraRefused.blocked, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(generate).toBeDisabled();
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const serious = axe.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
+    await message.locator('..').getByRole('button', { name: 'Payer', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Abonnement', exact: true })).toBeVisible();
+    return `fin de l’essai passée en base : API → 409 « ${DESIGN_MESSAGES.extraRefused.blocked} » ; onglet Design : bouton désactivé, même message, ${serious.length} violation axe grave ou critique ; « Payer » ouvre l’étape 8 (« Abonnement »).`;
+  });
 });
 
 // --- 10.8 -------------------------------------------------------------------------------------

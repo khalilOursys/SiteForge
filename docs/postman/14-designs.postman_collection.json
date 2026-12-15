@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 14 - Custom designs",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 37 (T071): a whole design for one site, written by the AI on request (the Step 6 « Design » tab). Run Register or Login (02 Auth), 03 Sites › Create site (saves `siteId`) and 05 Generation (the site needs a plan) first. Every route needs the owner’s session: another client’s site answers 404, no session 401.\n\nWithout `GEMINI_API_KEY` (or with `SITE_GENERATOR=stub`) the stub writes one of three hand-made designs in a few seconds; with Gemini a design takes 1 to 6 minutes. The headless browser checks need Chromium (`npm run e2e:install`). 3 designs are free per site, then `confirm: true` is needed; 10 requests per site per Paris day, failed ones included.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 37 (T071): a whole design for one site, written by the AI on request (the Step 6 « Design » tab). Run Register or Login (02 Auth), 03 Sites › Create site (saves `siteId`) and 05 Generation (the site needs a plan) first. Every route needs the owner’s session: another client’s site answers 404, no session 401.\n\nWithout `GEMINI_API_KEY` (or with `SITE_GENERATOR=stub`) the stub writes one of three hand-made designs in a few seconds; with Gemini a design takes 1 to 6 minutes. The headless browser checks need Chromium (`npm run e2e:install`). 3 designs are free per site, then `confirm: true` is needed and, since step 47 (T095), each extra design costs the Stripe price `STRIPE_PRICE_EXTRA_DESIGN` (1,00 € TTC), added to the site's next subscription invoice (or its first « Payer » during the trial) once it is ready: a failed try costs nothing; 10 requests per site per Paris day, failed ones included.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -26,7 +26,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/sites/{{siteId}}/designs",
-        "description": "200 `SiteDesignsResponse`: `activeDesignId` (null: the sector’s standard template), `publishedDesignId`, `designs` (the ready ones, by `number`), `generating`, `lastAttempt` (status `generating` / `ready` / `failed`, `busy` when only the AI’s overload stopped it), `usedCount` / `freeCount` (3), `todayCount` / `dailyLimit` (10), `needsConfirmation`. Send it again after « Request design » until `generating` is false. Saves the newest design’s id as `designId`."
+        "description": "200 `SiteDesignsResponse`: `activeDesignId` (null: the sector’s standard template), `publishedDesignId`, `designs` (the ready ones, by `number`), `generating`, `lastAttempt` (status `generating` / `ready` / `failed`, `busy` when only the AI’s overload stopped it), `usedCount` / `freeCount` (3), `todayCount` / `dailyLimit` (10), `needsConfirmation`; since step 47 `extraPrice` (`{ amountCents, currency }`, the next extra design's price read from Stripe, null while free designs are left or when refused), `extraRefusal` (null, `past_due`, `canceled`, `blocked` or `unavailable`) and `extraDesigns` `{ toBill, toBillCents, invoiced, paid, unitAmountCents, currency }` (step 47, T095): the site's ready extra designs not paid yet (`pending` + `invoiced`) and their total in cents TTC, those already on the subscription's next invoice, those paid, and the unit price for « Designs IA à facturer : N × 1,00 € ». Send it again after « Request design » until `generating` is false. Saves the newest design’s id as `designId`."
       }
     },
     {
@@ -49,7 +49,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/designs",
-        "description": "202 `SiteDesignsResponse` with `generating: true` at once; the design is written in the background, checked in a headless browser on every page at 375 and 1280 px, then becomes the active design. `brief` is optional: the client's description of the design, quoted as data in the prompt (2,000 characters at most since step 44: 400). 409 « already generating » while one runs; 409 « confirm required » from the 4th successful design (use « Request design (confirmed) »); 429 after 10 requests today."
+        "description": "202 `SiteDesignsResponse` with `generating: true` at once; the design is written in the background, checked in a headless browser on every page at 375 and 1280 px, then becomes the active design. `brief` is optional: the client's description of the design, quoted as data in the prompt (2,000 characters at most since step 44: 400). 409 « already generating » while one runs; 409 « confirm required » from the 4th successful design (use « Request design (confirmed) »); from then on 409 with an `extraRefused` message when the site's subscription is past due, cancelled or the site is blocked, and 503 when the extra design's price isn't configured or Stripe doesn't answer; 429 after 10 requests today."
       }
     },
     {
@@ -72,7 +72,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/designs",
-        "description": "Same as « Request design », with the confirmation the 4th and later designs need (`billing` `confirmed` instead of `free`)."
+        "description": "Same as « Request design », with the confirmation the 4th and later designs need. Since step 47 (T095) the design is paid: it stays `free` while it is written and becomes `pending` (price quoted in `price_cents`) once ready, then `invoiced` (an invoice item on an active subscription) or is added to the first Checkout during the trial, then `paid`. Allowed in the billing states none, trial and active only (409 otherwise, 503 without a price). Before step 47 the extra designs were `confirmed` (free, the beta)."
       }
     },
     {
@@ -129,6 +129,80 @@
         "url": "{{baseUrl}}/sites/{{siteId}}/designs/{{designId}}/source",
         "description": "200 `{ id, html, css }`: the cleaned `index.html` (with its markers) and `style.css`, which the Step 6 preview renders with `renderSitePage()`. `Cache-Control: private, no-store`. 404 for a design of another site or one that isn’t ready."
       }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Request design (confirmed) - subscription past due, cancelled or site blocked (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/designs",
+            "description": "Step 47 (T095). With the 3 free designs used and the site's subscription `past_due`, `canceled` or `blocked` (trial ended unpaid): 409 with the French `extraRefused` message for that state (« Le dernier paiement de votre abonnement a échoué… », « Votre abonnement est résilié… », « Votre site est suspendu… »). Nothing is created or charged."
+          }
+        },
+        {
+          "name": "Request design (confirmed) - no extra design price (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/designs",
+            "description": "Step 47 (T095). With the 3 free designs used and no `STRIPE_PRICE_EXTRA_DESIGN` in `backend/.env` (or Stripe not answering): 503 « Les designs supplémentaires ne sont pas disponibles pour le moment. Réessayez plus tard. ». The free designs still work."
+          }
+        },
+        {
+          "name": "Request design - confirmation missing (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/designs",
+            "description": "From the 4th successful design, without `confirm: true`: 409 « Vos 3 designs gratuits sont utilisés… » (`confirmRequired`)."
+          }
+        }
+      ]
     }
   ]
 }
