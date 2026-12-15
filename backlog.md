@@ -668,3 +668,13 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Description :** Ajouté le 2026-12-15 (décision `preview-pc-step`, étape 48). À l’étape 6, l’onglet « Ordinateur » de l’aperçu ne prend que la largeur du panneau (environ 840 px) : le site s’affiche dans sa mise en page tablette (icône de menu, mise en page étroite), pas comme sur un vrai PC. Un troisième onglet « Grand écran » affiche le site à une vraie largeur d’ordinateur (1440 px, à confirmer) réduite pour tenir dans le panneau ; l’onglet « Ordinateur » devient « Tablette » ; « Mobile » ne change pas.
 - **Critères d'acceptation :** Les onglets « Grand écran », « Tablette » et « Mobile » (`aria-pressed`, 44 px de haut au moins) ; « Grand écran » montre l’en-tête et la mise en page d’ordinateur du site, réduits à la largeur du panneau, sans défilement horizontal ; les liens, ancres, formulaires, le diaporama, le panier et la position de défilement après une modification fonctionnent dans chaque onglet ; l’échelle suit le redimensionnement de la fenêtre ; vérifié à 375 et 1280 px, sans débordement ni nouvelle violation axe.
 - **Dépendances :** T014
+
+### T097 : Design « nuit » du générateur de test : logo trop étroit sur ordinateur
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.1 jours | **Statut :** Terminé
+- **Gravité :** Mineure (designs sur mesure du générateur de test `SITE_GENERATOR=stub`, jamais montrés aux clients avec Gemini ; trouvé par l’étape 47 le 2026-12-15 ; présent depuis l’étape 37)
+- **Étapes :** Avec `SITE_GENERATOR=stub`, créer un site avec un logo carré, puis demander des designs sur mesure jusqu’à tomber sur le design « nuit » (choisi d’après l’identifiant du site).
+- **Résultat attendu :** Le design passe les contrôles du navigateur et est proposé au client.
+- **Résultat obtenu :** Le design échoue (« 1 link(s) or button(s) smaller than 44 × 44 px: a.nt-head__brand (40 × 44 px) ») : à partir de 992 px, le lien du logo ne s’étire plus et le logo carré limité à 2,5rem lui donne 40 px de large. Les tests e2e des designs passaient seulement quand un autre design était choisi.
+- **Critères d'acceptation :** le lien du logo du design « nuit » fait au moins 44 px de large à toutes les largeurs ; le test de paiement réel des designs supplémentaires (étape 47) obtient des designs réussis.
+- **Correction :** 2026-12-15, `min-width:44px` sur `.nt-head__brand` à partir de 992 px (`backend/src/designs/stub/design-nuit.ts`).
+- **Dépendances :** T071

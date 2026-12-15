@@ -548,7 +548,7 @@ main>section{width:var(--nt-wrap);margin-inline:auto;padding-block:clamp(2.5rem,
 .nt-head__tools .sf-header__account,.nt-head__phone{display:none;}
 .nt-head__menu{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;color:var(--sf-on-primary);background:var(--sf-primary);border:0;border-radius:50%;cursor:pointer;}
 @media (min-width:576px){.nt-head__tools .sf-header__account,.nt-head__phone{display:inline-flex;}}
-@media (min-width:992px){.nt-nav{display:block;margin-inline:auto;}.nt-head__brand{flex:0 1 auto;}.nt-head__menu{display:none;}}
+@media (min-width:992px){.nt-nav{display:block;margin-inline:auto;}.nt-head__brand{flex:0 1 auto;min-width:44px;}.nt-head__menu{display:none;}}
 .nt-drawer__panel{margin-left:auto;border-radius:24px 0 0 24px;background:var(--sf-surface-alt);}
 .nt-drawer a{font-family:var(--nt-head);font-size:1.25rem;font-weight:700;}
 

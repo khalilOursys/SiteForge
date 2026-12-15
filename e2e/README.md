@@ -76,6 +76,17 @@ portail doit avoir été enregistré une fois dans le tableau de bord de test, s
 (`docs/spec/abonnement.md`, § 6). Les clients Stripe de test `e2e-…@siteforge.test` restent chez
 Stripe : les supprimer de temps en temps dans le tableau de bord de test.
 
+Le même fichier vérifie aussi les **designs IA supplémentaires** (étape 47, T095 ; il faut aussi
+`STRIPE_PRICE_EXTRA_DESIGN`) : 2 designs pendant l’essai, puis « Payer » montre l’abonnement et les
+designs en un seul total (ligne « Design IA supplémentaire » × 2, première facture payée en une
+fois) ; un 3e design avec l’abonnement actif devient une ligne en attente, présente sur la facture à
+venir (`invoices.createPreview`). Le renouvellement et la dernière facture d’un abonnement résilié
+en fin de période se vérifient avec des horloges de test, sans navigateur :
+
+```bash
+npx tsx e2e/stripe-extra-design-probe.ts   # ~1 min, supprime ses horloges et clients de test
+```
+
 ## Changements d’étape rapides (T073)
 
 `wizard-steps.spec.ts` vérifie que l’étape affichée (« Étape N sur 8 ») est toujours celle que la
