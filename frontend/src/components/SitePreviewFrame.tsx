@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 /** Wait after the last edit before the page is rewritten (each rewrite reloads the frame). */
 const RENDER_DELAY_MS = 150;
@@ -64,20 +64,33 @@ function revealInTrack(frame: HTMLIFrameElement | null, path: string): void {
  * Pages: the runtime posts `{ type: 'sf-preview-navigate', path }` when a link leads to another
  * page of the site (`/boutique`, `/produit/…`, `/#s-about`); `onNavigate` sets the `path` the
  * builder renders, and the new page shows at once, at its top or at its anchor.
+ *
+ * Scale (step 48, T096): with `renderWidth` wider than the panel (« Grand écran », 1440 px), the
+ * frame's viewport is `renderWidth` CSS pixels wide and as tall as the panel's height divided by
+ * the scale, and `transform: scale()` shrinks it into the panel, so the site shows its real desktop
+ * layout. The scale follows the panel's size (`ResizeObserver`). The wrapper clips instead of
+ * hiding the overflow: `overflow: clip` is no scroll container, so `scrollIntoView` in the frame
+ * can't scroll it sideways.
  */
 export function SitePreviewFrame({
   html,
   title,
   path = '/',
   onNavigate,
+  renderWidth,
 }: {
   html: string;
   title: string;
   /** The page shown (`/`, `/produit/…`, `/#s-about`), for its anchor and to reset the scroll. */
   path?: string;
   onNavigate?: (path: string) => void;
+  /** The page's viewport width in CSS pixels, scaled down to the panel when wider (step 48). */
+  renderWidth?: number;
 }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  /** The panel's size, measured only while a `renderWidth` is set. */
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const [shown, setShown] = useState({ html, path });
   // Another page shows at once: state adjusted while rendering (React's pattern for a prop change).
   if (path !== shown.path) setShown({ html, path });
@@ -122,6 +135,39 @@ export function SitePreviewFrame({
     revealInTrack(frameRef.current, shown.path);
   }, [shown]);
 
+  // Measured before the first paint, then on every resize of the panel (window, sidebar, tab).
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!renderWidth || !el) return;
+    // The layout size, not `getBoundingClientRect()`: Step 6's block scales in on arrival, and a
+    // transform is no resize, so a size read mid-animation would stick.
+    const measure = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      setBox((current) =>
+        current && current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [renderWidth]);
+
+  const scale =
+    renderWidth && box && box.width > 0 && renderWidth > box.width ? box.width / renderWidth : null;
+  const frameStyle: CSSProperties | undefined =
+    scale && renderWidth && box
+      ? {
+          width: `${renderWidth}px`,
+          height: `${box.height / scale}px`,
+          transform: `scale(${scale})`,
+          transformOrigin: '0 0',
+        }
+      : undefined;
+
   /** A reload: a new page opens at its anchor (or top), an edited one where the visitor was. */
   const handleLoad = () => {
     const frame = frameRef.current;
@@ -139,13 +185,20 @@ export function SitePreviewFrame({
   };
 
   return (
-    <iframe
-      ref={frameRef}
-      title={title}
-      srcDoc={shown.html}
-      sandbox="allow-scripts allow-same-origin allow-forms"
-      onLoad={handleLoad}
-      className="block h-[min(78vh,900px)] min-h-[560px] w-full border-0 bg-white"
-    />
+    <div
+      ref={boxRef}
+      data-preview-scale={scale ? scale.toFixed(4) : '1'}
+      className="relative h-[min(78vh,900px)] min-h-[560px] w-full overflow-clip bg-white"
+    >
+      <iframe
+        ref={frameRef}
+        title={title}
+        srcDoc={shown.html}
+        sandbox="allow-scripts allow-same-origin allow-forms"
+        onLoad={handleLoad}
+        style={frameStyle}
+        className={`absolute top-0 left-0 block border-0 bg-white ${frameStyle ? '' : 'h-full w-full'}`}
+      />
+    </div>
   );
 }
