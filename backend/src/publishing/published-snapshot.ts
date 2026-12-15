@@ -79,15 +79,18 @@ function designField(design: SnapshotDesign | null | undefined): { design?: Snap
 }
 
 /**
- * The content's pictures: its `image` (hero and about sections) and its hero slides' (step 38,
- * decision `lina-hero-slides`), skipping empty values and bad items.
+ * The content's pictures: its `image` (hero and about sections), its hero slides' (step 38,
+ * decision `lina-hero-slides`) and its gallery photos' (step 21), skipping empty values and bad
+ * items.
  */
 export function sectionImagesOf(content: unknown): string[] {
-  const record = content as { image?: unknown; extraSlides?: unknown } | null;
-  const slides = Array.isArray(record?.extraSlides) ? (record.extraSlides as unknown[]) : [];
+  const record = content as { image?: unknown; extraSlides?: unknown; images?: unknown } | null;
+  const list = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
   return [
     record?.image,
-    ...slides.map((slide) => (slide as { image?: unknown } | null)?.image),
+    ...[...list(record?.extraSlides), ...list(record?.images)].map(
+      (item) => (item as { image?: unknown } | null)?.image,
+    ),
   ].filter((image): image is string => typeof image === 'string' && image !== '');
 }
 

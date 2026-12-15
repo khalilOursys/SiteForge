@@ -14,6 +14,7 @@ import { PLATFORM_FILES } from './generated/templates.js';
 import { SITE_THEMES, type SiteTheme } from './sector.js';
 import {
   checkSiteTemplate,
+  OPTIONAL_DESIGN_DEFINES,
   partsIn,
   rootPathsIn,
   rootSurfaces,
@@ -791,6 +792,9 @@ export const DESIGN_DEFINE_NEEDS: Readonly<
   'hero-slide': { values: ['this'] },
   about: { values: ['section'] },
   services: { values: ['section'] },
+  gallery: { values: ['section'] },
+  hours: { values: ['section'] },
+  map: { values: ['section'] },
   contact: { parts: ['contact-form'], values: ['section'] },
   cta: { values: ['section'] },
   footer: { values: ['legalLinks', 'site'] },
@@ -1001,7 +1005,30 @@ export function checkDesignTemplate(files: SiteDesignFiles): string[] {
       `style.css: "${declaration}" is invalid CSS, so the browser ignores it and the grid becomes one column: repeat(auto-fill|auto-fit, …) can only sit next to fixed sizes (18rem, minmax(12rem, 1fr)), never next to fr, auto or content sizes; use e.g. minmax(16rem, 1.4fr) repeat(auto-fit, minmax(11rem, 1fr)) or a plain column count in a media query`,
     );
   }
-  return [...problems, ...checkSiteTemplate(design)];
+  return [...problems, ...checkSiteTemplate(design, OPTIONAL_DESIGN_DEFINES)];
+}
+
+/**
+ * The platform's blocks of `OPTIONAL_DESIGN_DEFINES` (`platform-sections.html`, step 21), parsed
+ * once: what a custom design shows for a gallery, opening hours or map it has no block for.
+ */
+let platformSections: ParsedTemplate | undefined;
+function platformSectionDefines(): ParsedTemplate['defines'] {
+  platformSections ??= parseTemplate(PLATFORM_FILES['platform-sections.html'] ?? '');
+  return platformSections.defines;
+}
+
+/** The design with the platform's block for each optional section type it doesn't define. */
+function withPlatformSections(design: ParsedTemplate): ParsedTemplate {
+  const missing = OPTIONAL_DESIGN_DEFINES.filter((name) => !design.defines.has(name));
+  if (!missing.length) return design;
+  const defines = new Map(design.defines);
+  const fallback = platformSectionDefines();
+  for (const name of missing) {
+    const define = fallback.get(name);
+    if (define) defines.set(name, define);
+  }
+  return { ...design, defines };
 }
 
 const DESIGN_CACHE_SIZE = 16;
@@ -1025,7 +1052,7 @@ export function customSiteTemplate(files: SiteDesignFiles): SiteTemplate {
   if (problems.length) throw new Error(`Custom design: ${problems.join('; ')}`);
   const template: SiteTemplate = {
     id: CUSTOM_TEMPLATE_ID,
-    page: parseTemplate(files.html),
+    page: withPlatformSections(parseTemplate(files.html)),
     baseCss: platformCss(),
     themeCss: {},
     designCss: files.css,

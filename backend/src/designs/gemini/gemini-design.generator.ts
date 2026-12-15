@@ -4,6 +4,7 @@ import {
   cleanDesignCss,
   cleanDesignHtml,
   DESIGN_DEFINES,
+  OPTIONAL_DESIGN_DEFINES,
   renameReservedClasses,
   type SiteDesignFiles,
 } from '@siteforge/shared';
@@ -80,7 +81,11 @@ export function withContractBlocks(html: string): string {
   const contract = contractDefines();
   return withDefines(
     html,
-    DESIGN_DEFINES.filter((name) => !written.has(name)).map((name) => contract.get(name) ?? ''),
+    // An optional block left out shows the platform's own, better than the contract's bare one.
+    DESIGN_DEFINES.filter(
+      (name) =>
+        !written.has(name) && !(OPTIONAL_DESIGN_DEFINES as readonly string[]).includes(name),
+    ).map((name) => contract.get(name) ?? ''),
   );
 }
 

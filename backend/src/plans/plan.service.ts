@@ -12,7 +12,13 @@ import {
   detectSector,
   faqSchema,
   FAQ_MESSAGES,
+  insertIndexOf,
+  isAddableSectionType,
   isLegalForm,
+  newSection,
+  SECTION_MESSAGES,
+  sectionDeleteError,
+  sectionOrderError,
   isSector,
   isSiteTheme,
   LEGAL_FIELD_LABELS,
@@ -222,9 +228,159 @@ export class PlanService {
     // A replaced or removed section image uploaded to this site (step 12; a hero slide's too, step
     // 38) is deleted from disk, unless the published snapshot still shows it (step 13; deleted at
     // the next publication).
+    await this.removeDroppedImages(siteId, section.content, content);
+    return {
+      id: section.id,
+      type: section.type,
+      variant: variants.includes(variant ?? '') ? variant : variants[0],
+      content,
+    } as PlanSection;
+  }
+
+  /**
+   * The site's first page (the one the generated site renders) with its sections in order.
+   * 400 when the site has no plan yet.
+   */
+  private async firstPage(
+    tx: Prisma.TransactionClient,
+    siteId: string,
+  ): Promise<{ id: string; sections: { id: string; type: string; content: unknown }[] }> {
+    const page = await tx.page.findFirst({
+      where: { siteId },
+      orderBy: { position: 'asc' },
+      select: {
+        id: true,
+        sections: {
+          orderBy: { position: 'asc' },
+          select: { id: true, type: true, content: true },
+        },
+      },
+    });
+    if (!page) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: [SECTION_MESSAGES.noPlan],
+      });
+    }
+    return page;
+  }
+
+  /**
+   * Adds a section of `type` from Step 6 (step 21, T043): its default variant and the French
+   * starting content of `defaultSectionContent()`, at the end of the first page, before the
+   * footer. One section per type (decision `section-one-per-type`); the footer can't be added.
+   * 400 for an unknown or footer type or a type the page already has. Returns the new section.
+   */
+  async addSection(siteId: string, type: string): Promise<PlanSection> {
+    if (!isAddableSectionType(type)) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: [type === 'footer' ? SECTION_MESSAGES.footerFixed : SECTION_MESSAGES.unknownType],
+      });
+    }
+    const created = await this.prisma.$transaction(async (tx) => {
+      const page = await this.firstPage(tx, siteId);
+      if (page.sections.some((section) => section.type === type)) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [SECTION_MESSAGES.duplicate],
+        });
+      }
+      const site = await tx.site.update({
+        where: { id: siteId },
+        data: { updatedAt: new Date() },
+        select: { name: true, tagline: true },
+      });
+      // The map link starts from the contact section's address (step 21).
+      const contact = page.sections.find((s) => s.type === 'contact')?.content as
+        { address?: unknown } | undefined;
+      const section = newSection(type, randomUUID(), {
+        businessName: site.name,
+        tagline: site.tagline ?? '',
+        address: typeof contact?.address === 'string' ? contact.address : '',
+      });
+      const at = insertIndexOf(page.sections as { type: SectionType }[]);
+      const order = [...page.sections.map((s) => s.id)];
+      order.splice(at, 0, section.id);
+      await tx.section.create({
+        data: {
+          id: section.id,
+          pageId: page.id,
+          type: section.type,
+          variant: section.variant,
+          position: at,
+          content: section.content as Prisma.InputJsonValue,
+        },
+      });
+      await this.writePositions(tx, order);
+      return section;
+    });
+    return created as PlanSection;
+  }
+
+  /**
+   * Deletes a section from Step 6 (step 21, T043). Never the footer, never the last section
+   * besides it (400). 404 for a section of another site or a malformed id. Its images uploaded to
+   * this site are deleted from disk unless the published snapshot still shows them.
+   */
+  async deleteSection(siteId: string, sectionId: string): Promise<void> {
+    if (!UUID_PATTERN.test(sectionId)) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
+    const removed = await this.prisma.$transaction(async (tx) => {
+      const page = await this.firstPage(tx, siteId);
+      const section = page.sections.find((s) => s.id === sectionId);
+      if (!section) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
+      const error = sectionDeleteError(page.sections as PlanSection[], sectionId);
+      if (error) {
+        throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: [error] });
+      }
+      await tx.section.delete({ where: { id: sectionId } });
+      await this.writePositions(
+        tx,
+        page.sections.filter((s) => s.id !== sectionId).map((s) => s.id),
+      );
+      await tx.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } });
+      return section;
+    });
+    await this.removeDroppedImages(siteId, removed.content, null);
+  }
+
+  /**
+   * Reorders the first page's sections from Step 6 (step 21, T043, decision `section-order`):
+   * `order` is the full list of their ids, the footer last; applied in one transaction. 400 when
+   * the list doesn't match the page's sections or moves the footer. Returns the ids in order.
+   */
+  async reorderSections(siteId: string, order: string[]): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const page = await this.firstPage(tx, siteId);
+      const error = sectionOrderError(page.sections as PlanSection[], order);
+      if (error) {
+        throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: [error] });
+      }
+      await this.writePositions(tx, order);
+      await tx.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } });
+      return order;
+    });
+  }
+
+  /** Gives each section of `ids` its index as position. */
+  private async writePositions(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {
+    for (const [position, id] of ids.entries()) {
+      await tx.section.update({ where: { id }, data: { position } });
+    }
+  }
+
+  /**
+   * Deletes the images of a section's `before` content that its `after` content (null: the
+   * section is gone) no longer uses, when they were uploaded to this site and the published
+   * snapshot doesn't show them (step 13; deleted at the next publication). Then the orphans.
+   */
+  private async removeDroppedImages(siteId: string, before: unknown, after: unknown) {
     const pathFromUrl = (url: string | null) => this.files.pathFromUrl(url);
-    const kept = new Set(sectionImagesOf(content).map(pathFromUrl));
-    const dropped = sectionImagesOf(section.content)
+    const kept = new Set(after === null ? [] : sectionImagesOf(after).map(pathFromUrl));
+    const dropped = sectionImagesOf(before)
       .map(pathFromUrl)
       .filter(
         (path): path is string => !!path?.includes(`/${siteId.toLowerCase()}/`) && !kept.has(path),
@@ -240,12 +396,6 @@ export class PlanService {
       }
     }
     await this.removeOrphanSectionImages(siteId);
-    return {
-      id: section.id,
-      type: section.type,
-      variant: variants.includes(variant ?? '') ? variant : variants[0],
-      content,
-    } as PlanSection;
   }
 
   /**

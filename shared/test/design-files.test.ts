@@ -751,3 +751,46 @@ describe('designContractSource (the Gemini reference)', () => {
     assert.ok(!bad.text.includes('loading='));
   });
 });
+
+describe('the section types a design may leave out (step 21, T044)', () => {
+  /** The design without its gallery, hours and map blocks: a design saved before step 21. */
+  const older = () =>
+    design(
+      DESIGN_HTML.replace(/\{\{#define (gallery|hours|map)\}\}[\s\S]*?\{\{\/define\}\}\n?/g, ''),
+    );
+  const extras = (): SitePlanV2 => {
+    const base = plan();
+    const sections = base.pages[0].sections;
+    sections.splice(sections.length - 1, 0, {
+      id: 'gallery',
+      type: 'gallery',
+      variant: 'mosaic',
+      content: {
+        title: 'En images',
+        intro: '',
+        images: [{ image: '/api/files/sites/s1/g1.jpg', imageAlt: 'Le four', caption: '' }],
+      },
+    });
+    return base;
+  };
+
+  it('passes the checks without them and shows the platform blocks', () => {
+    const files = older();
+    assert.ok(!files.html.includes('{{#define gallery}}'));
+    assert.deepEqual(checkDesignTemplate(files), []);
+    const html = renderSitePage({ plan: extras(), design: files, route: { page: 'gallery' } }).html;
+    assert.ok(html.includes('class="sf-ps sf-ps-gallery"'));
+    assert.ok(html.includes('alt="Le four"'));
+    assert.ok(platformCss().includes('.sf-ps-gallery__grid'));
+  });
+
+  it('uses the design own block when it has one', () => {
+    const html = renderSitePage({
+      plan: extras(),
+      design: design(),
+      route: { page: 'gallery' },
+    }).html;
+    assert.ok(!html.includes('class="sf-ps sf-ps-gallery"'));
+    assert.ok(html.includes('alt="Le four"'));
+  });
+});

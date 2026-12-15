@@ -692,6 +692,90 @@
 </section>
 {{/define}}
 
+{{#define gallery}}
+{{! Step 21 (T044): the photos of the gallery on its page /galerie; on the home page a teaser of
+    the first photos and « Voir toute la galerie ». grid: equal tiles; mosaic: the first one large. }}
+<section class="sf-section sf-gallery sf-gallery--{{section.variant}}{{#if section.teaser}} sf-gallery--teaser{{/if}}" id="{{section.anchor}}">
+  <div class="sf-container">
+    <div class="sf-heading sf-heading--center">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title">{{section.title}}</h2>
+      {{#if section.intro}}<p class="sf-heading__intro">{{section.intro}}</p>{{/if}}
+    </div>
+    <ul class="sf-gallery__grid">
+      {{#each section.images}}
+      <li class="sf-gallery__item">
+        <figure class="sf-gallery__figure">
+          <div class="sf-media sf-gallery__media"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}" decoding="async"></div>
+          {{#if this.caption}}<figcaption class="sf-gallery__caption">{{this.caption}}</figcaption>{{/if}}
+        </figure>
+      </li>
+      {{/each}}
+    </ul>
+    {{#if section.moreHref}}<p class="sf-gallery__more"><a class="sf-btn sf-btn--outline" href="{{url section.moreHref}}">Voir toute la galerie</a></p>{{/if}}
+  </div>
+</section>
+{{/define}}
+
+{{#define hours}}
+{{! Step 21 (T044): the opening hours on the Contact page, today marked. table: one row per day;
+    cards: one card per day. }}
+<section class="sf-section sf-hours sf-hours--{{section.variant}}" id="{{section.anchor}}">
+  <div class="sf-container">
+    <div class="sf-heading sf-heading--center">
+      <p class="sf-eyebrow">{{section.eyebrow}}</p>
+      <h2 class="sf-title">{{section.title}}</h2>
+    </div>
+    {{#variant table}}
+    <table class="sf-hours__table">
+      <caption class="sf-visually-hidden">{{section.title}}</caption>
+      <tbody>
+        {{#each section.days}}
+        <tr class="sf-hours__row{{#if this.today}} sf-hours__row--today{{/if}}{{#if this.closed}} sf-hours__row--closed{{/if}}" aria-current="{{this.current}}">
+          <th class="sf-hours__day" scope="row">{{this.name}}{{#if this.today}} <span class="sf-hours__badge">Aujourd’hui</span>{{/if}}</th>
+          <td class="sf-hours__time">{{this.text}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/variant}}
+    {{#variant cards}}
+    <ul class="sf-hours__cards">
+      {{#each section.days}}
+      <li class="sf-hours__card{{#if this.today}} sf-hours__card--today{{/if}}{{#if this.closed}} sf-hours__card--closed{{/if}}" aria-current="{{this.current}}">
+        <p class="sf-hours__day">{{this.name}}{{#if this.today}} <span class="sf-hours__badge">Aujourd’hui</span>{{/if}}</p>
+        {{#if this.closed}}<p class="sf-hours__time">Fermé</p>{{else}}{{#each this.ranges}}<p class="sf-hours__time">{{this.text}}</p>{{/each}}{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#if section.note}}<p class="sf-hours__note">{{section.note}}</p>{{/if}}
+  </div>
+</section>
+{{/define}}
+
+{{#define map}}
+{{! Step 21 (T044, decision map-link): the address and links that open it in OpenStreetMap or
+    Google Maps in a new tab; no embedded map. card: a centred card; band: a full-width band. }}
+<section class="sf-section sf-map sf-map--{{section.variant}}" id="{{section.anchor}}">
+  <div class="sf-container">
+    <div class="sf-map__inner">
+      <span class="sf-map__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+      <div class="sf-map__text">
+        <p class="sf-eyebrow">{{section.eyebrow}}</p>
+        <h2 class="sf-title">{{section.title}}</h2>
+        <p class="sf-map__address">{{section.address}}</p>
+        {{#if section.label}}<p class="sf-map__label">{{section.label}}</p>{{/if}}
+      </div>
+      <p class="sf-map__actions">
+        <a class="sf-btn sf-btn--solid" href="{{url section.osmHref}}" target="_blank" rel="noopener noreferrer">Voir le plan<span class="sf-visually-hidden"> sur OpenStreetMap (nouvel onglet)</span></a>
+        <a class="sf-btn sf-btn--outline" href="{{url section.googleHref}}" target="_blank" rel="noopener noreferrer">Google Maps<span class="sf-visually-hidden"> (nouvel onglet)</span></a>
+      </p>
+    </div>
+  </div>
+</section>
+{{/define}}
+
 {{#define contact}}
 {{! Lina's contact.html: a centred heading, the details as cards with an icon box, the form in a
     card (side by side from 992 px in split, one under the other in stacked). }}
@@ -915,6 +999,15 @@
           {{#if contact.phone}}<li><a class="sf-footer__link" href="tel:{{contact.phoneHref}}">{{contact.phone}}</a></li>{{/if}}
           {{#if contact.email}}<li><a class="sf-footer__link" href="mailto:{{contact.email}}">{{contact.email}}</a></li>{{/if}}
           {{#if contact.hours}}<li class="sf-footer__line sf-footer__hours"><span class="sf-footer__label">Horaires</span>{{contact.hours}}</li>{{/if}}
+        </ul>
+      </div>
+      {{/if}}
+      {{#if hours}}
+      <div class="sf-footer__col sf-footer__col--hours">
+        <h2 class="sf-footer__title">Horaires</h2>
+        <ul class="sf-footer__list">
+          {{#each hours.lines}}<li class="sf-footer__line"><span class="sf-footer__day">{{this.days}}</span> {{this.hours}}</li>{{/each}}
+          {{#if hours.note}}<li class="sf-footer__line">{{hours.note}}</li>{{/if}}
         </ul>
       </div>
       {{/if}}

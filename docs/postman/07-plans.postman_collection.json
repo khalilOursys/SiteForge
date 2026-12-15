@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 07 - Plans",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.\n\nStep 35: the plan carries `sector`, `theme` and each section's `variant` (layout), always filled in (defaults from the site's activity). The Step 6 « Design » tab saves the layout through Update section (`variant`) and the theme through Update theme.\n\nStep 38: the Step 6 editor also saves the reassurance strip (T082), the FAQ and the legal page's company details (T081) and a shop's partner brands (decision `lina-home-blocks`) through these routes. All are saved in the draft: a published site changes at the next « Republier ». 05 Generation › Draft FAQ proposes questions without saving them.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nAuth uses the httpOnly cookie `sf_session`, shared by every SiteForge collection: run Register or Login (02 Auth) first. Needs `siteId` (03 Sites › Create site) and a generated plan (05 Generation › Generate site). Get plan saves `sectionId` (the hero section) and `heroContent` (its content with a new title) for Update section.\n\nStep 08: the Step 6 editor autosaves through these routes, 03 Sites › Update palette and the `name` / `tagline` of 03 Sites › Update site.\n\nStep 35: the plan carries `sector`, `theme` and each section's `variant` (layout), always filled in (defaults from the site's activity). The Step 6 « Design » tab saves the layout through Update section (`variant`) and the theme through Update theme.\n\nStep 38: the Step 6 editor also saves the reassurance strip (T082), the FAQ and the legal page's company details (T081) and a shop's partner brands (decision `lina-home-blocks`) through these routes. All are saved in the draft: a published site changes at the next « Republier ». 05 Generation › Draft FAQ proposes questions without saving them.\n\nStep 21 (T043, T044): Add section, Update section (opening hours), Reorder sections and Delete section manage the site's list of sections; Get plan also saves `footerSectionId`, Add section saves `addedSectionId`, and Reorder sections builds `sectionOrder` in its pre-request script.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -19,7 +19,9 @@
               "  pm.environment.set('sectionId', hero.id);",
               "  const extraSlides = hero.content.extraSlides && hero.content.extraSlides.length ? hero.content.extraSlides : [{ title: 'Commandez vos gâteaux de fête', subtitle: 'Sur mesure, prêts en 48 h.', ctaLabel: 'Nous contacter', image: '', imageAlt: '' }];",
               "  pm.environment.set('heroContent', JSON.stringify({ ...hero.content, title: 'Le meilleur pain du quartier', extraSlides }));",
-              "}"
+              "}",
+              "const footer = plan && plan.pages[0].sections.find((s) => s.type === \"footer\");",
+              "if (footer) pm.environment.set('footerSectionId', footer.id);"
             ]
           }
         }
@@ -261,6 +263,113 @@
       }
     },
     {
+      "name": "Add section (opening hours)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) pm.environment.set('addedSectionId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"hours\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/sections",
+        "description": "Step 21 (T043, T044): `{ type }` adds a section with its French starting content, at the end before the footer, with its type's default layout. Types: `hero`, `about`, `services`, `gallery`, `hours`, `map`, `contact` (not `footer`). A site has at most one section of each type (decision `section-one-per-type`). The new types (step 21): `gallery` (photos on its own page `/galerie` once it has one, decision `section-pages`; starts empty), `hours` (Monday to Saturday 9 h–12 h 30 and 14 h–19 h, closed on Sunday; shown on the Contact page and in the footer) and `map` (the contact section's address, with links to OpenStreetMap and Google Maps, decision `map-link`). Saves `addedSectionId`. 201 with the section `{ id, type, variant, content }`; 400 « Ce type de section n’existe pas. », « Le site a déjà une section de ce type. », the footer (« Le pied de page reste toujours en bas du site… ») or « Générez d’abord le site avant de modifier ses sections. »; 401; 404 « Site introuvable. »."
+      }
+    },
+    {
+      "name": "Update section (opening hours)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": {\n    \"title\": \"Nos horaires\",\n    \"days\": [\n      {\n        \"closed\": false,\n        \"ranges\": [\n          {\n            \"open\": \"09:00\",\n            \"close\": \"12:30\"\n          },\n          {\n            \"open\": \"14:00\",\n            \"close\": \"19:00\"\n          }\n        ]\n      },\n      {\n        \"closed\": false,\n        \"ranges\": [\n          {\n            \"open\": \"09:00\",\n            \"close\": \"12:30\"\n          },\n          {\n            \"open\": \"14:00\",\n            \"close\": \"19:00\"\n          }\n        ]\n      },\n      {\n        \"closed\": false,\n        \"ranges\": [\n          {\n            \"open\": \"09:00\",\n            \"close\": \"12:30\"\n          },\n          {\n            \"open\": \"14:00\",\n            \"close\": \"19:00\"\n          }\n        ]\n      },\n      {\n        \"closed\": false,\n        \"ranges\": [\n          {\n            \"open\": \"09:00\",\n            \"close\": \"12:30\"\n          },\n          {\n            \"open\": \"14:00\",\n            \"close\": \"19:00\"\n          }\n        ]\n      },\n      {\n        \"closed\": false,\n        \"ranges\": [\n          {\n            \"open\": \"09:00\",\n            \"close\": \"12:30\"\n          },\n          {\n            \"open\": \"14:00\",\n            \"close\": \"19:00\"\n          }\n        ]\n      },\n      {\n        \"closed\": false,\n        \"ranges\": [\n          {\n            \"open\": \"09:00\",\n            \"close\": \"12:30\"\n          },\n          {\n            \"open\": \"14:00\",\n            \"close\": \"19:00\"\n          }\n        ]\n      },\n      {\n        \"closed\": true,\n        \"ranges\": []\n      }\n    ],\n    \"note\": \"Fermé les jours fériés\"\n  },\n  \"variant\": \"cards\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{addedSectionId}}",
+        "description": "Step 21 (T044): the opening hours' content: `days` is the week from Monday, 7 items `{ closed, ranges }` with 0 to 2 ranges `{ open, close }` in `HH:MM`, and an optional `note`. A gallery's content is `{ title, intro, images }` with up to 12 `{ image, imageAlt, caption }` (`image` from 04 Files → Upload section image; publishing is refused while a photo has no `imageAlt`, decision `gallery-limits`); a map's is `{ title, address, label }`. Run Add section first. 200 with the section; 400 with one `path: message` line per problem; 404."
+      }
+    },
+    {
+      "name": "Reorder sections",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The site's section ids, the newest before the footer moved first (the footer stays last).",
+              "pm.sendRequest({ url: pm.environment.get('baseUrl') + '/sites/' + pm.environment.get('siteId') + '/plan' }, (err, res) => {",
+              "  if (err || res.code !== 200 || !res.json().plan) return;",
+              "  const sections = res.json().plan.pages[0].sections;",
+              "  const footer = sections.filter((s) => s.type === 'footer').map((s) => s.id);",
+              "  const others = sections.filter((s) => s.type !== 'footer').map((s) => s.id);",
+              "  const moved = others.length ? [others[others.length - 1], ...others.slice(0, -1)] : others;",
+              "  pm.environment.set('sectionOrder', JSON.stringify([...moved, ...footer]));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"order\": {{sectionOrder}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/sections/order",
+        "description": "Step 21 (T043, decision `section-order`): `{ order }`, every section id of the site once, the footer last; the order sets the home page's blocks and the menu's pages. The pre-request script reads the plan and moves the last section before the footer to the top. 200 `{ order }`; 400 « L’ordre envoyé ne correspond pas aux sections du site… » or the footer moved; 401; 404."
+      }
+    },
+    {
+      "name": "Delete section",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{addedSectionId}}",
+        "description": "Step 21 (T043): deletes the section (its uploaded images go too, unless the published version still shows them). Run Add section first. 204; 400 the footer, or the last section besides it (« Le site doit garder au moins une section en plus du pied de page. »); 401; 404 « Section introuvable. »."
+      }
+    },
+    {
       "name": "Error cases",
       "item": [
         {
@@ -491,6 +600,83 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}/brands",
             "description": "400: « Les marques partenaires sont 10 au plus, chacune avec un nom… » first, then the field details. The brands stay as they were."
+          }
+        },
+        {
+          "name": "Add section - type already there (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"hero\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections",
+            "description": "400 « Le site a déjà une section de ce type. » (the generated plan has a hero)."
+          }
+        },
+        {
+          "name": "Add section - unknown type (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"blog\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections",
+            "description": "400 « Ce type de section n’existe pas. »"
+          }
+        },
+        {
+          "name": "Reorder sections - incomplete list (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order\": [\"{{footerSectionId}}\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/order",
+            "description": "400 « L’ordre envoyé ne correspond pas aux sections du site : rechargez la page puis réessayez. »"
+          }
+        },
+        {
+          "name": "Delete section - footer (400)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/sites/{{siteId}}/sections/{{footerSectionId}}",
+            "description": "400 « Le pied de page reste toujours en bas du site : il ne peut être ni déplacé ni supprimé. » Run Get plan first (it saves `footerSectionId`)."
           }
         }
       ]

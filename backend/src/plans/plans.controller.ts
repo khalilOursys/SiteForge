@@ -1,4 +1,15 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import type {
   FaqItem,
   SiteBrand,
@@ -12,6 +23,8 @@ import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { SitesService } from '../sites/sites.service';
 import {
+  AddSectionDto,
+  ReorderSectionsDto,
   UpdateBrandsDto,
   UpdateFaqDto,
   UpdateLegalDto,
@@ -63,6 +76,52 @@ export class PlansController {
       content: dto.content,
       variant: dto.variant,
     });
+  }
+
+  /**
+   * `{ type }` (step 21, T043): adds a section of that type with its French starting content, at
+   * the end before the footer. 201 with the section `{ id, type, variant, content }`; 400 unknown
+   * type, the footer, a type the site already has (decision `section-one-per-type`) or no plan
+   * yet; 404 site.
+   */
+  @Post('sections')
+  async addSection(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: AddSectionDto,
+  ): Promise<PlanSection> {
+    const site = await this.sites.findOwned(client.id, id);
+    return this.plans.addSection(site.id, dto.type);
+  }
+
+  /**
+   * `{ order }` (step 21, T043, decision `section-order`): every section id once in the new
+   * order, the footer last. 200 `{ order }`; 400 a list that doesn't match the site's sections or
+   * moves the footer; 404 site. Declared before `sections/:sectionId`.
+   */
+  @Put('sections/order')
+  async reorderSections(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Body() dto: ReorderSectionsDto,
+  ): Promise<{ order: string[] }> {
+    const site = await this.sites.findOwned(client.id, id);
+    return { order: await this.plans.reorderSections(site.id, dto.order) };
+  }
+
+  /**
+   * Deletes a section (step 21, T043). 204; 400 the footer or the last section besides it; 404
+   * site or section.
+   */
+  @Delete('sections/:sectionId')
+  @HttpCode(204)
+  async deleteSection(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+    @Param('sectionId') sectionId: string,
+  ): Promise<void> {
+    const site = await this.sites.findOwned(client.id, id);
+    await this.plans.deleteSection(site.id, sectionId);
   }
 
   /**

@@ -132,6 +132,65 @@ function variantAt(type: SectionType, i: number): string {
   return variants[Math.min(i, variants.length - 1)];
 }
 
+/**
+ * The plan with a gallery (two photos), opening hours (Monday to Saturday, closed on Sunday) and a
+ * map link before the contact section (step 21, T044).
+ */
+function withExtras(base: SitePlanV2 = plan()): SitePlanV2 {
+  const copy = structuredClone(base);
+  const sections = copy.pages[0].sections;
+  const at = sections.findIndex((s) => s.type === 'contact');
+  const open = {
+    closed: false,
+    ranges: [
+      { open: '09:00', close: '12:30' },
+      { open: '14:00', close: '19:00' },
+    ],
+  };
+  sections.splice(
+    at === -1 ? sections.length - 1 : at,
+    0,
+    {
+      id: 'gallery',
+      type: 'gallery',
+      variant: 'grid',
+      content: {
+        title: 'Le fournil en images',
+        intro: 'Nos pains et notre boutique.',
+        images: [
+          {
+            image: '/api/files/sites/s1/g1.jpg',
+            imageAlt: 'Des miches dorées',
+            caption: 'Pain de campagne',
+          },
+          { image: '/api/files/sites/s1/g2.jpg', imageAlt: 'La vitrine', caption: '' },
+        ],
+      },
+    },
+    {
+      id: 'hours',
+      type: 'hours',
+      variant: 'table',
+      content: {
+        title: 'Nos horaires',
+        days: [open, open, open, open, open, open, { closed: true, ranges: [] }],
+        note: 'Fermé les jours fériés',
+      },
+    },
+    {
+      id: 'map',
+      type: 'map',
+      variant: 'card',
+      content: {
+        title: 'Venir au fournil',
+        address: '12 rue de la Charité, 69002 Lyon',
+        label: 'Métro Bellecour',
+      },
+    },
+  );
+  return copy;
+}
+
 function withVariants(base: SitePlanV2, i: number): SitePlanV2 {
   const copy = structuredClone(base);
   for (const section of copy.pages[0].sections) {
@@ -222,11 +281,11 @@ describe('checkSiteTemplate', () => {
       defines().replace(
         '{{#define hero}}<section></section>',
         '{{#define hero}}{{#variant split}}a{{/variant}}{{#variant wavy}}b{{/variant}}',
-      ) + '{{#define gallery}}x{{/define}}<p>{{> newsletter}}</p>',
+      ) + '{{#define blog}}x{{/define}}<p>{{> newsletter}}</p>',
     );
     const problems = checkSiteTemplate(parseTemplate(source));
     assert.ok(problems.includes('Unknown part {{> newsletter}}'));
-    assert.ok(problems.includes('Unknown define "gallery"'));
+    assert.ok(problems.includes('Unknown define "blog"'));
     assert.ok(problems.includes('Unknown variant "wavy" in "hero"'));
     assert.ok(problems.includes('No block for the variant "centered" of "hero"'));
   });
@@ -303,15 +362,17 @@ describe('renderSitePage', () => {
   it('renders every section variant of the sample plan', () => {
     for (const i of [0, 1]) {
       // The home page and the three showcase pages (decision `showcase-pages`).
-      const html = (['home', 'about', 'services', 'contact'] as const)
-        .map((page) => renderSitePage({ plan: withVariants(plan(), i), route: { page } }).html)
+      const html = (['home', 'about', 'services', 'gallery', 'contact'] as const)
+        .map(
+          (page) => renderSitePage({ plan: withVariants(withExtras(), i), route: { page } }).html,
+        )
         .join(' ');
       for (const type of SECTION_TYPES) {
         const variant = variantAt(type, i);
         assert.ok(html.includes(`sf-${type}--${variant}`), `${type} ${variant}`);
       }
       // Every section, the footer included, carries its anchor (navigation and the checklist).
-      for (const section of plan().pages[0].sections) {
+      for (const section of withExtras().pages[0].sections) {
         assert.ok(html.includes(`id="s-${section.id}"`), `${section.type} anchor`);
       }
     }
@@ -1818,5 +1879,106 @@ describe('hero slides (decision `lina-hero-slides`)', () => {
       const source = { ...withSlides(slides), theme };
       assert.equal(heroHtml(source).match(/class="sf-hero__slide"/g)?.length, 3, theme);
     }
+  });
+});
+
+describe('gallery, opening hours and map link (step 21, T044)', () => {
+  const now = new Date('2026-12-15T10:00:00+01:00'); // a Tuesday in Paris
+  const render = (route: SiteRoute, base = withExtras()) =>
+    renderSitePage({ plan: base, route, now });
+
+  it('gives the gallery its page in the menu and a teaser on the home page', () => {
+    const home = render({ page: 'home' });
+    assert.equal(home.status, 200);
+    assert.ok(home.html.includes('href="/galerie"'));
+    assert.ok(home.html.includes('sf-gallery--teaser'));
+    assert.ok(home.html.includes('Voir toute la galerie'));
+    const gallery = render({ page: 'gallery' });
+    assert.equal(gallery.status, 200);
+    assert.ok(gallery.html.includes('<title>Galerie — Les Blés d’Or</title>'));
+    assert.ok(gallery.html.includes('alt="Des miches dorées"'));
+    assert.ok(gallery.html.includes('<figcaption class="sf-gallery__caption">Pain de campagne'));
+    assert.ok(!gallery.html.includes('Voir toute la galerie'));
+    assert.equal(parseSitePath('/galerie')?.page, 'gallery');
+    assert.equal(sitePath({ page: 'gallery' }), '/galerie');
+  });
+
+  it('shows no gallery page, link nor teaser before the first photo', () => {
+    const base = withExtras();
+    const gallery = base.pages[0].sections.find((s) => s.type === 'gallery');
+    if (gallery?.type === 'gallery') gallery.content.images = [];
+    assert.equal(render({ page: 'gallery' }, base).status, 404);
+    const home = render({ page: 'home' }, base).html;
+    assert.ok(!home.includes('href="/galerie"'));
+    assert.ok(!home.includes('id="s-gallery"'));
+    assert.equal(sectionPagePath(base, 'gallery'), '/');
+  });
+
+  it('puts the hours and the map under the contact details, today marked', () => {
+    const contact = render({ page: 'contact' }).html;
+    const order = ['id="s-contact"', 'id="s-hours"', 'id="s-map"'].map((id) => contact.indexOf(id));
+    assert.ok(
+      order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])),
+      String(order),
+    );
+    assert.ok(
+      contact.includes(
+        '<th class="sf-hours__day" scope="row">Mardi <span class="sf-hours__badge">Aujourd’hui</span>',
+      ),
+    );
+    assert.equal(contact.match(/aria-current="date"/g)?.length, 1);
+    assert.ok(contact.includes('9 h – 12 h 30, 14 h – 19 h'));
+    assert.ok(contact.includes('Fermé les jours fériés'));
+    // The structured hours replace the contact's free text, on the page and in the footer.
+    assert.ok(!contact.includes('Mar–Sam 7 h–19 h'));
+    assert.ok(
+      contact.includes('<span class="sf-footer__day">Lun – Sam</span> 9 h – 12 h 30, 14 h – 19 h'),
+    );
+    assert.ok(contact.includes('<span class="sf-footer__day">Dim</span> Fermé'));
+    // The map is a link (decision `map-link`): no iframe.
+    assert.ok(
+      contact.includes(
+        'href="https://www.openstreetmap.org/search?query=12%20rue%20de%20la%20Charit%C3%A9%2C%2069002%20Lyon"',
+      ),
+    );
+    assert.ok(contact.includes('https://www.google.com/maps/search/?api=1&amp;query=12%20rue'));
+    assert.ok(!contact.includes('<iframe'));
+    const home = render({ page: 'home' }).html;
+    assert.ok(!home.includes('id="s-hours"') && !home.includes('id="s-map"'));
+    assert.equal(sectionPagePath(withExtras(), 'hours'), '/contact#s-hours');
+    assert.equal(sectionPagePath(withExtras(), 'map'), '/contact#s-map');
+  });
+
+  it('keeps the hours and the map on the home page of a site without a contact section', () => {
+    const base = withExtras();
+    base.pages[0].sections = base.pages[0].sections.filter((s) => s.type !== 'contact');
+    const home = render({ page: 'home' }, base).html;
+    assert.ok(home.includes('id="s-hours"') && home.includes('id="s-map"'));
+    assert.equal(sectionPagePath(base, 'map'), '/#s-map');
+  });
+
+  it('hides a week with no open day', () => {
+    const base = withExtras();
+    const hours = base.pages[0].sections.find((s) => s.type === 'hours');
+    if (hours?.type === 'hours')
+      hours.content.days = hours.content.days.map(() => ({ closed: true, ranges: [] }));
+    const contact = render({ page: 'contact' }, base).html;
+    assert.ok(!contact.includes('id="s-hours"'));
+    assert.ok(contact.includes('Mar–Sam 7 h–19 h'), 'the free text comes back');
+  });
+
+  it('refuses to publish gallery photos without alt text', () => {
+    const base = withExtras();
+    const gallery = base.pages[0].sections.find((s) => s.type === 'gallery');
+    if (gallery?.type === 'gallery') gallery.content.images[1].imageAlt = ' ';
+    assert.deepEqual(missingImageAlts(base), ['gallery']);
+    assert.equal(sitePlanSchema.safeParse(withExtras()).success, true);
+  });
+
+  it('never offers the new types to the AI', () => {
+    const text = JSON.stringify(planJsonSchema);
+    for (const type of ['gallery', 'hours', 'map'])
+      assert.ok(!text.includes(`"const":"${type}"`), type);
+    assert.ok(text.includes('"const":"hero"'));
   });
 });

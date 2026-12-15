@@ -4,21 +4,17 @@ import {
   HERO_SLIDES_MAX,
   heroSlides,
   removeHeroSlide,
+  SECTION_TYPE_LABELS,
   updateHeroSlide,
   type HeroSlidePatch,
   type PlanSection,
   type SectionType,
   type SiteHighlight,
 } from '@siteforge/shared';
+import { GalleryPhotosEditor, HoursWeekEditor, MapLinkHint } from './ExtraSectionEditors';
 
 /** French name of each section type, for the editor and the step 5 summary. */
-export const SECTION_LABELS: Record<SectionType, string> = {
-  hero: 'Accueil',
-  about: 'À propos',
-  services: 'Services',
-  contact: 'Contact',
-  footer: 'Pied de page',
-};
+export const SECTION_LABELS: Record<SectionType, string> = SECTION_TYPE_LABELS;
 
 interface SectionContentEditorProps {
   section: PlanSection;
@@ -26,6 +22,11 @@ interface SectionContentEditorProps {
   onEdit: (mutate: (draft: PlanSection) => void) => void;
   /** The hero's slide being edited (0-based), for the preview to show it (step 38). */
   onShowSlide?: (index: number) => void;
+  /**
+   * Checks and uploads a gallery photo (step 21): its URL, or null when it failed (the caller
+   * shows why).
+   */
+  onUploadImage?: (file: File) => Promise<string | null>;
 }
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm';
@@ -51,7 +52,12 @@ function Field({
 }
 
 /** Field set of one section's content (step 06): one form per section type. */
-export function SectionContentEditor({ section, onEdit, onShowSlide }: SectionContentEditorProps) {
+export function SectionContentEditor({
+  section,
+  onEdit,
+  onShowSlide,
+  onUploadImage,
+}: SectionContentEditorProps) {
   const uid = useId();
   const fid = (name: string) => `${uid}-${section.id}-${name}`;
 
@@ -301,6 +307,90 @@ export function SectionContentEditor({ section, onEdit, onShowSlide }: SectionCo
           <p className="text-xs text-slate-500">
             Le formulaire de contact est ajouté automatiquement sous ces informations.
           </p>
+        </>
+      );
+    }
+    case 'gallery': {
+      const c = section.content;
+      const gallery = (d: PlanSection) => (d.type === 'gallery' ? d.content : null);
+      return (
+        <>
+          {text('title', 'Titre', c.title, (d, v) => {
+            const g = gallery(d);
+            if (g) g.title = v;
+          })}
+          {text(
+            'intro',
+            'Introduction',
+            c.intro,
+            (d, v) => {
+              const g = gallery(d);
+              if (g) g.intro = v;
+            },
+            2,
+          )}
+          <GalleryPhotosEditor
+            content={c}
+            onEdit={(mutate) =>
+              onEdit((d) => {
+                const g = gallery(d);
+                if (g) mutate(g);
+              })
+            }
+            onUpload={onUploadImage ?? (async () => null)}
+          />
+        </>
+      );
+    }
+    case 'hours': {
+      const c = section.content;
+      const hours = (d: PlanSection) => (d.type === 'hours' ? d.content : null);
+      return (
+        <>
+          {text('title', 'Titre', c.title, (d, v) => {
+            const h = hours(d);
+            if (h) h.title = v;
+          })}
+          <HoursWeekEditor
+            content={c}
+            onEdit={(mutate) =>
+              onEdit((d) => {
+                const h = hours(d);
+                if (h) mutate(h);
+              })
+            }
+          />
+          {text(
+            'note',
+            'Remarque (facultative, ex. « Fermé les jours fériés »)',
+            c.note,
+            (d, v) => {
+              const h = hours(d);
+              if (h) h.note = v;
+            },
+            2,
+          )}
+        </>
+      );
+    }
+    case 'map': {
+      const c = section.content;
+      const map = (d: PlanSection) => (d.type === 'map' ? d.content : null);
+      return (
+        <>
+          {text('title', 'Titre', c.title, (d, v) => {
+            const m = map(d);
+            if (m) m.title = v;
+          })}
+          {text('address', 'Adresse complète *', c.address, (d, v) => {
+            const m = map(d);
+            if (m) m.address = v;
+          })}
+          {text('label', 'Précision (facultative, ex. « Parking gratuit »)', c.label, (d, v) => {
+            const m = map(d);
+            if (m) m.label = v;
+          })}
+          <MapLinkHint content={c} />
         </>
       );
     }

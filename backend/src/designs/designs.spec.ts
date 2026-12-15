@@ -9,6 +9,7 @@ import {
   DESIGN_ANIMATIONS,
   DESIGN_BRIEF_MAX_LENGTH,
   DESIGN_DEFINES,
+  OPTIONAL_DESIGN_DEFINES,
   designRecipeLines,
   type SiteDesignFiles,
 } from '@siteforge/shared';
@@ -121,7 +122,12 @@ describe('stub designs', () => {
   it('writes every block, each design with its own classes only (nothing of the standard template)', () => {
     for (const { id, html } of STUB_DESIGNS) {
       const defines = [...html.matchAll(/\{\{#define ([a-z-]+)\}\}/g)].map((m) => m[1]);
-      expect([...defines].sort()).toEqual([...DESIGN_DEFINES].sort());
+      // The step 21 sections are left to the platform's own blocks.
+      expect([...defines].sort()).toEqual(
+        DESIGN_DEFINES.filter(
+          (name) => !(OPTIONAL_DESIGN_DEFINES as readonly string[]).includes(name),
+        ).sort(),
+      );
       const prefix = PREFIXES[id];
       const foreign = [...classesOf(html)].filter(
         (name) =>
@@ -178,7 +184,15 @@ describe('design calls (part I)', () => {
     expect([...blocks].sort()).toEqual([...DESIGN_DEFINES].sort());
     const showcase = designCalls('showcase');
     expect(showcase.map((call) => call.id)).toEqual(['skeleton', 'pages']);
-    expect(showcase[1].blocks).toEqual(['legal', 'legal-text', 'faq', 'notfound']);
+    expect(showcase[1].blocks).toEqual([
+      'gallery',
+      'hours',
+      'map',
+      'legal',
+      'legal-text',
+      'faq',
+      'notfound',
+    ]);
     expect(showcase[1].partsCss).toEqual([]);
     // Every example section of the platform parts goes to one call of a shop.
     expect(shop.flatMap((call) => call.partsCss).sort()).toEqual(
@@ -403,7 +417,8 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
   const blocksOf = (call: DesignCall, except: string[] = []) =>
     call.blocks
       .filter((name) => !except.includes(name))
-      .map((name) => STUB_BLOCKS.get(name))
+      // The stub designs leave the step 21 sections to the platform: the contract's bare blocks.
+      .map((name) => STUB_BLOCKS.get(name) ?? contractDefines().get(name))
       .join('\n\n');
   /** Good answers cut from a stub design: its page and CSS first, then its blocks. */
   const ANSWERS = {

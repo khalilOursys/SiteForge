@@ -7,6 +7,7 @@ import {
   type DomainCheckStatus,
   type DomainSimulation,
   type PlanSection,
+  type SectionType,
   type ProductCreateInput,
   type ProductImageOrderInput,
   type ProductImageUpdateInput,
@@ -530,9 +531,32 @@ export function updateSectionContent(siteId: string, section: PlanSection) {
 }
 
 /**
- * The site theme chosen in Step 6 (step 35): one of `SITE_THEMES`, or null for the sector's own.
- * Answers the theme in effect.
+ * « Ajouter une section » in Step 6 (step 21, T043): a section of a type the site lacks, with its
+ * French starting content, saved at the end before the footer. Answers the new section.
  */
+export function addSiteSection(siteId: string, type: SectionType) {
+  return apiRequest<PlanSection>('POST', `/sites/${encodeURIComponent(siteId)}/sections`, {
+    type,
+  });
+}
+
+/** Deletes a section in Step 6 (step 21, T043); never the footer nor the last other one. */
+export async function deleteSiteSection(siteId: string, sectionId: string): Promise<void> {
+  await apiRequest<null>(
+    'DELETE',
+    `/sites/${encodeURIComponent(siteId)}/sections/${encodeURIComponent(sectionId)}`,
+  );
+}
+
+/** The site's sections in their new order (step 21, T043): every id once, the footer last. */
+export function reorderSiteSections(siteId: string, order: string[]) {
+  return apiRequest<{ order: string[] }>(
+    'PUT',
+    `/sites/${encodeURIComponent(siteId)}/sections/order`,
+    { order },
+  );
+}
+
 /**
  * The reassurance strip edited in Step 6 (step 38, T082): 3–4 items, or null for the sector's set.
  */

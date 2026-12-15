@@ -239,6 +239,63 @@
 </section>
 {{/define}}
 
+{{#define gallery}}
+{{! Optional: without it the platform's own gallery shows. The photos (each with its alt text and
+    an optional caption) on /galerie; on the home page a teaser (section.teaser: the first photos
+    and « Voir toute la galerie » to section.moreHref). }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
+  <ul>
+    {{#each section.images}}
+    <li>
+      <figure>
+        <img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">
+        {{#if this.caption}}<figcaption>{{this.caption}}</figcaption>{{/if}}
+      </figure>
+    </li>
+    {{/each}}
+  </ul>
+  {{#if section.moreHref}}<a href="{{url section.moreHref}}">Voir toute la galerie</a>{{/if}}
+</section>
+{{/define}}
+
+{{#define hours}}
+{{! Optional: without it the platform's own table shows. The opening hours on the contact page:
+    one line per day from Monday (this.name, this.text: « 9 h – 12 h 30, 14 h – 19 h » or
+    « Fermé »; this.ranges for the ranges one by one; this.today marks today), then a note. }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  <table>
+    <caption class="sf-visually-hidden">{{section.title}}</caption>
+    <tbody>
+      {{#each section.days}}
+      <tr>
+        <th scope="row">{{this.name}}{{#if this.today}} <span>Aujourd’hui</span>{{/if}}</th>
+        <td>{{this.text}}</td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+  {{#if section.note}}<p>{{section.note}}</p>{{/if}}
+</section>
+{{/define}}
+
+{{#define map}}
+{{! Optional: without it the platform's own block shows. The address and two links that open it
+    in OpenStreetMap or Google Maps in a new tab (never an embedded map). }}
+<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <p>{{section.eyebrow}}</p>
+  <h2>{{section.title}}</h2>
+  <p>{{section.address}}</p>
+  {{#if section.label}}<p>{{section.label}}</p>{{/if}}
+  <a href="{{url section.osmHref}}" target="_blank" rel="noopener noreferrer">Voir le plan<span class="sf-visually-hidden"> sur OpenStreetMap (nouvel onglet)</span></a>
+  <a href="{{url section.googleHref}}" target="_blank" rel="noopener noreferrer">Google Maps<span class="sf-visually-hidden"> (nouvel onglet)</span></a>
+</section>
+{{/define}}
+
 {{#define contact}}
 {{! The contact details and the platform's contact form (required: it is how visitors reach the
     business). }}

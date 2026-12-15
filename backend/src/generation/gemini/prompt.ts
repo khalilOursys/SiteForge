@@ -3,7 +3,7 @@ import {
   REASSURANCE_ICON_LABELS,
   REASSURANCE_ICONS,
   REASSURANCE_LIMITS,
-  SECTION_TYPES,
+  GENERATED_SECTION_TYPES,
   SECTORS,
   SECTOR_LABELS,
   STYLE_VARIANTS,
@@ -57,7 +57,7 @@ function sectorLines(): string[] {
 /** The variants the step 4 style suggests, as one line of the user turn. */
 export function suggestedVariants(style: StylePreset): string {
   const variants = STYLE_VARIANTS[style];
-  return SECTION_TYPES.map((type) => `${type} « ${variants[type]} »`).join(', ');
+  return GENERATED_SECTION_TYPES.map((type) => `${type} « ${variants[type]} »`).join(', ');
 }
 
 /** The icons of the reassurance strip, as « value (label) » pairs on one line (step 38). */

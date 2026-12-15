@@ -1,0 +1,61 @@
+{{! The platform's own blocks of the section types added after step 37 (step 21, T044: gallery,
+    opening hours, map link). A custom design may write its own {{#define gallery}}, hours and
+    map; when it doesn't, `customSiteTemplate()` uses these, styled by the « Sections » part of
+    `platform.css` with the design's colours and fonts inherited. Platform classes `sf-ps…` only. }}
+
+{{#define gallery}}
+<section class="sf-ps sf-ps-gallery" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <div class="sf-ps__inner">
+    <p class="sf-ps__eyebrow">{{section.eyebrow}}</p>
+    <h2 class="sf-ps__title">{{section.title}}</h2>
+    {{#if section.intro}}<p class="sf-ps__intro">{{section.intro}}</p>{{/if}}
+    <ul class="sf-ps-gallery__grid">
+      {{#each section.images}}
+      <li>
+        <figure class="sf-ps-gallery__figure">
+          <img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}" decoding="async">
+          {{#if this.caption}}<figcaption>{{this.caption}}</figcaption>{{/if}}
+        </figure>
+      </li>
+      {{/each}}
+    </ul>
+    {{#if section.moreHref}}<p class="sf-ps__more"><a href="{{url section.moreHref}}">Voir toute la galerie</a></p>{{/if}}
+  </div>
+</section>
+{{/define}}
+
+{{#define hours}}
+<section class="sf-ps sf-ps-hours" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <div class="sf-ps__inner">
+    <p class="sf-ps__eyebrow">{{section.eyebrow}}</p>
+    <h2 class="sf-ps__title">{{section.title}}</h2>
+    <table class="sf-ps-hours__table">
+      <caption class="sf-visually-hidden">{{section.title}}</caption>
+      <tbody>
+        {{#each section.days}}
+        <tr class="sf-ps-hours__row{{#if this.today}} sf-ps-hours__row--today{{/if}}" aria-current="{{this.current}}">
+          <th scope="row">{{this.name}}{{#if this.today}} (aujourd’hui){{/if}}</th>
+          <td>{{this.text}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{#if section.note}}<p class="sf-ps__intro">{{section.note}}</p>{{/if}}
+  </div>
+</section>
+{{/define}}
+
+{{#define map}}
+<section class="sf-ps sf-ps-map" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
+  <div class="sf-ps__inner">
+    <p class="sf-ps__eyebrow">{{section.eyebrow}}</p>
+    <h2 class="sf-ps__title">{{section.title}}</h2>
+    <p class="sf-ps-map__address">{{section.address}}</p>
+    {{#if section.label}}<p class="sf-ps__intro">{{section.label}}</p>{{/if}}
+    <p class="sf-ps-map__actions">
+      <a href="{{url section.osmHref}}" target="_blank" rel="noopener noreferrer">Voir le plan<span class="sf-visually-hidden"> sur OpenStreetMap (nouvel onglet)</span></a>
+      <a href="{{url section.googleHref}}" target="_blank" rel="noopener noreferrer">Google Maps<span class="sf-visually-hidden"> (nouvel onglet)</span></a>
+    </p>
+  </div>
+</section>
+{{/define}}

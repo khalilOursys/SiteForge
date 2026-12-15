@@ -55,6 +55,17 @@ export interface PlanAutosave extends AutosaveState {
    * right after it (the image URL in a section) is saved, sent at once without the delay (T069).
    */
   trackUpload: <T>(upload: Promise<T>) => Promise<T>;
+  /**
+   * Adds, deletes or reorders sections (step 21, T043), which change the plan's structure and so
+   * can't go through the diff: waits for the save under way, holds the autosave while `request`
+   * runs, then applies `apply` to the server's copy. The caller then applies the same change to
+   * the local plan; the edits still waiting are sent after. Throws `request`'s error (nothing
+   * applied), or an `Error` with `NOT_ON_SERVER_MESSAGE` while saving is off.
+   */
+  runStructural: <T>(
+    request: () => Promise<T>,
+    apply: (saved: SitePlanV2, result: T) => void,
+  ) => Promise<T>;
 }
 
 export const NOT_ON_SERVER_MESSAGE =
@@ -143,6 +154,10 @@ export function usePlanAutosave(
   const savedRef = useRef<SitePlanV2 | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightRef = useRef(false);
+  /** The save run under way (`flush`), to wait for before a structural change. */
+  const runRef = useRef<Promise<void> | null>(null);
+  /** A structural change is being sent: the autosave waits (`runStructural`). */
+  const holdRef = useRef(false);
   const failingRef = useRef(false);
   /** Image uploads in progress (`trackUpload`). */
   const uploadsRef = useRef(0);
@@ -155,18 +170,26 @@ export function usePlanAutosave(
     toastRef.current = onToast;
   });
 
-  const flush = useCallback(async (): Promise<void> => {
+  const flush = useCallback((): Promise<void> => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    if (!siteId) return;
+    if (!siteId || holdRef.current) return Promise.resolve();
+    const id = siteId;
     if (inFlightRef.current) {
       // A run is already going: its loop picks up the edits made meanwhile.
-      return;
+      return runRef.current ?? Promise.resolve();
     }
     inFlightRef.current = true;
-    try {
+    const run = saveLoop().finally(() => {
+      inFlightRef.current = false;
+      runRef.current = null;
+    });
+    runRef.current = run;
+    return run;
+
+    async function saveLoop(): Promise<void> {
       for (;;) {
         const saved = savedRef.current;
         const local = latestRef.current;
@@ -186,7 +209,7 @@ export function usePlanAutosave(
         }
 
         setState({ status: 'saving', message: '' });
-        const { done, error } = await sendChanges(siteId, changes, local.sector);
+        const { done, error } = await sendChanges(id, changes, local.sector);
         savedRef.current = applySaved(saved, done);
         if (error) {
           const message =
@@ -201,8 +224,6 @@ export function usePlanAutosave(
         failingRef.current = false;
         // Loop: edits typed during the requests are compared and sent right away.
       }
-    } finally {
-      inFlightRef.current = false;
     }
   }, [siteId]);
 
@@ -296,10 +317,44 @@ export function usePlanAutosave(
     [flush],
   );
 
+  const runStructural = useCallback(
+    async <T>(
+      request: () => Promise<T>,
+      apply: (saved: SitePlanV2, result: T) => void,
+    ): Promise<T> => {
+      if (!savedRef.current) throw new Error(NOT_ON_SERVER_MESSAGE);
+      holdRef.current = true;
+      let result: T;
+      try {
+        if (runRef.current) await runRef.current;
+        result = await request();
+      } catch (error) {
+        holdRef.current = false;
+        // Nothing changed: the edits that waited go now.
+        void flush();
+        throw error;
+      }
+      if (savedRef.current) {
+        const next = structuredClone(savedRef.current);
+        apply(next, result);
+        savedRef.current = next;
+      }
+      holdRef.current = false;
+      // The edits that waited are sent once the caller's local change restarts the timer: before
+      // it, the local plan still has the old structure.
+      return result;
+    },
+    [flush],
+  );
+
   // Leaving or reloading the page while a save is under way: send what waits, and ask first.
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      const busy = timerRef.current !== null || inFlightRef.current || uploadsRef.current > 0;
+      const busy =
+        timerRef.current !== null ||
+        inFlightRef.current ||
+        holdRef.current ||
+        uploadsRef.current > 0;
       if (!busy) return;
       if (timerRef.current) void flush();
       event.preventDefault();
@@ -318,6 +373,8 @@ export function usePlanAutosave(
     [flush],
   );
 
-  if (!siteId || !plan) return { status: 'off', message: NOT_ON_SERVER_MESSAGE, trackUpload };
-  return { ...state, trackUpload };
+  if (!siteId || !plan) {
+    return { status: 'off', message: NOT_ON_SERVER_MESSAGE, trackUpload, runStructural };
+  }
+  return { ...state, trackUpload, runStructural };
 }

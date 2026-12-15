@@ -6,7 +6,9 @@ import {
   findSection,
   heroSlideAnchor,
   heroSlides,
+  insertIndexOf,
   LEGAL_PAGE_PATH,
+  moveSection,
   parseShopFilters,
   parseSitePath,
   renderSitePage,
@@ -18,13 +20,21 @@ import {
   themeContrastSurface,
   updateHeroSlide,
   type PlanSection,
+  type SectionType,
   type SiteBrand,
   type SiteDesignFiles,
 } from '@siteforge/shared';
 import { Monitor, Smartphone } from 'lucide-react';
 import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
 import type { ConfirmModalState } from '../App';
-import { apiErrorMessage, draftSiteFaq, uploadSectionImage } from '../lib/api';
+import {
+  addSiteSection,
+  apiErrorMessage,
+  deleteSiteSection,
+  draftSiteFaq,
+  reorderSiteSections,
+  uploadSectionImage,
+} from '../lib/api';
 import { sitePreviewAssets } from '../lib/sitePreview';
 import { checkImageFile, logoSrc, sanitizeHexColor, STYLE_PALETTES } from '../lib/storage';
 import {
@@ -37,6 +47,7 @@ import {
 } from '../lib/palette';
 import { MotionBlock } from './MotionBlock';
 import { SECTION_LABELS, SectionContentEditor } from './SectionContentEditor';
+import { SectionListEditor } from './SectionListEditor';
 import { BrandsEditor } from './BrandsEditor';
 import { FaqEditor } from './FaqEditor';
 import { LegalInfoEditor } from './LegalInfoEditor';
@@ -193,6 +204,11 @@ interface Step6PreviewEditorProps {
   previewPath: string;
   onPreviewPathChange: (path: string) => void;
   onUpdateSite: (next: SiteProject) => void;
+  /**
+   * Changes the latest copy of the site (step 21): safe after an `await`, unlike `onUpdateSite`,
+   * which would put back the plan of before the request over what was typed meanwhile.
+   */
+  onPatchSite: (change: (site: SiteProject) => SiteProject) => void;
   onGoToStep: (step: number) => void;
   onToast: (message: string, tone?: 'success' | 'error') => void;
   /** Opens the app's confirmation modal (the 4th custom design, step 37). */
@@ -204,6 +220,7 @@ export function Step6PreviewEditor({
   previewPath,
   onPreviewPathChange,
   onUpdateSite,
+  onPatchSite,
   onGoToStep,
   onToast,
   onConfirm,
@@ -212,6 +229,8 @@ export function Step6PreviewEditor({
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
   const [showPaletteChoices, setShowPaletteChoices] = useState(false);
+  /** A section is being added, deleted or moved (step 21): the list waits. */
+  const [sectionsBusy, setSectionsBusy] = useState(false);
 
   // Palette proposal (T013): from the logo when there is one, else the style's preset. Kept with
   // the logo + style it was computed for, so a stale result is never shown for another logo.
@@ -364,13 +383,110 @@ export function Step6PreviewEditor({
 
   /** Applies `mutate` to the section with this id in a copy of the plan, then saves it. */
   const updateSection = (id: string, mutate: (draft: PlanSection) => void) => {
-    // An edit shows the section's page when another one is open (not on every key: same page).
-    const target = pagePathOf(id);
+    // An edit shows the section's page when another one is open (not on every key: same page),
+    // as the edit leaves it: a gallery's first photo opens its page (step 21).
+    const edited = structuredClone(plan);
+    const section = edited.pages.flatMap((page) => page.sections).find((s) => s.id === id);
+    if (section) mutate(section);
+    const target = section ? sectionPagePath(edited, id) : pagePathOf(id);
     if (target.split('#')[0] !== pathname) onPreviewPathChange(target);
     updatePlan((d) => {
       const target = d.pages.flatMap((page) => page.sections).find((s) => s.id === id);
       if (target) mutate(target);
     });
+  };
+
+  /** The plan's sections live on its first page (the one the site renders). */
+  type Plan = NonNullable<SiteProject['plan']>;
+  const changeSections = (draft: Plan, change: (list: PlanSection[]) => PlanSection[]) => {
+    draft.pages[0].sections = change(draft.pages[0].sections);
+  };
+  /** Applies a structural change to the latest local plan (step 21). */
+  const patchPlan = (change: (draft: Plan) => void) =>
+    onPatchSite((latest) => {
+      if (!latest.plan) return latest;
+      const next = structuredClone(latest.plan);
+      change(next);
+      return { ...latest, plan: next };
+    });
+
+  /**
+   * Sends a structural change of the sections (step 21, T043) through the autosave, which holds
+   * itself meanwhile; then applies it locally. Shows the API's French message on failure.
+   */
+  const runSectionChange = async <T,>(
+    request: () => Promise<T>,
+    apply: (draft: Plan, result: T) => void,
+    failure: string,
+  ): Promise<T | null> => {
+    setSectionsBusy(true);
+    try {
+      const result = await autosave.runStructural(request, apply);
+      patchPlan((draft) => apply(draft, result));
+      return result;
+    } catch (error) {
+      onToast(apiErrorMessage(error, failure), 'error');
+      return null;
+    } finally {
+      setSectionsBusy(false);
+    }
+  };
+
+  const addSection = async (type: SectionType) => {
+    const added = await runSectionChange(
+      () => addSiteSection(site.id, type),
+      (draft, section) =>
+        changeSections(draft, (list) => {
+          const next = [...list];
+          next.splice(insertIndexOf(list), 0, section);
+          return next;
+        }),
+      'La section n’a pas pu être ajoutée. Veuillez réessayer.',
+    );
+    if (!added) return;
+    onToast(`Section « ${SECTION_LABELS[type]} » ajoutée : complétez ses textes ci-dessous.`);
+    // Open it in the editor and show its page (its path needs the new plan: the home page for now).
+    setEditedSectionId(added.id);
+  };
+
+  const deleteSection = (section: PlanSection) => {
+    const label = SECTION_LABELS[section.type] ?? section.type;
+    onConfirm({
+      title: `Supprimer la section « ${label} » ?`,
+      body: 'Ses textes et ses images seront retirés du site. Le site publié ne change qu’à la prochaine publication. Vous pourrez ajouter de nouveau une section de ce type, avec un contenu de départ.',
+      confirmLabel: 'Supprimer la section',
+      onConfirm: () => {
+        void (async () => {
+          const page = pagePathOf(section.id).split('#')[0];
+          const done = await runSectionChange(
+            () => deleteSiteSection(site.id, section.id).then(() => true),
+            (draft) => changeSections(draft, (list) => list.filter((s) => s.id !== section.id)),
+            'La section n’a pas pu être supprimée. Veuillez réessayer.',
+          );
+          if (!done) return;
+          onToast(`Section « ${label} » supprimée.`);
+          if (editedSectionId === section.id) setEditedSectionId(null);
+          // Its page no longer exists: show the home page.
+          if (page !== '/' && page === pathname) onPreviewPathChange('/');
+        })();
+      },
+    });
+  };
+
+  const moveSectionBy = async (index: number, direction: -1 | 1): Promise<boolean> => {
+    const moved = moveSection(sections, index, direction);
+    if (!moved) return false;
+    const order = moved.map((s) => s.id);
+    const done = await runSectionChange(
+      () => reorderSiteSections(site.id, order),
+      (draft) =>
+        changeSections(draft, (list) => {
+          const byId = new Map(list.map((s) => [s.id, s]));
+          return order.map((id) => byId.get(id)).filter((s): s is PlanSection => Boolean(s));
+        }),
+      'L’ordre des sections n’a pas pu être enregistré. Veuillez réessayer.',
+    );
+    return done !== null;
   };
 
   /**
@@ -421,6 +537,26 @@ export function Step6PreviewEditor({
       onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de l’image.'), 'error');
     } finally {
       input.value = '';
+    }
+  };
+
+  /**
+   * Uploads a gallery photo (step 21, decision `gallery-limits`): its URL, or null after a toast
+   * saying why. Adding it to the section (`updateSection`) then shows the gallery's page.
+   */
+  const uploadGalleryImage = async (file: File): Promise<string | null> => {
+    const localError = checkImageFile(file);
+    if (localError) {
+      onToast(localError, 'error');
+      return null;
+    }
+    try {
+      const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
+      onToast('Photo enregistrée et ajoutée à la galerie.', 'success');
+      return url;
+    } catch (err) {
+      onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de la photo.'), 'error');
+      return null;
     }
   };
 
@@ -732,6 +868,23 @@ export function Step6PreviewEditor({
 
               <hr className="border-slate-200" />
 
+              <SectionListEditor
+                sections={sections}
+                busy={sectionsBusy}
+                disabledReason={
+                  autosave.status === 'off' || autosave.status === 'loading'
+                    ? autosave.status === 'off'
+                      ? autosave.message
+                      : 'Chargement du plan enregistré…'
+                    : null
+                }
+                onAdd={(type) => void addSection(type)}
+                onDelete={deleteSection}
+                onMove={moveSectionBy}
+              />
+
+              <hr className="border-slate-200" />
+
               {editedSection && (
                 <>
                   <div className="space-y-1">
@@ -831,6 +984,7 @@ export function Step6PreviewEditor({
                         section={editedSection}
                         onEdit={(mutate) => updateSection(editedSection.id, mutate)}
                         onShowSlide={showHeroSlide}
+                        onUploadImage={uploadGalleryImage}
                       />
                     </>
                   )}
