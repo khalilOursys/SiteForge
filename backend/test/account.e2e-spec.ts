@@ -140,6 +140,26 @@ describe('Account export, site deletion and section images (e2e)', () => {
       data: { activeDesignId: design.id, customDesignCount: 1 },
     });
 
+    // Step 45: the subscriptions are exported, the trial of a purged site included.
+    const { clientId } = await prisma.site.findUniqueOrThrow({ where: { id: siteId } });
+    await prisma.client.update({
+      where: { id: clientId },
+      data: { stripeCustomerId: `cus_export_${siteId}` },
+    });
+    const trial = { trialStartedAt: new Date(), trialEndsAt: new Date(), clientId };
+    await prisma.subscription.create({ data: { ...trial, siteId: null, trialKey: 'ancien site' } });
+    await prisma.subscription.create({
+      data: {
+        ...trial,
+        siteId,
+        trialKey: 'fleurs',
+        status: 'active',
+        interval: 'month',
+        stripeSubscriptionId: `sub_export_${siteId}`,
+        stripePriceId: 'price_export',
+      },
+    });
+
     const res = await http()
       .get('/api/me/export')
       .set('Cookie', cookie)
@@ -156,6 +176,16 @@ describe('Account export, site deletion and section images (e2e)', () => {
       termsVersion: TERMS.termsVersion,
       termsAcceptedAt: expect.any(String),
     });
+    expect(res.body.account.stripeCustomerId).toBe(`cus_export_${siteId}`);
+    expect(res.body.subscriptions).toEqual([
+      expect.objectContaining({ siteId: null, trialKey: 'ancien site', status: null }),
+      expect.objectContaining({
+        siteId,
+        status: 'active',
+        interval: 'month',
+        stripeSubscriptionId: `sub_export_${siteId}`,
+      }),
+    ]);
     expect(res.body.sites).toHaveLength(1);
     const [site] = res.body.sites;
     expect(site.id).toBe(siteId);

@@ -1,0 +1,304 @@
+{
+  "info": {
+    "name": "SiteForge 15 - Billing",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 45 (T091–T093, spec `docs/spec/abonnement.md`): the client pays SiteForge for each published site, after a free trial of 2 days that the first publication starts. Run Register or Login (02 Auth), 03 Sites › Create site, 05 Generation, then 11 Publishing › Publish site (starts the trial).\n\nThe server needs its Stripe TEST keys and prices in `backend/.env` (see `.env.example`); without them `configured` is false and Checkout answers 503. A real test payment: open the `url` of Checkout in a browser, card 4242 4242 4242 4242, with `stripe listen --all-snapshot --forward-to localhost:3001/api/webhooks/billing` running.\n\nThe webhook requests sign their own body: put the server’s `STRIPE_WEBHOOK_SECRET` in the secret environment variable `stripeWebhookSecret` (keep it as a current value, never commit it).\n\nRelated: the 503 of a suspended site is in 11 Publishing, the admin’s « Prolonger l’essai » in 12 Admin.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get billing",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/billing",
+        "description": "200 `{ state, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd, interval, prices, configured }`. `state`: none (never published), trial, active, past_due, canceled (online until the end of the paid period) or blocked. `prices`: the monthly and yearly price of the site’s pack, read from Stripe (`amountCents` TTC, `currency`); empty without Stripe keys or when Stripe doesn’t answer. 401 logged out, 404 unknown site."
+      }
+    },
+    {
+      "name": "Checkout (monthly)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"interval\": \"month\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+        "description": "« Payer »: 200 `{ url }`, the Stripe Checkout page to open in a browser; it comes back to `<BUILDER_URL>/?site=<id>&paiement=succes|annule`. The first call creates the client’s Stripe customer (one per account). Nothing is paid until the page is filled in. 400 before the first publication, 404, 409 when a subscription already runs, 503 Stripe not configured or not answering, 429 after 20 per hour per client."
+      }
+    },
+    {
+      "name": "Checkout (yearly)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"interval\": \"year\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+        "description": "The same with the yearly price of the site’s pack: 200 `{ url }`."
+      }
+    },
+    {
+      "name": "Customer portal",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/billing/portal",
+        "description": "« Gérer mon abonnement »: 200 `{ url }`, the Stripe portal (card, invoices, cancellation). Needs a running subscription (a completed test payment) and the portal saved once in the Stripe dashboard (Settings › Billing › Customer portal), otherwise 503. 409 without a subscription, 404, 429."
+      }
+    },
+    {
+      "name": "Webhook (signed event)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('billingEventId', 'evt_postman_' + Date.now());",
+              "const timestamp = Math.floor(Date.now() / 1000);",
+              "const body = pm.variables.replaceIn(pm.request.body.raw);",
+              "pm.request.body.update({ mode: 'raw', raw: body });",
+              "const secret = pm.environment.get('stripeWebhookSecret') || '';",
+              "const signature = CryptoJS.HmacSHA256(timestamp + '.' + body, secret).toString();",
+              "pm.variables.set('stripeSignature', 't=' + timestamp + ',v1=' + signature);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Stripe-Signature",
+            "value": "{{stripeSignature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{billingEventId}}\",\n  \"object\": \"event\",\n  \"type\": \"customer.created\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"cus_postman\",\n      \"object\": \"customer\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/webhooks/billing",
+        "description": "What Stripe calls: public, no session. 200 `{ received: true, duplicate: false }`. The pre-request script makes a new event id and the `Stripe-Signature` header from `stripeWebhookSecret`. This sample event concerns no subscription, so it is only recorded (`evenement_facturation`); for a subscription event the server re-reads the subscription from Stripe before updating the site. 503 when the server has no `STRIPE_WEBHOOK_SECRET`."
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Webhook (same event again)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Stripe's signature scheme: HMAC-SHA256 of `<timestamp>.<raw body>` with the webhook secret.",
+              "if (!pm.environment.get('billingEventId')) {",
+              "  pm.environment.set('billingEventId', 'evt_postman_' + Date.now());",
+              "}",
+              "const timestamp = Math.floor(Date.now() / 1000);",
+              "const body = pm.variables.replaceIn(pm.request.body.raw);",
+              "pm.request.body.update({ mode: 'raw', raw: body });",
+              "const secret = pm.environment.get('stripeWebhookSecret') || '';",
+              "const signature = CryptoJS.HmacSHA256(timestamp + '.' + body, secret).toString();",
+              "pm.variables.set('stripeSignature', 't=' + timestamp + ',v1=' + signature);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Stripe-Signature",
+            "value": "{{stripeSignature}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{billingEventId}}\",\n  \"object\": \"event\",\n  \"type\": \"customer.created\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"cus_postman\",\n      \"object\": \"customer\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/webhooks/billing",
+        "description": "Run after « Webhook (signed event) »: the same event id, signed again: 200 `{ received: true, duplicate: true }`, nothing changes."
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Get billing - unknown site (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/00000000-0000-4000-8000-000000000000/billing",
+            "description": "404, the same answer as for another client’s site."
+          }
+        },
+        {
+          "name": "Get billing - logged out (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/billing",
+            "description": "401 without the session cookie (cookies are disabled on this request)."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Checkout - no period (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interval\": \"week\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+            "description": "400 « Choisissez un abonnement mensuel ou annuel. » (`interval` must be `month` or `year`)."
+          }
+        },
+        {
+          "name": "Checkout - never published (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interval\": \"month\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+            "description": "With a site never published: 400 « Publiez d’abord votre site : l’abonnement commence après l’essai gratuit. »."
+          }
+        },
+        {
+          "name": "Checkout - subscription already running (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interval\": \"month\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+            "description": "After a completed test payment: 409 « Votre abonnement est déjà actif : gérez-le depuis « Gérer mon abonnement ». »."
+          }
+        },
+        {
+          "name": "Customer portal - no subscription (409)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/billing/portal",
+            "description": "During the trial, before any payment: 409 « Aucun abonnement à gérer pour ce site : utilisez « Payer ». »."
+          }
+        },
+        {
+          "name": "Webhook - bad signature (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Stripe-Signature",
+                "value": "t=1,v1=0000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{billingEventId}}\",\n  \"object\": \"event\",\n  \"type\": \"customer.created\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"cus_postman\",\n      \"object\": \"customer\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/billing",
+            "description": "400 « Signature du webhook invalide. »; nothing is recorded. The same without the header."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    }
+  ]
+}

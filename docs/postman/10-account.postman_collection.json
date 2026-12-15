@@ -10,7 +10,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/me/export",
-        "description": "200 JSON download (`Content-Disposition: attachment`, `Cache-Control: no-store`): `{ format, exportedAt, note, account, sites }`, each site with its tagline, plan, catalogue, orders and contact messages. No password hash, no sessions. The « Télécharger mes données » button of « Mes sites » uses it (step 12)."
+        "description": "200 JSON download (`Content-Disposition: attachment`, `Cache-Control: no-store`): `{ format, exportedAt, note, account, sites }`, each site with its tagline, plan, catalogue, orders and contact messages. No password hash, no sessions. The « Télécharger mes données » button of « Mes sites » uses it (step 12). Since step 45, `subscriptions` at the root: each trial and subscription (dates, status, period, Stripe references), those of purged sites included."
       }
     },
     {

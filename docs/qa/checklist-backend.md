@@ -221,6 +221,47 @@ session (cookie `sf_admin`). Déjà couverts par des tests automatiques à l’�
 | 11.14 | Au clavier seul, de la connexion à une action (Clients → recherche → fiche → « Export RGPD » → téléchargement). Chaque dialogue (Export RGPD, Restaurer le site, Dépublier, Restaurer depuis la vue d’ensemble) : le focus y entre, Tab et Maj+Tab n’atteignent jamais la page derrière, Échap le ferme et rend le focus au bouton. | OK | OK | Étape 41 : de la connexion à l’export RGPD au clavier seul ; 4 dialogues (`<dialog>` natif) : le focus n’atteint jamais la page derrière, Échap ferme, focus rendu au bouton. Titre coupé à 375 px avec un e-mail long : T078 (11.15). |
 | 11.15 | États vides (aucun client, aucun site, aucune entrée du journal, fiche sans site ni commande) ; valeurs longues (e-mail de 254 caractères, noms de 100) sans débordement ; texte en français partout (titres, `aria-label`, `title`, `placeholder`, aucune valeur brute du type `undefined`). | OK | OK | Étape 41 : listes vides et fiche sans site ni commande ; e-mail de 254 caractères (titre de dialogue compris) et noms de 100 sans débordement (6 écrans) ; français partout (20 écrans). Après correction de T077 et T078 (2026-12-04). |
 
+## 12. Abonnement : essai gratuit, paiement, blocage (étape 45, T091 à T093)
+
+Ajouté à l’étape 45 (règles : `docs/spec/abonnement.md`). Vérifié par `e2e/billing-trial.spec.ts` et
+`e2e/billing-block.spec.ts` (`npm run e2e`, écrans `b08` à `b23`), `e2e/admin.spec.ts`,
+`backend/test/billing.e2e-spec.ts` (API, webhooks signés d’exemple) et, pour le vrai paiement de test
+Stripe, `e2e/billing-payment.spec.ts` (à la demande, voir `e2e/README.md`). Il faut les clés et les
+prix du **mode test** de Stripe dans `backend/.env`. Pour avancer la fin de l’essai, dans `psql` :
+`UPDATE abonnement SET trial_ends_at = now() + interval '12 hours' WHERE site_id = '<id>';`.
+
+| # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
+|---|---|---|---|---|
+| 12.1 | Première publication : l’étape 8 (encadré **« Abonnement »**) et la carte du site dans « Mes sites » affichent « Essai gratuit jusqu’au … », 2 jours plus tard, avec la même date aux deux endroits. | OK | OK | `billing-trial.spec.ts`. |
+| 12.2 | « Republier », « Dépublier » puis « Publier » et les modifications ne relancent jamais l’essai. Un site supprimé puis recréé avec le même nom d’entreprise reprend la date de l’ancien essai. | OK | s.o. | `billing-trial.spec.ts` et API (`billing.e2e-spec.ts`). |
+| 12.3 | Encadré « Abonnement » : prix mensuel et annuel du pack, en euros TTC, lus chez Stripe ; sans clés Stripe, message « Le paiement en ligne n’est pas encore disponible… » et « Payer » désactivé. | OK | OK | Avec les clés de test. |
+| 12.4 | **« Payer »** ouvre la page de paiement de Stripe ; avec la carte de test `4242 4242 4242 4242`, retour à l’étape 8 : « Merci ! Votre abonnement est actif. », « prochain renouvellement le … » et « Gérer mon abonnement » à la place de « Payer ». | OK | OK | Paiement de test réel (carte 4242) le 2026-12-15 aux deux tailles, `billing-payment.spec.ts`. |
+| 12.5 | Webhooks : signature absente ou fausse → 400 et rien n’est enregistré ; un événement renvoyé ne change rien ; renouvellement refusé → « Le dernier paiement a échoué… », site toujours en ligne. | OK | s.o. | API (`billing.e2e-spec.ts`). |
+| 12.6 | **« Gérer mon abonnement »** ouvre le portail Stripe (carte, factures, résiliation) ; après une résiliation : « Abonnement résilié : votre site reste en ligne jusqu’au … ». | OK | OK | Portail réel de Stripe (mode test) le 2026-12-15 : « Résilier l’offre » puis « Réactiver l’offre », l’étape 8 suit ; « Suspendre l’offre » désactivé dans les réglages du portail. |
+| 12.7 | Dans les dernières 24 heures de l’essai, bandeau « Votre essai gratuit se termine le … » dans « Mes sites » et aux étapes 6 à 8, avec « Payer » ; pas de bandeau avant. | OK | OK | `billing-block.spec.ts`. |
+| 12.8 | Essai terminé sans paiement : chaque page du site répond **HTTP 503** (`Retry-After: 86400`) avec « Ce site est momentanément indisponible », sans aucun mot sur le paiement ; contact, catalogue, commandes et comptes clients répondent 404 aux visiteurs. | OK | OK | `billing-block.spec.ts` ; routes : API. |
+| 12.9 | Le lien « Réactiver le site » de cette page demande la connexion puis ouvre l’étape 8 de ce site ; le créateur affiche « Votre site est suspendu… » et le statut « Suspendu », sans « en ligne ». Les routes de l’aperçu répondent toujours au propriétaire. | OK | OK | `billing-block.spec.ts` ; aperçu : API. |
+| 12.10 | Abonnement payé : le site est de nouveau en ligne tout de suite, sans republier, et le bandeau disparaît. | OK | OK | Statut écrit en base, comme le fait le webhook. |
+| 12.11 | Supprimer un site (ou le compte) résilie l’abonnement à la fin de la période ; le restaurer annule cette résiliation, sans nouvel essai ; la purge y met fin tout de suite. Stripe en panne : la suppression se fait quand même, la résiliation est refaite par la tâche quotidienne. | OK | s.o. | API ; résiliation et reprise aussi vérifiées sur le compte de test Stripe le 2026-12-14. |
+| 12.12 | Administration : état de l’abonnement dans « Sites » et sur la fiche client ; **« Prolonger l’essai »** (1 à 30 jours, motif obligatoire) remet aussitôt en ligne un site suspendu et s’inscrit au « Journal ». | OK | OK | `admin.spec.ts` et API. |
+| 12.13 | « Télécharger mes données » contient `subscriptions` (essais et abonnements, ceux des sites purgés compris), sans donnée de carte. | OK | s.o. | API (`account.e2e-spec.ts`). |
+| 12.14 | Aux deux tailles, sur les écrans de l’abonnement et la page de blocage : pas de défilement horizontal, aucune violation axe grave ou critique. | OK | OK | Écrans `b08`, `b09`, `b20` à `b23`. |
+
+## Résultat du passage du 2026-12-15 (étape 45)
+
+Après l’abonnement (étape 45 : T091 à T093). `npm run e2e` : 26 tests réussis, le paiement réel
+sauté comme prévu (24,1 minutes, 248 écrans par largeur) ; puis le paiement réel en mode test de
+Stripe avec le portail client, aux deux tailles (`STRIPE_PAYMENT=1`, 2 tests sur 2). Sur les écrans
+`b08` à `b23` : aucun débordement, aucun texte sous 12 px, aucune violation axe ; à 1280 px, les
+seules cibles sous 44 px sont les liens de la barre de navigation du créateur, déjà connus. La
+section 12 a été ajoutée ; le reste de la liste n’a pas été rejoué (le passage complet suivant est
+celui de l’étape 34).
+
+- **Réglage corrigé** : le portail client du compte de test proposait « Suspendre l’offre ».
+  SiteForge ne gère pas les abonnements suspendus (un client aurait pu payer un second abonnement
+  pendant la suspension) : l’option a été désactivée le 2026-12-15 à la demande de l’utilisateur,
+  et la spécification (§ 6 et § 9) demande qu’elle le reste dans le compte réel.
+
 ## Résultat du passage du 2026-12-11 (étape 37)
 
 Après les designs écrits par l’IA à la demande (étape 37 : T071), avec le générateur simulé : toute

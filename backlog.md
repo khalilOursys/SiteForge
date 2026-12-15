@@ -630,19 +630,19 @@ Trouvés en testant le panneau d’administration (étape 41, liste `docs/qa/che
 Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le client paie SiteForge pour son site : c’est l’inverse des étapes 27 et 28 (T056 à T058), où les boutiques des commerçants encaissent leurs propres visiteurs. Prix, durée de l’essai et fournisseur à décider au début de l’étape 45.
 
 ### T091 : Essai gratuit après la publication
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** La première publication d’un site lance un essai gratuit de 1 à 2 jours (durée exacte à décider). La date de fin est affichée à l’étape 8 « Publication » et sur le tableau de bord.
 - **Critères d'acceptation :** L’essai commence à la première publication seulement (dépublier, republier ou modifier ne le relance jamais) ; la date de fin s’affiche aux deux endroits, à 375 et 1280 px.
 - **Dépendances :** T021, T046
 
 ### T092 : Bouton « Payer » et abonnement
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** Terminé
 - **Description :** Un bouton « Payer » à la dernière étape du créateur (étape 8) et sur la carte du tableau de bord ouvre la page de paiement hébergée du fournisseur ; les webhooks du fournisseur mettent l’abonnement à jour. Le client gère ou résilie son abonnement depuis le portail du fournisseur.
 - **Critères d'acceptation :** Un paiement test se termine et revient dans le créateur ; l’abonnement devient actif à partir du webhook signé ; rejouer un événement ne change rien ; « Gérer mon abonnement » ouvre le portail.
 - **Dépendances :** T091
 
 ### T093 : Blocage du site à la fin de l’essai sans paiement
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** Terminé
 - **Description :** À la fin de l’essai sans paiement (ou quand un abonnement se termine impayé), le site public est bloqué et un lien mène au paiement.
 - **Critères d'acceptation :** Les visiteurs voient une page française « site suspendu » à la place du site, et les routes publiques de la boutique (contact, commandes, comptes clients) sont refusées ; le propriétaire voit le blocage dans le créateur et le tableau de bord, avec le lien pour payer ; après le paiement, le site revient aussitôt, sans republier.
 - **Dépendances :** T091, T092, T022

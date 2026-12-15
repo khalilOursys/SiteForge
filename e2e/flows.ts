@@ -125,6 +125,9 @@ export interface AxeViolation {
 /** Screens of the sample generated sites (and the step 35 theme renders, `t-…`), where T025 requires zero serious or critical violations. */
 export const isSampleSiteScreen = (screen: string): boolean => /^([ve]1\d|t)-/.test(screen);
 
+/** Screens of the subscription (step 45, `b..-…`): the same rule as the sample sites. */
+const isBillingScreen = (screen: string): boolean => /^b\d\d-/.test(screen);
+
 /**
  * Runs axe on the current page: WCAG 2.0/2.1 A and AA, plus axe's best practices (heading order,
  * landmarks, which WCAG tags leave out).
@@ -320,8 +323,9 @@ export async function auditScreen(page: Page, testInfo: TestInfo, screen: string
     .soft(audit.scrollWidth, `${screen}: la page dépasse la largeur de l’écran`)
     .toBeLessThanOrEqual(audit.viewportWidth);
   expect.soft(audit.overflowing, `${screen}: éléments hors de l’écran`).toEqual([]);
-  // T025: zero serious or critical axe violations on the sample sites (the builder is reported).
-  if (isSampleSiteScreen(screen)) {
+  // T025: zero serious or critical axe violations on the sample sites and the subscription screens
+  // (the rest of the builder is reported).
+  if (isSampleSiteScreen(screen) || isBillingScreen(screen)) {
     const blocking = axe.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect
       .soft(

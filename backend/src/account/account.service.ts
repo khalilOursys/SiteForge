@@ -10,7 +10,7 @@ import type { SiteResponse } from '../sites/sites.types';
 
 export const EXPORT_FORMAT = 'SiteForge — export RGPD (v1)';
 export const EXPORT_NOTE =
-  'Cet export contient les données de votre compte, de vos sites et des comptes clients de vos boutiques. Les mots de passe (hachés), les jetons de session et les secrets techniques en sont exclus. Les fichiers (logo, images) sont référencés par leur adresse.';
+  'Cet export contient les données de votre compte, de vos abonnements, de vos sites et des comptes clients de vos boutiques. Les mots de passe (hachés), les jetons de session et les secrets techniques en sont exclus. Les fichiers (logo, images) sont référencés par leur adresse.';
 
 export interface ExportedContactMessage {
   id: string;
@@ -68,6 +68,27 @@ export interface ExportedSite extends SiteResponse {
   designs: ExportedSiteDesign[];
 }
 
+/**
+ * One trial or subscription to SiteForge (step 45). Never card data: only Stripe holds it, and the
+ * client reads their invoices in Stripe's portal.
+ */
+export interface ExportedSubscription {
+  /** Null once the site is purged: the trial stays recorded (one per business name). */
+  siteId: string | null;
+  /** The business name the trial was given for, in lower case without accents. */
+  trialKey: string;
+  trialStartedAt: Date;
+  trialEndsAt: Date;
+  /** Stripe's status, null before any payment. */
+  status: string | null;
+  interval: string | null;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  stripeSubscriptionId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /** The whole `GET /api/me/export` document. */
 export interface AccountExport {
   format: string;
@@ -79,9 +100,13 @@ export interface AccountExport {
     email: string;
     termsAcceptedAt: Date | null;
     termsVersion: string | null;
+    /** The client's reference at Stripe, null before their first « Payer ». */
+    stripeCustomerId: string | null;
     createdAt: Date;
     updatedAt: Date;
   };
+  /** Every trial and subscription, those of deleted and purged sites included. */
+  subscriptions: ExportedSubscription[];
   sites: ExportedSite[];
 }
 
@@ -112,6 +137,24 @@ export class AccountService {
         email: true,
         termsAcceptedAt: true,
         termsVersion: true,
+        stripeCustomerId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    const subscriptions = await this.prisma.subscription.findMany({
+      where: { clientId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        siteId: true,
+        trialKey: true,
+        trialStartedAt: true,
+        trialEndsAt: true,
+        status: true,
+        interval: true,
+        currentPeriodEnd: true,
+        cancelAtPeriodEnd: true,
+        stripeSubscriptionId: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -180,6 +223,7 @@ export class AccountService {
       exportedAt: new Date().toISOString(),
       note: EXPORT_NOTE,
       account: client,
+      subscriptions,
       sites: exported,
     };
   }
