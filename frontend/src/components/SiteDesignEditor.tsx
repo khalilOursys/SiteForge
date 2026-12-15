@@ -22,6 +22,9 @@ export const VARIANT_LABELS: {
   hero: { centered: 'Bandeau' },
   about: { split: 'Côte à côte', stacked: 'Empilé' },
   services: { cards: 'Cartes', list: 'Liste' },
+  gallery: { grid: 'Grille', mosaic: 'Mosaïque' },
+  hours: { table: 'Tableau', cards: 'Cartes' },
+  map: { card: 'Carte', band: 'Bandeau' },
   contact: { split: 'Côte à côte', stacked: 'Empilé' },
   footer: { simple: 'Simple', columns: 'Colonnes' },
 };

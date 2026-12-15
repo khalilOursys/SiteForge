@@ -4,6 +4,7 @@
 // `section-order`), at least one section besides the footer.
 import {
   defaultVariant,
+  type HoursDay,
   SECTION_TYPES,
   type PlanSection,
   type SectionContent,
@@ -16,6 +17,9 @@ export const SECTION_TYPE_LABELS: Record<SectionType, string> = {
   hero: 'Accueil',
   about: 'À propos',
   services: 'Services',
+  gallery: 'Galerie photos',
+  hours: 'Horaires d’ouverture',
+  map: 'Plan d’accès',
   contact: 'Contact',
   footer: 'Pied de page',
 };
@@ -49,6 +53,23 @@ export function addableSectionTypes(
 export interface SectionDefaultsInput {
   businessName: string;
   tagline?: string;
+  /** The contact section's address, if any: the map link starts from it. */
+  address?: string;
+}
+
+/** A usual shop week: Monday to Saturday 09:00–12:30 and 14:00–19:00, closed on Sunday. */
+export function defaultWeek(): HoursDay[] {
+  return Array.from({ length: 7 }, (_, index) =>
+    index === 6
+      ? { closed: true, ranges: [] }
+      : {
+          closed: false,
+          ranges: [
+            { open: '09:00', close: '12:30' },
+            { open: '14:00', close: '19:00' },
+          ],
+        },
+  );
 }
 
 /**
@@ -90,6 +111,21 @@ export function defaultSectionContent<T extends SectionType>(
           priceHint: '',
         },
       ],
+    },
+    gallery: {
+      title: 'Nos réalisations en images',
+      intro: 'Découvrez en photos notre travail et notre lieu.',
+      images: [],
+    },
+    hours: {
+      title: 'Nos horaires',
+      days: defaultWeek(),
+      note: '',
+    },
+    map: {
+      title: 'Venir nous voir',
+      address: input.address?.trim() || 'Adresse à compléter',
+      label: '',
     },
     contact: {
       title: 'Nous contacter',

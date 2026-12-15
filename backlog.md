@@ -280,13 +280,13 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E06 Pack 1 complet
 
 ### T043 : Ajouter, supprimer et réordonner les sections
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** Terminé
 - **Description :** Le client gère la liste des sections d'un site.
 - **Critères d'acceptation :** Le client peut ajouter, supprimer et réordonner les sections.
 - **Dépendances :** T015
 
 ### T044 : Autres types de sections
-- **Phase :** V1 | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Galerie, horaires d'ouverture, lien vers une carte.
 - **Critères d'acceptation :** Les nouveaux types de sections s'affichent sur ordinateur et sur mobile.
 - **Dépendances :** T011

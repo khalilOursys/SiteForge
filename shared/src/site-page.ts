@@ -13,6 +13,7 @@ import {
   notFoundSection,
   planToTemplateView,
   SECTION_NAV_LABELS,
+  showcasePageSection,
   type SiteViewInput,
 } from './site-view.js';
 import {
@@ -113,6 +114,7 @@ export function sitePath(route: SiteRoute): string {
       return '/';
     case 'about':
     case 'services':
+    case 'gallery':
     case 'contact':
       return SHOWCASE_PATHS[route.page];
     case 'legal':
@@ -173,10 +175,9 @@ export function renderSitePage(input: SitePageInput): SitePage {
   const template = input.design ? customSiteTemplate(input.design) : siteTemplate(input.templateId);
   const route: SiteRoute = input.route ?? { page: 'home' };
   const catalogue = input.catalogue ?? { categories: [], products: [] };
-  const planSections = (input.plan.pages[0]?.sections ?? []).map((s) => s.type);
   const missing =
     (isShopRoute(route) && !input.hasShop) ||
-    (isShowcaseRoute(route) && !planSections.includes(route.page)) ||
+    (isShowcaseRoute(route) && !showcasePageSection(input.plan, route.page)) ||
     (route.page === 'faq' && !input.plan.faq?.length);
   const shopPage: ShopPageView | null =
     !missing && isShopRoute(route)

@@ -151,6 +151,12 @@ describe('published snapshot', () => {
       sectionImagesOf({ image: 'x', extraSlides: [null, { image: 3 }, { image: 'y' }] }),
     ).toEqual(['x', 'y']);
     expect(sectionImagesOf(null)).toEqual([]);
+    expect(
+      sectionImagesOf({
+        title: 'Galerie',
+        images: [{ image: 'g1' }, null, { image: '' }, { image: 'g2' }],
+      }),
+    ).toEqual(['g1', 'g2']);
   });
 
   it('keeps the social links, and leaves them out when there are none (step 38, T082)', () => {

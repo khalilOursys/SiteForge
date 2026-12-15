@@ -72,6 +72,14 @@ export const TEMPLATE_DEFINES: readonly string[] = [
 ];
 
 /**
+ * The section types added after step 37's custom designs (step 21, T044): a design may define
+ * them, and when it doesn't the platform's own blocks show (`platform-sections.html`,
+ * `customSiteTemplate()`), so designs saved before keep passing `checkDesignTemplate()`. A
+ * standard template must define them like every other block.
+ */
+export const OPTIONAL_DESIGN_DEFINES: readonly SectionType[] = ['gallery', 'hours', 'map'];
+
+/**
  * Optional defines a template calls itself with `{{> name}}` (template.ts): `product-card`, one
  * product of a grid (inside `{{#each}}`, the item is the card, `productCardView()`), `socials`,
  * `legal-text`, a paragraph of the legal page (the item has `parts`, « à compléter » marked), and
@@ -167,7 +175,10 @@ function variantUse(nodes: readonly Node[]): { names: Set<string>; readsVariant:
  * variant when it has no variant block (one layout for all) or reads `{{section.variant}}`
  * (a class modifier); otherwise each variant needs its `{{#variant}}` block.
  */
-export function checkSiteTemplate(template: ParsedTemplate): string[] {
+export function checkSiteTemplate(
+  template: ParsedTemplate,
+  optionalDefines: readonly string[] = [],
+): string[] {
   const problems: string[] = [];
   for (const part of REQUIRED_PARTS) {
     if (!template.partials.has(part)) problems.push(`Missing {{> ${part}}}`);
@@ -187,7 +198,7 @@ export function checkSiteTemplate(template: ParsedTemplate): string[] {
   for (const name of TEMPLATE_DEFINES) {
     const define = template.defines.get(name);
     if (!define) {
-      problems.push(`Missing {{#define ${name}}}`);
+      if (!optionalDefines.includes(name)) problems.push(`Missing {{#define ${name}}}`);
       continue;
     }
     const parts = partsIn(define);

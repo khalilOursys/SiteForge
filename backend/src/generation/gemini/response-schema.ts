@@ -12,7 +12,7 @@ import {
   REASSURANCE_LIMITS,
   reassuranceItemSchema,
   type ReassuranceItem,
-  SECTION_TYPES,
+  GENERATED_SECTION_TYPES,
   sectionVariant,
   type SectionType,
 } from '@siteforge/shared';
@@ -122,7 +122,7 @@ export function buildGeminiResponseSchema(source: unknown = planJsonSchema): Jso
       removeProperties(objectAt(slides.items, 'extraSlides.items'), SERVER_SLIDE_FIELDS, 'slide');
     }
   }
-  const missing = SECTION_TYPES.filter((type) => !seen.has(type));
+  const missing = GENERATED_SECTION_TYPES.filter((type) => !seen.has(type));
   if (missing.length > 0) {
     throw new Error(`Gemini response schema: no branch for ${missing.join(', ')}`);
   }
@@ -184,7 +184,8 @@ function completeContent(type: unknown, content: unknown, input: GenerationInput
  * 35). A layout isn't worth a retry. An unknown type is left alone, for the schema to reject.
  */
 function completeVariant(type: unknown, variant: unknown): { variant?: string } {
-  if (typeof type !== 'string' || !(SECTION_TYPES as readonly string[]).includes(type)) return {};
+  if (typeof type !== 'string' || !(GENERATED_SECTION_TYPES as readonly string[]).includes(type))
+    return {};
   return {
     variant: sectionVariant({
       type: type as SectionType,

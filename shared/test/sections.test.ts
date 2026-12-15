@@ -5,6 +5,12 @@ import { describe, it } from 'node:test';
 import {
   addableSectionTypes,
   defaultSectionContent,
+  defaultWeek,
+  frenchTime,
+  groupedWeek,
+  hasOpenDay,
+  mapLinks,
+  todayIndex,
   insertIndexOf,
   isAddableSectionType,
   moveSection,
@@ -25,8 +31,16 @@ const page = [
 
 describe('section management rules', () => {
   it('offers only the types the page lacks, never the footer', () => {
-    assert.deepEqual(addableSectionTypes(page), ['contact']);
-    assert.deepEqual(addableSectionTypes([]), ['hero', 'about', 'services', 'contact']);
+    assert.deepEqual(addableSectionTypes(page), ['gallery', 'hours', 'map', 'contact']);
+    assert.deepEqual(addableSectionTypes([]), [
+      'hero',
+      'about',
+      'services',
+      'gallery',
+      'hours',
+      'map',
+      'contact',
+    ]);
     assert.equal(isAddableSectionType('footer'), false);
     assert.equal(isAddableSectionType('gallery-xyz'), false);
     assert.equal(isAddableSectionType('about'), true);
@@ -74,5 +88,38 @@ describe('section management rules', () => {
     assert.equal(moveSection(page, 0, -1), null);
     assert.equal(moveSection(page, 2, 1), null);
     assert.equal(moveSection(page, 3, -1), null);
+  });
+});
+
+describe('opening hours helpers (step 21, T044)', () => {
+  it('writes times and groups the week the French way', () => {
+    assert.equal(frenchTime('09:00'), '9 h');
+    assert.equal(frenchTime('12:30'), '12 h 30');
+    const week = defaultWeek();
+    assert.deepEqual(groupedWeek(week), [
+      { days: 'Lun – Sam', hours: '9 h – 12 h 30, 14 h – 19 h' },
+      { days: 'Dim', hours: 'Fermé' },
+    ]);
+    assert.equal(hasOpenDay(week), true);
+    assert.equal(hasOpenDay(week.map(() => ({ closed: false, ranges: [] }))), false);
+  });
+
+  it('finds today in Paris time, Monday first', () => {
+    assert.equal(todayIndex(new Date('2026-12-14T12:00:00Z')), 0); // Monday
+    assert.equal(todayIndex(new Date('2026-12-20T23:30:00Z')), 0); // Monday 00:30 in Paris
+    assert.equal(todayIndex(new Date('2026-12-20T12:00:00Z')), 6); // Sunday
+  });
+
+  it('starts the map from the contact address', () => {
+    const map = defaultSectionContent('map', {
+      businessName: 'A',
+      address: '1 rue X, 75001 Paris',
+    });
+    assert.equal(map.address, '1 rue X, 75001 Paris');
+    assert.equal(
+      defaultSectionContent('map', { businessName: 'A' }).address,
+      'Adresse à compléter',
+    );
+    assert.equal(mapLinks('a b').osm, 'https://www.openstreetmap.org/search?query=a%20b');
   });
 });

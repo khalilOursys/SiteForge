@@ -16,15 +16,17 @@ import { LEGAL_PAGE_PATH } from './site-legal.js';
 
 /**
  * The pages of a generated site's own sections (decision `showcase-pages`, T082): one per about,
- * services and contact section of the plan, on both packs. The home page has the rest.
+ * services, gallery (step 21, decision `section-pages`, once it has a photo) and contact section of
+ * the plan, on both packs. The home page has the rest.
  */
-export const SHOWCASE_PAGES = ['about', 'services', 'contact'] as const;
+export const SHOWCASE_PAGES = ['about', 'services', 'gallery', 'contact'] as const;
 export type ShowcasePage = (typeof SHOWCASE_PAGES)[number];
 
 /** The path of each showcase page. */
 export const SHOWCASE_PATHS: Record<ShowcasePage, string> = {
   about: '/a-propos',
   services: '/services',
+  gallery: '/galerie',
   contact: '/contact',
 };
 
@@ -85,7 +87,7 @@ export function productPath(id: string): string {
   return `/produit/${id}`;
 }
 
-/** True for a showcase page's route (`/a-propos`, `/services`, `/contact`). */
+/** True for a showcase page's route (`/a-propos`, `/services`, `/galerie`, `/contact`). */
 export function isShowcaseRoute(route: SiteRoute): route is { page: ShowcasePage } {
   return (SHOWCASE_PAGES as readonly string[]).includes(route.page);
 }

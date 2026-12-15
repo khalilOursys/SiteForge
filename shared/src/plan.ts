@@ -16,9 +16,26 @@ import { detectSector, SECTORS, SITE_THEMES, themeForSector, type Sector } from 
 
 export const PLAN_VERSION = 2;
 
-/** Section types, in the order a generated vitrine page lists them. */
-export const SECTION_TYPES = ['hero', 'about', 'services', 'contact', 'footer'] as const;
+/**
+ * Section types, in the order a generated vitrine page lists them. The gallery, the opening hours
+ * and the map link (step 21, T044) are added by the client in Step 6, never by the AI
+ * (`GENERATED_SECTION_TYPES`).
+ */
+export const SECTION_TYPES = [
+  'hero',
+  'about',
+  'services',
+  'gallery',
+  'hours',
+  'map',
+  'contact',
+  'footer',
+] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
+
+/** The section types the AI writes: every generated plan has one of each, in this order. */
+export const GENERATED_SECTION_TYPES = ['hero', 'about', 'services', 'contact', 'footer'] as const;
+export type GeneratedSectionType = (typeof GENERATED_SECTION_TYPES)[number];
 
 /**
  * Layout variants of each section type (step 35, T070, decision `site-variants`: 2 per type). The
@@ -31,6 +48,11 @@ export const SECTION_VARIANTS = {
   hero: ['centered'],
   about: ['split', 'stacked'],
   services: ['cards', 'list'],
+  // Step 21 (T044): the photo grid or a mosaic with a large first photo; the week as a table or
+  // as day cards; the map link as a card or a full-width band.
+  gallery: ['grid', 'mosaic'],
+  hours: ['table', 'cards'],
+  map: ['card', 'band'],
   contact: ['split', 'stacked'],
   footer: ['simple', 'columns'],
 } as const satisfies Record<SectionType, readonly [string, ...string[]]>;
@@ -55,7 +77,9 @@ export type StylePreset = (typeof STYLE_PRESETS)[number];
  * `docs/steps/site-design-plan.md`). The stub follows it exactly; the Gemini prompt gives it as a
  * suggestion the model may leave when the content fits another layout better.
  */
-export const STYLE_VARIANTS: { [S in StylePreset]: { [T in SectionType]: SectionVariant<T> } } = {
+export const STYLE_VARIANTS: {
+  [S in StylePreset]: { [T in GeneratedSectionType]: SectionVariant<T> };
+} = {
   moderne: {
     hero: 'centered',
     about: 'split',
@@ -234,6 +258,67 @@ export const contactContentSchema = z.object({
   hours: optionalText(500),
 });
 
+/** The gallery's limits (decision `gallery-limits`): 12 photos of at most 2 MB, each with its alt. */
+export const GALLERY_LIMITS = { maxImages: 12, maxBytes: 2 * 1024 * 1024 } as const;
+/** How many photos the home page's gallery teaser shows (decision `section-pages`). */
+export const GALLERY_TEASER_IMAGES = 4;
+
+/**
+ * One photo of the gallery: an uploaded image's URL, its text alternative (required to publish,
+ * `missingImageAlts()`; empty while the owner types it, like the hero's) and an optional caption.
+ */
+export const galleryImageSchema = z.object({
+  image: requiredText(2048),
+  imageAlt: optionalText(250),
+  caption: optionalText(160),
+});
+
+/** The gallery (step 21, T044): its own page `/galerie` and a teaser on the home page. */
+export const galleryContentSchema = z.object({
+  title: requiredText(160),
+  intro: optionalText(600),
+  /** Empty while the owner hasn't uploaded any: no page, no teaser, no menu link then. */
+  images: z.array(galleryImageSchema).max(GALLERY_LIMITS.maxImages),
+});
+
+/** `HH:MM`, 00:00 to 23:59. */
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const timeSchema = z.string().regex(TIME_PATTERN, 'Expected HH:MM');
+
+/** Opening time ranges per day: a morning and an afternoon at most. */
+export const HOURS_RANGES_MAX = 2;
+
+/** One range of a day, e.g. 09:00–12:30. A close before the open means past midnight. */
+export const hoursRangeSchema = z.object({ open: timeSchema, close: timeSchema });
+
+/** One day of the week: closed, or open in 1 or 2 ranges. */
+export const hoursDaySchema = z.object({
+  closed: z.boolean(),
+  ranges: z.array(hoursRangeSchema).max(HOURS_RANGES_MAX),
+});
+
+/**
+ * The opening hours (step 21, T044): the week from Monday to Sunday, plus a free note (« Fermé les
+ * jours fériés »). On the Contact page under the details, and in the footer (`section-pages`).
+ */
+export const hoursContentSchema = z.object({
+  title: requiredText(160),
+  /** Monday first. */
+  days: z.array(hoursDaySchema).length(7),
+  note: optionalText(300),
+});
+
+/**
+ * The map link (step 21, T044, decision `map-link`): the address and a button that opens it in
+ * OpenStreetMap or Google Maps, never an embedded map (no third-party cookies, no consent).
+ */
+export const mapContentSchema = z.object({
+  title: requiredText(160),
+  address: requiredText(300),
+  /** A line under the address, e.g. « Parking gratuit devant la boutique ». */
+  label: optionalText(200),
+});
+
 export const footerContentSchema = z.object({
   /** Short line shown next to the business name (the tagline by default). */
   text: optionalText(300),
@@ -262,6 +347,24 @@ export const servicesSectionSchema = z.object({
   variant: z.enum(SECTION_VARIANTS.services).optional(),
   content: servicesContentSchema,
 });
+export const gallerySectionSchema = z.object({
+  id: sectionIdSchema,
+  type: z.literal('gallery'),
+  variant: z.enum(SECTION_VARIANTS.gallery).optional(),
+  content: galleryContentSchema,
+});
+export const hoursSectionSchema = z.object({
+  id: sectionIdSchema,
+  type: z.literal('hours'),
+  variant: z.enum(SECTION_VARIANTS.hours).optional(),
+  content: hoursContentSchema,
+});
+export const mapSectionSchema = z.object({
+  id: sectionIdSchema,
+  type: z.literal('map'),
+  variant: z.enum(SECTION_VARIANTS.map).optional(),
+  content: mapContentSchema,
+});
 export const contactSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('contact'),
@@ -281,6 +384,18 @@ export const sectionSchema = z.discriminatedUnion('type', [
   heroSectionSchema,
   aboutSectionSchema,
   servicesSectionSchema,
+  gallerySectionSchema,
+  hoursSectionSchema,
+  mapSectionSchema,
+  contactSectionSchema,
+  footerSectionSchema,
+]);
+
+/** The sections the AI writes (`GENERATED_SECTION_TYPES`): what `planJsonSchema` offers it. */
+const generatedSectionSchema = z.discriminatedUnion('type', [
+  heroSectionSchema,
+  aboutSectionSchema,
+  servicesSectionSchema,
   contactSectionSchema,
   footerSectionSchema,
 ]);
@@ -290,12 +405,17 @@ export const sectionContentSchemas = {
   hero: heroContentSchema,
   about: aboutContentSchema,
   services: servicesContentSchema,
+  gallery: galleryContentSchema,
+  hours: hoursContentSchema,
+  map: mapContentSchema,
   contact: contactContentSchema,
   footer: footerContentSchema,
 } as const satisfies Record<SectionType, z.ZodType>;
 
+const pageSlugSchema = z.string().regex(PAGE_SLUG_PATTERN, 'Invalid page slug').max(60);
+
 export const pageSchema = z.object({
-  slug: z.string().regex(PAGE_SLUG_PATTERN, 'Invalid page slug').max(60),
+  slug: pageSlugSchema,
   title: requiredText(80),
   sections: z.array(sectionSchema).min(1).max(30),
 });
@@ -380,6 +500,12 @@ export type AboutContent = z.infer<typeof aboutContentSchema>;
 export type ServicesContent = z.infer<typeof servicesContentSchema>;
 export type ContactContent = z.infer<typeof contactContentSchema>;
 export type FooterContent = z.infer<typeof footerContentSchema>;
+export type GalleryContent = z.infer<typeof galleryContentSchema>;
+export type GalleryImage = z.infer<typeof galleryImageSchema>;
+export type HoursContent = z.infer<typeof hoursContentSchema>;
+export type HoursDay = z.infer<typeof hoursDaySchema>;
+export type HoursRange = z.infer<typeof hoursRangeSchema>;
+export type MapContent = z.infer<typeof mapContentSchema>;
 export type PlanSection = z.infer<typeof sectionSchema>;
 /** The section of one type, e.g. `SectionOfType<'hero'>`. */
 export type SectionOfType<T extends SectionType> = Extract<PlanSection, { type: T }>;
@@ -401,7 +527,7 @@ export function findSection<T extends SectionType>(
   return undefined;
 }
 
-/** Section types that can hold an uploaded image (and its `imageAlt`). */
+/** Section types that can hold an uploaded image (and its `imageAlt`); the gallery holds several. */
 export const IMAGE_SECTION_TYPES = ['hero', 'about'] as const;
 export type ImageSectionType = (typeof IMAGE_SECTION_TYPES)[number];
 
@@ -410,14 +536,18 @@ export type ImageSectionType = (typeof IMAGE_SECTION_TYPES)[number];
  * empty `imageAlt` (the owner types it after the upload, and the draft autosaves meanwhile), but
  * publishing is refused while this list isn't empty.
  */
-export function missingImageAlts(plan: Pick<SitePlanV2, 'pages'>): ImageSectionType[] {
-  const missing: ImageSectionType[] = [];
+export function missingImageAlts(
+  plan: Pick<SitePlanV2, 'pages'>,
+): (ImageSectionType | 'gallery')[] {
+  const missing: (ImageSectionType | 'gallery')[] = [];
   const lacksAlt = (picture: { image: string; imageAlt: string }) =>
     picture.image.trim() !== '' && !picture.imageAlt.trim();
   const hero = findSection(plan, 'hero');
   if (hero && heroSlides(hero.content).some(lacksAlt)) missing.push('hero');
   const about = findSection(plan, 'about');
   if (about && lacksAlt(about.content)) missing.push('about');
+  const gallery = findSection(plan, 'gallery');
+  if (gallery && gallery.content.images.some(lacksAlt)) missing.push('gallery');
   return missing;
 }
 
@@ -486,14 +616,26 @@ function pickSlideFields(patch: HeroSlidePatch): HeroSlidePatch {
  * JSON Schema of what the AI must produce: the plan without `meta`, which the generator adds, nor
  * `theme`, which follows the sector. Unlike stored plans, the AI must give the `sector` and each
  * section's `variant` (step 35), and the `reassurance` strip and the `faq` (step 38). The `legal`
- * details and the partner `brands` are the owner's, never the AI's.
+ * details and the partner `brands` are the owner's, never the AI's, and so are the gallery, hours
+ * and map sections (step 21): the AI's sections are `GENERATED_SECTION_TYPES` only.
  * Refinements (non-blank strings, unique ids) aren't expressible in it, so always re-check the
  * answer with `sitePlanSchema`.
  * Zod writes the section union as `oneOf`; it becomes `anyOf`, which Gemini's structured output
  * supports. The branches can't overlap (each has its own `type` const), so the meaning is equal.
  */
 export const planJsonSchema = z.toJSONSchema(
-  planObjectSchema.omit({ meta: true, theme: true, legal: true, brands: true }),
+  planObjectSchema.omit({ meta: true, theme: true, legal: true, brands: true }).extend({
+    pages: z
+      .array(
+        z.object({
+          slug: pageSlugSchema,
+          title: requiredText(80),
+          sections: z.array(generatedSectionSchema).min(1).max(30),
+        }),
+      )
+      .min(1)
+      .max(20),
+  }),
   {
     override: (ctx) => {
       const schema = ctx.jsonSchema;

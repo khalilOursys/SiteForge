@@ -1,7 +1,7 @@
 import {
   planJsonSchema,
   REASSURANCE_ICONS,
-  SECTION_TYPES,
+  GENERATED_SECTION_TYPES,
   SECTION_VARIANTS,
   SECTORS,
   STYLE_PRESETS,
@@ -69,7 +69,7 @@ describe('geminiResponseSchema (T027)', () => {
     expect(Object.keys(page.properties)).toEqual(['sections']);
     expect(page.required).toEqual(['sections']);
 
-    for (const type of SECTION_TYPES) {
+    for (const type of GENERATED_SECTION_TYPES) {
       const section = branch(type);
       expect(section.properties).not.toHaveProperty('id');
       expect(section.required).not.toContain('id');
@@ -181,7 +181,7 @@ describe('buildGeminiPrompt (T027)', () => {
   });
 
   it('describes every field the schema asks for', () => {
-    for (const type of SECTION_TYPES) {
+    for (const type of GENERATED_SECTION_TYPES) {
       expect(GEMINI_SYSTEM_INSTRUCTION).toContain(`${type} :`);
       for (const field of Object.keys(branch(type).properties.content.properties)) {
         expect(GEMINI_SYSTEM_INSTRUCTION).toContain(field);
@@ -196,7 +196,7 @@ describe('buildGeminiPrompt (T027)', () => {
     }
     expect(GEMINI_SYSTEM_INSTRUCTION).toContain('sector :');
     expect(GEMINI_SYSTEM_INSTRUCTION).toContain('variant :');
-    for (const type of SECTION_TYPES) {
+    for (const type of GENERATED_SECTION_TYPES) {
       for (const variant of SECTION_VARIANTS[type]) {
         expect(GEMINI_SYSTEM_INSTRUCTION).toContain(`« ${variant} »`);
       }

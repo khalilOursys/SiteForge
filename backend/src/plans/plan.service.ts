@@ -294,9 +294,13 @@ export class PlanService {
         data: { updatedAt: new Date() },
         select: { name: true, tagline: true },
       });
+      // The map link starts from the contact section's address (step 21).
+      const contact = page.sections.find((s) => s.type === 'contact')?.content as
+        { address?: unknown } | undefined;
       const section = newSection(type, randomUUID(), {
         businessName: site.name,
         tagline: site.tagline ?? '',
+        address: typeof contact?.address === 'string' ? contact.address : '',
       });
       const at = insertIndexOf(page.sections as { type: SectionType }[]);
       const order = [...page.sections.map((s) => s.id)];

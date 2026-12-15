@@ -4,6 +4,7 @@ import {
   normalizePlan,
   planJsonSchema,
   resolvePlanDesign,
+  GENERATED_SECTION_TYPES,
   SECTION_TYPES,
   SECTION_VARIANTS,
   sectionVariant,
@@ -227,7 +228,7 @@ describe('planJsonSchema (step 35)', () => {
 
   it('asks the AI for a variant in every section', () => {
     const branches = schema.properties.pages.items!.properties.sections.items!.anyOf!;
-    expect(branches).toHaveLength(SECTION_TYPES.length);
+    expect(branches).toHaveLength(GENERATED_SECTION_TYPES.length);
     for (const branch of branches) {
       expect(branch.required).toContain('variant');
     }

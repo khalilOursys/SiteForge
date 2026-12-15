@@ -42,8 +42,12 @@ const SHOP: DesignCall = {
   maxOutputTokens: 49_152,
 };
 
-/** The information pages, and for Pack 2 the cart, order, login and account pages. */
-const INFO_BLOCKS = ['legal', 'legal-text', 'faq', 'notfound'] as const;
+/**
+ * The information pages, and for Pack 2 the cart, order, login and account pages. Since step 21
+ * (T044) the gallery, opening hours and map link too: designs made before have no block for them
+ * and show the platform's own (`OPTIONAL_DESIGN_DEFINES`).
+ */
+const INFO_BLOCKS = ['gallery', 'hours', 'map', 'legal', 'legal-text', 'faq', 'notfound'] as const;
 const ACCOUNT_BLOCKS = ['cart', 'checkout', 'login', 'account'] as const;
 
 /**

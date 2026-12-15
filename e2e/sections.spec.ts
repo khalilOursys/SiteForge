@@ -112,15 +112,178 @@ test('Step 6 « Sections du site »: move, delete and add a section (T043)', asy
   await expect.poll(savedTypes).toEqual(['hero', 'services', 'contact', 'footer']);
   await expect.poll(() => previewMenu(page)).toEqual(['Accueil', 'Services', 'Contact']);
   const picker = list.getByLabel('Ajouter une section');
-  await expect(picker.locator('option')).toHaveText(['À propos']);
+  await expect(picker.locator('option')).toHaveText([
+    'À propos',
+    'Galerie photos',
+    'Horaires d’ouverture',
+    'Plan d’accès',
+  ]);
 
+  await picker.selectOption({ label: 'À propos' });
   await list.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect.poll(savedTypes).toEqual(['hero', 'services', 'contact', 'about', 'footer']);
-  await expect(list.getByText('Le site a déjà une section de chaque type.')).toBeVisible();
+  await expect(picker.locator('option')).toHaveText([
+    'Galerie photos',
+    'Horaires d’ouverture',
+    'Plan d’accès',
+  ]);
   // The new section opens in the editor with its starting text.
   await expect(page.getByRole('heading', { name: 'Section : À propos' })).toBeVisible();
   await expect
     .poll(() => previewMenu(page))
     .toEqual(['Accueil', 'Services', 'Contact', 'À propos']);
   await auditScreen(page, testInfo, '21-sections-added');
+});
+
+/** Picks a section in « Section à modifier » (its options read « 5. Galerie photos »). */
+async function pickSection(page: Page, label: string) {
+  const select = page.locator('#ed-section');
+  const value = await select.locator('option', { hasText: label }).getAttribute('value');
+  await select.selectOption(value ?? '');
+}
+
+const PHOTO_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+test('Step 6: gallery, opening hours and map link sections (T044)', async ({
+  page,
+  context,
+}, testInfo) => {
+  test.setTimeout(6 * 60_000);
+  await context.setExtraHTTPHeaders({
+    'X-Forwarded-For': `10.22.${testInfo.project.name.length}.${Date.now() % 250}`,
+  });
+  const api = page.request;
+  const sample = SAMPLES.vitrine;
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const reg = await api.post('/api/auth/register', {
+    data: {
+      name: sample.owner,
+      email: `e2e-extras-${testInfo.project.name}-${id}@${E2E_EMAIL_DOMAIN}`,
+      password: E2E_PASSWORD,
+      acceptTerms: true,
+      termsVersion: TERMS_VERSION,
+    },
+  });
+  expect(reg.status(), await reg.text()).toBe(201);
+  const site = (await (await api.post('/api/sites', { data: { pack: 'showcase' } })).json()) as {
+    id: string;
+  };
+  const info = await api.patch(`/api/sites/${site.id}`, {
+    data: {
+      name: sample.name,
+      activity: sample.activity,
+      description: sample.description,
+      email: sample.email,
+      phone: sample.phone,
+      city: sample.city,
+    },
+  });
+  expect(info.status(), await info.text()).toBe(200);
+  const gen = await api.post('/api/generate-site', { data: { siteId: site.id } });
+  expect(gen.status(), await gen.text()).toBe(200);
+  type Saved = { type: string; content: Record<string, unknown> }[];
+  const savedSections = async () => {
+    const res = await api.get(`/api/sites/${site.id}/plan`);
+    return ((await res.json()).plan as { pages: { sections: Saved }[] }).pages[0].sections;
+  };
+
+  await page.goto('/');
+  const steps = page.getByRole('navigation', { name: 'Étapes de création du site' });
+  if (!(await steps.isVisible())) {
+    await visible(page.getByRole('button', { name: 'Créateur', exact: true })).click();
+  }
+  await steps.getByRole('button', { name: /Aperçu direct/ }).click();
+  await page.getByRole('tab', { name: 'Textes' }).click();
+  const list = page.getByRole('region', { name: 'Sections du site' });
+  const picker = list.getByLabel('Ajouter une section');
+  const add = async (label: string) => {
+    await picker.selectOption({ label });
+    await list.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(page.getByRole('heading', { name: `Section : ${label}` })).toBeVisible();
+  };
+
+  // The gallery: no page until its first photo, then « Galerie » in the menu and its page.
+  await add('Galerie photos');
+  await expect.poll(() => previewMenu(page)).not.toContain('Galerie');
+  await page
+    .getByLabel('Ajouter une photo (PNG, JPG ou SVG, 2 Mo max)')
+    .setInputFiles({ name: 'atelier.png', mimeType: 'image/png', buffer: PHOTO_PNG });
+  const alt = page.getByLabel('Photo 1 — Texte alternatif *');
+  await expect(alt).toBeVisible();
+  await expect(page.getByText('ce texte est obligatoire pour publier')).toBeVisible();
+  await alt.fill('Notre atelier vu de la rue');
+  await page.getByLabel('Légende (facultative)').fill('L’atelier');
+  await expect
+    .poll(async () => {
+      const gallery = (await savedSections()).find((s) => s.type === 'gallery');
+      return (gallery?.content.images as { imageAlt: string }[] | undefined)?.[0]?.imageAlt;
+    })
+    .toBe('Notre atelier vu de la rue');
+  await expect.poll(() => previewMenu(page)).toContain('Galerie');
+  await expect(sitePreview(page).locator('.sf-gallery__grid img')).toHaveAttribute(
+    'alt',
+    'Notre atelier vu de la rue',
+  );
+  await auditScreen(page, testInfo, '21-gallery');
+
+  // The opening hours and the map link: on the Contact page, under the details.
+  await add('Horaires d’ouverture');
+  await add('Plan d’accès');
+  await page.getByLabel('Adresse complète *').fill('Place Bellecour, 69002 Lyon');
+  await expect
+    .poll(async () => (await savedSections()).find((s) => s.type === 'map')?.content.address)
+    .toBe('Place Bellecour, 69002 Lyon');
+  const frame = sitePreview(page);
+  await expect(frame.locator('.sf-hours .sf-hours__table')).toBeVisible();
+  await expect(frame.locator('.sf-hours')).toContainText('9 h – 12 h 30, 14 h – 19 h');
+  await expect(frame.locator('.sf-footer__col--hours')).toContainText('Lun – Sam');
+  await expect(
+    frame.getByRole('link', { name: 'Voir le plan sur OpenStreetMap (nouvel onglet)' }),
+  ).toHaveAttribute('href', /^https:\/\/www\.openstreetmap\.org\/search\?query=Place%20Bellecour/);
+  expect(await frame.locator('iframe').count()).toBe(0);
+  await auditScreen(page, testInfo, '21-hours-map');
+  expect((await savedSections()).map((s) => s.type)).toEqual([
+    'hero',
+    'about',
+    'services',
+    'contact',
+    'gallery',
+    'hours',
+    'map',
+    'footer',
+  ]);
+
+  // A custom design (the stub's, step 37) has no block of its own for them: the platform's show.
+  const req = await api.post(`/api/sites/${site.id}/designs`, { data: {} });
+  expect(req.status(), await req.text()).toBe(202);
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (await api.get(`/api/sites/${site.id}/designs`)).json()) as {
+            generating: boolean;
+            activeDesignId: string | null;
+          }
+        ).activeDesignId !== null,
+      { timeout: 180_000, intervals: [2_000] },
+    )
+    .toBe(true);
+  await page.reload();
+  if (!(await steps.isVisible())) {
+    await visible(page.getByRole('button', { name: 'Créateur', exact: true })).click();
+  }
+  await steps.getByRole('button', { name: /Aperçu direct/ }).click();
+  await page.getByRole('tab', { name: 'Textes' }).click();
+  await pickSection(page, 'Horaires d’ouverture');
+  await expect(frame.locator('section.sf-ps-hours')).toBeVisible({ timeout: 60_000 });
+  await expect(frame.locator('section.sf-ps-map')).toBeVisible();
+  await pickSection(page, 'Galerie photos');
+  await expect(frame.locator('section.sf-ps-gallery img')).toHaveAttribute(
+    'alt',
+    'Notre atelier vu de la rue',
+  );
+  await auditScreen(page, testInfo, '21-extras-custom-design');
 });

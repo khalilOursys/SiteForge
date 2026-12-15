@@ -8,6 +8,7 @@ import {
   sitePlanSchema,
   STYLE_PRESETS,
   STYLE_VARIANTS,
+  type GeneratedSectionType,
   type Sector,
 } from '@siteforge/shared';
 import type { GenerationInput } from '../generation.types';
@@ -122,7 +123,7 @@ describe('StubGenerator (T009)', () => {
       const plan = buildStubPlan(input({ style }), new Date());
       expect(plan.theme).toBeUndefined();
       for (const section of plan.pages[0].sections) {
-        expect(section.variant).toBe(STYLE_VARIANTS[style][section.type]);
+        expect(section.variant).toBe(STYLE_VARIANTS[style][section.type as GeneratedSectionType]);
       }
     }
   });

@@ -383,8 +383,12 @@ export function Step6PreviewEditor({
 
   /** Applies `mutate` to the section with this id in a copy of the plan, then saves it. */
   const updateSection = (id: string, mutate: (draft: PlanSection) => void) => {
-    // An edit shows the section's page when another one is open (not on every key: same page).
-    const target = pagePathOf(id);
+    // An edit shows the section's page when another one is open (not on every key: same page),
+    // as the edit leaves it: a gallery's first photo opens its page (step 21).
+    const edited = structuredClone(plan);
+    const section = edited.pages.flatMap((page) => page.sections).find((s) => s.id === id);
+    if (section) mutate(section);
+    const target = section ? sectionPagePath(edited, id) : pagePathOf(id);
     if (target.split('#')[0] !== pathname) onPreviewPathChange(target);
     updatePlan((d) => {
       const target = d.pages.flatMap((page) => page.sections).find((s) => s.id === id);
@@ -533,6 +537,26 @@ export function Step6PreviewEditor({
       onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de l’image.'), 'error');
     } finally {
       input.value = '';
+    }
+  };
+
+  /**
+   * Uploads a gallery photo (step 21, decision `gallery-limits`): its URL, or null after a toast
+   * saying why. Adding it to the section (`updateSection`) then shows the gallery's page.
+   */
+  const uploadGalleryImage = async (file: File): Promise<string | null> => {
+    const localError = checkImageFile(file);
+    if (localError) {
+      onToast(localError, 'error');
+      return null;
+    }
+    try {
+      const url = await autosave.trackUpload(uploadSectionImage(site.id, file));
+      onToast('Photo enregistrée et ajoutée à la galerie.', 'success');
+      return url;
+    } catch (err) {
+      onToast(apiErrorMessage(err, 'Erreur lors de l’envoi de la photo.'), 'error');
+      return null;
     }
   };
 
@@ -960,6 +984,7 @@ export function Step6PreviewEditor({
                         section={editedSection}
                         onEdit={(mutate) => updateSection(editedSection.id, mutate)}
                         onShowSlide={showHeroSlide}
+                        onUploadImage={uploadGalleryImage}
                       />
                     </>
                   )}

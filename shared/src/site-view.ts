@@ -6,6 +6,17 @@
 import { brandInitials } from './brands.js';
 import { faqGroups } from './faq.js';
 import {
+  dayHoursText,
+  frenchRange,
+  groupedWeek,
+  hasOpenDay,
+  isClosedDay,
+  mapLinks,
+  todayIndex,
+  WEEK_DAYS,
+} from './hours.js';
+import {
+  GALLERY_TEASER_IMAGES,
   heroSlides,
   resolvePlanDesign,
   type PlanSection,
@@ -38,6 +49,9 @@ export const SECTION_NAV_LABELS: Record<SectionType, string> = {
   hero: 'Accueil',
   about: 'À propos',
   services: 'Services',
+  gallery: 'Galerie',
+  hours: '',
+  map: '',
   contact: 'Contact',
   footer: '',
 };
@@ -47,6 +61,9 @@ export const SECTION_EYEBROWS: Record<SectionType, string> = {
   hero: '',
   about: 'Notre histoire',
   services: 'Nos prestations',
+  gallery: 'En images',
+  hours: 'Quand venir',
+  map: 'Nous trouver',
   contact: 'Nous trouver',
   footer: '',
 };
@@ -142,6 +159,8 @@ export interface SiteViewInput {
   year?: number;
   /** The business's social links (round buttons in the footer, a WhatsApp card on the contact page). */
   socials?: SiteSocials | null;
+  /** The time today's opening hours are highlighted at (tests); now by default. */
+  now?: Date;
 }
 
 /** `04 78 12 34 56` → `+33478123456`-style digits for a `tel:` link. */
@@ -169,6 +188,7 @@ export const HOME_SERVICES = 3;
 const PAGE_TITLES: Record<ShowcasePage, string> = {
   about: 'Notre histoire',
   services: 'Nos prestations',
+  gallery: 'Galerie photos',
   contact: 'Contactez-nous',
 };
 
@@ -176,6 +196,7 @@ const PAGE_TITLES: Record<ShowcasePage, string> = {
 const PAGE_EYEBROWS: Partial<Record<SectionType, string>> = {
   about: 'Qui sommes-nous',
   services: 'Notre savoir-faire',
+  gallery: 'Nos photos',
 };
 
 /** The page band of each information page. */
@@ -198,6 +219,8 @@ function pageIntro(page: ShowcasePage, name: string, tagline: string): string {
       return tagline || `Découvrez l’histoire de ${name}.`;
     case 'services':
       return `Tout ce que ${name} vous propose.`;
+    case 'gallery':
+      return `Découvrez ${name} en images.`;
     case 'contact':
       return 'Une question, une demande ? Écrivez-nous ou appelez-nous : nous vous répondons rapidement.';
   }
@@ -205,6 +228,34 @@ function pageIntro(page: ShowcasePage, name: string, tagline: string): string {
 
 const isShowcaseType = (type: SectionType): type is ShowcasePage =>
   (SHOWCASE_PAGES as readonly string[]).includes(type);
+
+/**
+ * A section that has something to show (step 21): a gallery needs a photo, opening hours an open
+ * day. The others always have.
+ */
+function showsSomething(section: PlanSection): boolean {
+  if (section.type === 'gallery') return section.content.images.length > 0;
+  if (section.type === 'hours') return hasOpenDay(section.content.days);
+  return true;
+}
+
+/**
+ * The section a showcase page shows (`/a-propos`, `/services`, `/galerie`, `/contact`): the plan's
+ * first section of that type, if it has something to show; else undefined (no page, no menu link).
+ */
+export function showcasePageSection(
+  plan: Pick<SitePlanV2, 'pages'>,
+  page: ShowcasePage,
+): PlanSection | undefined {
+  const section = (plan.pages[0]?.sections ?? []).find((s) => s.type === page);
+  return section && showsSomething(section) ? section : undefined;
+}
+
+/**
+ * The opening hours and the map link (step 21, decision `section-pages`) are on the Contact page,
+ * under the contact details; on the home page when the plan has no contact section.
+ */
+const CONTACT_EXTRAS: readonly SectionType[] = ['hours', 'map'];
 
 /** The anchor of the reassurance strip, on every page (the Step 6 preview scrolls to it). */
 export const REASSURANCE_ANCHOR = 'sf-reassure';
@@ -220,8 +271,16 @@ export function sectionPagePath(plan: SitePlanV2, sectionId: string): string {
   const section = content.find((s) => s.id === sectionId);
   if (!section) return '/';
   if (isShowcaseType(section.type)) {
-    const first = content.find((s) => s.type === section.type);
-    return first === section ? `${SHOWCASE_PATHS[section.type]}#s-${section.id}` : '/';
+    return showcasePageSection(plan, section.type) === section
+      ? `${SHOWCASE_PATHS[section.type]}#s-${section.id}`
+      : '/';
+  }
+  if (CONTACT_EXTRAS.includes(section.type)) {
+    const shown = content.find((s) => s.type === section.type) === section;
+    if (!shown || !showsSomething(section)) return '/';
+    return showcasePageSection(plan, 'contact')
+      ? `${SHOWCASE_PATHS.contact}#s-${section.id}`
+      : `/#s-${section.id}`;
   }
   return section.type === 'hero' || section.type === 'footer' ? `/#s-${section.id}` : '/';
 }
@@ -248,6 +307,7 @@ export function heroSlideAnchor(sectionId: string, index: number): string {
 interface PageLinks {
   about?: string;
   services?: string;
+  gallery?: string;
   contact?: string;
 }
 
@@ -255,7 +315,13 @@ interface PageLinks {
  * The view of a section. `teaser` is the home page's short version of an about or services
  * section (first paragraph, first services, a link to its page); on its own page it is whole.
  */
-function sectionView(section: PlanSection, links: PageLinks, teaser = false, page = false) {
+function sectionView(
+  section: PlanSection,
+  links: PageLinks,
+  teaser = false,
+  page = false,
+  today = 0,
+) {
   const base = {
     id: section.id,
     type: section.type,
@@ -329,6 +395,58 @@ function sectionView(section: PlanSection, links: PageLinks, teaser = false, pag
         moreHref: teaser ? (links.services ?? '') : '',
       };
     }
+    case 'gallery': {
+      const c = section.content;
+      const images = teaser ? c.images.slice(0, GALLERY_TEASER_IMAGES) : c.images;
+      return {
+        ...base,
+        title: c.title,
+        intro: c.intro,
+        images: images.map((image, index) => ({
+          image: image.image,
+          imageAlt: image.imageAlt,
+          caption: image.caption,
+          // The first photo of the gallery's own page is large in the mosaic: never lazy there.
+          loading: !teaser && index === 0 ? 'eager' : 'lazy',
+        })),
+        count: c.images.length,
+        moreHref: teaser ? (links.gallery ?? '') : '',
+      };
+    }
+    case 'hours': {
+      const c = section.content;
+      return {
+        ...base,
+        title: c.title,
+        note: c.note,
+        days: c.days.map((day, index) => ({
+          name: WEEK_DAYS[index],
+          closed: isClosedDay(day),
+          text: dayHoursText(day),
+          ranges: isClosedDay(day)
+            ? []
+            : day.ranges.map((range) => ({
+                open: range.open,
+                close: range.close,
+                text: frenchRange(range),
+              })),
+          today: index === today,
+          current: index === today ? 'date' : 'false',
+        })),
+      };
+    }
+    case 'map': {
+      const c = section.content;
+      const map = mapLinks(c.address);
+      return {
+        ...base,
+        title: c.title,
+        address: c.address,
+        label: c.label,
+        osmHref: map.osm,
+        googleHref: map.google,
+      };
+    }
     case 'contact': {
       const c = section.content;
       return {
@@ -361,13 +479,27 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
   const plan = resolvePlanDesign(input.plan);
   const planPage = plan.pages.find((p) => p.slug === pageSlug) ?? plan.pages[0];
   const content = planPage.sections.filter((s) => s.type !== 'footer');
-  // The first section of each showcase type has its page.
+  // The first section of each showcase type has its page (a gallery once it has a photo).
   const pageSections = new Map<ShowcasePage, PlanSection>();
   for (const section of content) {
-    if (isShowcaseType(section.type) && !pageSections.has(section.type)) {
+    if (
+      isShowcaseType(section.type) &&
+      !pageSections.has(section.type) &&
+      showcasePageSection({ pages: [planPage] }, section.type) === section
+    ) {
       pageSections.set(section.type, section);
     }
   }
+  // The opening hours and the map link: the first of each, when it has something to show.
+  const extras = content.filter(
+    (section, index) =>
+      CONTACT_EXTRAS.includes(section.type) &&
+      content.findIndex((s) => s.type === section.type) === index &&
+      showsSomething(section),
+  );
+  const hoursSection = extras.find((s) => s.type === 'hours') as
+    Extract<PlanSection, { type: 'hours' }> | undefined;
+  const today = todayIndex(input.now);
   const links: PageLinks = {};
   for (const page of pageSections.keys()) links[page] = SHOWCASE_PATHS[page];
   const showcase = !input.pageSection && input.page ? pageSections.get(input.page) : undefined;
@@ -476,7 +608,13 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
       },
     ];
   } else if (showcase) {
-    sections = [sectionView(showcase, links, false, true)];
+    const shown = sectionView(showcase, links, false, true);
+    // The opening hours section replaces the contact's free text (step 21).
+    sections = [current === 'contact' && hoursSection ? { ...shown, hours: '' } : shown];
+    // The opening hours and the map link under the contact details (decision `section-pages`).
+    if (current === 'contact') {
+      for (const extra of extras) sections.push(sectionView(extra, links, false, true, today));
+    }
   } else {
     sections = [];
     // Pack 2 (decision `lina-home-blocks`): « Nouveautés par rayon » takes the about teaser's place
@@ -495,7 +633,11 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
       else if (section.type === 'about' && arrivals) {
         if (pageSections.get('about') === section) sections.push(arrivals);
       }
-      // The home page has a short about and services; contact is on its own page.
+      // Without a contact page, the opening hours and the map link stay on the home page.
+      else if (extras.includes(section) && !pageSections.has('contact')) {
+        sections.push(sectionView(section, links, false, false, today));
+      }
+      // The home page has a short about, services and gallery; contact is on its own page.
       else if (
         section.type !== 'contact' &&
         pageSections.get(section.type as ShowcasePage) === section
@@ -596,8 +738,13 @@ export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
           phone,
           phoneHref: phoneHref(phone),
           email: contact.email,
-          hours: contact.hours,
+          // The opening hours section replaces the contact's free text (step 21).
+          hours: hoursSection ? '' : contact.hours,
         }
+      : null,
+    /** The opening hours section's week, grouped for the footer (step 21); null without one. */
+    hours: hoursSection
+      ? { lines: groupedWeek(hoursSection.content.days), note: hoursSection.content.note }
       : null,
     sections,
     /** Round buttons in the footer (`icon` is the network, drawn by `{{> icon}}`); null when none. */

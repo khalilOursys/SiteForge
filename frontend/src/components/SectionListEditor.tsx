@@ -13,6 +13,9 @@ const SECTION_PLACES: Record<SectionType, string> = {
   hero: 'Haut de la page d’accueil',
   about: 'Page « À propos » et aperçu sur l’accueil',
   services: 'Page « Services » et aperçu sur l’accueil',
+  gallery: 'Page « Galerie » et aperçu sur l’accueil, dès la première photo',
+  hours: 'Page « Contact », sous les coordonnées, et bas de chaque page',
+  map: 'Page « Contact », sous les coordonnées',
   contact: 'Page « Contact »',
   footer: 'Bas de chaque page',
 };
