@@ -4796,8 +4796,9 @@ html:not(.sf-js) .sf-qty__btn {
   grid-column: 1 / -1;
 }
 
-/* From 768 px the columns share the row (2 to 4 of them, so a flex row, not a fixed grid). */
-@media (min-width: 768px) {
+/* From 576 px (a tablet, the Step 6 « Tablette » preview) the columns share the row (2 to 4 of
+   them, so a flex row, not a fixed grid); the ones that don't fit wrap to the next row. */
+@media (min-width: 576px) {
   .sf-footer__grid {
     display: flex;
     flex-wrap: wrap;
@@ -4812,6 +4813,13 @@ html:not(.sf-js) .sf-qty__btn {
     flex-grow: 1.4;
   }
 
+  /* `columns` on a tablet: the brand has its own row, the link columns share the next one. */
+  .sf-footer__brand {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 992px) {
   .sf-footer__brand {
     flex: 1.6 1 14rem;
   }

@@ -24,7 +24,7 @@ import {
   type SiteBrand,
   type SiteDesignFiles,
 } from '@siteforge/shared';
-import { Monitor, Smartphone } from 'lucide-react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import type { SitePalette, SiteProject, StylePreset } from '../types/builder';
 import type { ConfirmModalState } from '../App';
 import {
@@ -54,6 +54,20 @@ import { LegalInfoEditor } from './LegalInfoEditor';
 import { ReassuranceEditor } from './ReassuranceEditor';
 import { SiteDesignEditor } from './SiteDesignEditor';
 import { SitePreviewFrame } from './SitePreviewFrame';
+import {
+  loadPreviewDevice,
+  PREVIEW_DEVICE_LABELS,
+  PREVIEW_LARGE_WIDTH,
+  savePreviewDevice,
+  type PreviewDevice,
+} from '../lib/previewDevice';
+
+/** The preview's tabs, in order (step 48, T096, decision `preview-tab-labels`). */
+const PREVIEW_DEVICE_TABS: { device: PreviewDevice; Icon: typeof Monitor }[] = [
+  { device: 'large', Icon: Monitor },
+  { device: 'tablet', Icon: Tablet },
+  { device: 'mobile', Icon: Smartphone },
+];
 import { SiteCustomDesigns } from './SiteCustomDesigns';
 import { useSiteDesigns } from './useSiteDesigns';
 
@@ -226,7 +240,12 @@ export function Step6PreviewEditor({
   onConfirm,
 }: Step6PreviewEditorProps) {
   const [editorTab, setEditorTab] = useState<EditorTab>('couleurs');
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  // The tab chosen last in this browser (decision `preview-device-memory`).
+  const [device, setDeviceState] = useState<PreviewDevice>(loadPreviewDevice);
+  const setDevice = (next: PreviewDevice) => {
+    setDeviceState(next);
+    savePreviewDevice(next);
+  };
   const [editedSectionId, setEditedSectionId] = useState<string | null>(null);
   const [showPaletteChoices, setShowPaletteChoices] = useState(false);
   /** A section is being added, deleted or moved (step 21): the list waits. */
@@ -1070,26 +1089,24 @@ export function Step6PreviewEditor({
               role="group"
               aria-label="Format d'aperçu"
             >
-              <button
-                type="button"
-                onClick={() => setDevice('desktop')}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
-                  device === 'desktop' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Ordinateur</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDevice('mobile')}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
-                  device === 'mobile' ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Mobile</span>
-              </button>
+              {PREVIEW_DEVICE_TABS.map(({ device: tab, Icon }) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setDevice(tab)}
+                  aria-pressed={device === tab}
+                  aria-label={PREVIEW_DEVICE_LABELS[tab]}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
+                    device === tab ? 'bg-white text-slate-950 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {/* At 375 px only the icons show; the label stays the button's name. */}
+                  <span className="hidden sm:inline" aria-hidden="true">
+                    {PREVIEW_DEVICE_LABELS[tab]}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -1104,6 +1121,7 @@ export function Step6PreviewEditor({
                   html={previewHtml}
                   path={previewPath}
                   onNavigate={onPreviewPathChange}
+                  renderWidth={device === 'large' ? PREVIEW_LARGE_WIDTH : undefined}
                   title={`Aperçu du site ${plan.businessName}`}
                 />
               ) : (

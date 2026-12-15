@@ -427,9 +427,32 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect
       .poll(async () => (await frame.boundingBox())?.width ?? 9999)
       .toBeLessThanOrEqual(391);
-    await page.getByRole('button', { name: 'Ordinateur', exact: true }).click();
-    const width = (await frame.boundingBox())?.width ?? 0;
-    return `cadre mobile ≤ 390 px, ordinateur ${Math.round(width)} px`;
+    await page.getByRole('button', { name: 'Tablette', exact: true }).click();
+    // « Tablette » fills the panel unscaled; « Grand écran » renders the page 1440 px wide,
+    // scaled down to the panel (step 48, T096).
+    const scaled = page.locator('[data-preview-scale]');
+    await expect(page.getByRole('button', { name: 'Tablette', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(scaled).toHaveAttribute('data-preview-scale', '1');
+    // The card animates its max-width (300 ms): measure once the width stops changing.
+    let width = -1;
+    await expect
+      .poll(async () => {
+        const previous = width;
+        width = (await frame.boundingBox())?.width ?? 0;
+        return width === previous;
+      })
+      .toBe(true);
+    await page.getByRole('button', { name: 'Grand écran', exact: true }).click();
+    await expect(scaled).not.toHaveAttribute('data-preview-scale', '1');
+    await expect(frame).toHaveAttribute('style', /width: 1440px/);
+    const shown = (await frame.boundingBox())?.width ?? 0;
+    // The tab is remembered: give the later items the tab a narrow builder opens on.
+    if ((page.viewportSize()?.width ?? 1280) < 640)
+      await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+    return `cadre mobile ≤ 390 px, tablette ${Math.round(width)} px, grand écran 1440 px affiché sur ${Math.round(shown)} px`;
   });
 
   // --- 6. Catalogue ---

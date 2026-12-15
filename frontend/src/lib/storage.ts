@@ -2,12 +2,15 @@ import { CATALOGUE_LIMITS, CATALOGUE_MESSAGES, PRODUCT_IMAGE_MIME_TYPES } from '
 import type { CartItem, LogoInfo, SitePalette, StylePreset } from '../types/builder';
 
 /**
- * The only localStorage key the React app still uses (step 12): shop visitors' carts (decision
- * `cart-storage`). Accounts, sessions, sites, catalogues and orders are on the API. The frozen
- * vanilla demo keeps its own `atelier_web_v1_*` keys (users, session, sites, domain cache…).
+ * The localStorage keys the React app still uses: shop visitors' carts (step 12, decision
+ * `cart-storage`), the only site data kept in the browser, and the Step 6 preview's chosen tab
+ * (step 48, decision `preview-device-memory`), a UI preference. Accounts, sessions, sites,
+ * catalogues and orders are on the API. The frozen vanilla demo keeps its own `atelier_web_v1_*`
+ * keys (users, session, sites, domain cache…).
  */
 export const STORAGE_KEYS = {
   carts: 'atelier_web_v1_carts',
+  previewDevice: 'atelier_web_v1_preview_device',
 } as const;
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
