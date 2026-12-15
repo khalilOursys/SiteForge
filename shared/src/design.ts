@@ -52,9 +52,72 @@ export type DesignStatus = (typeof DESIGN_STATUSES)[number];
 export const DESIGN_SOURCES = ['gemini', 'stub'] as const;
 export type DesignSource = (typeof DESIGN_SOURCES)[number];
 
-/** `free` (one of the first 3), `confirmed` (from the 4th, after the modal), `paid` (step 27). */
-export const DESIGN_BILLING = ['free', 'confirmed', 'paid'] as const;
+/**
+ * How a design is billed (spec `docs/spec/abonnement.md` § 7, step 47, T095):
+ * - `free`: one of the site's first `FREE_CUSTOM_DESIGNS` successful designs (and every design
+ *   until it is ready: only a successful one is charged);
+ * - `confirmed`: an extra design confirmed during the beta, before step 47: free, kept as it was;
+ * - `pending`: an extra design, ready, « à facturer »: waits for the first « Payer » (never paid
+ *   site) or for its line on the subscription's next invoice;
+ * - `invoiced`: its line (Stripe invoice item) is on the subscription, for the next invoice;
+ * - `paid`: paid, with the first payment page or in a paid renewal invoice.
+ */
+export const DESIGN_BILLING = ['free', 'confirmed', 'pending', 'invoiced', 'paid'] as const;
 export type DesignBilling = (typeof DESIGN_BILLING)[number];
+
+/** The billing states of an extra (charged) design. */
+export const EXTRA_DESIGN_BILLING = ['pending', 'invoiced', 'paid'] as const;
+
+/** Whether a design is an extra, charged one (`paid-designs-step`). */
+export function isExtraDesign(billing: DesignBilling): boolean {
+  return (EXTRA_DESIGN_BILLING as readonly string[]).includes(billing);
+}
+
+/** An extra design « à facturer »: ready, not paid yet. */
+export function isDesignToBill(billing: DesignBilling): boolean {
+  return billing === 'pending' || billing === 'invoiced';
+}
+
+/**
+ * Why an extra design is refused before any generation (decision `paid-design-states`), or the
+ * price can't be read: `past_due`, `canceled`, `blocked` (the site's billing state), `unavailable`
+ * (the extra design's price isn't configured or Stripe doesn't answer).
+ */
+export const EXTRA_DESIGN_REFUSALS = ['past_due', 'canceled', 'blocked', 'unavailable'] as const;
+export type ExtraDesignRefusal = (typeof EXTRA_DESIGN_REFUSALS)[number];
+
+/** One extra design's price, read from Stripe (`STRIPE_PRICE_EXTRA_DESIGN`, never a constant). */
+export interface ExtraDesignPrice {
+  /** Amount TTC in cents. */
+  amountCents: number;
+  /** ISO currency code, lowercase (`eur`). */
+  currency: string;
+}
+
+/** A site's extra designs (Step 8, the dashboard, the Design tab, the admin panel). */
+export interface ExtraDesignsSummary {
+  /** Ready extra designs not paid yet (`pending` + `invoiced`). */
+  toBill: number;
+  /** Their total, at the price each was made at (cents TTC). */
+  toBillCents: number;
+  /** Of them, those already on the subscription's next invoice. */
+  invoiced: number;
+  /** Extra designs already paid. */
+  paid: number;
+  /** The price of the latest extra design (or the current one), for « 3 × 1,00 € »; null: none. */
+  unitAmountCents: number | null;
+  currency: string | null;
+}
+
+/** No extra design: what every summary starts from. */
+export const NO_EXTRA_DESIGNS: ExtraDesignsSummary = {
+  toBill: 0,
+  toBillCents: 0,
+  invoiced: 0,
+  paid: 0,
+  unitAmountCents: null,
+  currency: null,
+};
 
 /** `POST /api/sites/:id/designs`: generate a new design. */
 export const designRequestSchema = z.object({
@@ -126,6 +189,15 @@ export interface SiteDesignsResponse {
   dailyLimit: typeof DESIGNS_PER_DAY;
   /** True when the next generation needs `confirm: true` (the free ones are used). */
   needsConfirmation: boolean;
+  /**
+   * The price of the next design when it is an extra one (`needsConfirmation`), read from Stripe:
+   * the modal shows it (step 47, T095). Null when the free ones aren't used, or it is refused.
+   */
+  extraPrice: ExtraDesignPrice | null;
+  /** Why the next (extra) design is refused, or null (decision `paid-design-states`). */
+  extraRefusal: ExtraDesignRefusal | null;
+  /** The site's extra designs to bill and paid. */
+  extraDesigns: ExtraDesignsSummary;
 }
 
 /** `GET /api/sites/:id/designs/:designId/source` (owner only): the files, for the Step 6 frame. */
@@ -166,6 +238,29 @@ export function designNeedsConfirmation(usedCount: number): boolean {
   return usedCount >= FREE_CUSTOM_DESIGNS;
 }
 
+/** « 1,00 € » (French format; the currency from Stripe). */
+export function formatDesignPrice(amountCents: number, currency: string): string {
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: currency.toUpperCase() })
+    .format(amountCents / 100)
+    .replace(/\u202f/g, '\u00a0');
+}
+
+/** The modal's price line: « 1,00 € ajouté à votre prochaine facture. » */
+export function confirmPriceText(price: ExtraDesignPrice): string {
+  return `${formatDesignPrice(price.amountCents, price.currency)} ajouté à votre prochaine facture.`;
+}
+
+/** Step 8 and the dashboard: « Designs IA à facturer : 3 × 1,00 € »; null when none. */
+export function extraDesignsToBillLabel(summary: ExtraDesignsSummary): string | null {
+  if (!summary.toBill || !summary.currency) return null;
+  const unit = summary.unitAmountCents;
+  const label = 'Designs IA à facturer\u00a0: ';
+  if (unit !== null && unit * summary.toBill === summary.toBillCents) {
+    return `${label}${summary.toBill}\u00a0×\u00a0${formatDesignPrice(unit, summary.currency)}`;
+  }
+  return `${label}${summary.toBill} (${formatDesignPrice(summary.toBillCents, summary.currency)})`;
+}
+
 /** « Design IA n° 2 » (a no-break space after « n° », French typography). */
 export function designLabel(number: number): string {
   return `Design IA n°\u00a0${number}`;
@@ -194,7 +289,20 @@ export const DESIGN_MESSAGES = {
     'Création de votre design en cours… Cela peut prendre quelques minutes. Vous pouvez continuer à modifier votre site.',
   ready: 'Votre nouveau design est prêt et appliqué à l’aperçu.',
   confirmTitle: 'Générer un design supplémentaire ?',
-  confirmText: `Vous avez utilisé vos ${FREE_CUSTOM_DESIGNS} designs gratuits pour ce site. Ce nouveau design est offert pendant la bêta.`,
+  /** Before step 47 the extra designs were free (« offert pendant la bêta »); `confirmPriceText()` since. */
+  confirmText: `Vous avez utilisé vos ${FREE_CUSTOM_DESIGNS} designs gratuits pour ce site.`,
+  confirmNotCharged: 'Seul un design réussi est facturé : un essai qui échoue ne coûte rien.',
+  confirmButton: 'Confirmer et générer',
+  /** The extra design refused, by reason (decision `paid-design-states`). */
+  extraRefused: {
+    past_due:
+      'Le dernier paiement de votre abonnement a échoué : mettez à jour votre carte dans « Gérer mon abonnement » pour générer d’autres designs.',
+    canceled:
+      'Votre abonnement est résilié : reprenez-le dans « Gérer mon abonnement » pour générer d’autres designs.',
+    blocked: 'Votre site est suspendu : payez l’abonnement pour générer d’autres designs.',
+    unavailable:
+      'Les designs supplémentaires ne sont pas disponibles pour le moment. Réessayez plus tard.',
+  } satisfies Record<ExtraDesignRefusal, string>,
   inUse:
     'Ce design est utilisé par votre site ou sa version publiée : il ne peut pas être supprimé.',
   /** The wizard's waiting panel, after the plan (step 44, decision `design-at-creation`). */

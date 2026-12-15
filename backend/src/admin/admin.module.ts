@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccountModule } from '../account/account.module';
 import { AuthModule } from '../auth/auth.module';
+import { BillingCoreModule } from '../billing/billing-core.module';
 import { BillingModule } from '../billing/billing.module';
 import { PublishingModule } from '../publishing/publishing.module';
 import { SitesModule } from '../sites/sites.module';
@@ -19,7 +20,15 @@ import { AdminPanelController } from './admin.controller';
  * the existing tables and acts through the existing services (publishing, sites, auth, account).
  */
 @Module({
-  imports: [SitesModule, PublishingModule, AuthModule, AccountModule, BillingModule],
+  imports: [
+    SitesModule,
+    PublishingModule,
+    AuthModule,
+    AccountModule,
+    BillingModule,
+    // ExtraDesignsService: each site's extra AI designs on the client page (step 47).
+    BillingCoreModule,
+  ],
   controllers: [AdminAuthController, AdminPanelController],
   providers: [
     AdminAuthService,

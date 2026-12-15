@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma, Subscription } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ExtraDesignsService } from './extra-designs.service';
 import { StripeGateway, type ProviderSubscription } from './stripe.gateway';
 
 /** Stripe statuses where a subscription still runs (and charges at its next period). */
@@ -36,6 +37,7 @@ export class BillingDeletionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stripe: StripeGateway,
+    private readonly extra: ExtraDesignsService,
   ) {}
 
   /** A site, or every site of an account, was deleted: cancel at the end of the paid period. */
@@ -111,14 +113,29 @@ export class BillingDeletionService {
 
   /**
    * Before the purge erases a site or an account for good: ends at once what still runs at Stripe.
-   * False when a subscription that would renew couldn't be cancelled: the purge then leaves this
-   * site or account for the next day, since erasing it would lose the subscription's id.
+   * False when a subscription that would renew couldn't be cancelled, or an extra design's invoice
+   * item couldn't be deleted: the purge then leaves this site or account for the next day, since
+   * erasing it would lose the Stripe ids.
    */
   async beforePurge(where: { siteId: string } | { clientId: string }): Promise<boolean> {
+    let safe = true;
+    // Extra AI designs never invoiced: deleted at Stripe first, so the immediate cancellation
+    // leaves nothing to bill later (step 47, spec § 7).
+    const siteIds =
+      'siteId' in where
+        ? [where.siteId]
+        : (
+            await this.prisma.site.findMany({
+              where: { clientId: where.clientId },
+              select: { id: true },
+            })
+          ).map((site) => site.id);
+    for (const siteId of siteIds) {
+      if (!(await this.extra.beforePurge(siteId))) safe = false;
+    }
     const rows = await this.prisma.subscription.findMany({
       where: { ...where, stripeSubscriptionId: { not: null }, status: { in: LIVE_STATUSES } },
     });
-    let safe = true;
     for (const row of rows) {
       const remote = await this.attempt('end', row, (id) => this.stripe.cancelNow(id));
       if (remote) {

@@ -29,6 +29,7 @@ import { SitesService } from '../sites/sites.service';
 import { LIVE_STATUSES, subscriptionColumns } from './billing-deletion.service';
 import { billingRowOf, billingSummaryOf, intervalOf } from './billing-row';
 import { builderUrlOf, siteBillingUrl } from './builder-url';
+import { ExtraDesignsService } from './extra-designs.service';
 import { BillingNotConfiguredError, StripeGateway, type ProviderEvent } from './stripe.gateway';
 
 function isUniqueViolation(error: unknown): boolean {
@@ -49,6 +50,7 @@ export class BillingService {
     private readonly prisma: PrismaService,
     private readonly sites: SitesService,
     private readonly stripe: StripeGateway,
+    private readonly extra: ExtraDesignsService,
     config: ConfigService,
   ) {
     this.builderUrl = builderUrlOf(config);
@@ -97,12 +99,18 @@ export class BillingService {
     return trialEndsAt;
   }
 
-  /** `GET /api/sites/:id/billing`. */
+  /**
+   * `GET /api/sites/:id/billing`. Also retries putting the site's pending extra designs on its
+   * running subscription's next invoice (step 47, spec § 7).
+   */
   async get(clientId: string, siteId: string, now = new Date()): Promise<SiteBillingResponse> {
     const site = await this.sites.findOwned(clientId, siteId);
+    await this.extra.pushPending(site.id, now);
     const sub = await this.prisma.subscription.findUnique({ where: { siteId: site.id } });
+    const extraDesigns = await this.extra.summaryOf(site.id);
     return {
-      ...billingSummaryOf(sub, now),
+      ...billingSummaryOf(sub, now, extraDesigns),
+      extraDesigns,
       cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
       interval: intervalOf(sub?.interval),
       prices: await this.pricesOf(site),
@@ -149,15 +157,21 @@ export class BillingService {
     return this.callStripe(async () => {
       const price = await this.stripe.price(site.pack, interval);
       const customerId = await this.customerOf(clientId);
-      const url = await this.stripe.createCheckout({
+      // The extra AI designs « à facturer » go on this first payment, one total (step 47, § 7).
+      const extra = await this.extra.forCheckout(site.id);
+      const session = await this.stripe.createCheckout({
         customerId,
         priceId: price.id,
         siteId: site.id,
         clientId,
         successUrl: this.returnUrl(site.id, BILLING_RETURN_SUCCESS),
         cancelUrl: this.returnUrl(site.id, BILLING_RETURN_CANCEL),
+        extraDesigns: extra.priceId
+          ? { priceId: extra.priceId, quantity: extra.designIds.length }
+          : null,
       });
-      return { url };
+      await this.extra.attachCheckout(extra.designIds, session.id);
+      return { url: session.url };
     });
   }
 
@@ -234,11 +248,39 @@ export class BillingService {
     }
     try {
       if (event.subscriptionId) await this.sync(event.subscriptionId, event.siteId);
+      await this.settleExtraDesigns(event);
       return true;
     } catch (error) {
       await this.prisma.billingEvent.delete({ where: { id: event.id } }).catch(() => undefined);
       throw error;
     }
+  }
+
+  /**
+   * The extra AI designs an event pays (step 47, spec § 7): a completed Checkout pays exactly the
+   * designs it carried; a paid invoice pays the designs whose line is on it (read from Stripe), and
+   * a subscription that just became active takes the designs made since its Checkout opened.
+   */
+  private async settleExtraDesigns(event: ProviderEvent): Promise<void> {
+    const paidCheckout =
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded';
+    if (paidCheckout && event.checkoutSessionId) {
+      await this.extra.onCheckoutCompleted(event.checkoutSessionId);
+    }
+    if (!paidCheckout && event.type !== 'invoice.paid') return;
+    const siteId =
+      (event.subscriptionId
+        ? (
+            await this.prisma.subscription.findUnique({
+              where: { stripeSubscriptionId: event.subscriptionId },
+              select: { siteId: true },
+            })
+          )?.siteId
+        : null) ?? event.siteId;
+    if (!siteId) return;
+    if (event.type === 'invoice.paid') await this.extra.onInvoicePaid(siteId);
+    else await this.extra.pushPending(siteId);
   }
 
   /** Copies a Stripe subscription onto its site's `abonnement` row. */

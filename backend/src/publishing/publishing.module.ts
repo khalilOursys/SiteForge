@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingCoreModule } from '../billing/billing-core.module';
 import { BillingModule } from '../billing/billing.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
 import { DesignsModule } from '../designs/designs.module';
@@ -18,7 +19,15 @@ import { PublishingService } from './publishing.service';
  * behind `GET /api/public/site`, and the client dashboard `GET /api/dashboard` (step 22).
  */
 @Module({
-  imports: [SitesModule, PlansModule, FilesModule, CatalogueModule, DesignsModule, BillingModule],
+  imports: [
+    SitesModule,
+    PlansModule,
+    FilesModule,
+    CatalogueModule,
+    DesignsModule,
+    BillingModule,
+    BillingCoreModule,
+  ],
   controllers: [PublishingController, PublicSiteController, DashboardController],
   providers: [PublishingService, PublicSiteResolver],
   // PublishingService: the admin panel's unpublish (step 40).

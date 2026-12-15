@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import {
@@ -12,6 +13,7 @@ import {
   designRecipeDistance,
   designRecipeSchema,
   DESIGNS_PER_DAY,
+  NO_EXTRA_DESIGNS,
   pickDesignRecipe,
   type SiteDesignFiles,
   type SiteDesignsResponse,
@@ -19,6 +21,7 @@ import {
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
+import { StripeGateway } from '../src/billing/stripe.gateway';
 import {
   DESIGN_GENERATOR,
   type DesignGenerator,
@@ -36,6 +39,7 @@ import { StubDesignGenerator } from '../src/designs/stub/stub-design.generator';
 import { GeneratorError } from '../src/generation/gemini/gemini.generator';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { TERMS } from './auth-fixtures';
+import { FakeStripeGateway } from './fake-stripe';
 
 // Step 37 (T071), part C: generating a custom design (decisions `design-storage` (4),
 // `custom-design-access`). `POST /api/sites/:id/designs` answers 202 and the design is written in
@@ -94,6 +98,8 @@ describe('Custom design generation (e2e)', () => {
   let dataDir: string;
   const generator = new ScriptedGenerator();
   const quality = new ScriptedQuality();
+  // Stripe without the network: the 4th design reads the extra design's price (step 47).
+  let stripe: FakeStripeGateway;
   const previousDataDir = process.env.DATA_DIR;
   const emails: string[] = [];
 
@@ -156,7 +162,10 @@ describe('Custom design generation (e2e)', () => {
   beforeAll(async () => {
     dataDir = mkdtempSync(join(tmpdir(), 'siteforge-design-gen-'));
     process.env.DATA_DIR = dataDir;
+    stripe = new FakeStripeGateway(new ConfigService());
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(StripeGateway)
+      .useValue(stripe)
       .overrideProvider(DESIGN_GENERATOR)
       .useValue(generator)
       .overrideProvider(DesignQualityService)
@@ -200,6 +209,9 @@ describe('Custom design generation (e2e)', () => {
       todayCount: 0,
       dailyLimit: DESIGNS_PER_DAY,
       needsConfirmation: false,
+      extraPrice: null,
+      extraRefusal: null,
+      extraDesigns: NO_EXTRA_DESIGNS,
     });
   });
 
@@ -457,10 +469,13 @@ describe('Custom design generation (e2e)', () => {
     expect((await list(cookie, siteId)).usedCount).toBe(1);
   });
 
-  it('asks for a confirmation from the 4th design, and bills it as confirmed', async () => {
+  it('asks for a confirmation from the 4th design, and bills it once ready (step 47)', async () => {
     const { cookie, siteId } = await newSite();
     await prisma.site.update({ where: { id: siteId }, data: { customDesignCount: 3 } });
-    expect((await list(cookie, siteId)).needsConfirmation).toBe(true);
+    const before = await list(cookie, siteId);
+    expect(before.needsConfirmation).toBe(true);
+    expect(before.extraPrice).toEqual({ amountCents: 100, currency: 'eur' });
+    expect(before.extraRefusal).toBeNull();
     const refused = await http()
       .post(`/api/sites/${siteId}/designs`)
       .set('Cookie', cookie)
@@ -472,7 +487,9 @@ describe('Custom design generation (e2e)', () => {
     await generate(cookie, siteId, { confirm: true });
     const after = await list(cookie, siteId);
     expect(after.usedCount).toBe(4);
-    expect(after.designs[0]).toMatchObject({ number: 1, billing: 'confirmed' });
+    // Never published: « à facturer », for the first « Payer » (decision `paid-design-trial`).
+    expect(after.designs[0]).toMatchObject({ number: 1, billing: 'pending' });
+    expect(after.extraDesigns).toMatchObject({ toBill: 1, toBillCents: 100, unitAmountCents: 100 });
     expect(generator.calls[0].input.previousDesigns).toBe(3);
   });
 

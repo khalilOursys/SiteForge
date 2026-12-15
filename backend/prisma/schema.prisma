@@ -66,12 +66,16 @@ enum DesignSource {
   @@map("design_source")
 }
 
-/// How a custom design was granted (decision `custom-design-access`): free = one of the first 3,
-/// confirmed = from the 4th, after the confirmation modal, paid = after payment (step 27).
+/// How a custom design is billed (shared `DESIGN_BILLING`, spec docs/spec/abonnement.md § 7, step 47,
+/// T095): free = one of the first 3 (and every design until it is ready), confirmed = an extra one
+/// of the beta (before step 47, free), pending = an extra one, ready, « à facturer », invoiced = its
+/// Stripe invoice item is on the subscription's next invoice, paid = paid.
 enum DesignBilling {
   free
   confirmed
   paid
+  pending
+  invoiced
 
   @@map("design_billing")
 }
@@ -583,42 +587,54 @@ model ShopCustomerSession {
 /// once and never changed, never served raw (only filled by `renderSitePage()`). Every successful
 /// design is kept; every row (whatever its status) counts toward the 10 per site per day.
 model SiteDesign {
-  id            String        @id @default(uuid()) @db.Uuid
-  siteId        String        @map("site_id") @db.Uuid
-  status        DesignStatus  @default(generating)
+  id                      String        @id @default(uuid()) @db.Uuid
+  siteId                  String        @map("site_id") @db.Uuid
+  status                  DesignStatus  @default(generating)
   /// 1, 2, 3… among the site's successful designs (« Design IA n° 1 »); null until ready.
-  number        Int?
-  source        DesignSource
+  number                  Int?
+  source                  DesignSource
   /// The model that wrote it (e.g. `gemini-3.5-flash`), or `stub`.
-  model         String
+  model                   String
   /// The client's optional wish (« Votre souhait », decision `design-tab`).
-  brief         String?
+  brief                   String?
   /// Generation tries (1, or 2 after the retry).
-  attempts      Int           @default(0)
+  attempts                Int           @default(0)
   /// Paths relative to DATA_DIR; set only when ready.
-  htmlPath      String?       @map("html_path")
-  cssPath       String?       @map("css_path")
+  htmlPath                String?       @map("html_path")
+  cssPath                 String?       @map("css_path")
   /// Hex SHA-256 of the files' contents.
-  htmlHash      String?       @map("html_hash")
-  cssHash       String?       @map("css_hash")
+  htmlHash                String?       @map("html_hash")
+  cssHash                 String?       @map("css_hash")
   /// The markers and parts the HTML uses (the server's check).
-  markers       Json?
+  markers                 Json?
   /// The quality report at 375 and 1280 px (decision `design-checks`).
-  checks        Json?
+  checks                  Json?
   /// The layout recipe sent to the AI (step 44, T088, shared `designRecipeSchema`): header, hero,
   /// cards, rhythm, shapes, mood. Null for the designs made before step 44.
-  recipe        Json?
+  recipe                  Json?
   /// Why a failed design was not used (English, for the logs and the admin; never shown raw).
-  failureReason String?       @map("failure_reason")
-  billing       DesignBilling @default(free)
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  readyAt       DateTime?     @map("ready_at") @db.Timestamptz(3)
+  failureReason           String?       @map("failure_reason")
+  billing                 DesignBilling @default(free)
+  /// An extra design's price when it became ready (Stripe's `STRIPE_PRICE_EXTRA_DESIGN`, cents TTC,
+  /// step 47), for « 3 × 1,00 € »; null for a free one.
+  priceCents              Int?          @map("price_cents")
+  currency                String?
+  /// The Stripe Checkout session (`cs_…`) that carries this pending design (first « Payer »).
+  stripeCheckoutSessionId String?       @map("stripe_checkout_session_id")
+  /// Its Stripe invoice item (`ii_…`) on the subscription's next invoice. At most one per design.
+  stripeInvoiceItemId     String?       @unique @map("stripe_invoice_item_id")
+  /// When it was paid (the Checkout session or the renewal invoice).
+  paidAt                  DateTime?     @map("paid_at") @db.Timestamptz(3)
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  readyAt                 DateTime?     @map("ready_at") @db.Timestamptz(3)
 
   site     Site  @relation("SiteDesigns", fields: [siteId], references: [id], onDelete: Cascade)
   activeIn Site? @relation("SiteActiveDesign")
 
   @@unique([siteId, number])
   @@index([siteId, createdAt])
+  @@index([siteId, billing])
+  @@index([stripeCheckoutSessionId])
   @@map("site_design")
 }
 

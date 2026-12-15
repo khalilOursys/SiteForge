@@ -10,6 +10,7 @@ import {
 } from '@siteforge/shared';
 import { Prisma, type Site } from '../generated/prisma/client';
 import { billingSummaryOf } from '../billing/billing-row';
+import { ExtraDesignsService } from '../billing/extra-designs.service';
 import { BillingService } from '../billing/billing.service';
 import { DesignsService } from '../designs/designs.service';
 import { FilesService } from '../files/files.service';
@@ -71,6 +72,7 @@ export class PublishingService {
     private readonly urls: SitesUrlService,
     private readonly designs: DesignsService,
     private readonly billing: BillingService,
+    private readonly extra: ExtraDesignsService,
   ) {}
 
   /**
@@ -158,12 +160,14 @@ export class PublishingService {
       }),
       this.sites.listDeleted(clientId),
     ]);
+    // The extra AI designs to bill, on each card (step 47, decision `paid-design-display`).
+    const extra = await this.extra.summaries(sites.map((site) => site.id));
     return {
       sites: await Promise.all(
         sites.map(async ({ subscription, ...site }) => ({
           ...toSiteResponse(site, this.urls),
           unpublishedChanges: await this.hasUnpublishedChanges(site),
-          billing: billingSummaryOf(subscription),
+          billing: billingSummaryOf(subscription, new Date(), extra.get(site.id)),
         })),
       ),
       deletedSites: deleted.map((site) => {

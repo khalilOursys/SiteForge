@@ -2,6 +2,7 @@
 // decisions `billing-*`): the client pays for each published site after a free trial. The state is
 // computed from the stored dates and the provider's (Stripe's) status, so no scheduled job is
 // needed to block a site when its trial ends.
+import type { ExtraDesignRefusal, ExtraDesignsSummary } from './design.js';
 
 /** Days of free trial from a site's first publication (decision `billing-trial-length`). */
 export const TRIAL_DAYS = 2;
@@ -79,6 +80,15 @@ export function siteBillingState(row: SiteBillingRow | null, now: Date = new Dat
   // No running subscription (none yet, `incomplete`, `canceled`, `unpaid`, `incomplete_expired`,
   // `paused`): the trial, while it lasts, else blocked.
   return at < trialEnd ? 'trial' : 'blocked';
+}
+
+/**
+ * Whether a new extra (charged) design is allowed in this billing state (step 47, decisions
+ * `paid-design-states`, `paid-design-trial`): never published and the trial wait for the first
+ * « Payer », an active subscription takes it on its next invoice; the others are refused.
+ */
+export function extraDesignRefusalOf(state: BillingState): ExtraDesignRefusal | null {
+  return state === 'past_due' || state === 'canceled' || state === 'blocked' ? state : null;
 }
 
 /** Whether a published site's public pages and routes are refused (T093). */
@@ -170,6 +180,8 @@ export interface SiteBillingResponse {
   prices: BillingPrice[];
   /** Whether the server has its Stripe keys (false: « Payer » is disabled with a message). */
   configured: boolean;
+  /** The extra AI designs to bill and paid (step 47, T095). */
+  extraDesigns: ExtraDesignsSummary;
 }
 
 /** The billing summary on each dashboard card (`GET /api/dashboard`). */
@@ -177,6 +189,8 @@ export interface SiteBillingSummary {
   state: BillingState;
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
+  /** The extra AI designs to bill and paid (step 47, T095). */
+  extraDesigns: ExtraDesignsSummary;
 }
 
 /** `POST /api/sites/:id/billing/checkout` and `…/billing/portal`: the provider's page to open. */

@@ -9,27 +9,24 @@ import {
   ADMIN_ACTION_MESSAGES,
   ADMIN_MESSAGES,
   BILLING_MESSAGES,
+  NO_EXTRA_DESIGNS,
   PUBLISH_MESSAGES,
   SUSPENDED_RETRY_AFTER_SECONDS,
   TRIAL_DAYS,
-  type BillingInterval,
 } from '@siteforge/shared';
 import Stripe from 'stripe';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
-import {
-  StripeGateway,
-  type ProviderSubscription,
-  type ResolvedPrice,
-} from '../src/billing/stripe.gateway';
+import { StripeGateway, type ProviderSubscription } from '../src/billing/stripe.gateway';
 import { BillingDeletionService } from '../src/billing/billing-deletion.service';
 import { DeletionPurgeService } from '../src/deletion/deletion-purge.service';
 import type { PackType } from '../src/generated/prisma/client';
 import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { adminCookie, createTestAdmin, removeTestAdmins } from './admin-fixtures';
+import { FakeStripeGateway } from './fake-stripe';
 import { TERMS } from './auth-fixtures';
 import { v2Sample } from './plan-fixtures';
 
@@ -39,75 +36,6 @@ import { v2Sample } from './plan-fixtures';
 
 const WEBHOOK_SECRET = 'whsec_e2e_billing_secret';
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Stripe without the network: prices, customers, sessions and subscriptions in memory. */
-class FakeStripeGateway extends StripeGateway {
-  readonly subscriptions = new Map<string, ProviderSubscription>();
-  readonly checkouts: Array<{
-    customerId: string;
-    priceId: string;
-    siteId: string;
-    successUrl: string;
-    cancelUrl: string;
-  }> = [];
-  customersCreated = 0;
-  /** Makes the next `retrieveSubscription()` throw (a Stripe outage while handling a webhook). */
-  failNextRetrieve = false;
-  /** Every change of a subscription fails (Stripe is down). */
-  down = false;
-
-  async price(pack: PackType, interval: BillingInterval): Promise<ResolvedPrice> {
-    const amountCents = (pack === 'ecommerce' ? 4000 : 2000) * (interval === 'year' ? 10 : 1);
-    return { id: `price_${pack}_${interval}`, interval, amountCents, currency: 'eur' };
-  }
-
-  async createCustomer(): Promise<string> {
-    this.customersCreated += 1;
-    return `cus_e2e_${randomUUID().slice(0, 8)}`;
-  }
-
-  async createCheckout(input: {
-    customerId: string;
-    priceId: string;
-    siteId: string;
-    successUrl: string;
-    cancelUrl: string;
-  }): Promise<string> {
-    this.checkouts.push(input);
-    return `https://checkout.stripe.test/c/pay/${this.checkouts.length}`;
-  }
-
-  async createPortal(customerId: string): Promise<string> {
-    return `https://billing.stripe.test/p/session/${customerId}`;
-  }
-
-  async retrieveSubscription(id: string): Promise<ProviderSubscription> {
-    if (this.failNextRetrieve) {
-      this.failNextRetrieve = false;
-      throw new Error('Stripe is down');
-    }
-    const sub = this.subscriptions.get(id);
-    if (!sub) throw new Error(`No such subscription: ${id}`);
-    return sub;
-  }
-
-  private change(id: string, patch: Partial<ProviderSubscription>): ProviderSubscription {
-    if (this.down) throw new Error('Stripe is down');
-    const sub = this.subscriptions.get(id);
-    if (!sub) throw new Error(`No such subscription: ${id}`);
-    const changed = { ...sub, ...patch };
-    this.subscriptions.set(id, changed);
-    return changed;
-  }
-
-  async setCancelAtPeriodEnd(id: string, cancel: boolean): Promise<ProviderSubscription> {
-    return this.change(id, { cancelAtPeriodEnd: cancel });
-  }
-
-  async cancelNow(id: string): Promise<ProviderSubscription> {
-    return this.change(id, { status: 'canceled', cancelAtPeriodEnd: false });
-  }
-}
 
 describe('Subscription billing (e2e)', () => {
   let app: INestApplication;
@@ -312,6 +240,7 @@ describe('Subscription billing (e2e)', () => {
       state: 'trial',
       trialEndsAt: trial.body.trialEndsAt,
       currentPeriodEnd: null,
+      extraDesigns: NO_EXTRA_DESIGNS,
     });
   });
 
@@ -773,6 +702,7 @@ describe('Subscription billing (e2e)', () => {
       currentPeriodEnd: sub.currentPeriodEnd!.toISOString(),
       interval: 'month',
       subscriptionReference: sub.id,
+      extraDesigns: NO_EXTRA_DESIGNS,
     });
     expect((await extend(siteId, { days: 3, reason: 'Trop tard' }).expect(409)).body.message).toBe(
       ADMIN_ACTION_MESSAGES.noTrialToExtend,

@@ -10,12 +10,38 @@ export const PRICE_ENV: Record<PackType, Record<BillingInterval, string>> = {
   ecommerce: { month: 'STRIPE_PRICE_SHOP_MONTHLY', year: 'STRIPE_PRICE_SHOP_YEARLY' },
 };
 
+/** The env variable holding the extra AI design's one-time price (step 47, spec § 7). */
+export const EXTRA_DESIGN_PRICE_ENV = 'STRIPE_PRICE_EXTRA_DESIGN';
+
+/** The metadata key that ties a Stripe invoice item to its design (never charged twice). */
+export const DESIGN_METADATA_KEY = 'siteforge_design_id';
+
 /** Prices are read from Stripe at most this often (a changed amount shows within 10 minutes). */
 const PRICE_CACHE_MS = 10 * 60 * 1000;
 
 /** A Stripe price ready to sell: its id and what the builder shows. */
 export interface ResolvedPrice extends BillingPrice {
   id: string;
+}
+
+/** A one-time Stripe price (the extra AI design). */
+export interface ResolvedOneTimePrice {
+  id: string;
+  amountCents: number;
+  currency: string;
+}
+
+/** A Checkout session's status: `open` (can still be paid), `complete`, `expired`. */
+export type CheckoutStatus = 'open' | 'complete' | 'expired';
+
+/** Where a design's invoice item stands: still pending, on an invoice (paid or not), or gone. */
+export interface InvoiceItemState {
+  /** The invoice it was put on, or null while pending. */
+  invoiceId: string | null;
+  /** That invoice is paid. */
+  paid: boolean;
+  /** The item no longer exists at Stripe (deleted). */
+  deleted: boolean;
 }
 
 /** What the billing service keeps of a Stripe subscription. */
@@ -40,6 +66,10 @@ export interface ProviderEvent {
   subscriptionId: string | null;
   /** `metadata.siteId` / `client_reference_id` of a Checkout session or subscription. */
   siteId: string | null;
+  /** The Checkout session of a `checkout.session.*` event (its extra designs, step 47). */
+  checkoutSessionId?: string | null;
+  /** The invoice of an `invoice.*` event. */
+  invoiceId?: string | null;
 }
 
 export class BillingNotConfiguredError extends Error {}
@@ -84,6 +114,7 @@ export function toProviderEvent(event: Stripe.Event): ProviderEvent {
         ...base,
         subscriptionId: session.mode === 'subscription' ? idOf(session.subscription) : null,
         siteId: session.metadata?.siteId || session.client_reference_id || null,
+        checkoutSessionId: session.id,
       };
     }
     case 'customer.subscription.created':
@@ -104,6 +135,7 @@ export function toProviderEvent(event: Stripe.Event): ProviderEvent {
         ...base,
         subscriptionId: idOf(details?.subscription),
         siteId: details?.metadata?.siteId || null,
+        invoiceId: event.data.object.id ?? null,
       };
     }
     default:
@@ -123,6 +155,7 @@ export class StripeGateway {
   private readonly stripe: Stripe | null;
   private readonly webhookSecret: string | null;
   private readonly priceCache = new Map<string, { at: number; price: ResolvedPrice }>();
+  private readonly oneTimeCache = new Map<string, { at: number; price: ResolvedOneTimePrice }>();
 
   constructor(private readonly config: ConfigService) {
     const key = config.get<string>('STRIPE_SECRET_KEY')?.trim();
@@ -181,6 +214,45 @@ export class StripeGateway {
     return resolved;
   }
 
+  /**
+   * The extra AI design's price (`STRIPE_PRICE_EXTRA_DESIGN`, spec § 7): a one-time price id
+   * (`price_…`), or a product id (`prod_…`): then its default price, or its active one-time price.
+   * `BillingNotConfiguredError` when it isn't set or isn't an active one-time price.
+   */
+  async extraDesignPrice(): Promise<ResolvedOneTimePrice> {
+    const ref = this.config.get<string>(EXTRA_DESIGN_PRICE_ENV)?.trim();
+    if (!ref) throw new BillingNotConfiguredError(`${EXTRA_DESIGN_PRICE_ENV} is not set`);
+    const cached = this.oneTimeCache.get(ref);
+    if (cached && Date.now() - cached.at < PRICE_CACHE_MS) return cached.price;
+
+    const stripe = this.client();
+    let price: Stripe.Price | null;
+    if (ref.startsWith('prod_')) {
+      const product = await stripe.products.retrieve(ref, { expand: ['default_price'] });
+      const fallback = typeof product.default_price === 'object' ? product.default_price : null;
+      if (fallback?.active && fallback.type === 'one_time') price = fallback;
+      else {
+        const list = await stripe.prices.list({
+          product: ref,
+          active: true,
+          type: 'one_time',
+          limit: 1,
+        });
+        price = list.data[0] ?? null;
+      }
+    } else {
+      price = await stripe.prices.retrieve(ref);
+    }
+    if (!price || !price.active || price.type !== 'one_time' || price.unit_amount === null) {
+      throw new BillingNotConfiguredError(
+        `${EXTRA_DESIGN_PRICE_ENV} is not an active one-time price`,
+      );
+    }
+    const resolved = { id: price.id, amountCents: price.unit_amount, currency: price.currency };
+    this.oneTimeCache.set(ref, { at: Date.now(), price: resolved });
+    return resolved;
+  }
+
   async createCustomer(input: { email: string; name: string; clientId: string }): Promise<string> {
     const customer = await this.client().customers.create(
       {
@@ -195,7 +267,11 @@ export class StripeGateway {
     return customer.id;
   }
 
-  /** A subscription Checkout session (hosted page), cards only (decision `billing-provider`). */
+  /**
+   * A subscription Checkout session (hosted page), cards only (decision `billing-provider`). The
+   * site's extra AI designs to bill, if any, are one one-time line (quantity = their number): Stripe
+   * puts it on the first invoice only, so the page shows one total (spec § 7).
+   */
   async createCheckout(input: {
     customerId: string;
     priceId: string;
@@ -203,12 +279,19 @@ export class StripeGateway {
     clientId: string;
     successUrl: string;
     cancelUrl: string;
-  }): Promise<string> {
+    extraDesigns?: { priceId: string; quantity: number } | null;
+  }): Promise<{ id: string; url: string }> {
     const metadata = { siteId: input.siteId, clientId: input.clientId };
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
+      { price: input.priceId, quantity: 1 },
+    ];
+    if (input.extraDesigns && input.extraDesigns.quantity > 0) {
+      lineItems.push({ price: input.extraDesigns.priceId, quantity: input.extraDesigns.quantity });
+    }
     const session = await this.client().checkout.sessions.create({
       mode: 'subscription',
       customer: input.customerId,
-      line_items: [{ price: input.priceId, quantity: 1 }],
+      line_items: lineItems,
       // Cards only for now (CB, Visa, Mastercard): a filter on what Stripe finds eligible.
       allowed_payment_method_types: ['card'],
       locale: 'fr',
@@ -219,7 +302,77 @@ export class StripeGateway {
       cancel_url: input.cancelUrl,
     });
     if (!session.url) throw new Error(`Checkout session ${session.id} has no url`);
-    return session.url;
+    return { id: session.id, url: session.url };
+  }
+
+  /** A Checkout session's status (an earlier « Payer » page that carried extra designs). */
+  async checkoutStatus(id: string): Promise<CheckoutStatus> {
+    const session = await this.client().checkout.sessions.retrieve(id);
+    if (session.status === 'open') return 'open';
+    return session.status === 'complete' ? 'complete' : 'expired';
+  }
+
+  /** Expires an open Checkout session, so it can't be paid any more (a new one replaces it). */
+  async expireCheckout(id: string): Promise<void> {
+    await this.client().checkout.sessions.expire(id);
+  }
+
+  /**
+   * One extra AI design on the subscription's next invoice (spec § 7): a pending invoice item tied
+   * to the customer and the subscription, at the extra design's price. The idempotency key and the
+   * metadata come from the design id, so a retry never adds it twice.
+   */
+  async createDesignInvoiceItem(input: {
+    customerId: string;
+    subscriptionId: string;
+    priceId: string;
+    designId: string;
+    siteId: string;
+  }): Promise<string> {
+    const item = await this.client().invoiceItems.create(
+      {
+        customer: input.customerId,
+        subscription: input.subscriptionId,
+        pricing: { price: input.priceId },
+        quantity: 1,
+        metadata: { [DESIGN_METADATA_KEY]: input.designId, siteId: input.siteId },
+      },
+      { idempotencyKey: `extra-design-${input.designId}` },
+    );
+    return item.id;
+  }
+
+  /**
+   * The customer's pending invoice items made for designs, by design id: before a retry creates
+   * one again (Stripe keeps idempotency keys only about 24 hours).
+   */
+  async pendingDesignInvoiceItems(customerId: string): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    for await (const item of this.client().invoiceItems.list({
+      customer: customerId,
+      pending: true,
+      limit: 100,
+    })) {
+      const designId = item.metadata?.[DESIGN_METADATA_KEY];
+      if (designId) found.set(designId, item.id);
+    }
+    return found;
+  }
+
+  /** Where a design's invoice item stands (pending, on a paid or unpaid invoice, deleted). */
+  async invoiceItemState(id: string): Promise<InvoiceItemState> {
+    const item = (await this.client().invoiceItems.retrieve(id)) as
+      Stripe.InvoiceItem | Stripe.DeletedInvoiceItem;
+    if ('deleted' in item && item.deleted) return { invoiceId: null, paid: false, deleted: true };
+    const invoiceId = idOf((item as Stripe.InvoiceItem).invoice);
+    if (!invoiceId) return { invoiceId: null, paid: false, deleted: false };
+    const invoice = await this.client().invoices.retrieve(invoiceId);
+    return { invoiceId, paid: invoice.status === 'paid', deleted: false };
+  }
+
+  /** Deletes a pending invoice item (never billed). */
+  async deleteInvoiceItem(id: string): Promise<void> {
+    await this.client().invoiceItems.del(id);
   }
 
   /** The Stripe customer portal (card, cancellation, invoices). */

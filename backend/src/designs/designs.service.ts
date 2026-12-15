@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   checkDesignTemplate,
@@ -16,6 +17,7 @@ import {
   designActivateSchema,
   designNeedsConfirmation,
   type DesignRecipe,
+  type ExtraDesignPrice,
   designRecipeSchema,
   designRequestSchema,
   DESIGNS_PER_DAY,
@@ -34,6 +36,7 @@ import {
   type StylePreset,
 } from '@siteforge/shared';
 import { Prisma, type Site, type SiteDesign } from '../generated/prisma/client';
+import { ExtraDesignsService, type ExtraDesignQuote } from '../billing/extra-designs.service';
 import { parseBody } from '../catalogue/parse-body';
 import { FilesService } from '../files/files.service';
 import { GeneratorError } from '../generation/gemini/gemini.generator';
@@ -206,6 +209,7 @@ export class DesignsService {
     private readonly files: FilesService,
     private readonly sites: SitesService,
     private readonly quality: DesignQualityService,
+    private readonly extra: ExtraDesignsService,
     @Inject(DESIGN_GENERATOR) private readonly generator: DesignGenerator,
   ) {}
 
@@ -221,13 +225,21 @@ export class DesignsService {
    * 429 `dailyLimit` after `DESIGNS_PER_DAY` requests today (every outcome counts), 409
    * `confirmRequired` from the 4th successful design without `confirm: true`. The checks and the
    * new row are one transaction holding the site's row lock, so two requests can't both pass.
+   * An extra design (step 47, T095, spec § 7) is refused with 409 in the billing states
+   * `past_due`, `canceled` and `blocked`, and with 503 when its Stripe price can't be read; it is
+   * charged only once it is ready (`save()`).
    */
   async request(clientId: string, siteId: string, body: unknown): Promise<SiteDesignsResponse> {
     const { brief, confirm } = parseBody(designRequestSchema, body);
     const owned = await this.sites.findOwned(clientId, siteId);
     const now = new Date();
+    // Read before the transaction (Stripe is a network call): only when it may be an extra one.
+    const quote: ExtraDesignQuote | null =
+      confirm || designNeedsConfirmation(owned.customDesignCount)
+        ? await this.extra.quote(owned.id, now)
+        : null;
 
-    const { design, site, recipe } = await this.prisma.$transaction(async (tx) => {
+    const { design, site, recipe, extraPrice } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM site WHERE id = ${owned.id}::uuid FOR UPDATE`;
       await tx.siteDesign.updateMany({
         where: {
@@ -258,6 +270,15 @@ export class DesignsService {
       if (needsConfirmation && !confirm) {
         throw new ConflictException(DESIGN_MESSAGES.confirmRequired);
       }
+      if (needsConfirmation) {
+        const refusal = quote ? quote.refusal : 'unavailable';
+        if (refusal && refusal !== 'unavailable') {
+          throw new ConflictException(DESIGN_MESSAGES.extraRefused[refusal]);
+        }
+        if (!quote?.price) {
+          throw new ServiceUnavailableException(DESIGN_MESSAGES.extraRefused.unavailable);
+        }
+      }
       const recipe = await pickRecipe(tx, site, now);
       const design = await tx.siteDesign.create({
         data: {
@@ -265,15 +286,23 @@ export class DesignsService {
           source: this.generator.name,
           model: this.generator.model,
           brief,
-          billing: needsConfirmation ? 'confirmed' : 'free',
+          // Free until it is ready: only a successful design is charged (`save()`).
+          billing: 'free',
           recipe,
         },
       });
-      return { design, site, recipe };
+      return {
+        design,
+        site,
+        recipe,
+        extraPrice: needsConfirmation ? (quote?.price ?? null) : null,
+      };
     });
 
     const input = toDesignInput(site, brief, site.customDesignCount, recipe);
-    const run = this.run(design, site, input).finally(() => this.running.delete(design.id));
+    const run = this.run(design, site, input, extraPrice).finally(() =>
+      this.running.delete(design.id),
+    );
     this.running.set(design.id, run);
     return this.toResponse(site.id);
   }
@@ -313,7 +342,12 @@ export class DesignsService {
    * `custom_design_count` and makes it the draft's design. Otherwise the row is `failed` and no
    * file stays. Never throws: everything is logged (never the files or the prompt).
    */
-  private async run(design: SiteDesign, site: Site, input: DesignInput): Promise<void> {
+  private async run(
+    design: SiteDesign,
+    site: Site,
+    input: DesignInput,
+    extraPrice: ExtraDesignPrice | null = null,
+  ): Promise<void> {
     const label = `Site ${design.siteId}, design ${design.id}`;
     let problems: string[] = [];
     let attempts = 0;
@@ -382,7 +416,9 @@ export class DesignsService {
         );
         return;
       }
-      await this.save(design, result.files, attempts, checks);
+      const charged = await this.save(design, result.files, attempts, checks, extraPrice);
+      // With a running subscription, the extra design goes on its next invoice now (never throws).
+      if (charged) await this.extra.pushPending(design.siteId);
       this.logger.log(
         `${label}: ready after ${attempts} attempt(s) (${this.generator.name}${
           result.removed.length ? `, ${result.removed.length} item(s) cleaned out` : ''
@@ -425,18 +461,28 @@ export class DesignsService {
     return { ok: true, files, removed };
   }
 
-  /** Writes the files, then the one transaction of `design-storage` (4); removes them if it fails. */
+  /**
+   * Writes the files, then the one transaction of `design-storage` (4); removes them if it fails.
+   * An extra design (the free ones used, a price quoted at the request) becomes `pending`, « à
+   * facturer », at the price shown in the modal (step 47). Returns whether it is charged.
+   */
   private async save(
     design: SiteDesign,
     files: SiteDesignFiles,
     attempts: number,
     checks: DesignCheckReport | null,
-  ): Promise<void> {
+    extraPrice: ExtraDesignPrice | null,
+  ): Promise<boolean> {
     const paths = await this.files.saveDesign(design.siteId, design.id, files.html, files.css);
     const template = parseTemplate(files.html);
     try {
-      await this.prisma.$transaction(async (tx) => {
+      return await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM site WHERE id = ${design.siteId}::uuid FOR UPDATE`;
+        const { customDesignCount } = await tx.site.findUniqueOrThrow({
+          where: { id: design.siteId },
+          select: { customDesignCount: true },
+        });
+        const charged = !!extraPrice && designNeedsConfirmation(customDesignCount);
         const last = await tx.siteDesign.aggregate({
           where: { siteId: design.siteId },
           _max: { number: true },
@@ -456,12 +502,20 @@ export class DesignsService {
             },
             checks: checksJson(checks),
             readyAt: new Date(),
+            ...(charged && extraPrice
+              ? {
+                  billing: 'pending' as const,
+                  priceCents: extraPrice.amountCents,
+                  currency: extraPrice.currency,
+                }
+              : {}),
           },
         });
         await tx.site.update({
           where: { id: design.siteId },
           data: { customDesignCount: { increment: 1 }, activeDesignId: design.id },
         });
+        return charged;
       });
     } catch (error) {
       await this.files.removeDesign(design.siteId, design.id).catch(() => undefined);
@@ -512,6 +566,11 @@ export class DesignsService {
     const stale = (row: SiteDesign) =>
       row.status === 'generating' && now.getTime() - row.createdAt.getTime() > STALE_GENERATION_MS;
     const lastStatus = last && stale(last) ? 'failed' : last?.status;
+    const needsConfirmation = designNeedsConfirmation(site.customDesignCount);
+    const [quote, extraDesigns] = await Promise.all([
+      needsConfirmation ? this.extra.quote(siteId, now) : null,
+      this.extra.summaryOf(siteId),
+    ]);
     return {
       activeDesignId: site.activeDesignId,
       publishedDesignId: readSnapshot(site.publishedSnapshot)?.design?.id ?? null,
@@ -539,7 +598,10 @@ export class DesignsService {
       freeCount: FREE_CUSTOM_DESIGNS,
       todayCount: today,
       dailyLimit: DESIGNS_PER_DAY,
-      needsConfirmation: designNeedsConfirmation(site.customDesignCount),
+      needsConfirmation,
+      extraPrice: quote?.price ?? null,
+      extraRefusal: quote?.refusal ?? null,
+      extraDesigns,
     };
   }
 
