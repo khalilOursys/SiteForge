@@ -8,10 +8,12 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import {
+  confirmPriceText,
   DESIGN_BRIEF_MAX_LENGTH,
   DESIGN_MESSAGES,
   DESIGNS_PER_DAY,
   designLabel,
+  extraDesignsToBillLabel,
   freeDesignsUsedLabel,
   STANDARD_DESIGN_LABEL,
   TERMS_VERSION,
@@ -216,15 +218,20 @@ test('10.5, 10.6, 10.7. Design IA à la demande, retour, instantané, confirmati
     expect((await refused.json()).message).toBe(DESIGN_MESSAGES.confirmRequired);
     await openDesignTab(page);
     await expect(page.getByText(freeDesignsUsedLabel(3))).toBeVisible();
+    // The extra design's price comes from Stripe (step 47, T095): none configured → refused.
+    const price = (await designsOf(api, siteId)).extraPrice;
+    if (!price) throw new Error('STRIPE_PRICE_EXTRA_DESIGN manquant pour l’API e2e');
     await generate.click();
     const modal = page.getByRole('dialog', { name: DESIGN_MESSAGES.confirmTitle });
     await expect(modal).toContainText(DESIGN_MESSAGES.confirmText);
+    await expect(modal).toContainText(confirmPriceText(price));
+    await expect(modal).toContainText(DESIGN_MESSAGES.confirmNotCharged);
     await modal.getByRole('button', { name: 'Annuler' }).click();
     await expect(modal).toBeHidden();
     await expect(page.getByText(DESIGN_MESSAGES.generating)).toBeHidden();
     expect((await designsOf(api, siteId)).generating).toBe(false);
     await generate.click();
-    await modal.getByRole('button', { name: 'Confirmer' }).click();
+    await modal.getByRole('button', { name: DESIGN_MESSAGES.confirmButton }).click();
     const second = designRow(page, designLabel(2));
     await expect(second.getByText('Utilisé', { exact: true })).toBeVisible({ timeout: 180_000 });
     await expect(page.getByText('4 designs créés au total')).toBeVisible();
@@ -232,8 +239,17 @@ test('10.5, 10.6, 10.7. Design IA à la demande, retour, instantané, confirmati
       "SELECT number, billing FROM site_design WHERE site_id = $1 AND status = 'ready' ORDER BY number",
       [siteId],
     );
-    expect(rows.map((r) => r.billing)).toEqual(['free', 'confirmed']);
-    return `compteur mis à 3 en base : API sans confirm → 409 « ${DESIGN_MESSAGES.confirmRequired} » ; « ${DESIGN_MESSAGES.confirmTitle} » avec le texte de la bêta ; « Annuler » ne lance rien ; « Confirmer » → ${designLabel(2)} utilisé, « 4 designs créés au total », billing confirmed.`;
+    expect(rows.map((r) => r.billing)).toEqual(['free', 'pending']);
+    const toBill = extraDesignsToBillLabel({
+      toBill: 1,
+      toBillCents: price.amountCents,
+      invoiced: 0,
+      paid: 0,
+      unitAmountCents: price.amountCents,
+      currency: price.currency,
+    })!;
+    await expect(page.getByText(toBill)).toBeVisible();
+    return `compteur mis à 3 en base : API sans confirm → 409 « ${DESIGN_MESSAGES.confirmRequired} » ; « ${DESIGN_MESSAGES.confirmTitle} » avec « ${confirmPriceText(price)} » ; « Annuler » ne lance rien ; « ${DESIGN_MESSAGES.confirmButton} » → ${designLabel(2)} utilisé, « 4 designs créés au total », billing pending, « ${toBill} ».`;
   });
 });
 

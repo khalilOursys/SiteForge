@@ -69,6 +69,10 @@ interface ToastItem {
 export interface ConfirmModalState {
   title: string;
   body: string;
+  /** A line in bold after the body (step 47: the extra design's price). */
+  highlight?: string;
+  /** A small line after it (step 47: only a successful design is charged). */
+  note?: string;
   confirmLabel: string;
   /** `primary`: a blue button, for a confirmation that destroys nothing (step 37). Default red. */
   tone?: 'danger' | 'primary';
@@ -1333,6 +1337,14 @@ export default function App() {
                   {confirmModal.title}
                 </h2>
                 <p className="text-sm leading-relaxed text-slate-600">{confirmModal.body}</p>
+                {confirmModal.highlight && (
+                  <p className="text-base font-bold text-slate-950 tabular-nums">
+                    {confirmModal.highlight}
+                  </p>
+                )}
+                {confirmModal.note && (
+                  <p className="text-xs leading-relaxed text-slate-600">{confirmModal.note}</p>
+                )}
                 <div className="flex flex-wrap justify-end gap-2.5 pt-2">
                   <button
                     type="button"

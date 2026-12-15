@@ -155,6 +155,11 @@ export function useSiteDesigns(
         return 'started';
       } catch (err) {
         if (err instanceof ApiError && err.message === DESIGN_MESSAGES.confirmRequired) {
+          // The free designs ran out elsewhere (another tab): read the price for the modal.
+          fetchSiteDesigns(siteId).then(
+            (next) => receiveFor(siteId, next),
+            () => undefined,
+          );
           return 'confirm';
         }
         setError(apiErrorMessage(err, DESIGN_MESSAGES.failed));

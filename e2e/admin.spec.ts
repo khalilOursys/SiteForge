@@ -179,6 +179,17 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
       'INSERT INTO admin (id, email, password_hash, created_at, updated_at) VALUES (gen_random_uuid(), $1, $2, now(), now())',
       [adminEmail, await argon2.hash(ADMIN_PASSWORD, { type: argon2.argon2id })],
     );
+    // Extra AI designs of the published shop (step 47, T095): 2 to bill, 1 paid, at 1,00 €. Rows
+    // only (no files, no Stripe; the site in its trial never pushes them): the admin card reads
+    // their billing (decision `paid-design-admin`).
+    await db!.query(
+      `INSERT INTO site_design (id, site_id, status, number, source, model, billing, price_cents, currency, paid_at, ready_at)
+       SELECT gen_random_uuid(), site.id, 'ready', b.number, 'stub', 'stub', b.billing::design_billing, 100, 'eur',
+              CASE WHEN b.billing = 'paid' THEN now() END, now()
+       FROM site, (VALUES (4, 'paid'), (5, 'pending'), (6, 'pending')) AS b(number, billing)
+       WHERE site.subdomain = $1`,
+      [subdomain],
+    );
   } finally {
     await db!.end();
   }
@@ -226,6 +237,11 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   await expect(page.getByText(/Ouverture de cette fiche inscrite dans le journal/)).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Commandes/ })).toContainText('2');
   await expect(page.getByRole('cell', { name: 'Camille Durand' })).toBeVisible();
+  const paidDesigns = page.getByRole('term').filter({ hasText: 'Designs IA payants' });
+  await expect(paidDesigns).toHaveCount(1);
+  await expect(page.getByRole('definition').filter({ hasText: '2 à facturer' })).toContainText(
+    /2 à facturer \(2,00\s€\)\s*1 payé/,
+  );
   await audit(page, testInfo, 'a04-fiche-client');
 
   // Escape closes a dialog and gives the focus back to the button that opened it.

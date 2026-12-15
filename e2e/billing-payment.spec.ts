@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { ExtraDesignsSummary, SiteDesignsResponse } from '@siteforge/shared';
+import {
+  extraDesignsToBillLabel,
+  type ExtraDesignPrice,
+  type ExtraDesignsSummary,
+  type SiteDesignsResponse,
+} from '@siteforge/shared';
 import { parse } from 'dotenv';
 import Stripe from 'stripe';
 import { e2eDatabase } from './db';
@@ -183,9 +188,22 @@ test('extra AI designs: in the first Checkout total, then on the renewal invoice
   await makeExtraDesign();
   expect(await extraDesigns()).toMatchObject({ toBill: 2, invoiced: 0, paid: 0 });
 
+  /** Step 8's « Designs IA à facturer : N × 1,00 € » (decision `paid-design-display`). */
+  const toBillLabel = (count: number, unit: ExtraDesignPrice) =>
+    extraDesignsToBillLabel({
+      toBill: count,
+      toBillCents: count * unit.amountCents,
+      invoiced: 0,
+      paid: 0,
+      unitAmountCents: unit.amountCents,
+      currency: unit.currency,
+    })!;
+
   // « Payer »: Stripe's page shows the subscription and the 2 designs in one total.
   const panel = page.getByRole('region', { name: 'Abonnement' });
   await page.goto(`/?site=${siteId}`);
+  await expect(panel.getByText(toBillLabel(2, price))).toBeVisible();
+  await expect(panel.getByText('Ajoutés à votre premier paiement de l’abonnement.')).toBeVisible();
   await panel.getByRole('button', { name: 'Payer' }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   // The order summary lists the designs' line (collapsed under « Détails » at 375 px).
@@ -233,6 +251,8 @@ test('extra AI designs: in the first Checkout total, then on the renewal invoice
   expect(lines).toHaveLength(2);
   expect(upcoming.total).toBe(first.total - 2 * price.amountCents + price.amountCents);
   await page.goto(`/?site=${siteId}`);
+  await expect(panel.getByText(toBillLabel(1, price))).toBeVisible();
+  await expect(panel.getByText('Ajoutés à votre prochaine facture d’abonnement.')).toBeVisible();
   await auditScreen(page, testInfo, 'b08-designs-a-facturer');
 
   // Cleanup: the deletion cancels the subscription at the period's end; Stripe bills the pending

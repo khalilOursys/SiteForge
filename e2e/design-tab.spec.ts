@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  confirmPriceText,
   DESIGN_MESSAGES,
   designLabel,
+  extraDesignsToBillLabel,
   freeDesignsUsedLabel,
   STANDARD_DESIGN_LABEL,
   TERMS_VERSION,
+  type SiteDesignsResponse,
 } from '@siteforge/shared';
 import { e2eDatabase } from './db';
 import {
@@ -20,7 +23,8 @@ import {
 // `custom-design-access`). With the stub generator, and the API's browser checks on (each design
 // takes 15 to 20 s): a design made on request is applied to the preview, the client goes back to
 // the standard template and to the design, and from the 4th design the confirmation modal comes
-// first. The 3 free designs are set in the database to keep the run short.
+// first, with the extra design's price read from Stripe (step 47, T095). The 3 free designs are set
+// in the database to keep the run short.
 
 /** A custom design's row in the tab's list. */
 const designRow = (page: Page, label: string) =>
@@ -132,17 +136,43 @@ test('Step 6 « Design »: a custom design on request, used, and back (T071)', a
   await db!.end();
   await openDesignTab(page);
   await expect(page.getByText(freeDesignsUsedLabel(3))).toBeVisible();
-  await page.getByRole('button', { name: 'Générer un design avec l’IA' }).click();
+  const designs = (await (
+    await api.get(`/api/sites/${site.id}/designs`)
+  ).json()) as SiteDesignsResponse;
+  expect(designs.needsConfirmation).toBe(true);
+  const generateButton = page.getByRole('button', { name: 'Générer un design avec l’IA' });
+  const price = designs.extraPrice;
+  if (!price) {
+    // No `STRIPE_PRICE_EXTRA_DESIGN` for the e2e API: refused, never generated for free.
+    expect(designs.extraRefusal).toBe('unavailable');
+    await expect(page.getByText(DESIGN_MESSAGES.extraRefused.unavailable)).toBeVisible();
+    await expect(generateButton).toBeDisabled();
+    return;
+  }
+  await generateButton.click();
   const modal = page.getByRole('dialog', { name: DESIGN_MESSAGES.confirmTitle });
   await expect(modal).toContainText(DESIGN_MESSAGES.confirmText);
+  await expect(modal).toContainText(confirmPriceText(price));
+  await expect(modal).toContainText(DESIGN_MESSAGES.confirmNotCharged);
   await auditScreen(page, testInfo, '37-design-confirm');
   // « Annuler » starts nothing.
   await modal.getByRole('button', { name: 'Annuler' }).click();
   await expect(modal).toBeHidden();
   await expect(page.getByText(DESIGN_MESSAGES.generating)).toBeHidden();
-  await page.getByRole('button', { name: 'Générer un design avec l’IA' }).click();
-  await modal.getByRole('button', { name: 'Confirmer' }).click();
+  await generateButton.click();
+  await modal.getByRole('button', { name: DESIGN_MESSAGES.confirmButton }).click();
   const second = designRow(page, designLabel(2));
   await expect(second.getByText('Utilisé', { exact: true })).toBeVisible({ timeout: 150_000 });
   await expect(page.getByText('4 designs créés au total')).toBeVisible();
+  // The extra design waits for the first « Payer » (never published site, `paid-design-trial`).
+  const toBill = extraDesignsToBillLabel({
+    toBill: 1,
+    toBillCents: price.amountCents,
+    invoiced: 0,
+    paid: 0,
+    unitAmountCents: price.amountCents,
+    currency: price.currency,
+  })!;
+  await expect(page.getByText(toBill)).toBeVisible();
+  await auditScreen(page, testInfo, '47-design-a-facturer');
 });
