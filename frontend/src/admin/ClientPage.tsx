@@ -1,6 +1,11 @@
 import {
+  BILLING_STATE_LABELS,
+  canExtendTrial,
   designLabel,
   STANDARD_DESIGN_LABEL,
+  TRIAL_DAYS,
+  TRIAL_EXTENSION_MAX_DAYS,
+  type AdminActionDetails,
   type AdminAccount,
   type AdminActionKind,
   type AdminActionRow,
@@ -8,12 +13,13 @@ import {
   type AdminClientSite,
   type AdminOrderRow,
 } from '@siteforge/shared';
-import { ChevronLeft, Download, ExternalLink, EyeOff, RotateCcw } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, Download, ExternalLink, EyeOff, RotateCcw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { apiErrorMessage } from '../lib/api';
 import { downloadJson, formatEur } from '../lib/storage';
 import {
   exportClient,
+  extendTrial,
   fetchClientOrders,
   fetchClientPage,
   restoreClient,
@@ -25,6 +31,7 @@ import {
   ACTION_TONES,
   actionDetails,
   actionLabel,
+  BILLING_TONES,
   daysUntil,
   formatDate,
   formatDateTime,
@@ -81,8 +88,13 @@ export function ClientPage({ clientId, admin }: { clientId: string; admin: Admin
   const { client } = data;
 
   /** The log entry the API just wrote, shown at once in « Journal de ce client ». */
-  const logged = (action: AdminActionKind, reason: string, site?: AdminClientSite) => {
-    const entry = localLogEntry(admin, client, action, reason, site);
+  const logged = (
+    action: AdminActionKind,
+    reason: string,
+    site?: AdminClientSite,
+    extra?: AdminActionDetails,
+  ) => {
+    const entry = localLogEntry(admin, client, action, reason, site, extra);
     page.setData((current) => ({ ...current, actions: [entry, ...current.actions] }));
   };
   const replaceSite = (updated: AdminClientSite) =>
@@ -154,6 +166,36 @@ export function ClientPage({ clientId, admin }: { clientId: string; admin: Admin
         replaceSite(updated);
         logged('site.restore', reason, updated);
         setStatus(`Site ${site.name} restauré. L’action est inscrite dans le journal.`);
+      },
+    });
+  };
+
+  const askExtendTrial = (site: AdminClientSite) => {
+    setStatus('');
+    const blocked = site.billing.state === 'blocked';
+    setConfirm({
+      title: `Prolonger l’essai de ${site.subdomain ?? site.name} ?`,
+      description: blocked
+        ? `L’essai gratuit du site ${site.name} est terminé. Il reprend à partir de maintenant pour le nombre de jours choisi${site.status === 'published' ? ' : le site est de nouveau en ligne tout de suite' : ''}.`
+        : `Les jours choisis s’ajoutent à la fin actuelle de l’essai du site ${site.name}.`,
+      confirmLabel: 'Prolonger l’essai',
+      tone: 'primary',
+      icon: <CalendarPlus className={DIALOG_ICON} strokeWidth={1.8} aria-hidden="true" />,
+      number: {
+        label: `Nombre de jours (1 à ${TRIAL_EXTENSION_MAX_DAYS})`,
+        min: 1,
+        max: TRIAL_EXTENSION_MAX_DAYS,
+        initial: TRIAL_DAYS,
+      },
+      reasonRequired: true,
+      run: async (reason, days) => {
+        const updated = await extendTrial(site.id, days, reason);
+        replaceSite(updated);
+        logged('site.extend-trial', reason, updated, {
+          days,
+          trialEndsAt: updated.billing.trialEndsAt ?? undefined,
+        });
+        setStatus(`Essai de ${site.name} prolongé. L’action est inscrite dans le journal.`);
       },
     });
   };
@@ -245,6 +287,7 @@ export function ClientPage({ clientId, admin }: { clientId: string; admin: Admin
                     accountDeleted={Boolean(client.deletedAt)}
                     onUnpublish={() => askUnpublish(site)}
                     onRestore={() => askRestoreSite(site)}
+                    onExtendTrial={() => askExtendTrial(site)}
                   />
                 ))}
               </div>
@@ -333,6 +376,7 @@ function localLogEntry(
   action: AdminActionKind,
   reason: string,
   site?: AdminClientSite,
+  extra?: AdminActionDetails,
 ): AdminActionRow {
   const now = new Date();
   return {
@@ -344,7 +388,7 @@ function localLogEntry(
     client: { name: client.name, email: client.email },
     siteId: site?.id ?? null,
     site: site ? { name: site.name, subdomain: site.subdomain } : null,
-    details: reason ? { reason } : null,
+    details: reason || extra ? { ...(reason ? { reason } : {}), ...extra } : null,
   };
 }
 
@@ -384,13 +428,16 @@ function SiteCard({
   accountDeleted,
   onUnpublish,
   onRestore,
+  onExtendTrial,
 }: {
   site: AdminClientSite;
   accountDeleted: boolean;
   onUnpublish: () => void;
   onRestore: () => void;
+  onExtendTrial: () => void;
 }) {
   const online = site.status === 'published' && !site.deletedAt;
+  const extendable = !site.deletedAt && !accountDeleted && canExtendTrial(site.billing.state);
   return (
     <article className={`${CARD} flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 p-5`}>
       <div className="flex flex-col gap-1.5">
@@ -440,6 +487,7 @@ function SiteCard({
           )}
         </Row>
         {site.pack === 'ecommerce' && <Row label="Commandes">{site.orderCount}</Row>}
+        <BillingRows billing={site.billing} />
         {site.deletedAt && site.purgeAt && (
           <Row label="Supprimé le">
             <span>
@@ -486,11 +534,44 @@ function SiteCard({
         {site.deletedAt && !site.restorable && (
           <p className="m-0 text-[13px] text-slate-600">Délai de récupération dépassé.</p>
         )}
-        {!site.deletedAt && !online && (
+        {extendable && (
+          <button type="button" className={BTN_OUTLINE} onClick={onExtendTrial}>
+            <CalendarPlus className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+            Prolonger l’essai
+            <span className="sr-only"> de {site.name}</span>
+          </button>
+        )}
+        {!site.deletedAt && !online && !extendable && (
           <p className="m-0 text-[13px] text-slate-600">Aucune action possible sur un brouillon.</p>
         )}
       </div>
     </article>
+  );
+}
+
+/** The site's subscription to SiteForge, read-only (step 45): state, dates, Stripe's reference. */
+function BillingRows({ billing }: { billing: AdminClientSite['billing'] }) {
+  const { state, trialEndsAt, currentPeriodEnd, interval, subscriptionReference } = billing;
+  return (
+    <>
+      <Row label="Abonnement">
+        <Badge tone={BILLING_TONES[state]}>{BILLING_STATE_LABELS[state]}</Badge>
+        {interval && subscriptionReference && (
+          <span className="block font-normal text-slate-600">
+            {interval === 'year' ? 'Formule annuelle' : 'Formule mensuelle'}
+          </span>
+        )}
+      </Row>
+      {trialEndsAt && <Row label="Fin de l’essai">{formatDateTime(trialEndsAt)}</Row>}
+      {currentPeriodEnd && (
+        <Row label="Fin de la période payée">{formatDateTime(currentPeriodEnd)}</Row>
+      )}
+      {subscriptionReference && (
+        <Row label="Référence Stripe">
+          <span className="font-mono text-xs">{subscriptionReference}</span>
+        </Row>
+      )}
+    </>
   );
 }
 

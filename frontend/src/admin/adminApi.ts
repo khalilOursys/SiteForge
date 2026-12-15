@@ -128,6 +128,18 @@ export function restoreSite(siteId: string, reason: string): Promise<AdminClient
   return adminRequest('POST', `/sites/${encodeURIComponent(siteId)}/restore`, { reason });
 }
 
+/** « Prolonger l'essai » (step 45): `days` from now, or from the trial's end if later. */
+export function extendTrial(
+  siteId: string,
+  days: number,
+  reason: string,
+): Promise<AdminClientSite> {
+  return adminRequest('POST', `/sites/${encodeURIComponent(siteId)}/extend-trial`, {
+    days,
+    reason,
+  });
+}
+
 export function fetchActions(params: {
   action?: AdminActionKind;
   adminId?: string;

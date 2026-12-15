@@ -87,7 +87,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/admin/clients/{{clientId}}",
-        "description": "« Fiche client ». Writes `client.view` in `admin_action` first, then 200 `AdminClientPage`: `client` (with deletion dates), `viewedAt` (that entry’s date), every site, deleted ones too (status, pack, subdomain, `publicUrl` only when online, dates, `orderCount`, `restorable`), `orders` (the 6 newest, `total`, `totalAmount` in euros) and `actions` (this client’s 20 newest log entries). 404 « Client introuvable. » (also for a malformed id; nothing logged)."
+        "description": "« Fiche client ». Writes `client.view` in `admin_action` first, then 200 `AdminClientPage`: `client` (with deletion dates), `viewedAt` (that entry’s date), every site, deleted ones too (status, pack, subdomain, `publicUrl` only when online, dates, `orderCount`, `restorable`), `orders` (the 6 newest, `total`, `totalAmount` in euros) and `actions` (this client’s 20 newest log entries). 404 « Client introuvable. » (also for a malformed id; nothing logged). Each site has its billing state, trial end and Stripe references, read-only (step 45)."
       }
     },
     {
@@ -105,7 +105,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/admin/sites?q=&status=all&page=1",
-        "description": "« Sites ». `q` searches the site name or subdomain, `status` is `all | published | draft | deleted`. 200 `{ items, total, page, pageSize, counts }`, latest update first; each row `{ id, name, subdomain, pack, status, lastPublishedAt, deletedAt, purgeAt, clientId, ownerEmail, lastAdminAction }` (`lastAdminAction`: the newest `site.unpublish` or `site.restore`). Not logged."
+        "description": "« Sites ». `q` searches the site name or subdomain, `status` is `all | published | draft | deleted`. 200 `{ items, total, page, pageSize, counts }`, latest update first; each row `{ id, name, subdomain, pack, status, lastPublishedAt, deletedAt, purgeAt, clientId, ownerEmail, lastAdminAction }` (`lastAdminAction`: the newest `site.unpublish` or `site.restore`). Not logged. Each row has its billing state (step 45)."
       }
     },
     {
@@ -152,6 +152,29 @@
         },
         "url": "{{baseUrl}}/admin/sites/{{siteId}}/restore",
         "description": "« Restaurer le site » `{ reason? }`. Delete the site first (03 Sites › Delete site). Through `SitesService.restore()`: 200 with the site card, back as a draft. Logged as `site.restore`. 409 « Ce site n’est pas supprimé. », 409 when the client’s account is deleted (restore the account first), 404 past the 30-day window or unknown."
+      }
+    },
+    {
+      "name": "Extend trial",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"days\": 7,\n  \"reason\": \"Le client attend sa nouvelle carte bancaire\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/sites/{{siteId}}/extend-trial",
+        "description": "« Prolonger l’essai » `{ days: 1–30, reason }` (step 45, « Motif » required): 200 with the site card. The trial ends `days` from now, or from its current end if that is later: a suspended site is back online at once. Logged as `site.extend-trial` with the days, the new end and the reason. 400 days or reason, 404 unknown, 409 no trial to extend (never published, or a subscription runs) or deleted site."
       }
     },
     {
@@ -552,6 +575,75 @@
             },
             "url": "{{baseUrl}}/admin/auth/password",
             "description": "400: the new password needs 12 characters at least."
+          }
+        },
+        {
+          "name": "Extend trial - 31 days (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": 31,\n  \"reason\": \"Essai trop long\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/extend-trial",
+            "description": "400 « Indiquez un nombre de jours entre 1 et 30. »."
+          }
+        },
+        {
+          "name": "Extend trial - no reason (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": 7,\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/extend-trial",
+            "description": "400: the « Motif » is required for this action."
+          }
+        },
+        {
+          "name": "Extend trial - nothing to extend (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": 7,\n  \"reason\": \"Demande du client\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/extend-trial",
+            "description": "With a site never published, or whose subscription runs: 409; nothing logged."
           }
         }
       ]

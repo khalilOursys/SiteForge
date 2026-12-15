@@ -289,6 +289,11 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           prix, stock).
         </li>
         <li>
+          Abonnement : dates de l’essai gratuit, formule, état et échéance de l’abonnement,
+          références du client et de l’abonnement chez notre prestataire de paiement. Votre numéro
+          de carte est saisi sur la page de ce prestataire : nous ne le recevons jamais.
+        </li>
+        <li>
           Données des visiteurs de vos sites, traitées pour votre compte (voir la section 9 des CGU)
           : messages du formulaire de contact (nom, e-mail, message) et commandes (nom, e-mail,
           téléphone, adresse de livraison, remarques).
@@ -302,7 +307,8 @@ const PRIVACY_SECTIONS: LegalSection[] = [
       <ul className="list-disc space-y-1 pl-5">
         <li>
           Fournir le service (compte, création, génération et publication des sites, catalogue,
-          commandes) : exécution du contrat (article 6.1.b du RGPD).
+          commandes) et gérer l’essai gratuit, l’abonnement et son paiement : exécution du contrat
+          (article 6.1.b du RGPD).
         </li>
         <li>
           Sécuriser le service (sessions, limitation des tentatives, prévention des abus) : intérêt
@@ -329,9 +335,10 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           données de votre compte, de vos sites et des commandes que vous recevez, depuis un espace
           d’administration distinct des comptes clients. Ils le font uniquement pour l’assistance,
           la modération des sites publiés ou pour répondre à une demande d’exercice de vos droits,
-          et peuvent mettre un site hors ligne, restaurer un site ou un compte supprimé pendant le
-          délai de récupération, ou exporter vos données. Chaque ouverture de votre fiche et chaque
-          action sont inscrites dans un journal (administrateur, date, action, motif éventuel).
+          et peuvent mettre un site hors ligne, prolonger un essai gratuit, restaurer un site ou un
+          compte supprimé pendant le délai de récupération, ou exporter vos données. Chaque
+          ouverture de votre fiche et chaque action sont inscrites dans un journal (administrateur,
+          date, action, motif éventuel).
         </p>
         <p>Vos données ne sont ni vendues ni louées. Elles sont transmises uniquement :</p>
         <ul className="list-disc space-y-1 pl-5">
@@ -346,6 +353,12 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           <li>
             à Google (Google Fonts), qui fournit les polices de caractères du service et des sites
             publiés et reçoit à cette occasion l’adresse IP des visiteurs ;
+          </li>
+          <li>
+            à Stripe, notre prestataire de paiement, lorsque vous payez votre abonnement : votre
+            nom, votre adresse e-mail et les références de votre compte et de votre site lui sont
+            transmis ; il recueille lui-même les données de votre carte, encaisse les paiements et
+            établit les factures ;
           </li>
           <li>
             aux registres des noms de domaine (AFNIC pour le .fr et registres des autres
@@ -364,8 +377,8 @@ const PRIVACY_SECTIONS: LegalSection[] = [
     title: '5. Transferts hors de l’Union européenne',
     body: (
       <p>
-        Google peut traiter des données hors de l’Union européenne, notamment aux États-Unis. Ces
-        transferts sont encadrés par{' '}
+        Google et Stripe peuvent traiter des données hors de l’Union européenne, notamment aux
+        États-Unis. Ces transferts sont encadrés par{' '}
         <ToComplete what="garanties : Data Privacy Framework et/ou clauses contractuelles types" />.
         Les autres données sont hébergées <ToComplete what="pays d’hébergement" />.
       </p>
@@ -407,7 +420,10 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           sont pas restaurées en dehors d’une reprise après incident, et ne sont pas utilisées à
           d’autres fins.
         </li>
-        <li>Pièces comptables (factures) : 10 ans (article L123-22 du Code de commerce).</li>
+        <li>
+          Pièces comptables (factures) : 10 ans (article L123-22 du Code de commerce), y compris
+          chez Stripe et après l’effacement de votre compte.
+        </li>
       </ul>
     ),
   },

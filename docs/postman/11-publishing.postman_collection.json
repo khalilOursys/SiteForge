@@ -25,7 +25,7 @@
         "method": "POST",
         "header": [],
         "url": "{{baseUrl}}/sites/{{siteId}}/publish",
-        "description": "200 with the site: status « published », `subdomain` (slug of the chosen domain’s label, else of the business name; `-2`, `-3`… on collision; www, api, admin… never given), `publicUrl`, `publishedAt` and `lastPublishedAt`. Takes a snapshot of the plan and header (name, palette, slogan, logo): later edits stay in draft until the next publish. Saves `subdomain` in the environment."
+        "description": "200 with the site: status « published », `subdomain` (slug of the chosen domain’s label, else of the business name; `-2`, `-3`… on collision; www, api, admin… never given), `publicUrl`, `publishedAt` and `lastPublishedAt`. Takes a snapshot of the plan and header (name, palette, slogan, logo): later edits stay in draft until the next publish. Saves `subdomain` in the environment. The first publication also starts the site’s free trial of 2 days (step 45, see 15 Billing)."
       }
     },
     {
@@ -48,7 +48,7 @@
         "method": "POST",
         "header": [],
         "url": "{{baseUrl}}/sites/{{siteId}}/publish",
-        "description": "200: same subdomain, `publishedAt` unchanged, `lastPublishedAt` now, and a new snapshot (the public site shows the current draft)."
+        "description": "200: same subdomain, `publishedAt` unchanged, `lastPublishedAt` now, and a new snapshot (the public site shows the current draft). Never restarts the free trial."
       }
     },
     {
@@ -91,7 +91,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/dashboard",
-        "description": "Step 22 (« Mes sites »). 200 { sites, deletedSites }: `sites` are the client's sites (the site shape, latest update first) with `unpublishedChanges` (true when the site is published and its draft differs from what the public site shows: run « Republish site » to clear it; catalogue changes never count, they are live); `deletedSites` are the deleted sites still restorable, most recently deleted first, with `deletedAt` and `purgeAt` (deletedAt + 30 days). 401 logged out."
+        "description": "Step 22 (« Mes sites »). 200 { sites, deletedSites }: `sites` are the client's sites (the site shape, latest update first) with `unpublishedChanges` (true when the site is published and its draft differs from what the public site shows: run « Republish site » to clear it; catalogue changes never count, they are live); `deletedSites` are the deleted sites still restorable, most recently deleted first, with `deletedAt` and `purgeAt` (deletedAt + 30 days). 401 logged out. Each site has `billing` `{ state, trialEndsAt, currentPeriodEnd }` (step 45)."
       }
     },
     {
@@ -203,6 +203,40 @@
             "header": [],
             "url": "{{baseUrl}}/dashboard",
             "description": "Without the session cookie (cookies are disabled on this request): 401."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get public site - suspended (503)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Host",
+                "value": "{{subdomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{baseUrl}}/public/site",
+            "description": "End the trial first in `psql`: `UPDATE abonnement SET trial_ends_at = now() - interval '1 hour' WHERE site_id = '<siteId>';` (12 Admin › Extend trial brings the site back). 503 `{ statusCode, error, message: « Ce site est momentanément indisponible. », code: « site-unavailable », ownerUrl }` (`ownerUrl`: the builder’s payment page of that site). The public routes by site id (contact, catalogue, orders, customer accounts) answer 404 meanwhile."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Get public site page - suspended (503)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Host",
+                "value": "{{subdomain}}.localhost:3000"
+              }
+            ],
+            "url": "{{host}}/",
+            "description": "End the trial first in `psql`: `UPDATE abonnement SET trial_ends_at = now() - interval '1 hour' WHERE site_id = '<siteId>';` (12 Admin › Extend trial brings the site back). 503 with the neutral French page « Ce site est momentanément indisponible », `Retry-After: 86400`, and the owner’s link « Réactiver le site »; nothing about the payment."
           },
           "protocolProfileBehavior": {
             "disableCookies": true

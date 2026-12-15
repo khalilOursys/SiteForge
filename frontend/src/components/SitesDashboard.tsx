@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
-import { RECOVERY_DAYS } from '@siteforge/shared';
+import { billingHasPortal, RECOVERY_DAYS, type SiteBillingSummary } from '@siteforge/shared';
 import {
   fetchDashboard,
   type ApiDashboardSite,
@@ -10,6 +10,7 @@ import {
 import type { SiteProject, SiteStatus } from '../types/builder';
 import { formatDateTimeFr, logoSrc } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
+import { SiteBillingBanner, SiteBillingLine } from './SiteBilling';
 
 /** A confirmation the app shows in its modal (same shape as `App`'s `ConfirmModalState`). */
 interface ConfirmRequest {
@@ -44,18 +45,21 @@ interface SitesDashboardProps {
   onGoToLogin: () => void;
 }
 
-type DisplayStatus = 'draft' | 'published' | 'changed';
+type DisplayStatus = 'draft' | 'published' | 'changed' | 'suspended';
 
 const STATUS_LABELS: Record<DisplayStatus, string> = {
   draft: 'Brouillon',
   published: 'Publié',
   changed: 'Modifications non publiées',
+  // Published, but its trial or subscription is over unpaid (step 45, T093).
+  suspended: 'Suspendu',
 };
 
 const STATUS_BADGES: Record<DisplayStatus, string> = {
   draft: 'border-slate-300 bg-slate-50 text-slate-700',
   published: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   changed: 'border-amber-300 bg-amber-50 text-amber-900',
+  suspended: 'border-red-200 bg-red-50 text-red-900',
 };
 
 const BUTTON_SECONDARY =
@@ -82,6 +86,8 @@ export function SitesDashboard({
 }: SitesDashboardProps) {
   /** Site id → draft differs from the published snapshot, from `GET /api/dashboard`. */
   const [unpublished, setUnpublished] = useState<Record<string, boolean>>({});
+  /** Site id → subscription state and trial end (step 45, T091), from `GET /api/dashboard`. */
+  const [billing, setBilling] = useState<Record<string, SiteBillingSummary>>({});
   const [freshStatus, setFreshStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   /** Deleted sites still restorable (step 22, T047). */
   const [deletedSites, setDeletedSites] = useState<ApiDeletedSite[]>([]);
@@ -97,6 +103,7 @@ export function SitesDashboard({
   const apply = useCallback(
     (fresh: { sites: ApiDashboardSite[]; deletedSites: ApiDeletedSite[] }) => {
       setUnpublished(Object.fromEntries(fresh.sites.map((s) => [s.id, s.unpublishedChanges])));
+      setBilling(Object.fromEntries(fresh.sites.map((s) => [s.id, s.billing])));
       setDeletedSites(fresh.deletedSites);
       onDashboardLoaded(fresh.sites);
       setFreshStatus('ready');
@@ -147,7 +154,13 @@ export function SitesDashboard({
   }
 
   const displayStatus = (site: SiteProject): DisplayStatus =>
-    site.status !== 'published' ? 'draft' : unpublished[site.id] ? 'changed' : 'published';
+    site.status !== 'published'
+      ? 'draft'
+      : billing[site.id]?.state === 'blocked'
+        ? 'suspended'
+        : unpublished[site.id]
+          ? 'changed'
+          : 'published';
 
   const publish = async (site: SiteProject) => {
     const republish = site.status === 'published';
@@ -159,10 +172,12 @@ export function SitesDashboard({
       return;
     }
     setUnpublished((prev) => ({ ...prev, [site.id]: false }));
+    // The first publication starts the free trial (step 45): fetch the card's billing line.
+    if (!republish) refresh();
     onToast(
       republish
-        ? `Site republié le ${formatDateTimeFr(Date.now())} : vos modifications sont en ligne.`
-        : 'Votre site est en ligne.',
+        ? `Site republié le ${formatDateTimeFr(Date.now())} : vos modifications sont publiées.`
+        : 'Votre site est publié.',
       'success',
     );
   };
@@ -193,7 +208,11 @@ export function SitesDashboard({
     const label = site.plan?.businessName || site.name || 'ce site';
     onConfirm({
       title: `Supprimer « ${label} » ?`,
-      body: `Le site est mis hors ligne immédiatement. Vous pouvez le restaurer pendant ${RECOVERY_DAYS} jours depuis « Mes sites » ; passé ce délai, ses pages, textes, images, produits et commandes sont supprimés définitivement.`,
+      body: `Le site est mis hors ligne immédiatement. Vous pouvez le restaurer pendant ${RECOVERY_DAYS} jours depuis « Mes sites » ; passé ce délai, ses pages, textes, images, produits et commandes sont supprimés définitivement.${
+        billing[site.id] && billingHasPortal(billing[site.id].state)
+          ? ' Son abonnement s’arrête à la fin de la période déjà payée, sans nouveau prélèvement.'
+          : ''
+      }`,
       confirmLabel: 'Supprimer le site',
       onConfirm: () => {
         void onDeleteSite(site).then((done) => {
@@ -335,169 +354,194 @@ export function SitesDashboard({
           </button>
         </MotionBlock>
       ) : (
-        <ul className="space-y-4" aria-busy={freshStatus === 'loading'}>
-          {sites.map((site, idx) => {
-            const status = displayStatus(site);
-            const busy = busySiteId === site.id;
-            const name = site.plan ? site.plan.businessName : site.name;
-            return (
-              <li key={site.id}>
-                <MotionBlock
-                  variant="card"
-                  delay={idx * 0.06}
-                  className="studio-surface flex flex-col gap-4 rounded-2xl p-4 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-600">
-                        {logoSrc(site.logo) ? (
-                          <img
-                            src={logoSrc(site.logo)}
-                            alt={site.logo.alt || site.name}
-                            className="h-full w-full object-contain p-1"
-                          />
-                        ) : (
-                          <span aria-hidden="true">
-                            {(site.name || 'S').slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <h2 className="break-words text-lg font-bold text-slate-950">{name}</h2>
-                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-                          <span>
-                            {site.pack === 'ecommerce'
-                              ? 'Pack 2 : Site e-commerce'
-                              : 'Pack 1 : Site vitrine'}
-                          </span>
-                          {site.id === activeSiteId && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-medium text-blue-700">
-                                Ouvert dans l’assistant
-                              </span>
-                            </>
+        <>
+          <SiteBillingBanner
+            sites={sites.flatMap((site) =>
+              billing[site.id]
+                ? [
+                    {
+                      siteId: site.id,
+                      name: site.plan?.businessName || site.name,
+                      billing: billing[site.id],
+                    },
+                  ]
+                : [],
+            )}
+            onPay={(siteId) => onOpenSite(siteId, 8)}
+          />
+          <ul className="space-y-4" aria-busy={freshStatus === 'loading'}>
+            {sites.map((site, idx) => {
+              const status = displayStatus(site);
+              const busy = busySiteId === site.id;
+              const name = site.plan ? site.plan.businessName : site.name;
+              return (
+                <li key={site.id}>
+                  <MotionBlock
+                    variant="card"
+                    delay={idx * 0.06}
+                    className="studio-surface flex flex-col gap-4 rounded-2xl p-4 sm:p-5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-600">
+                          {logoSrc(site.logo) ? (
+                            <img
+                              src={logoSrc(site.logo)}
+                              alt={site.logo.alt || site.name}
+                              className="h-full w-full object-contain p-1"
+                            />
+                          ) : (
+                            <span aria-hidden="true">
+                              {(site.name || 'S').slice(0, 2).toUpperCase()}
+                            </span>
                           )}
-                        </p>
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                          <h2 className="break-words text-lg font-bold text-slate-950">{name}</h2>
+                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+                            <span>
+                              {site.pack === 'ecommerce'
+                                ? 'Pack 2 : Site e-commerce'
+                                : 'Pack 1 : Site vitrine'}
+                            </span>
+                            {site.id === activeSiteId && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-medium text-blue-700">
+                                  Ouvert dans l’assistant
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        </div>
                       </div>
+                      <span
+                        className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${STATUS_BADGES[status]}`}
+                      >
+                        {STATUS_LABELS[status]}
+                      </span>
                     </div>
-                    <span
-                      className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-xs font-semibold ${STATUS_BADGES[status]}`}
-                    >
-                      {STATUS_LABELS[status]}
-                    </span>
-                  </div>
 
-                  <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
-                    <div className="min-w-0">
-                      <dt className="text-slate-500">Adresse</dt>
-                      <dd className="mt-0.5 break-all font-mono text-slate-900">
-                        {site.status === 'published' && site.publicUrl ? (
+                    <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
+                      <div className="min-w-0">
+                        <dt className="text-slate-500">Adresse</dt>
+                        <dd className="mt-0.5 break-all font-mono text-slate-900">
+                          {site.status === 'published' && site.publicUrl ? (
+                            <a
+                              href={site.publicUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-700 underline underline-offset-4 hover:text-blue-800"
+                            >
+                              {site.publicUrl.replace(/^https?:\/\//, '')}
+                              <span className="sr-only"> (nouvel onglet)</span>
+                            </a>
+                          ) : (
+                            <span className="font-sans text-slate-600">Pas encore en ligne</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Dernière publication</dt>
+                        <dd className="mt-0.5 text-slate-900 tabular-nums">
+                          {site.status === 'published'
+                            ? formatDateTimeFr(site.lastPublishedAt ?? site.publishedAt)
+                            : 'Jamais publié ou dépublié'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Dernière modification</dt>
+                        <dd className="mt-0.5 text-slate-900 tabular-nums">
+                          {formatDateTimeFr(site.updatedAt)}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {billing[site.id] && (
+                      <SiteBillingLine
+                        siteId={site.id}
+                        billing={billing[site.id]}
+                        onPay={() => onOpenSite(site.id, 8)}
+                        onToast={onToast}
+                      />
+                    )}
+
+                    {site.status === 'published' && unpublished[site.id] && (
+                      <p className="text-xs text-amber-900">
+                        Des modifications faites depuis la dernière publication ne sont pas encore
+                        en ligne : cliquez sur « Republier » pour les publier.
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenSite(site.id, site.plan ? 6 : 2)}
+                          className="min-h-11 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                        >
+                          {site.plan ? 'Modifier' : 'Continuer l’assistant'}
+                        </button>
+                        {site.plan && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void publish(site)}
+                            className={BUTTON_SECONDARY}
+                          >
+                            {busy && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            )}
+                            {site.status === 'published' ? 'Republier' : 'Publier'}
+                          </button>
+                        )}
+                        {site.status === 'published' && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => unpublish(site)}
+                            className={BUTTON_SECONDARY}
+                          >
+                            Dépublier
+                          </button>
+                        )}
+                        {site.status === 'published' && site.publicUrl && (
                           <a
                             href={site.publicUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-700 underline underline-offset-4 hover:text-blue-800"
+                            className={BUTTON_SECONDARY}
                           >
-                            {site.publicUrl.replace(/^https?:\/\//, '')}
-                            <span className="sr-only"> (nouvel onglet)</span>
+                            <span>Voir le site</span>
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            <span className="sr-only">(nouvel onglet)</span>
                           </a>
-                        ) : (
-                          <span className="font-sans text-slate-600">Pas encore en ligne</span>
                         )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Dernière publication</dt>
-                      <dd className="mt-0.5 text-slate-900 tabular-nums">
-                        {site.status === 'published'
-                          ? formatDateTimeFr(site.lastPublishedAt ?? site.publishedAt)
-                          : 'Jamais publié ou dépublié'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Dernière modification</dt>
-                      <dd className="mt-0.5 text-slate-900 tabular-nums">
-                        {formatDateTimeFr(site.updatedAt)}
-                      </dd>
-                    </div>
-                  </dl>
+                        {site.pack === 'ecommerce' && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSite(site.id, 7)}
+                            className={`${BUTTON_SECONDARY} tabular-nums`}
+                          >
+                            Catalogue ({site.products.length})
+                          </button>
+                        )}
+                      </div>
 
-                  {status === 'changed' && (
-                    <p className="text-xs text-amber-900">
-                      Des modifications faites depuis la dernière publication ne sont pas encore en
-                      ligne : cliquez sur « Republier » pour les publier.
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => onOpenSite(site.id, site.plan ? 6 : 2)}
-                        className="min-h-11 rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                        onClick={() => remove(site)}
+                        className="min-h-11 rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                       >
-                        {site.plan ? 'Modifier' : 'Continuer l’assistant'}
+                        Supprimer
                       </button>
-                      {site.plan && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void publish(site)}
-                          className={BUTTON_SECONDARY}
-                        >
-                          {busy && (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          )}
-                          {site.status === 'published' ? 'Republier' : 'Publier'}
-                        </button>
-                      )}
-                      {site.status === 'published' && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => unpublish(site)}
-                          className={BUTTON_SECONDARY}
-                        >
-                          Dépublier
-                        </button>
-                      )}
-                      {site.status === 'published' && site.publicUrl && (
-                        <a
-                          href={site.publicUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={BUTTON_SECONDARY}
-                        >
-                          <span>Voir le site</span>
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                          <span className="sr-only">(nouvel onglet)</span>
-                        </a>
-                      )}
-                      {site.pack === 'ecommerce' && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenSite(site.id, 7)}
-                          className={`${BUTTON_SECONDARY} tabular-nums`}
-                        >
-                          Catalogue ({site.products.length})
-                        </button>
-                      )}
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => remove(site)}
-                      className="min-h-11 rounded-lg border border-red-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
-                    >
-                      Supprimer
-                    </button>
-                  </div>
-                </MotionBlock>
-              </li>
-            );
-          })}
-        </ul>
+                  </MotionBlock>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       {deletedSites.length > 0 && (
@@ -554,7 +598,8 @@ export function SitesDashboard({
             Tous vos sites sont mis hors ligne immédiatement et vous êtes déconnecté. Pendant{' '}
             {RECOVERY_DAYS} jours, vous pouvez tout restaurer en vous reconnectant ; ensuite votre
             compte, vos sites, leurs images, produits et commandes sont supprimés définitivement.
-            Pensez à télécharger vos données avant.
+            Vos abonnements s’arrêtent à la fin de la période déjà payée. Pensez à télécharger vos
+            données avant.
           </p>
         </div>
         {accountFormOpen ? (

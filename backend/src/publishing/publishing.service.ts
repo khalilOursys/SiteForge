@@ -9,6 +9,8 @@ import {
   subdomainSlug,
 } from '@siteforge/shared';
 import { Prisma, type Site } from '../generated/prisma/client';
+import { billingSummaryOf } from '../billing/billing-row';
+import { BillingService } from '../billing/billing.service';
 import { DesignsService } from '../designs/designs.service';
 import { FilesService } from '../files/files.service';
 import { PlanService } from '../plans/plan.service';
@@ -68,6 +70,7 @@ export class PublishingService {
     private readonly files: FilesService,
     private readonly urls: SitesUrlService,
     private readonly designs: DesignsService,
+    private readonly billing: BillingService,
   ) {}
 
   /**
@@ -102,6 +105,8 @@ export class PublishingService {
     const updated = site.subdomain
       ? await this.prisma.site.update({ where: { id: site.id }, data })
       : await this.updateWithNewSubdomain(site, data);
+    // T091: the first publication starts the free trial; later ones leave it alone.
+    await this.billing.startTrial(updated, now);
 
     // Files kept only for the previous snapshot (replaced in the draft since) can go now.
     await this.removeUnused(previous, this.filesOf(snapshot));
@@ -149,14 +154,16 @@ export class PublishingService {
       this.prisma.site.findMany({
         where: { clientId, deletedAt: null },
         orderBy: { updatedAt: 'desc' },
+        include: { subscription: true },
       }),
       this.sites.listDeleted(clientId),
     ]);
     return {
       sites: await Promise.all(
-        sites.map(async (site) => ({
+        sites.map(async ({ subscription, ...site }) => ({
           ...toSiteResponse(site, this.urls),
           unpublishedChanges: await this.hasUnpublishedChanges(site),
+          billing: billingSummaryOf(subscription),
         })),
       ),
       deletedSites: deleted.map((site) => {

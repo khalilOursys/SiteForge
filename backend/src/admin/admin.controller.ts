@@ -18,6 +18,7 @@ import type { AdminRequest, AuthAdmin } from './admin.types';
 import {
   AdminActionsQuery,
   AdminClientsQuery,
+  AdminExtendTrialDto,
   AdminPageQuery,
   AdminReasonDto,
   AdminSitesQuery,
@@ -138,6 +139,23 @@ export class AdminPanelController {
     @Req() req: AdminRequest,
   ): Promise<AdminClientSite> {
     return this.actions.restoreSite(actorOf(admin, req, dto), id);
+  }
+
+  /**
+   * « Prolonger l'essai » `{ days: 1–30, reason }` → 200 the site card: the trial ends `days` from
+   * now, or from its current end if later (a blocked site is back at once). 400 days or reason; 409
+   * no trial to extend (never published, subscription running) or site deleted; 404. Logged as
+   * `site.extend-trial` (step 45, decision `billing-admin-extend`).
+   */
+  @Post('sites/:id/extend-trial')
+  @HttpCode(HttpStatus.OK)
+  extendTrial(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Body() dto: AdminExtendTrialDto,
+    @Req() req: AdminRequest,
+  ): Promise<AdminClientSite> {
+    return this.actions.extendTrial(actorOf(admin, req, dto), id, dto.days);
   }
 
   /** « Journal des actions »: `?action=&adminId=&target=&page=`, newest first. */

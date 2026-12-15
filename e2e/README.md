@@ -53,6 +53,29 @@ avec sa propre adresse (`X-Forwarded-For`).
 npx playwright test e2e/admin.spec.ts   # le panneau seul, ~1,5 min
 ```
 
+## Abonnement (étape 45, T091 à T093)
+
+- `billing-trial.spec.ts` : la première publication commence l’essai gratuit, sa date de fin est la
+  même à l’étape 8 et dans « Mes sites », republier ne le relance pas (écrans `b08`, `b09`).
+- `billing-block.spec.ts` : bandeau du dernier jour, page HTTP 503 à la fin de l’essai, lien du
+  propriétaire jusqu’à l’étape 8, site de retour après le paiement (écrans `b20` à `b23`). Les dates
+  et le statut payé sont écrits en base : ce test n’appelle Stripe que pour lire les prix.
+- Sur les écrans `b..`, une violation axe grave ou critique fait échouer le test.
+- `billing-payment.spec.ts` : **vrai paiement en mode test** de Stripe, sauté sans
+  `STRIPE_PAYMENT=1`. Il faut les clés de test de `backend/.env` et la CLI Stripe :
+
+```bash
+stripe listen --all-snapshot --forward-to localhost:3201/api/webhooks/billing   # autre terminal
+STRIPE_PAYMENT=1 STRIPE_WEBHOOK_SECRET=$(stripe listen --print-secret) \
+  npx playwright test billing-payment
+```
+
+Il paie avec la carte de test, puis ouvre le portail client (« Résilier l’offre », « Réactiver
+l’offre ») et supprime le site, ce qui résilie l’abonnement de test à la fin de sa période. Le
+portail doit avoir été enregistré une fois dans le tableau de bord de test, suspension désactivée
+(`docs/spec/abonnement.md`, § 6). Les clients Stripe de test `e2e-…@siteforge.test` restent chez
+Stripe : les supprimer de temps en temps dans le tableau de bord de test.
+
 ## Changements d’étape rapides (T073)
 
 `wizard-steps.spec.ts` vérifie que l’étape affichée (« Étape N sur 8 ») est toujours celle que la

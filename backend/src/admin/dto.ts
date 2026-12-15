@@ -9,6 +9,7 @@ import {
   ADMIN_REASON_MAX_LENGTH,
   ADMIN_SEARCH_MAX_LENGTH,
   ADMIN_SITE_FILTERS,
+  TRIAL_EXTENSION_MAX_DAYS,
   type AdminActionKind,
   type AdminClientFilter,
   type AdminSiteFilter,
@@ -127,4 +128,18 @@ export class AdminReasonDto {
   @IsString({ message: ADMIN_MESSAGES.reasonTooLong })
   @MaxLength(ADMIN_REASON_MAX_LENGTH, { message: ADMIN_MESSAGES.reasonTooLong })
   reason?: string;
+}
+
+/** « Prolonger l'essai » `{ days: 1–30, reason }`: the reason is required here. */
+export class AdminExtendTrialDto {
+  @IsInt({ message: ADMIN_MESSAGES.extensionDaysInvalid })
+  @Min(1, { message: ADMIN_MESSAGES.extensionDaysInvalid })
+  @Max(TRIAL_EXTENSION_MAX_DAYS, { message: ADMIN_MESSAGES.extensionDaysInvalid })
+  days: number;
+
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString({ message: ADMIN_MESSAGES.reasonRequired })
+  @IsNotEmpty({ message: ADMIN_MESSAGES.reasonRequired })
+  @MaxLength(ADMIN_REASON_MAX_LENGTH, { message: ADMIN_MESSAGES.reasonTooLong })
+  reason: string;
 }

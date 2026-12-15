@@ -213,10 +213,24 @@ describe('published snapshot', () => {
   });
 
   it('opens the public routes to published sites and to the owner only', () => {
-    const draft = { status: 'draft' as const, clientId: 'owner' };
+    const draft = { status: 'draft' as const, clientId: 'owner', subscription: null };
     expect(isPubliclyReachable(draft, null)).toBe(false);
     expect(isPubliclyReachable(draft, 'someone-else')).toBe(false);
     expect(isPubliclyReachable(draft, 'owner')).toBe(true);
     expect(isPubliclyReachable({ ...draft, status: 'published' }, null)).toBe(true);
+  });
+
+  it('closes the public routes of a site whose trial ended unpaid, except to its owner', () => {
+    const trial = (trialEndsAt: Date, status: string | null = null) => ({
+      status: 'published' as const,
+      clientId: 'owner',
+      subscription: { trialEndsAt, status, currentPeriodEnd: null, cancelAtPeriodEnd: false },
+    });
+    const past = new Date(Date.now() - 1000);
+    expect(isPubliclyReachable(trial(new Date(Date.now() + 60_000)), null)).toBe(true);
+    expect(isPubliclyReachable(trial(past), null)).toBe(false);
+    expect(isPubliclyReachable(trial(past), 'someone-else')).toBe(false);
+    expect(isPubliclyReachable(trial(past), 'owner')).toBe(true);
+    expect(isPubliclyReachable(trial(past, 'active'), null)).toBe(true);
   });
 });

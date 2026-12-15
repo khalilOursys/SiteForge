@@ -25,6 +25,12 @@ import {
   type AdminSiteList,
 } from '@siteforge/shared';
 import { Prisma } from '../generated/prisma/client';
+import {
+  adminBillingOf,
+  adminBillingSelect,
+  billingStateSelect,
+  billingSummaryOf,
+} from '../billing/billing-row';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitesUrlService } from '../sites/sites-url.service';
 import { AdminAuditService } from './admin-audit.service';
@@ -82,6 +88,7 @@ const clientSiteSelect = {
   deletedAt: true,
   customDesignCount: true,
   activeDesign: { select: { number: true } },
+  subscription: { select: adminBillingSelect },
   _count: { select: { orders: true } },
 } as const;
 type SiteForCard = Prisma.SiteGetPayload<{ select: typeof clientSiteSelect }>;
@@ -197,6 +204,7 @@ export class AdminReadService {
           deletedAt: true,
           clientId: true,
           client: { select: { email: true } },
+          subscription: { select: billingStateSelect },
         },
       }),
       countOf('all'),
@@ -219,6 +227,7 @@ export class AdminReadService {
         clientId: row.clientId,
         ownerEmail: row.client.email,
         lastAdminAction: lastActions.get(row.id) ?? null,
+        billingState: billingSummaryOf(row.subscription).state,
       })),
       total: counts[status],
       page,
@@ -653,6 +662,7 @@ export class AdminReadService {
       orderCount: site._count.orders,
       activeDesignNumber: site.activeDesign?.number ?? null,
       customDesignCount: site.customDesignCount,
+      billing: adminBillingOf(site.subscription),
       deletedAt: isoOrNull(site.deletedAt),
       purgeAt: purgeAtOf(site.deletedAt),
       restorable: site.deletedAt ? isRestorable(site.deletedAt) : false,

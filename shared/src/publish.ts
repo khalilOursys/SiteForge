@@ -118,6 +118,7 @@ export const PUBLISH_MESSAGES = {
   imageAltRequired:
     'Ajoutez un texte alternatif à chaque image du site (étape 6, onglet « Images ») avant de le publier.',
   logoAltRequired: 'Ajoutez un texte alternatif au logo (étape 4) avant de publier le site.',
+  siteSuspended: 'Ce site est momentanément indisponible.',
 } as const;
 
 /**
@@ -146,14 +147,40 @@ export interface PublicSite {
   design: SiteDesignFiles | null;
 }
 
-/** Why a `<sub>.<base>` address shows no site: nothing published there, or a server problem. */
-export type PublicSitePageKind = 'not-found' | 'unavailable';
+/**
+ * Why a `<sub>.<base>` address shows no site: nothing published there, a server problem, or a site
+ * blocked for its unpaid subscription (`suspended`, step 45, T093).
+ */
+export type PublicSitePageKind = 'not-found' | 'unavailable' | 'suspended';
 
 /** The HTTP status that goes with each status page. */
 export const PUBLIC_SITE_PAGE_STATUS: Record<PublicSitePageKind, number> = {
   'not-found': 404,
   unavailable: 503,
+  suspended: 503,
 };
+
+/**
+ * `Retry-After` of a blocked site's page, in seconds (decision `billing-block-page`): search
+ * engines come back a day later instead of dropping the site.
+ */
+export const SUSPENDED_RETRY_AFTER_SECONDS = 86_400;
+
+/**
+ * `code` of the 503 `GET /api/public/site` answers for a blocked site: neutral, since visitors can
+ * read it.
+ */
+export const SITE_SUSPENDED_CODE = 'site-unavailable';
+
+/** That 503's body: the Vite dev server renders the page from it. */
+export interface SiteSuspendedBody {
+  statusCode: 503;
+  error: string;
+  message: string;
+  code: typeof SITE_SUSPENDED_CODE;
+  /** The builder's Step 8 of the site, behind the login. */
+  ownerUrl: string;
+}
 
 const PUBLIC_SITE_PAGE_TEXT: Record<PublicSitePageKind, { title: string; message: string }> = {
   // Same page for a draft, an unpublished site and an unknown address (T022–T023).
@@ -166,23 +193,14 @@ const PUBLIC_SITE_PAGE_TEXT: Record<PublicSitePageKind, { title: string; message
     message:
       'Ce site ne peut pas être affiché pour le moment. Veuillez réessayer dans quelques instants.',
   },
+  // Neutral (decision `billing-block-page`): visitors never learn about the client's billing.
+  suspended: {
+    title: 'Ce site est momentanément indisponible',
+    message: 'Veuillez revenir un peu plus tard.',
+  },
 };
 
-/**
- * The French page a visitor of `<sub>.<base>` gets instead of a site (step 13): a standalone HTML
- * document with inline styles and no external resource, served with `PUBLIC_SITE_PAGE_STATUS`.
- * The backend sends it in production, the Vite dev server in dev.
- */
-export function publicSiteStatusPage(kind: PublicSitePageKind): string {
-  const { title, message } = PUBLIC_SITE_PAGE_TEXT[kind];
-  return `<!doctype html>
-<html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex" />
-    <title>${title}</title>
-    <style>
+const STATUS_PAGE_STYLE = `
       body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
         box-sizing: border-box; background: #f7f8fa; color: #0f172a;
         font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
@@ -190,13 +208,44 @@ export function publicSiteStatusPage(kind: PublicSitePageKind): string {
       p.code { margin: 0; font: 600 0.875rem/1 ui-monospace, monospace; color: #64748b; }
       h1 { margin: 12px 0 8px; font-size: 1.75rem; }
       p { margin: 0; line-height: 1.6; color: #475569; }
-    </style>
+      p.owner { margin-top: 32px; font-size: 0.875rem; }
+      p.owner a { display: inline-flex; align-items: center; min-height: 44px; color: #1d4ed8; }
+      p.owner a:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+    `;
+
+/** The status pages' only inline `<style>`, for the hash in their Content-Security-Policy. */
+export const PUBLIC_SITE_STATUS_STYLES: readonly string[] = [STATUS_PAGE_STYLE];
+
+const escapeAttribute = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * The French page a visitor of `<sub>.<base>` gets instead of a site (step 13): a standalone HTML
+ * document with inline styles and no external resource, served with `PUBLIC_SITE_PAGE_STATUS`.
+ * The backend sends it in production, the Vite dev server in dev. `ownerUrl` (a `suspended` site)
+ * adds the small link to the builder's payment step, behind the login.
+ */
+export function publicSiteStatusPage(kind: PublicSitePageKind, ownerUrl?: string): string {
+  const { title, message } = PUBLIC_SITE_PAGE_TEXT[kind];
+  // The HTTP status means nothing to a blocked site's visitors.
+  const code =
+    kind === 'suspended' ? '' : `<p class="code">${PUBLIC_SITE_PAGE_STATUS[kind]}</p>\n      `;
+  const owner = ownerUrl
+    ? `\n      <p class="owner">Vous êtes le propriétaire ? <a href="${escapeAttribute(ownerUrl)}">Réactiver le site</a></p>`
+    : '';
+  return `<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>${title}</title>
+    <style>${STATUS_PAGE_STYLE}</style>
   </head>
   <body>
     <main>
-      <p class="code">${PUBLIC_SITE_PAGE_STATUS[kind]}</p>
-      <h1>${title}</h1>
-      <p>${message}</p>
+      ${code}<h1>${title}</h1>
+      <p>${message}</p>${owner}
     </main>
   </body>
 </html>

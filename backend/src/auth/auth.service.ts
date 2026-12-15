@@ -13,6 +13,7 @@ import {
   purgeDateOf,
 } from '@siteforge/shared';
 import * as argon2 from 'argon2';
+import { BillingDeletionService } from '../billing/billing-deletion.service';
 import { Prisma, type Client } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { OFFLINE } from '../sites/sites.service';
@@ -31,7 +32,10 @@ export class AuthService {
   /** Verified against when the email is unknown, so both failures take the same time. */
   private readonly dummyHash = argon2.hash('siteforge-timing-equalizer', { type: argon2.argon2id });
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly billing: BillingDeletionService,
+  ) {}
 
   async register(dto: RegisterDto): Promise<AuthClient> {
     const existing = await this.prisma.client.findUnique({ where: { email: dto.email } });
@@ -90,6 +94,7 @@ export class AuthService {
       where: { id: client.id },
       data: { deletedAt: null },
     });
+    await this.billing.onRestored({ clientId: client.id });
     this.logger.log(`Account ${client.id} restored`);
     return toAuthClient(restored);
   }
@@ -110,6 +115,7 @@ export class AuthService {
       where: { id: client.id },
       data: { deletedAt: null },
     });
+    await this.billing.onRestored({ clientId: client.id });
     this.logger.log(`Account ${client.id} restored from the admin panel`);
     return toAuthClient(restored);
   }
@@ -118,6 +124,8 @@ export class AuthService {
    * « Supprimer mon compte » (step 22): after the password check (403 « Mot de passe incorrect. »),
    * the account is marked deleted, every site goes offline (draft, no snapshot) and every session
    * ends. Its own deleted sites keep their own dates. The purge erases it `RECOVERY_DAYS` later.
+   * Its subscriptions are cancelled at the end of their paid period (step 45); a restore takes that
+   * back.
    */
   async deleteAccount(clientId: string, password: string): Promise<void> {
     const client = await this.prisma.client.findUniqueOrThrow({ where: { id: clientId } });
@@ -128,6 +136,7 @@ export class AuthService {
       this.prisma.site.updateMany({ where: { clientId, deletedAt: null }, data: OFFLINE }),
       this.prisma.session.deleteMany({ where: { clientId } }),
     ]);
+    await this.billing.onDeleted({ clientId });
     this.logger.log(`Account ${clientId} deleted (recovery window started)`);
   }
 

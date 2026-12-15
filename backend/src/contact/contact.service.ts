@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { contactMessageSchema } from '@siteforge/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { isPubliclyReachable } from '../publishing/published-snapshot';
+import { isPubliclyReachable, reachableSelect } from '../publishing/published-snapshot';
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +42,7 @@ export class ContactService {
 
     const site = await this.prisma.site.findFirst({
       where: { id: siteId, deletedAt: null },
-      select: { id: true, status: true, clientId: true },
+      select: { id: true, ...reachableSelect },
     });
     if (!site || !isPubliclyReachable(site, viewerClientId)) {
       throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);

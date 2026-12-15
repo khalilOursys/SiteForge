@@ -5,10 +5,15 @@ import {
   isShopRoute,
   parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
+  PUBLIC_SITE_STATUS_STYLES,
   publicSiteStatusPage,
+  SITE_SUSPENDED_CODE,
+  sitePageCsp,
+  SUSPENDED_RETRY_AFTER_SECONDS,
   type PublicSite,
   type PublicSitePageKind,
   type SiteRoute,
+  type SiteSuspendedBody,
   type SiteTheme,
 } from '@siteforge/shared';
 import type { Plugin, ViteDevServer } from 'vite';
@@ -19,23 +24,36 @@ function siteHost(req: IncomingMessage): string | null {
   return host.toLowerCase().replace(/:\d+$/, '').endsWith('.localhost') ? host : null;
 }
 
-function sendStatusPage(res: ServerResponse, kind: PublicSitePageKind): void {
+const sha256 = (text: string) => createHash('sha256').update(text).digest('base64');
+
+/** A page shown instead of a site; `ownerUrl` for a site blocked unpaid (step 45, T093). */
+interface StatusPage {
+  kind: PublicSitePageKind;
+  ownerUrl?: string;
+}
+
+function sendStatusPage(res: ServerResponse, { kind, ownerUrl }: StatusPage): void {
   res.statusCode = PUBLIC_SITE_PAGE_STATUS[kind];
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  res.end(publicSiteStatusPage(kind));
+  res.setHeader(
+    'Content-Security-Policy',
+    sitePageCsp({ styleHashes: PUBLIC_SITE_STATUS_STYLES.map(sha256), scriptHashes: [] }),
+  );
+  if (kind === 'suspended') res.setHeader('Retry-After', String(SUSPENDED_RETRY_AFTER_SECONDS));
+  res.end(publicSiteStatusPage(kind, ownerUrl));
 }
 
 /**
  * Asks the backend for the published site of `host`, through the host-based route
- * (`GET /api/public/site`): the site when published, else 404 not found, anything else (backend
- * down, 429, 500) unavailable.
+ * (`GET /api/public/site`): the site when published, else 404 not found, 503 with its code a site
+ * blocked unpaid, anything else (backend down, 429, 500) unavailable.
  */
 async function fetchSite(
   apiTarget: string,
   host: string,
   req: IncomingMessage,
-): Promise<PublicSite | PublicSitePageKind> {
+): Promise<{ site: PublicSite } | StatusPage> {
   try {
     const res = await fetch(`${apiTarget}/api/public/site`, {
       headers: {
@@ -44,11 +62,16 @@ async function fetchSite(
       },
       signal: AbortSignal.timeout(5000),
     });
-    if (res.ok) return (await res.json()) as PublicSite;
+    if (res.ok) return { site: (await res.json()) as PublicSite };
+    if (res.status === 503) {
+      const body = (await res.json()) as Partial<SiteSuspendedBody>;
+      if (body.code === SITE_SUSPENDED_CODE) return { kind: 'suspended', ownerUrl: body.ownerUrl };
+      return { kind: 'unavailable' };
+    }
     await res.body?.cancel();
-    return res.status === 404 ? 'not-found' : 'unavailable';
+    return { kind: res.status === 404 ? 'not-found' : 'unavailable' };
   } catch {
-    return 'unavailable';
+    return { kind: 'unavailable' };
   }
 }
 
@@ -64,8 +87,6 @@ async function loadShared(server: ViteDevServer): Promise<typeof sharedAtStart> 
     return sharedAtStart;
   }
 }
-
-const sha256 = (text: string) => createHash('sha256').update(text).digest('base64');
 
 /** The page `renderSitePage()` writes for a published site, as in production. */
 async function renderPage(
@@ -139,18 +160,19 @@ export function publicSitePagesDev(apiTarget: string): Plugin {
             req.headers.accept?.includes('text/html') &&
             !pathname.startsWith('/api/') &&
             !pathname.startsWith('/@');
-          if (isOtherPage) sendStatusPage(res, 'not-found');
+          if (isOtherPage) sendStatusPage(res, { kind: 'not-found' });
           else next();
           return;
         }
         void (async () => {
-          const site = await fetchSite(apiTarget, host, req);
-          if (typeof site === 'string') {
-            sendStatusPage(res, site);
+          const found = await fetchSite(apiTarget, host, req);
+          if (!('site' in found)) {
+            sendStatusPage(res, found);
             return;
           }
+          const { site } = found;
           if (isShopRoute(route) && site.pack !== 'ecommerce') {
-            sendStatusPage(res, 'not-found');
+            sendStatusPage(res, { kind: 'not-found' });
             return;
           }
           try {

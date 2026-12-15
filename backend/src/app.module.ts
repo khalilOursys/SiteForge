@@ -7,6 +7,7 @@ import { AdminSessionGuard } from './admin/admin-session.guard';
 import { AdminModule } from './admin/admin.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { ContactModule } from './contact/contact.module';
 import { CustomersModule } from './customers/customers.module';
@@ -45,6 +46,7 @@ import { SitesModule } from './sites/sites.module';
     DesignsModule,
     DeletionModule,
     AdminModule,
+    BillingModule,
   ],
   controllers: [HealthController],
   providers: [

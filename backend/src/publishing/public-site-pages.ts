@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { HttpException, Logger } from '@nestjs/common';
 import {
@@ -7,14 +8,21 @@ import {
   parseShopFilters,
   parseSitePath,
   PUBLIC_SITE_PAGE_STATUS,
+  PUBLIC_SITE_STATUS_STYLES,
   publicSiteStatusPage,
   renderSitePage,
+  sitePageCsp,
+  SUSPENDED_RETRY_AFTER_SECONDS,
   type PublicSitePageKind,
   type SiteTheme,
 } from '@siteforge/shared';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { SitesUrlService } from '../sites/sites-url.service';
-import { publishedContent, type PublicSiteResolver } from './public-site.resolver';
+import {
+  publishedContent,
+  SiteSuspendedException,
+  type PublicSiteResolver,
+} from './public-site.resolver';
 import {
   parseStylesheetPath,
   readSitePageBuild,
@@ -33,15 +41,25 @@ function isApiPath(path: string): boolean {
   return path === '/api' || path.startsWith('/api/');
 }
 
-function sendStatusPage(res: Response, kind: PublicSitePageKind): void {
+/** The status pages run no script and load nothing: only their own inline style. */
+const STATUS_PAGE_CSP = sitePageCsp({
+  styleHashes: PUBLIC_SITE_STATUS_STYLES.map((css) =>
+    createHash('sha256').update(css).digest('base64'),
+  ),
+  scriptHashes: [],
+});
+
+function sendStatusPage(res: Response, kind: PublicSitePageKind, ownerUrl?: string): void {
+  pageHeaders(res);
+  if (kind === 'suspended') res.set('Retry-After', String(SUSPENDED_RETRY_AFTER_SECONDS));
   res
     .status(PUBLIC_SITE_PAGE_STATUS[kind])
-    .set('Cache-Control', 'no-store')
+    .set('Content-Security-Policy', STATUS_PAGE_CSP)
     .type('html')
-    .send(publicSiteStatusPage(kind));
+    .send(publicSiteStatusPage(kind, ownerUrl));
 }
 
-/** Headers of every page of a published site. */
+/** Headers of every page on a site's host. */
 function pageHeaders(res: Response): void {
   res
     .set('Cache-Control', 'no-store')
@@ -61,7 +79,9 @@ function pageHeaders(res: Response): void {
  *   the query string), with a strict Content-Security-Policy, the template's CSS linked from
  *   `/_sf/…` and the platform runtime and the theme's fonts from the frontend build (found in
  *   Vite's manifest; 503 « momentanément indisponible » without a build). A category or product
- *   that doesn't show (any more) gets the shop's page with HTTP 404. Anything else gets the French
+ *   that doesn't show (any more) gets the shop's page with HTTP 404. A site blocked for its unpaid
+ *   subscription (step 45, T093) gets « Ce site est momentanément indisponible » on all of them,
+ *   HTTP 503 with `Retry-After` and the owner's link to the payment. Anything else gets the French
  *   « Site introuvable » page with HTTP 404 (drafts, unpublished sites, unknown subdomains: T022,
  *   T023; a showcase site's shop paths);
  * - `/_sf/<template>/<theme>.css`: a template's CSS (the same for every site, so no lookup);
@@ -175,6 +195,10 @@ export function publicSitePages(
           .type('html')
           .send(page.html);
       } catch (error) {
+        if (error instanceof SiteSuspendedException) {
+          sendStatusPage(res, 'suspended', error.ownerUrl);
+          return;
+        }
         // An unreadable snapshot (logged by the resolver), the database, or a template error.
         if (!(error instanceof HttpException)) {
           logger.error(`Public site page failed: ${error instanceof Error ? error.name : 'error'}`);

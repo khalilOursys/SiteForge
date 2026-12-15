@@ -15,6 +15,7 @@ import {
   deleteSite as apiDeleteSite,
   fetchAccountExport,
   fetchCurrentClient,
+  fetchSiteBilling,
   generateSite as apiGenerateSite,
   type GenerationSimulation,
   login as apiLogin,
@@ -29,7 +30,13 @@ import {
   updateSite as apiUpdateSite,
   uploadLogo as apiUploadLogo,
 } from './lib/api';
-import { RECOVERY_DAYS, TERMS_MESSAGES, TERMS_VERSION } from '@siteforge/shared';
+import {
+  BILLING_RETURN_PARAM,
+  RECOVERY_DAYS,
+  type SiteBillingSummary,
+  TERMS_MESSAGES,
+  TERMS_VERSION,
+} from '@siteforge/shared';
 import { businessInfoPatch } from './lib/businessInfo';
 import { loadClientSites, loadSiteDetails, siteFromApi } from './lib/sites';
 import { downloadJson, generateId, loadCarts, saveCarts } from './lib/storage';
@@ -46,6 +53,7 @@ import {
 import { Step6PreviewEditor } from './components/Step6PreviewEditor';
 import { Step7Catalogue } from './components/Step7Catalogue';
 import { LegalPage, legalPageFromHash } from './components/SitesAndLegal';
+import { showBillingPanel, SiteBillingBanner } from './components/SiteBilling';
 import { SitesDashboard } from './components/SitesDashboard';
 import { LandingHomePage } from './components/LandingHomePage';
 
@@ -105,6 +113,20 @@ export default function App() {
   );
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
+  /**
+   * Back from a Stripe page (step 45): `/?site=<id>&paiement=succes|annule` opens that site's
+   * Step 8, which waits for the payment's confirmation. A blocked site's « Réactiver le site » link
+   * is `/?site=<id>`, with the login first. Read once, then removed from the URL.
+   */
+  const [billingReturn, setBillingReturn] = useState<{
+    siteId: string;
+    result: string | null;
+  } | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const siteId = params.get('site');
+    return siteId ? { siteId, result: params.get(BILLING_RETURN_PARAM) } : null;
+  });
+  const billingReturnOpened = useRef(false);
 
   const [domainSimMode, setDomainSimMode] = useState<DomainSimMode>('live');
   /** The page of the site the Step 6 preview shows (`/`, a Pack 2 shop's `/boutique`…). */
@@ -212,6 +234,59 @@ export default function App() {
       setActiveSiteId(userSites[0].id);
     }
   }, [currentUser, sitesStatus, userSites, activeSiteId, showToast]);
+
+  // Back from Stripe: open the site's Step 8 once its sites are loaded, and clean the URL.
+  useEffect(() => {
+    if (!billingReturn || billingReturnOpened.current) return;
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
+    // Logged out (a blocked site's owner link): the login form, then Step 8.
+    if (!currentUser && authStatus === 'ready') setView('wizard');
+    if (!currentUser || sitesStatus !== 'ready') return;
+    billingReturnOpened.current = true;
+    if (!userSites.some((s) => s.id === billingReturn.siteId)) {
+      setBillingReturn(null);
+      return;
+    }
+    setActiveSiteId(billingReturn.siteId);
+    setWizardStep(8);
+    setView('wizard');
+  }, [billingReturn, authStatus, currentUser, sitesStatus, userSites]);
+
+  // The return message belongs to that visit of Step 8 only: once shown, leaving it clears it.
+  const billingReturnShown = useRef(false);
+  useEffect(() => {
+    if (!billingReturn) return;
+    const onIt = view === 'wizard' && wizardStep === 8 && activeSiteId === billingReturn.siteId;
+    if (onIt) billingReturnShown.current = true;
+    else if (billingReturnShown.current) setBillingReturn(null);
+  }, [billingReturn, view, wizardStep, activeSiteId]);
+
+  // The subscription of the site open in Steps 6–8, for the banner (step 45, T093): read when
+  // Step 6 or 7 opens; Step 8's panel reads it itself and passes it on (so a payment clears it).
+  const [openSiteBilling, setOpenSiteBilling] = useState<{
+    siteId: string;
+    billing: SiteBillingSummary;
+  } | null>(null);
+  const handleBillingLoaded = useCallback((siteId: string, billing: SiteBillingSummary) => {
+    setOpenSiteBilling({ siteId, billing });
+  }, []);
+  const billingSiteId =
+    currentUser && view === 'wizard' && (wizardStep === 6 || wizardStep === 7)
+      ? (activeSite?.id ?? null)
+      : null;
+  useEffect(() => {
+    if (!billingSiteId) return;
+    let cancelled = false;
+    fetchSiteBilling(billingSiteId)
+      .then((billing) => {
+        if (!cancelled) setOpenSiteBilling({ siteId: billingSiteId, billing });
+      })
+      // Only a reminder: the step works without it, and Step 8 shows its own error.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [billingSiteId]);
 
   // Close the confirm modal on Escape
   useEffect(() => {
@@ -965,6 +1040,16 @@ export default function App() {
 
         {/* Main Workspace */}
         <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+          {currentUser &&
+            view === 'wizard' &&
+            wizardStep >= 6 &&
+            activeSite &&
+            openSiteBilling?.siteId === activeSite.id && (
+              <SiteBillingBanner
+                sites={[openSiteBilling]}
+                onPay={() => (wizardStep === 8 ? showBillingPanel() : handleGoToStep(8))}
+              />
+            )}
           {/* No AnimatePresence here (T073): with mode="wait", a view change during the previous
               view's exit animation could leave that view on screen while the step bar showed the
               new one. The key remounts the view, which plays its entry animation only. */}
@@ -998,6 +1083,7 @@ export default function App() {
             {isAuthGated && authStatus === 'ready' && (
               <Step1Account
                 user={null}
+                initialMode={billingReturn ? 'login' : 'signup'}
                 userSitesCount={0}
                 totalGenerations={0}
                 onAuthSubmit={handleAuthSubmit}
@@ -1139,6 +1225,14 @@ export default function App() {
                 onGoToSites={() => setView('sites')}
                 onSetStatus={handleSetStatus}
                 onToast={showToast}
+                billingReturn={
+                  billingReturn?.siteId === activeSite.id ? billingReturn.result : null
+                }
+                onBillingLoaded={handleBillingLoaded}
+                suspended={
+                  openSiteBilling?.siteId === activeSite.id &&
+                  openSiteBilling.billing.state === 'blocked'
+                }
               />
             )}
           </motion.div>
