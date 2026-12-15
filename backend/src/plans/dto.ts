@@ -1,5 +1,11 @@
 import { IsArray, IsIn, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
-import { BRAND_MESSAGES, FAQ_MESSAGES, LEGAL_MESSAGES, SITE_THEMES } from '@siteforge/shared';
+import {
+  BRAND_MESSAGES,
+  FAQ_MESSAGES,
+  LEGAL_MESSAGES,
+  SECTION_MESSAGES,
+  SITE_THEMES,
+} from '@siteforge/shared';
 import {
   INVALID_REASSURANCE_MESSAGE,
   INVALID_SECTION_MESSAGE,
@@ -66,4 +72,23 @@ export class UpdateBrandsDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsArray({ message: BRAND_MESSAGES.invalid })
   brands: unknown[] | null;
+}
+
+/**
+ * `POST /api/sites/:id/sections` (step 21, T043): the type of the section to add. Checked in
+ * `PlanService.addSection()` (unknown, footer, already on the page).
+ */
+export class AddSectionDto {
+  @IsString({ message: SECTION_MESSAGES.unknownType })
+  type: string;
+}
+
+/**
+ * `PUT /api/sites/:id/sections/order` (step 21, T043): every section id of the page once, in the
+ * new order, the footer last. Checked in `PlanService.reorderSections()`.
+ */
+export class ReorderSectionsDto {
+  @IsArray({ message: SECTION_MESSAGES.badOrder })
+  @IsString({ each: true, message: SECTION_MESSAGES.badOrder })
+  order: string[];
 }

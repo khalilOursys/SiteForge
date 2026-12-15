@@ -1194,6 +1194,7 @@ export default function App() {
                 previewPath={previewPath}
                 onPreviewPathChange={setPreviewPath}
                 onUpdateSite={handleUpdateSite}
+                onPatchSite={patchActiveSite}
                 onGoToStep={handleGoToStep}
                 onToast={showToast}
                 onConfirm={setConfirmModal}

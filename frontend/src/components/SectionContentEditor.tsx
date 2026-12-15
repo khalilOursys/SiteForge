@@ -4,6 +4,7 @@ import {
   HERO_SLIDES_MAX,
   heroSlides,
   removeHeroSlide,
+  SECTION_TYPE_LABELS,
   updateHeroSlide,
   type HeroSlidePatch,
   type PlanSection,
@@ -12,13 +13,7 @@ import {
 } from '@siteforge/shared';
 
 /** French name of each section type, for the editor and the step 5 summary. */
-export const SECTION_LABELS: Record<SectionType, string> = {
-  hero: 'Accueil',
-  about: 'À propos',
-  services: 'Services',
-  contact: 'Contact',
-  footer: 'Pied de page',
-};
+export const SECTION_LABELS: Record<SectionType, string> = SECTION_TYPE_LABELS;
 
 interface SectionContentEditorProps {
   section: PlanSection;

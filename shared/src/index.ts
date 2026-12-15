@@ -1,5 +1,6 @@
 // Shared types and schemas for frontend and backend.
 export * from './plan.js';
+export * from './sections.js';
 export * from './sector.js';
 export * from './contact.js';
 export { contactMessageErrors, type ContactField } from './contact-rules.js';
