@@ -43,7 +43,7 @@ Step 03 is `done` since 2026-12-16 (decision `step03-now`), but the second group
 | 28 | Hosted payment, webhooks, emails | T057, T058 | Later | 24, 25, 27, 40, 49 | « Bientôt disponible » placeholder | todo |
 | 29 | Object storage for files | T059 | Later | 05, 17 | None | todo |
 | 30 | English interface | T060 | Later | none | None | todo |
-| 31 | Site export without Docker by the platform admin: Pack 1 as a React project, Pack 2 shop with `npm start` (admin panel button, logged; decisions `export-admin-only`, `pack2-export-no-docker`) | T061, T062 | Later | 06, 22, 24, 25, 40, 49 | None | todo |
+| 31 | Site export without Docker by the platform admin: Pack 1 as a React project, Pack 2 shop with `npm start` (admin panel button, logged; decisions `export-admin-only`, `pack2-export-no-docker`) | T061, T062 | Later | 06, 22, 24, 25, 40, 49 | None | in progress |
 | 32 | Docker Compose for the Pack 2 export (step 31 exports it without Docker; decision `pack2-export-no-docker`) | none (follow-up of T062) | Later | 03, 31 | None | todo |
 | 33 | New frontend template (builder UI) | T063, T064, T065 | Later | 19, 35, 37, 40, 45, 49, 50 | Current UI to replace (admin panel included); logic in `src/lib/` | todo |
 | 34 | Final browser test of the app on the API (after the non-Docker steps) | none (follow-up of T028) | MVP | 12, 13, 18, 19, 21, 22, 23, 24, 25, 30, 31, 33, 35, 36, 37, 40, 41, 43, 44, 45, 46, 47, 48, 49, 50 | README checklist rewritten in step 12; API-level two-browser check passed | todo |

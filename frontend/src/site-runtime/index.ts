@@ -16,6 +16,7 @@ import {
   apiErrorMessage,
   isPreview,
   isSitePath,
+  isStaticSite,
   previewNavigate,
   reducedMotion,
   showStatus,
@@ -456,6 +457,10 @@ function initContactForm(form: HTMLElement): void {
       show('info', [CONTACT_MESSAGES.preview]);
       return;
     }
+    if (isStaticSite()) {
+      openMailApp(input, show);
+      return;
+    }
     const siteId = form.dataset.site ?? '';
     if (!siteId) {
       show('error', [CONTACT_MESSAGES.sendFailed]);
@@ -484,6 +489,26 @@ function initContactForm(form: HTMLElement): void {
       }
     })();
   });
+}
+
+/**
+ * An exported copy of the site (`isStaticSite()`): the message opens in the visitor's e-mail app,
+ * to the address the page shows (its first `mailto:` link), ready to send.
+ */
+function openMailApp(
+  input: { name: string; email: string; message: string },
+  show: (kind: 'success' | 'error' | 'info', messages: string[]) => void,
+): void {
+  const link = document.querySelector<HTMLAnchorElement>('a[href^="mailto:"]');
+  const to = link?.getAttribute('href')?.slice('mailto:'.length).split('?')[0] ?? '';
+  if (!to) {
+    show('error', [CONTACT_MESSAGES.noEmail]);
+    return;
+  }
+  const body = `${input.message}\n\n${input.name} — ${input.email}`;
+  const query = `subject=${encodeURIComponent(CONTACT_MESSAGES.mailSubject)}&body=${encodeURIComponent(body)}`;
+  window.location.href = `mailto:${to}?${query}`;
+  show('info', [CONTACT_MESSAGES.mailApp]);
 }
 
 /**

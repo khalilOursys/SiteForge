@@ -21,6 +21,10 @@ export const CONTACT_MESSAGES = {
   sent: 'Merci, votre message a bien été envoyé.',
   sendFailed: 'L’envoi a échoué. Réessayez dans un instant.',
   preview: 'Aperçu : le formulaire est valide, mais aucun message n’est envoyé depuis l’éditeur.',
+  /** A copy of the site exported from SiteForge (step 31): no server to send to. */
+  mailApp: 'Votre messagerie s’ouvre avec votre message : il ne vous reste qu’à l’envoyer.',
+  noEmail: 'Ce site n’indique pas d’adresse e-mail : contactez-nous par téléphone.',
+  mailSubject: 'Message depuis le site',
 } as const;
 
 /** A plain e-mail check for the browser (the server's zod check is stricter). */

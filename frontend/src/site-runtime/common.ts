@@ -5,6 +5,13 @@
 export const isPreview = () =>
   document.querySelector('meta[name="sf-mode"]')?.getAttribute('content') === 'preview';
 
+/**
+ * A copy of the site exported from SiteForge (step 31, `<meta name="sf-mode" content="static">`):
+ * there is no SiteForge server behind it, so nothing is posted to `/api`.
+ */
+export const isStaticSite = () =>
+  document.querySelector('meta[name="sf-mode"]')?.getAttribute('content') === 'static';
+
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The message the builder's Step 6 listens to, to show another page of the site in its frame. */
