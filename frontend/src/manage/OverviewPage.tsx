@@ -66,7 +66,25 @@ export function OverviewPage({ context }: { context: ManageContext }) {
               label={`Nouveaux clients sur ${MANAGE_OVERVIEW_DAYS} jours`}
               value={String(data.last30Days.newCustomers)}
               note={`${plural(data.customerCount, 'compte client', 'comptes clients')} au total`}
-            />
+            >
+              <AdminLink href={context.href('/clients')} className={LINK}>
+                Voir les clients
+              </AdminLink>
+            </Stat>
+            <Stat
+              label="Catalogue"
+              value={plural(data.productCount, 'produit', 'produits')}
+              note={plural(data.categoryCount, 'catégorie', 'catégories')}
+            >
+              <span className="flex flex-wrap gap-x-4">
+                <AdminLink href={context.href('/produits')} className={LINK}>
+                  Gérer les produits
+                </AdminLink>
+                <AdminLink href={context.href('/categories')} className={LINK}>
+                  Gérer les catégories
+                </AdminLink>
+              </span>
+            </Stat>
           </ul>
 
           <section aria-labelledby="overview-statuses" className={`${CARD} px-5 py-4`}>

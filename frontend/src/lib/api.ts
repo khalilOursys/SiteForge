@@ -14,7 +14,6 @@ import {
   type ProductUpdateInput,
   type ShopCatalogue,
   type ShopCategory,
-  type ShopCustomerSummary,
   type ShopCustomerTemporaryPassword,
   type ShopProduct,
   type SitePalette,
@@ -472,12 +471,7 @@ export function deleteProductImage(siteId: string, productId: string, imageId: s
   );
 }
 
-/* The shop's customer accounts (step 38, T080): the owner's « Clients » list in Step 7. */
-
-/** The shop's customers, newest first (never a password hash). */
-export function fetchShopCustomers(siteId: string) {
-  return apiRequest<ShopCustomerSummary[]>('GET', `${sitePath(siteId)}/customers`);
-}
+/* The shop's customer accounts (step 38, T080): the « Gérer » space's customer page (step 49). */
 
 /**
  * Sets a temporary password for a customer who forgot theirs (decision `customer-password-reset`):

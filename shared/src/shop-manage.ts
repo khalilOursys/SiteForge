@@ -160,6 +160,8 @@ export interface OrderStatusEvent {
 /** An order's page in the space (and the admin panel's order detail, read-only). */
 export interface ManageOrderDetail extends ShopOrder {
   customerId: string | null;
+  /** For an order without a customer, the key of its « Client sans compte » page. */
+  guestKey: string | null;
   updatedAt: string;
   history: OrderStatusEvent[];
 }
@@ -183,3 +185,81 @@ export interface ManageOverview {
   categoryCount: number;
   recentOrders: ManageOrderRow[];
 }
+
+// ---------------------------------------------------------------------------------------------
+// Customers (T098): the accounts of the shop and, per decision `guest-customers`, the buyers
+// without an account grouped by e-mail address (« Client sans compte »). An account's orders are
+// the ones placed while logged in; a guest's are the orders without a customer with that e-mail
+// (including those of a deleted account, which stay without a customer).
+
+export const CUSTOMER_KINDS = ['account', 'guest'] as const;
+export type CustomerKind = (typeof CUSTOMER_KINDS)[number];
+
+export const CUSTOMER_FILTERS = ['all', ...CUSTOMER_KINDS] as const;
+export type CustomerFilter = (typeof CUSTOMER_FILTERS)[number];
+/** Decision `customer-sort-default`: newest first. */
+export const CUSTOMER_SORTS = ['newest', 'name', 'orders', 'spent'] as const;
+export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
+
+export const CUSTOMER_FILTER_LABELS: Readonly<Record<CustomerFilter, string>> = {
+  all: 'Tous',
+  account: 'Avec compte',
+  guest: 'Sans compte',
+};
+export const CUSTOMER_SORT_LABELS: Readonly<Record<CustomerSort, string>> = {
+  newest: 'Plus récents',
+  name: 'Nom (A → Z)',
+  orders: 'Nombre de commandes',
+  spent: 'Total dépensé',
+};
+export const CUSTOMER_KIND_LABELS: Readonly<Record<CustomerKind, string>> = {
+  account: 'Compte client',
+  guest: 'Client sans compte',
+};
+
+/** A guest's key: 32 lowercase hex characters (the MD5 of the lowercased e-mail). */
+export const GUEST_KEY_PATTERN = /^[0-9a-f]{32}$/;
+
+/** `GET /api/sites/:id/customers?q=&type=&sort=&page=` (the URL of « Clients » too). */
+export const customersQuerySchema = z.object({
+  q: searchSchema,
+  type: z.enum(CUSTOMER_FILTERS, { error: MANAGE_MESSAGES.invalidFilter }).default('all'),
+  sort: z.enum(CUSTOMER_SORTS, { error: MANAGE_MESSAGES.invalidSort }).default('newest'),
+  page: pageSchema,
+});
+export type CustomersQuery = z.infer<typeof customersQuerySchema>;
+
+/** A row of « Clients ». */
+export interface ManageCustomerRow {
+  kind: CustomerKind;
+  /** The account's id, or the guest's key (`GUEST_KEY_PATTERN`). */
+  id: string;
+  /** For a guest, the name of their latest order. */
+  name: string;
+  email: string;
+  phone: string;
+  /** The sign-up date, or a guest's first order. */
+  createdAt: string;
+  orderCount: number;
+  /** Euros, cancelled orders left out. */
+  totalSpent: number;
+  lastOrderAt: string | null;
+  /** An account whose temporary password hasn't been changed yet; always false for a guest. */
+  mustChangePassword: boolean;
+}
+
+export interface ManageCustomerList extends ManagePage<ManageCustomerRow> {
+  /** One count per filter chip, with the search applied. */
+  counts: Record<CustomerFilter, number>;
+}
+
+/** A customer's page: never a password hash. */
+export interface ManageCustomerDetail extends ManageCustomerRow {
+  /** An account's saved address, or the address of a guest's latest order; null when none. */
+  address: { address: string; postalCode: string; city: string } | null;
+  /** Newest first, at most `MANAGE_CUSTOMER_ORDERS_LIMIT`. */
+  orders: ManageOrderRow[];
+}
+
+/** Orders shown on a customer's page (the rest are in « Commandes », searched by e-mail). */
+export const MANAGE_CUSTOMER_ORDERS_LIMIT = 100;

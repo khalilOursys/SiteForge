@@ -24,6 +24,7 @@ import {
   type OrderSort,
   type OrderStatus,
 } from '@siteforge/shared';
+import { createHash } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toShopOrder } from './catalogue.mappers';
@@ -32,7 +33,7 @@ import { parseBody } from './parse-body';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const rowSelect = {
+export const orderRowSelect = {
   id: true,
   reference: true,
   status: true,
@@ -44,7 +45,7 @@ const rowSelect = {
   items: { select: { quantity: true } },
 } satisfies Prisma.OrderSelect;
 
-type RowSource = Prisma.OrderGetPayload<{ select: typeof rowSelect }>;
+type RowSource = Prisma.OrderGetPayload<{ select: typeof orderRowSelect }>;
 
 export function toManageOrderRow(row: RowSource): ManageOrderRow {
   return {
@@ -85,6 +86,15 @@ function searchWhere(q: string): Prisma.OrderWhereInput {
   };
 }
 
+/**
+ * The key of a « Client sans compte » page (decision `guest-customers`): the MD5 of the order's
+ * lowercased e-mail, the same as PostgreSQL's `md5(customer_email)` in `ManageCustomersService`.
+ * Not a secret, only a short opaque id that keeps the e-mail out of the URL.
+ */
+export function guestKeyOf(email: string): string {
+  return createHash('md5').update(email, 'utf8').digest('hex');
+}
+
 /** Same detail as the order page, from a row with its items and history. */
 type DetailSource = Prisma.OrderGetPayload<{ include: { items: true; statusChanges: true } }>;
 
@@ -92,6 +102,7 @@ export function toManageOrderDetail(row: DetailSource): ManageOrderDetail {
   return {
     ...toShopOrder(row),
     customerId: row.customerId,
+    guestKey: row.customerId === null ? guestKeyOf(row.customerEmail) : null,
     updatedAt: row.updatedAt.toISOString(),
     history: [...row.statusChanges]
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
@@ -123,7 +134,7 @@ export class ManageOrdersService {
         orderBy: ORDER_BY[query.sort],
         skip: (query.page - 1) * MANAGE_PAGE_SIZE,
         take: MANAGE_PAGE_SIZE,
-        select: rowSelect,
+        select: orderRowSelect,
       }),
       this.prisma.order.count({ where }),
       this.prisma.order.groupBy({ by: ['status'], where: base, _count: { _all: true } }),
@@ -237,7 +248,7 @@ export class ManageOrdersService {
         where: { siteId },
         orderBy: ORDER_BY.newest,
         take: MANAGE_OVERVIEW_RECENT_ORDERS,
-        select: rowSelect,
+        select: orderRowSelect,
       }),
     ]);
     const statusCounts = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as Record<

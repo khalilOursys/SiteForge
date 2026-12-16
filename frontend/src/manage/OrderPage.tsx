@@ -165,6 +165,21 @@ export function OrderPage({ context, orderId }: { context: ManageContext; orderI
                 )}
                 <Field label="Compte">
                   {data.customerId ? 'Client avec un compte' : 'Commande sans compte'}
+                  {(data.customerId || data.guestKey) && (
+                    <>
+                      <br />
+                      <AdminLink
+                        href={context.href(
+                          data.customerId
+                            ? `/clients/${data.customerId}`
+                            : `/clients/sans-compte/${data.guestKey}`,
+                        )}
+                        className={LINK}
+                      >
+                        Voir la fiche client
+                      </AdminLink>
+                    </>
+                  )}
                 </Field>
               </dl>
             </section>

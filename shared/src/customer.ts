@@ -133,18 +133,6 @@ export interface ShopCustomerAccount {
   createdAt: string;
 }
 
-/** A row of the owner's « Clients » list (`GET /api/sites/:id/customers`). */
-export interface ShopCustomerSummary {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  orderCount: number;
-  mustChangePassword: boolean;
-  createdAt: string;
-}
-
 /** `POST /api/sites/:id/customers/:customerId/temporary-password`: shown once to the owner. */
 export interface ShopCustomerTemporaryPassword {
   temporaryPassword: string;

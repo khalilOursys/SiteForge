@@ -1554,24 +1554,21 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
   });
 
   await item(page, testInfo, '7.10', async () => {
-    // The owner sets a temporary password in Step 7 « Clients ».
-    await goToStep(page, /Catalogue/);
-    await page.getByRole('tab', { name: /^Clients/ }).click();
-    const list = page.getByRole('list', { name: 'Clients de la boutique' });
-    const entry = list.getByRole('listitem').filter({ hasText: customer.email });
-    await expect(entry).toContainText(`${customer.firstName} ${customer.lastName}`);
-    await expect(entry).toContainText('1 commande');
-    await entry
-      .getByRole('button', {
-        name: `Mot de passe temporaire pour ${customer.firstName} ${customer.lastName}`,
-      })
-      .click();
-    await page.getByRole('button', { name: 'Créer le mot de passe' }).click();
-    const code = page.getByLabel('Mot de passe temporaire', { exact: true });
+    // The owner sets a temporary password on the customer's page of the « Gérer » space (step 49).
+    const space = await page.context().newPage();
+    await space.goto(`/sites/${siteId}/gerer/clients?q=${encodeURIComponent(customer.email)}`);
+    const fullName = `${customer.firstName} ${customer.lastName}`;
+    await space.getByRole('link', { name: fullName }).click();
+    await expect(space.getByRole('heading', { level: 1, name: fullName })).toBeVisible();
+    await expect(space.getByText(customer.email).first()).toBeVisible();
+    await space.getByRole('button', { name: 'Mot de passe temporaire', exact: true }).click();
+    await space.getByRole('button', { name: 'Créer le mot de passe' }).click();
+    const code = space.getByLabel('Mot de passe temporaire', { exact: true });
     await expect(code).toBeVisible();
     const temporary = (await code.innerText()).trim();
     expect(temporary).toHaveLength(12);
-    await expect(entry).toContainText('Mot de passe temporaire à changer');
+    await expect(space.getByText('Mot de passe temporaire à changer')).toBeVisible();
+    await space.close();
     // The customer's session ended: /compte sends to /connexion.
     await c.goto(at('/compte'));
     await expect(c).toHaveURL(/\/connexion\?retour=%2Fcompte$/);

@@ -1,4 +1,9 @@
 import type {
+  CustomerFilter,
+  CustomerKind,
+  CustomerSort,
+  ManageCustomerDetail,
+  ManageCustomerList,
   ManageOrderDetail,
   ManageOrderList,
   ManageOverview,
@@ -56,4 +61,17 @@ export function changeOrderStatus(
     `${sitePath(siteId)}/orders/${encodeURIComponent(orderId)}/status`,
     { from, status },
   );
+}
+
+export function fetchCustomers(
+  siteId: string,
+  params: { q: string; type: CustomerFilter; sort: CustomerSort; page: number },
+) {
+  return apiRequest<ManageCustomerList>('GET', `${sitePath(siteId)}/customers${query(params)}`);
+}
+
+/** An account by its id, or a « Client sans compte » by its key (decision `guest-customers`). */
+export function fetchCustomer(siteId: string, kind: CustomerKind, id: string) {
+  const path = kind === 'guest' ? `guests/${encodeURIComponent(id)}` : encodeURIComponent(id);
+  return apiRequest<ManageCustomerDetail>('GET', `${sitePath(siteId)}/customers/${path}`);
 }

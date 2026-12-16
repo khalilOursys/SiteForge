@@ -1,6 +1,15 @@
 import type { ApiSite } from '../lib/api';
 import { ApiError, fetchCurrentClient, type AuthClient } from '../lib/api';
-import { ArrowLeft, ExternalLink, LayoutGrid, ShoppingBag, Store } from 'lucide-react';
+import {
+  ArrowLeft,
+  ExternalLink,
+  FolderTree,
+  LayoutGrid,
+  Package,
+  ShoppingBag,
+  Store,
+  Users,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -12,6 +21,9 @@ import {
 import { AdminLink, hrefUnder, useLocationUnder, type AdminLocation } from '../admin/router';
 import { ErrorState, ICON, Loading } from '../admin/ui';
 import { manageHref, SITES_DASHBOARD_HREF } from '../lib/manageLinks';
+import { CataloguePage } from './CataloguePage';
+import { CustomerPage } from './CustomerPage';
+import { CustomersPage } from './CustomersPage';
 import { fetchManagedSite } from './manageApi';
 import { OrderPage } from './OrderPage';
 import { OrdersPage } from './OrdersPage';
@@ -19,7 +31,7 @@ import { OverviewPage } from './OverviewPage';
 
 /**
  * A shop's « Gérer » space (step 49, T098 and T054; decisions `shop-management-panel`,
- * `manage-entry`, `manage-pages`): a separate React tree at `/sites/<id>/gerer`, loaded only there
+ * `manage-entry`, `manage-pages`, `guest-customers`): a separate React tree at `/sites/<id>/gerer`, loaded only there
  * (`main.tsx`), laid out like the admin panel (a sidebar, a menu on top at 375 px), on the
  * builder's own session: the site's owner only, nothing kept in the browser.
  */
@@ -40,11 +52,12 @@ export interface ManageContext {
 
 interface Route {
   title: string;
-  section: 'overview' | 'orders';
+  section: 'overview' | 'orders' | 'customers' | 'products' | 'categories';
   render: (location: AdminLocation, context: ManageContext) => ReactNode;
 }
 
 const UUID = '[0-9a-f-]{36}';
+const GUEST_KEY = '[0-9a-f]{32}';
 
 function routeOf(path: string): Route | null {
   if (path === '/') {
@@ -69,6 +82,47 @@ function routeOf(path: string): Route | null {
       render: (_loc, ctx) => <OrderPage key={order[1]} context={ctx} orderId={order[1]} />,
     };
   }
+  if (path === '/produits') {
+    return {
+      title: 'Produits',
+      section: 'products',
+      render: (_loc, ctx) => <CataloguePage key="produits" context={ctx} tab="produits" />,
+    };
+  }
+  if (path === '/categories') {
+    return {
+      title: 'Catégories',
+      section: 'categories',
+      render: (_loc, ctx) => <CataloguePage key="categories" context={ctx} tab="categories" />,
+    };
+  }
+  if (path === '/clients') {
+    return {
+      title: 'Clients',
+      section: 'customers',
+      render: (loc, ctx) => <CustomersPage context={ctx} params={loc.params} />,
+    };
+  }
+  const account = new RegExp(`^/clients/(${UUID})$`, 'i').exec(path);
+  if (account) {
+    return {
+      title: 'Client',
+      section: 'customers',
+      render: (_loc, ctx) => (
+        <CustomerPage key={account[1]} context={ctx} kind="account" id={account[1]} />
+      ),
+    };
+  }
+  const guest = new RegExp(`^/clients/sans-compte/(${GUEST_KEY})$`).exec(path);
+  if (guest) {
+    return {
+      title: 'Client sans compte',
+      section: 'customers',
+      render: (_loc, ctx) => (
+        <CustomerPage key={guest[1]} context={ctx} kind="guest" id={guest[1]} />
+      ),
+    };
+  }
   return null;
 }
 
@@ -81,6 +135,9 @@ type IconType = ComponentType<{
 const MENU: { section: Route['section']; label: string; path: string; icon: IconType }[] = [
   { section: 'overview', label: 'Vue d’ensemble', path: '/', icon: LayoutGrid },
   { section: 'orders', label: 'Commandes', path: '/commandes', icon: ShoppingBag },
+  { section: 'customers', label: 'Clients', path: '/clients', icon: Users },
+  { section: 'products', label: 'Produits', path: '/produits', icon: Package },
+  { section: 'categories', label: 'Catégories', path: '/categories', icon: FolderTree },
 ];
 
 /** The space's state from the API: logged out, missing (404 or a showcase site), or open. */
