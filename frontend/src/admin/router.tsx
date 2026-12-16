@@ -2,7 +2,9 @@ import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 
 
 /**
  * The admin panel's own tiny router (the builder has none): real URLs under /admin, so the
- * browser's back and forward buttons and « open in a new tab » work.
+ * browser's back and forward buttons and « open in a new tab » work. Since step 49 the shop's
+ * « Gérer » space (`/sites/<id>/gerer`) uses it too, through `useLocationUnder()` and
+ * `hrefUnder()`.
  */
 
 export const ADMIN_BASE = '/admin';
@@ -13,8 +15,8 @@ export interface AdminLocation {
   params: URLSearchParams;
 }
 
-function read(): AdminLocation {
-  const rest = window.location.pathname.slice(ADMIN_BASE.length).replace(/\/+$/, '');
+function readUnder(base: string): AdminLocation {
+  const rest = window.location.pathname.slice(base.length).replace(/\/+$/, '');
   return { path: rest || '/', params: new URLSearchParams(window.location.search) };
 }
 
@@ -29,21 +31,35 @@ export function navigate(href: string, options: { replace?: boolean } = {}): voi
 }
 
 export function useAdminLocation(): AdminLocation {
-  const [location, setLocation] = useState(read);
+  return useLocationUnder(ADMIN_BASE);
+}
+
+/** The path after `base` and the query, kept up to date by `navigate()` and back / forward. */
+export function useLocationUnder(base: string): AdminLocation {
+  const [location, setLocation] = useState(() => readUnder(base));
   useEffect(() => {
-    const update = () => setLocation(read());
+    const update = () => setLocation(readUnder(base));
     listeners.add(update);
     window.addEventListener('popstate', update);
     return () => {
       listeners.delete(update);
       window.removeEventListener('popstate', update);
     };
-  }, []);
+  }, [base]);
   return location;
 }
 
 /** `/admin/clients?q=…` from a path and parameters (empty values left out). */
 export function adminHref(
+  path: string,
+  params: Record<string, string | number | undefined> = {},
+): string {
+  return hrefUnder(ADMIN_BASE, path, params);
+}
+
+/** `<base><path>?…` (empty values, `all` and page 1 left out). */
+export function hrefUnder(
+  base: string,
   path: string,
   params: Record<string, string | number | undefined> = {},
 ): string {
@@ -54,7 +70,7 @@ export function adminHref(
     }
   }
   const text = search.toString();
-  return `${ADMIN_BASE}${path === '/' ? '' : path}${text ? `?${text}` : ''}`;
+  return `${base}${path === '/' ? '' : path}${text ? `?${text}` : ''}`;
 }
 
 /** A real link that navigates in place on a plain click (new tab and the like still work). */

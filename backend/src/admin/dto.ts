@@ -3,6 +3,7 @@ import {
   ADMIN_ACTION_MESSAGES,
   ADMIN_ACTIONS,
   ADMIN_CLIENT_FILTERS,
+  ADMIN_ORDER_FILTERS,
   ADMIN_MESSAGES,
   ADMIN_PASSWORD_MAX_LENGTH,
   ADMIN_PASSWORD_MIN_LENGTH,
@@ -12,6 +13,7 @@ import {
   TRIAL_EXTENSION_MAX_DAYS,
   type AdminActionKind,
   type AdminClientFilter,
+  type AdminOrderFilter,
   type AdminSiteFilter,
 } from '@siteforge/shared';
 import {
@@ -78,6 +80,13 @@ export class AdminPageQuery {
   @Min(1, { message: ADMIN_ACTION_MESSAGES.invalidPage })
   @Max(100_000, { message: ADMIN_ACTION_MESSAGES.invalidPage })
   page?: number;
+}
+
+/** The client page's orders: `?page=&status=all|<order status>` (step 49). */
+export class AdminOrdersQuery extends AdminPageQuery {
+  @IsOptional()
+  @IsIn(ADMIN_ORDER_FILTERS, { message: ADMIN_ACTION_MESSAGES.invalidFilter })
+  status?: AdminOrderFilter;
 }
 
 /** `?q=&page=`: a list with a search box. */

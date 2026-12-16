@@ -1348,9 +1348,17 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
       [siteId, productName],
     );
     expect(prod.stock).toBe(stockBefore - 2);
+    // The orders are in the shop's « Gérer » space since step 49 (Step 7 links to it).
     await goToStep(page, /Catalogue/);
-    await page.getByRole('tab', { name: /^Commandes \(/ }).click();
-    await expect(page.getByText('Camille Durand').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Gérer la boutique' })).toHaveAttribute(
+      'href',
+      `/sites/${siteId}/gerer`,
+    );
+    const space = await page.context().newPage();
+    await space.goto(`/sites/${siteId}/gerer/commandes`);
+    await expect(space.getByRole('heading', { level: 1, name: 'Commandes' })).toBeVisible();
+    await expect(space.getByText('Camille Durand').first()).toBeVisible();
+    await space.close();
     return `réf. ${ref}, total ${order.total_cents} c, stock ${stockBefore} → ${prod.stock}`;
   });
 
@@ -1871,8 +1879,13 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     for (const src of new Set(srcs)) expect((await pb.request.get(src)).status(), src).toBe(200);
     await goToStep(pb, /Catalogue/);
     await expect(pb.getByRole('tab', { name: /^Produits \([1-9]/ })).toBeVisible();
-    // 7.4's guest order and 7.9's order placed with a customer account (step 38).
-    await expect(pb.getByRole('tab', { name: /^Commandes \(2\)/ })).toBeVisible();
+    // 7.4's guest order and 7.9's order placed with a customer account (step 38), in the
+    // « Gérer » space (step 49).
+    const space = await pb.context().newPage();
+    await space.goto(`/sites/${siteId}/gerer/commandes`);
+    await expect(space.getByRole('heading', { level: 1, name: 'Commandes' })).toBeVisible();
+    await expect(space.getByText(/^2 commandes/)).toBeVisible();
+    await space.close();
     return `${new Set(srcs).size} images servies (logo, sections) ; catalogue et les 2 commandes présents`;
   });
 

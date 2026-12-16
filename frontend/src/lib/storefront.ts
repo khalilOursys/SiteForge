@@ -18,9 +18,6 @@ export const PRODUCT_STATUS_LABELS: Record<ShopProduct['status'], string> = {
   draft: 'Brouillon',
 };
 
-/** French label of an order status. */
-export const ORDER_STATUS_LABELS: Record<string, string> = { new: 'nouvelle' };
-
 const byPosition = (a: ShopCategory, b: ShopCategory) => a.position - b.position;
 
 function visibleIds(site: SiteProject) {

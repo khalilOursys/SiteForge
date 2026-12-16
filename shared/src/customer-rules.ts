@@ -122,9 +122,16 @@ export const ACCOUNT_TEXTS = {
   noAddress: 'Aucune adresse enregistrée.',
 } as const;
 
-/** What « Mes commandes » shows for an order's status (the owner sees « nouvelle »). */
+/**
+ * What « Mes commandes » shows for an order's status (step 49, decision `order-statuses`; the
+ * owner sees « nouvelle » for `new`). Kept here, without zod, for the site runtime.
+ */
 export const CUSTOMER_ORDER_STATUS_LABELS: Readonly<Record<string, string>> = {
   new: 'Reçue',
+  confirmed: 'Confirmée',
+  shipped: 'Expédiée',
+  delivered: 'Livrée',
+  cancelled: 'Annulée',
 };
 
 /** The tabs of « Mon compte », with their address (`/compte#commandes`). */

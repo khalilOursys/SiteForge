@@ -348,7 +348,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T052
 
 ### T054 : Liste des commandes dans le tableau de bord
-- **Phase :** V1 | **Priorité :** Important | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 1.5 jours | **Statut :** En cours
 - **Description :** Le client voit ses commandes et leur statut.
 - **Critères d'acceptation :** Les changements de statut sont visibles par le client.
 - **Dépendances :** T053, T046
@@ -378,7 +378,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T053, T072
 
 ### T098 : Espace « Gérer » d’un site boutique : clients et commandes
-- **Phase :** V1 | **Priorité :** Important | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 3.0 jours | **Statut :** En cours
 - **Description :** Ajouté le 2026-12-16 (décision `shop-management-panel`, étape 49, avec T054). Aujourd’hui, le commerçant ne voit ses clients que dans un petit onglet « Clients » de l’étape 7 (liste et mot de passe temporaire, T080). Chaque site boutique (Pack 2) a un espace « Gérer », ouvert depuis sa carte du tableau de bord, avec un menu latéral comme le panneau d’administration, réservé au propriétaire du site (même connexion que le créateur) : « Vue d’ensemble », « Commandes » (T054) et « Clients ». La liste des clients se recherche (nom, e-mail, téléphone), se filtre (avec compte, sans compte) et se trie (plus récents, nom, nombre de commandes, total dépensé) ; la fiche d’un client montre ses coordonnées, son adresse enregistrée, sa date d’inscription, son nombre de commandes, son total dépensé et ses commandes. Le mot de passe temporaire de T080 passe sur la fiche du client.
 - **Critères d'acceptation :** Seul le propriétaire du site accède à son espace (une autre session cliente reçoit une 404) ; la fiche d’un client ne montre que les données de ce site ; recherche, filtres et tri se combinent et restent après un rechargement ; le mot de passe temporaire fonctionne toujours ; un changement de statut de commande est visible dans l’espace, dans « Mes commandes » du client et dans le panneau d’administration ; aucune donnée client dans le navigateur ; les pages passent à 375 px et 1280 px sans débordement, sans cible de moins de 44 px ni violation axe grave ou critique.
 - **Dépendances :** T053, T054, T075, T080

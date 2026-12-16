@@ -6,7 +6,7 @@ import {
   parseEuroInput,
   PRODUCT_IMAGE_ACCEPT,
 } from '@siteforge/shared';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Store } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ShopCustomerSummary } from '@siteforge/shared';
 import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
@@ -20,7 +20,6 @@ import {
   deleteProduct,
   deleteProductImage,
   fetchCatalogue,
-  fetchOrders,
   fetchShopCustomers,
   reorderCategories,
   reorderProductImages,
@@ -29,16 +28,16 @@ import {
   updateProductImage,
   uploadCategoryImage,
 } from '../lib/api';
-import { checkImageFile, checkProductImageFile, formatDateTimeFr, formatEur } from '../lib/storage';
+import { checkImageFile, checkProductImageFile, formatEur } from '../lib/storage';
 import {
   createSampleCatalogueData,
   getActiveProducts,
   getLevel1Categories,
   getSubcategoriesOf,
   getVisibleLevel1Categories,
-  ORDER_STATUS_LABELS,
   PRODUCT_STATUS_LABELS,
 } from '../lib/storefront';
+import { manageHref } from '../lib/manageLinks';
 import { MotionBlock } from './MotionBlock';
 import { ShopCustomersPanel } from './ShopCustomersPanel';
 
@@ -81,7 +80,8 @@ const IMAGE_ICON_BUTTON =
   'flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
- * Step 7 (Pack 2): categories, products and orders, all on the API since step 12. Every change is
+ * Step 7 (Pack 2): categories and products (the orders are in the « Gérer » space since step 49),
+ * all on the API since step 12. Every change is
  * sent first and the screen shows the API's answer; validation messages come from the shared
  * schemas (French).
  */
@@ -94,7 +94,7 @@ export function Step7Catalogue({
   onToast,
   onConfirmAction,
 }: Step7CatalogueProps) {
-  const [tab, setTab] = useState<'categories' | 'produits' | 'commandes' | 'clients'>('categories');
+  const [tab, setTab] = useState<'categories' | 'produits' | 'clients'>('categories');
   const [busy, setBusy] = useState(false);
 
   // Category form state
@@ -121,20 +121,7 @@ export function Step7Catalogue({
   /** The product form's last error (local check or API, French), shown above its button. */
   const [prodError, setProdError] = useState<string | null>(null);
 
-  // The orders tab shows the API's latest list (orders arrive from the storefront).
   const siteId = site.id;
-  useEffect(() => {
-    if (tab !== 'commandes') return;
-    let cancelled = false;
-    fetchOrders(siteId)
-      .then((orders) => {
-        if (!cancelled) onPatchSite((s) => ({ ...s, orders }));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, siteId, onPatchSite]);
 
   // The « Clients » tab (step 38, T080): the shop's customer accounts, fetched when it opens.
   const [customers, setCustomers] = useState<{
@@ -650,7 +637,6 @@ export function Step7Catalogue({
             [
               { id: 'categories', label: `Catégories (${site.categories.length})` },
               { id: 'produits', label: `Produits (${site.products.length})` },
-              { id: 'commandes', label: `Commandes (${site.orders.length})` },
               {
                 id: 'clients',
                 label: shopCustomers ? `Clients (${shopCustomers.length})` : 'Clients',
@@ -673,9 +659,25 @@ export function Step7Catalogue({
             </button>
           ))}
         </div>
-        <span className="text-xs text-slate-500">
-          Paiement en ligne : <strong>Bientôt disponible</strong> · Variantes hors v1
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* The orders are in the shop's « Gérer » space (step 49, decision `manage-entry`). */}
+          <a
+            href={manageHref(site.id, '/commandes')}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+          >
+            Commandes
+          </a>
+          <a
+            href={manageHref(site.id)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            <Store className="h-3.5 w-3.5" aria-hidden="true" />
+            Gérer la boutique
+          </a>
+          <span className="text-xs text-slate-500">
+            Paiement en ligne : <strong>Bientôt disponible</strong> · Variantes hors v1
+          </span>
+        </div>
       </MotionBlock>
 
       {tab === 'categories' && (
@@ -1360,91 +1362,6 @@ export function Step7Catalogue({
               </div>
             )}
           </MotionBlock>
-        </div>
-      )}
-
-      {tab === 'commandes' && (
-        <div className="space-y-4">
-          {site.orders.length === 0 ? (
-            <MotionBlock className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-              <h2 className="text-lg font-bold">Aucune commande enregistrée</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Les commandes soumises depuis le panier de la boutique apparaissent ici avec le
-                statut « nouvelle ».
-              </p>
-              <button
-                type="button"
-                onClick={onOpenStorePreview}
-                className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
-              >
-                Tester la boutique et passer une commande
-              </button>
-            </MotionBlock>
-          ) : (
-            [...site.orders]
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-              .map((ord, idx) => (
-                <MotionBlock
-                  key={ord.id}
-                  delay={idx * 0.06}
-                  className="space-y-3 rounded-2xl border border-slate-900/10 bg-white p-5 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <strong className="font-mono text-sm text-slate-950">{ord.reference}</strong>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-emerald-700">
-                        Statut : {ORDER_STATUS_LABELS[ord.status] ?? ord.status}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{formatDateTimeFr(ord.createdAt)}</span>
-                    </div>
-                    <strong className="text-base tabular-nums text-slate-950">
-                      {formatEur(ord.total)}
-                    </strong>
-                  </div>
-                  <div className="text-sm text-slate-600">
-                    <strong className="text-slate-900">Client :</strong> {ord.customer.name} ·{' '}
-                    {ord.customer.email} · {ord.customer.phone}
-                    <br />
-                    <strong className="text-slate-900">Adresse :</strong> {ord.customer.address},{' '}
-                    {ord.customer.postalCode} {ord.customer.city}
-                    {ord.customer.notes && (
-                      <>
-                        <br />
-                        <strong className="text-slate-900">Note :</strong> {ord.customer.notes}
-                      </>
-                    )}
-                  </div>
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                        <tr>
-                          <th className="px-3 py-2 font-semibold">Article</th>
-                          <th className="px-3 py-2 text-right font-semibold">Qté</th>
-                          <th className="px-3 py-2 text-right font-semibold">Prix unitaire</th>
-                          <th className="px-3 py-2 text-right font-semibold">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {ord.items.map((it, i) => (
-                          <tr key={i}>
-                            <td className="px-3 py-2">{it.name}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{it.quantity}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {formatEur(it.unitPrice)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                              {formatEur(it.lineTotal)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </MotionBlock>
-              ))
-          )}
         </div>
       )}
 

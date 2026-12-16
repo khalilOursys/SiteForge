@@ -12,15 +12,28 @@ import {
   type AdminActionRow,
   type AdminClientPage,
   type AdminClientSite,
+  type AdminOrderDetail,
+  type AdminOrderFilter,
   type AdminOrderRow,
+  ADMIN_ORDER_FILTERS,
+  ORDER_STATUS_LABELS,
 } from '@siteforge/shared';
-import { CalendarPlus, ChevronLeft, Download, ExternalLink, EyeOff, RotateCcw } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import {
+  CalendarPlus,
+  ChevronDown,
+  ChevronLeft,
+  Download,
+  ExternalLink,
+  EyeOff,
+  RotateCcw,
+} from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { apiErrorMessage } from '../lib/api';
 import { downloadJson, formatEur } from '../lib/storage';
 import {
   exportClient,
   extendTrial,
+  fetchClientOrder,
   fetchClientOrders,
   fetchClientPage,
   restoreClient,
@@ -40,6 +53,7 @@ import {
   formatLongDate,
   formatTime,
   formatWhen,
+  ORDER_STATUS_TONES,
   PACK_LABELS,
   plural,
   shortId,
@@ -55,6 +69,7 @@ import {
   ErrorState,
   ICON_SM,
   InfoStrip,
+  INPUT,
   LINK,
   Loading,
   StatusLine,
@@ -608,24 +623,30 @@ function OrdersSection({
   orders: AdminClientPage['orders'];
 }) {
   const [rows, setRows] = useState<AdminOrderRow[]>(orders.items);
+  const [total, setTotal] = useState(orders.total);
   const [loadedPage, setLoadedPage] = useState(0);
+  const [status, setStatus] = useState<AdminOrderFilter>('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const remaining = orders.total - rows.length;
+  /** The order whose detail is open, and its detail once loaded (each opening is logged). */
+  const [open, setOpen] = useState<{ id: string; detail: AdminOrderDetail | null } | null>(null);
+  const remaining = total - rows.length;
 
   /** Each page read is logged as a view of the client's orders. */
-  const more = async () => {
+  const load = async (page: number, filter: AdminOrderFilter) => {
     setBusy(true);
     setError('');
     try {
-      const next = await fetchClientOrders(clientId, loadedPage + 1);
-      // Page 1 holds the newest orders already shown, so it replaces them; later pages add on.
+      const next = await fetchClientOrders(clientId, page, filter);
+      // Page 1 holds the newest orders already shown (or a new filter), so it replaces them.
       setRows((current) => {
-        if (loadedPage === 0) return next.items;
+        if (page === 1) return next.items;
         const seen = new Set(current.map((order) => order.id));
         return [...current, ...next.items.filter((order) => !seen.has(order.id))];
       });
+      setTotal(next.total);
       setLoadedPage(next.page);
+      setStatus(filter);
     } catch (err) {
       setError(apiErrorMessage(err, 'Le chargement des commandes a échoué.'));
     } finally {
@@ -633,25 +654,67 @@ function OrdersSection({
     }
   };
 
+  const toggle = async (orderId: string) => {
+    if (open?.id === orderId) {
+      setOpen(null);
+      return;
+    }
+    setOpen({ id: orderId, detail: null });
+    setError('');
+    try {
+      const detail = await fetchClientOrder(clientId, orderId);
+      setOpen((current) => (current?.id === orderId ? { id: orderId, detail } : current));
+    } catch (err) {
+      setOpen(null);
+      setError(apiErrorMessage(err, 'Le chargement de la commande a échoué.'));
+    }
+  };
+
   return (
     <section aria-labelledby="orders-title" className={CARD}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 pb-3">
-        <h2 id="orders-title" className="m-0 font-display text-[22px] font-bold text-slate-900">
-          Commandes{' '}
-          <span className="ml-1 text-base font-semibold text-slate-600">{orders.total}</span>
-        </h2>
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="orders-title" className="m-0 font-display text-[22px] font-bold text-slate-900">
+            Commandes{' '}
+            <span className="ml-1 text-base font-semibold text-slate-600">{orders.total}</span>
+          </h2>
+          {orders.total > 0 && (
+            <span className="font-semibold text-slate-700">
+              {formatEur(orders.totalAmount)} au total
+            </span>
+          )}
+        </div>
         {orders.total > 0 && (
-          <span className="font-semibold text-slate-700">
-            {formatEur(orders.totalAmount)} au total
-          </span>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="admin-order-status" className="font-semibold text-slate-700">
+              Statut
+            </label>
+            <select
+              id="admin-order-status"
+              value={status}
+              disabled={busy}
+              onChange={(event) => void load(1, event.target.value as AdminOrderFilter)}
+              className={`${INPUT} min-h-11`}
+            >
+              {ADMIN_ORDER_FILTERS.map((filter) => (
+                <option key={filter} value={filter}>
+                  {filter === 'all' ? 'Tous les statuts' : ORDER_STATUS_LABELS[filter]}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
+      <p className="m-0 px-5 pb-3 text-xs text-slate-600">
+        Lecture seule : seul le propriétaire de la boutique change le statut d’une commande, depuis
+        son espace « Gérer ».
+      </p>
       {rows.length === 0 ? (
         <p className="m-0 border-t border-slate-100 px-5 py-6 text-center text-slate-600">
-          Aucune commande.
+          {status === 'all' ? 'Aucune commande.' : 'Aucune commande avec ce statut.'}
         </p>
       ) : (
-        <TableBox label="Commandes du client" card={false}>
+        <TableBox label="Commandes du client" card={false} busy={busy}>
           <table className="w-full min-w-[600px] border-collapse">
             <caption className="sr-only">Commandes, de la plus récente à la plus ancienne</caption>
             <thead className="bg-slate-50">
@@ -677,25 +740,60 @@ function OrdersSection({
               </tr>
             </thead>
             <tbody>
-              {rows.map((order) => (
-                <tr key={order.id} className="border-b border-slate-100 last:border-b-0">
-                  <td className={`${TD} font-mono text-xs text-slate-900`}>
-                    {order.reference}
-                    <span className="block font-sans text-xs text-slate-600">{order.siteName}</span>
-                  </td>
-                  <td className={`${TD} text-slate-700`}>{formatDateTime(order.createdAt)}</td>
-                  <td className={`${TD} [overflow-wrap:anywhere] text-slate-700`}>
-                    {order.customerName}
-                  </td>
-                  <td className={`${TD} text-slate-700`}>{order.itemCount}</td>
-                  <td className={`${TD} font-semibold whitespace-nowrap text-slate-900`}>
-                    {formatEur(order.total)}
-                  </td>
-                  <td className={TD}>
-                    <Badge tone="blue">Nouvelle</Badge>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((order) => {
+                const expanded = open?.id === order.id;
+                return (
+                  <Fragment key={order.id}>
+                    <tr className="border-b border-slate-100 last:border-b-0">
+                      <td className={`${TD} text-slate-900`}>
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={`admin-order-${order.id}`}
+                          onClick={() => void toggle(order.id)}
+                          className="inline-flex min-h-11 items-center gap-1 bg-transparent p-0 text-left font-mono text-xs font-semibold text-blue-700 hover:underline"
+                        >
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                          />
+                          {order.reference}
+                          <span className="sr-only">
+                            {expanded ? ' : masquer le détail' : ' : afficher le détail'}
+                          </span>
+                        </button>
+                        <span className="block font-sans text-xs text-slate-600">
+                          {order.siteName}
+                        </span>
+                      </td>
+                      <td className={`${TD} text-slate-700`}>{formatDateTime(order.createdAt)}</td>
+                      <td className={`${TD} [overflow-wrap:anywhere] text-slate-700`}>
+                        {order.customerName}
+                      </td>
+                      <td className={`${TD} text-slate-700`}>{order.itemCount}</td>
+                      <td className={`${TD} font-semibold whitespace-nowrap text-slate-900`}>
+                        {formatEur(order.total)}
+                      </td>
+                      <td className={TD}>
+                        <Badge tone={ORDER_STATUS_TONES[order.status]}>
+                          {ORDER_STATUS_LABELS[order.status]}
+                        </Badge>
+                      </td>
+                    </tr>
+                    {expanded && (
+                      <tr id={`admin-order-${order.id}`} className="border-b border-slate-100">
+                        <td colSpan={6} className="bg-slate-50 px-5 py-4">
+                          {open.detail ? (
+                            <OrderDetail detail={open.detail} />
+                          ) : (
+                            <Loading label="Chargement de la commande…" />
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </TableBox>
@@ -707,7 +805,12 @@ function OrdersSection({
       )}
       {remaining > 0 && (
         <div className="border-t border-slate-100 px-5 py-3">
-          <button type="button" className={BTN_OUTLINE} disabled={busy} onClick={() => void more()}>
+          <button
+            type="button"
+            className={BTN_OUTLINE}
+            disabled={busy}
+            onClick={() => void load(loadedPage + 1, status)}
+          >
             {busy
               ? 'Chargement…'
               : `Afficher ${remaining > 1 ? `les ${remaining} autres commandes` : 'l’autre commande'}`}
@@ -715,5 +818,54 @@ function OrdersSection({
         </div>
       )}
     </section>
+  );
+}
+
+/** An order's detail on the client page (step 49): buyer, lines and status history. */
+function OrderDetail({ detail }: { detail: AdminOrderDetail }) {
+  const { customer } = detail;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4 text-slate-700">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="m-0 text-[15px] font-bold text-slate-900">Acheteur</h3>
+        <span className="[overflow-wrap:anywhere]">{customer.name}</span>
+        <span className="[overflow-wrap:anywhere]">{customer.email}</span>
+        <span>{customer.phone}</span>
+        <span className="[overflow-wrap:anywhere]">
+          {customer.address}, {customer.postalCode} {customer.city}
+        </span>
+        {customer.notes && (
+          <span className="whitespace-pre-line [overflow-wrap:anywhere]">
+            Note : {customer.notes}
+          </span>
+        )}
+        <span className="text-xs text-slate-600">
+          {detail.customerId ? 'Client avec un compte sur la boutique' : 'Commande sans compte'}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="m-0 text-[15px] font-bold text-slate-900">Articles</h3>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {detail.items.map((item, index) => (
+            <li key={index} className="[overflow-wrap:anywhere]">
+              {item.quantity} × {item.name} — {formatEur(item.lineTotal)}
+            </li>
+          ))}
+        </ul>
+        <span className="font-semibold text-slate-900">Total : {formatEur(detail.total)}</span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="m-0 text-[15px] font-bold text-slate-900">Historique du statut</h3>
+        <ol className="m-0 flex list-none flex-col gap-1 p-0">
+          <li>Passée le {formatDateTime(detail.createdAt)}</li>
+          {detail.history.map((event) => (
+            <li key={event.at + event.to}>
+              {ORDER_STATUS_LABELS[event.from]} → {ORDER_STATUS_LABELS[event.to]},{' '}
+              {formatDateTime(event.at)}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
   );
 }

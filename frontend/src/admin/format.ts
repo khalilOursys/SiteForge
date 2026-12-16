@@ -3,6 +3,7 @@ import {
   type AdminActionKind,
   type AdminActionRow,
   type BillingState,
+  type OrderStatus,
 } from '@siteforge/shared';
 
 /** French display helpers of the admin panel. */
@@ -157,3 +158,12 @@ export function actionDetails(entry: AdminActionRow): string {
   }
   return parts.join(' · ') || '—';
 }
+
+/** An order status's badge colour (step 49), in the admin panel and the « Gérer » space. */
+export const ORDER_STATUS_TONES: Record<OrderStatus, BadgeTone> = {
+  new: 'blue',
+  confirmed: 'amber',
+  shipped: 'slate',
+  delivered: 'green',
+  cancelled: 'rose',
+};

@@ -16,7 +16,6 @@ import {
   type ShopCategory,
   type ShopCustomerSummary,
   type ShopCustomerTemporaryPassword,
-  type ShopOrder,
   type ShopProduct,
   type SitePalette,
   type SitePlanV2,
@@ -471,11 +470,6 @@ export function deleteProductImage(siteId: string, productId: string, imageId: s
     'DELETE',
     `${sitePath(siteId)}/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}`,
   );
-}
-
-/** The shop's orders, newest first. */
-export function fetchOrders(siteId: string) {
-  return apiRequest<ShopOrder[]>('GET', `${sitePath(siteId)}/orders`);
 }
 
 /* The shop's customer accounts (step 38, T080): the owner's « Clients » list in Step 7. */

@@ -9,6 +9,8 @@ import {
   type BillingState,
   type SiteBillingSummary,
 } from './billing.js';
+import { ORDER_STATUSES, type OrderStatus } from './catalogue.js';
+import type { ManageOrderDetail } from './shop-manage.js';
 
 /** Minimum admin password length: for the first admin from `backend/.env` and for a new password. */
 export const ADMIN_PASSWORD_MIN_LENGTH = 12;
@@ -92,6 +94,9 @@ export const ADMIN_CLIENT_FILTERS = ['all', 'active', 'deleted'] as const;
 export type AdminClientFilter = (typeof ADMIN_CLIENT_FILTERS)[number];
 export const ADMIN_SITE_FILTERS = ['all', 'published', 'draft', 'deleted'] as const;
 export type AdminSiteFilter = (typeof ADMIN_SITE_FILTERS)[number];
+/** The client page's orders filter (step 49): every order, or one status. */
+export const ADMIN_ORDER_FILTERS = ['all', ...ORDER_STATUSES] as const;
+export type AdminOrderFilter = (typeof ADMIN_ORDER_FILTERS)[number];
 
 export interface AdminPage<T> {
   items: T[];
@@ -149,9 +154,14 @@ export interface AdminSiteList extends AdminPage<AdminSiteRow> {
 export interface AdminActionDetails {
   /** The optional « Motif ». */
   reason?: string;
-  /** `client.view`: which part of the page was read beyond the first view (`orders`). */
-  part?: 'orders';
+  /**
+   * `client.view`: which part of the page was read beyond the first view: a page of `orders`
+   * (with the status filter, step 49), or one `order`'s detail (its reference).
+   */
+  part?: 'orders' | 'order';
   page?: number;
+  status?: OrderStatus;
+  reference?: string;
   /** `client.export`: how many sites the export held. */
   sites?: number;
   /** `site.extend-trial`: days added, and the trial's new end (ISO). */
@@ -177,7 +187,7 @@ export interface AdminActionList extends AdminPage<AdminActionRow> {
   admins: { id: string; email: string }[];
 }
 
-/** An order as the client page lists it (status « nouvelle » only until step 25). */
+/** An order as the client page lists it (read-only: only the shop's owner changes a status, step 49). */
 export interface AdminOrderRow {
   id: string;
   siteId: string;
@@ -189,7 +199,13 @@ export interface AdminOrderRow {
   itemCount: number;
   /** Euros. */
   total: number;
-  status: 'new';
+  status: OrderStatus;
+}
+
+/** One order's detail on the client page (step 49): the buyer's fields, lines and status history. */
+export interface AdminOrderDetail extends ManageOrderDetail {
+  siteId: string;
+  siteName: string;
 }
 
 /**

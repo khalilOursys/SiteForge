@@ -14,7 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { ShopCatalogue, ShopCategory, ShopOrder, ShopProduct } from '@siteforge/shared';
+import type { ShopCatalogue, ShopCategory, ShopProduct } from '@siteforge/shared';
 import type { AuthClient } from '../auth/auth.types';
 import { CurrentClient } from '../auth/decorators';
 import { ImageUploadFilter } from '../files/image-upload.filter';
@@ -22,10 +22,10 @@ import { IMAGE_UPLOAD_LIMITS } from '../files/uploaded-image';
 import { SitesService } from '../sites/sites.service';
 import { CatalogueService } from './catalogue.service';
 import { ImageUploadDto } from './dto';
-import { OrdersService } from './orders.service';
 
 /**
- * The Pack 2 catalogue and orders of one of the logged-in client's sites (step 12). Another
+ * The Pack 2 catalogue of one of the logged-in client's sites (step 12; the orders are in
+ * `ManageController` since step 49). Another
  * client's site answers 404 « Site introuvable. », as in `SitesController`. Request bodies are
  * checked with the shared Zod schemas (400 with French messages); prices are euros.
  */
@@ -34,7 +34,6 @@ export class CatalogueController {
   constructor(
     private readonly sites: SitesService,
     private readonly catalogue: CatalogueService,
-    private readonly orders: OrdersService,
   ) {}
 
   /** Every category and product, hidden ones and drafts included. */
@@ -221,15 +220,5 @@ export class CatalogueController {
   ): Promise<ShopProduct> {
     const site = await this.sites.findOwned(client.id, id);
     return this.catalogue.deleteProductImage(site.id, productId, imageId);
-  }
-
-  /** The shop's orders, newest first (at most `ORDERS_LIST_LIMIT`). */
-  @Get('orders')
-  async listOrders(
-    @CurrentClient() client: AuthClient,
-    @Param('id') id: string,
-  ): Promise<ShopOrder[]> {
-    const site = await this.sites.findOwned(client.id, id);
-    return this.orders.list(site.id);
   }
 }

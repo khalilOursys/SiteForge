@@ -32,3 +32,4 @@ export * from './design.js';
 export * from './design-recipe.js';
 export * from './design-files.js';
 export * from './billing.js';
+export * from './shop-manage.js';

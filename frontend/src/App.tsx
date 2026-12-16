@@ -55,6 +55,7 @@ import { Step7Catalogue } from './components/Step7Catalogue';
 import { LegalPage, legalPageFromHash } from './components/SitesAndLegal';
 import { showBillingPanel, SiteBillingBanner } from './components/SiteBilling';
 import { SitesDashboard } from './components/SitesDashboard';
+import { SITES_DASHBOARD_HREF } from './lib/manageLinks';
 import { LandingHomePage } from './components/LandingHomePage';
 
 type AppView = 'home' | 'wizard' | 'sites' | 'mentions' | 'cgu' | 'confidentialite';
@@ -99,7 +100,8 @@ export default function App() {
   });
 
   // The session is a server-side cookie (step 04): the client comes from GET /api/auth/me.
-  // Since step 12 the client's sites come from the API (with their plan, catalogue and orders)
+  // Since step 12 the client's sites come from the API (with their plan and catalogue; the orders
+  // are in each shop's « Gérer » space since step 49)
   // and live only in memory here; only shop visitors' carts stay in localStorage
   // (decision `cart-storage`).
   const [currentUser, setCurrentUser] = useState<AuthClient | null>(null);
@@ -113,7 +115,10 @@ export default function App() {
   // `/#cgu`, `/#confidentialite` and `/#mentions` open a legal page directly: the sign-up
   // checkbox links there in a new tab, so the form keeps what was typed (step 18, T026).
   const [view, setView] = useState<AppView>(
-    () => legalPageFromHash(window.location.hash) ?? 'home',
+    () =>
+      legalPageFromHash(window.location.hash) ??
+      // « Retour à mes sites » from a shop's « Gérer » space (step 49).
+      (window.location.hash === SITES_DASHBOARD_HREF.slice(1) ? 'sites' : 'home'),
   );
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null);

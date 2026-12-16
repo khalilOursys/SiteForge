@@ -244,6 +244,20 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   );
   await audit(page, testInfo, 'a04-fiche-client');
 
+  // An order's detail, read-only (step 49): buyer, lines and status history; the status filter.
+  const firstOrder = page
+    .getByRole('region', { name: 'Commandes du client' })
+    .getByRole('button', { name: /le détail$/ })
+    .first();
+  await firstOrder.click();
+  await expect(firstOrder).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('heading', { name: 'Historique du statut' })).toBeVisible();
+  await audit(page, testInfo, 'a04b-fiche-client-commande');
+  await page.locator('#admin-order-status').selectOption('cancelled');
+  await expect(page.getByText('Aucune commande avec ce statut.')).toBeVisible();
+  await page.locator('#admin-order-status').selectOption('all');
+  await expect(page.getByRole('cell', { name: 'Camille Durand' })).toBeVisible();
+
   // Escape closes a dialog and gives the focus back to the button that opened it.
   const exportButton = page.getByRole('button', { name: 'Export RGPD' });
   await exportButton.click();

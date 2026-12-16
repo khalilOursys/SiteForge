@@ -1,30 +1,22 @@
 import { parseDomain } from '@siteforge/shared';
 import type { DomainInfo, PackType, SiteProject } from '../types/builder';
-import {
-  type ApiPack,
-  type ApiSite,
-  fetchCatalogue,
-  fetchOrders,
-  fetchSitePlan,
-  listSites,
-} from './api';
+import { type ApiPack, type ApiSite, fetchCatalogue, fetchSitePlan, listSites } from './api';
 import { DOMAIN_STATUS_FR } from './domainCheck';
 import { formatDateTimeFr } from './storage';
 
 /**
  * Sites on the API (step 12): the API is the only store of a site. The app loads the client's
- * sites with their plan, catalogue and orders after login, keeps them in memory as
- * `SiteProject`; each step's own API call saves its part.
+ * sites with their plan and catalogue after login, keeps them in memory as `SiteProject`; each
+ * step's own API call saves its part. The orders are read by the « Gérer » space (step 49).
  */
 
 /** The parts of a site the `GET /api/sites` list doesn't carry. */
-export type SiteDetails = Pick<SiteProject, 'plan' | 'categories' | 'products' | 'orders'>;
+export type SiteDetails = Pick<SiteProject, 'plan' | 'categories' | 'products'>;
 
 export const EMPTY_SITE_DETAILS: SiteDetails = {
   plan: null,
   categories: [],
   products: [],
-  orders: [],
 };
 
 export function fromApiPack(pack: ApiPack): PackType {
@@ -98,14 +90,10 @@ export function siteFromApi(api: ApiSite, details: SiteDetails = EMPTY_SITE_DETA
   };
 }
 
-/** A site's plan, catalogue and orders. */
+/** A site's plan and catalogue. */
 export async function loadSiteDetails(siteId: string): Promise<SiteDetails> {
-  const [plan, catalogue, orders] = await Promise.all([
-    fetchSitePlan(siteId),
-    fetchCatalogue(siteId),
-    fetchOrders(siteId),
-  ]);
-  return { plan, categories: catalogue.categories, products: catalogue.products, orders };
+  const [plan, catalogue] = await Promise.all([fetchSitePlan(siteId), fetchCatalogue(siteId)]);
+  return { plan, categories: catalogue.categories, products: catalogue.products };
 }
 
 /** Every site of the logged-in client, most recently updated first, with their details. */
