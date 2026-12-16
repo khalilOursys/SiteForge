@@ -324,25 +324,25 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T048, T006
 
 ### T050 : Pages catégorie et sous-catégorie : listes, tri, filtre
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
 - **Description :** La page catégorie affiche ses sous-catégories, puis ses produits. La page sous-catégorie affiche ses produits.
 - **Critères d'acceptation :** Le tri par prix et par nouveauté fonctionne ; les filtres s'appliquent ; chaque sous-catégorie renvoie vers sa catégorie parente.
 - **Dépendances :** T049, T012
 
 ### T051 : Page produit avec stock
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
 - **Description :** Images, prix, description, état du stock.
 - **Critères d'acceptation :** Les produits en rupture ne peuvent pas être ajoutés au panier.
 - **Dépendances :** T049
 
 ### T052 : Panier stocké dans le navigateur
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
 - **Description :** Ajouter, retirer, modifier les quantités.
 - **Critères d'acceptation :** Le panier est conservé après un rechargement de la page.
 - **Dépendances :** T051
 
 ### T053 : Formulaire de commande et enregistrement (sans paiement)
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
 - **Description :** Formulaire des coordonnées du client ; commande enregistrée en base.
 - **Critères d'acceptation :** Commande enregistrée avec les coordonnées ; confirmation affichée.
 - **Dépendances :** T052
@@ -684,3 +684,12 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Critères d'acceptation :** le lien du logo du design « nuit » fait au moins 44 px de large à toutes les largeurs ; le test de paiement réel des designs supplémentaires (étape 47) obtient des designs réussis.
 - **Correction :** 2026-12-15, `min-width:44px` sur `.nt-head__brand` à partir de 992 px (`backend/src/designs/stub/design-nuit.ts`).
 - **Dépendances :** T071
+
+### T099 : Aperçu « Grand écran » : le lien « Accueil » du site ne change pas de page depuis la FAQ
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.3 jours | **Statut :** À faire
+- **Gravité :** Mineure (aperçu de l’étape 6 à 1280 px seulement, le site publié n’est pas touché ; trouvé par l’étape 24 le 2026-12-16 ; probablement présent depuis l’étape 48, qui a fait de « Grand écran » l’onglet par défaut sur ordinateur)
+- **Étapes :** À 1280 px, dans l’étape 6 d’un site e-commerce avec l’onglet « Grand écran » (la page de 1440 px réduite au panneau) : ouvrir « Questions fréquentes » par le pied de page de l’aperçu (la page `/faq` s’affiche, défilée jusqu’à ses questions), puis cliquer « Accueil » dans le menu principal du site. C’est l’élément 5.6d de la liste de tests (`e2e/checklist/05-site.check.ts`).
+- **Résultat attendu :** L’aperçu revient à la page d’accueil.
+- **Résultat obtenu :** Le titre reste « Questions fréquentes » après 15 s (3 essais sur 3 le 2026-12-16 ; à 375 px, avec l’onglet « Mobile » et le menu, l’élément passe). Reste à savoir si le clic se perd dans le cadre réduit (application) ou si le test clique sans réessayer quand le cadre est réécrit (test).
+- **Critères d'acceptation :** dans l’onglet « Grand écran », les liens du menu du site changent la page de l’aperçu ; l’élément 5.6d passe aux deux largeurs.
+- **Dépendances :** T096

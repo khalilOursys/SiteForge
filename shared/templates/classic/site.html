@@ -388,6 +388,14 @@
       </div>
     </div>
     <div class="sf-listing__main">
+      {{#if section.subcategories}}
+      <nav class="sf-subcats" aria-labelledby="sf-subcats-title">
+        <h2 class="sf-subcats__title" id="sf-subcats-title">Sous-catégories</h2>
+        <ul class="sf-subcats__list">
+          {{#each section.subcategories}}<li><a class="sf-chip" href="{{url this.href}}"><span>{{this.name}}</span> <span class="sf-catlist__count">({{this.count}})</span></a></li>{{/each}}
+        </ul>
+      </nav>
+      {{/if}}
       <div class="sf-activefilters">
         <span class="sf-activefilters__label">Filtres actifs :</span>
         {{#if section.activeFilters}}

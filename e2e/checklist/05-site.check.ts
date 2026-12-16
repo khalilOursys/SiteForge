@@ -1055,8 +1055,13 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
           .first()
           .textContent()
       )?.trim() ?? '';
+    // T050 (step 24): the category page also shows its subcategories above its products, at
+    // every width (the sidebar is a closed drawer under 992 px); a subcategory page doesn't.
+    const subRow = v.getByRole('navigation', { name: 'Sous-catégories' });
+    await expect(subRow.getByRole('link', { name: new RegExp(`^${subName} \\(`) })).toBeVisible();
     await openShopCategory(v, subName);
     await expect(v.getByRole('heading', { level: 1, name: subName })).toBeVisible();
+    await expect(subRow).toHaveCount(0);
     const cards = productLinks(v);
     await expect(cards.first()).toBeVisible();
     const names = async () => cards.allInnerTexts();
