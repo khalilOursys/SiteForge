@@ -23,9 +23,17 @@ npm run db:generate # regenerate the Prisma Client (also runs on postinstall and
 - `GET /api/health` runs `SELECT 1`: 200 `{ "status": "ok", "db": "up" }`, or 503 `{ "status": "error", "db": "down" }`.
 - Secrets (`GEMINI_API_KEY`, the first admin's `ADMIN_PASSWORD` until it is changed in the panel, later DB credentials) live only here, never in `frontend/`. `@google/genai` is used only by `src/generation/gemini/` (step 07).
 
-## Local database (PostgreSQL 16, no Docker)
+## Local database (PostgreSQL 16 in Docker Compose)
 
-Decision `local-db`: development uses the PostgreSQL 16 installed natively on Windows until the MVP features are done. Docker Compose comes in step 03 (deferred), and `DATABASE_URL` will then point to the container.
+Since step 03 (T034, decisions `postgres-version`, `local-db-after-docker`), development uses the container of the root `docker-compose.yml`: service `db`, image `postgres:16`, named volume `db-data` (kept by `db:down`; `docker compose down -v` deletes it), port `127.0.0.1:5433`, a `pg_isready` healthcheck. Docker Desktop (WSL 2 backend) must be running: on a cold start its API answers HTTP 500 for about a minute.
+
+- Credentials: the root `.env` (copy `.env.example`): `POSTGRES_USER` (`siteforge`), `POSTGRES_PASSWORD` (required, compose refuses to start without it), `POSTGRES_DB` (`siteforge`), `POSTGRES_PORT` (5433). They only apply when the volume is first created; changing the password later needs `ALTER ROLE` or a new volume.
+- `npm run db:up` at the root (`docker compose up -d --wait --quiet-pull db`, returns once healthy), `npm run db:down` (`docker compose stop db`). `psql` inside: `docker compose exec db psql -U siteforge -d siteforge`.
+- `DATABASE_URL=postgresql://siteforge:<POSTGRES_PASSWORD>@localhost:5433/siteforge?schema=public` in `backend/.env` (URL-encode the password if it has special characters). `POSTGRES_USER` is a superuser in the official image, so Prisma's shadow database (`db:migrate`) works. On a new volume: `npm run db:migrate` (or `npx prisma migrate deploy`), then `npm run db:seed`. The tests use the same URL, so `npm test` needs the container running. The API reconnects by itself when the container restarts (`/api/health` 503 while it's down, 200 after).
+
+### The Windows service (before step 03)
+
+Decision `local-db` ran development on the PostgreSQL 16 installed natively on Windows until step 03. It is kept (decision `local-db-after-docker`) on port 5432, a separate database from the container's; point `DATABASE_URL` back to it to use it.
 
 - The server is the Windows service `postgresql-x64-16` (port 5432). Check it with `Get-Service postgresql*` and `& "C:\Program Files\PostgreSQL\16\bin\pg_isready.exe"`. Start it with `Start-Service postgresql-x64-16` (admin shell) or from `services.msc`. `psql` isn't on the PATH: use `C:\Program Files\PostgreSQL\16\bin\psql.exe`.
 - One-time setup: at minimum `CREATE DATABASE siteforge;` as `postgres`. This machine's `.env` connects as `postgres` itself (decision `db-role`). For a dedicated role instead (needs `CREATEDB` for Prisma's shadow database), as `postgres` (`psql -U postgres`) with a password you choose:
@@ -33,7 +41,7 @@ Decision `local-db`: development uses the PostgreSQL 16 installed natively on Wi
   CREATE ROLE siteforge LOGIN PASSWORD '<password>' CREATEDB;  -- CREATEDB: Prisma's shadow database
   CREATE DATABASE siteforge OWNER siteforge;
   ```
-- `DATABASE_URL=postgresql://siteforge:<password>@localhost:5432/siteforge?schema=public` in `backend/.env` (never committed). The tests use it too, so `npm test` needs the service running.
+- `DATABASE_URL=postgresql://siteforge:<password>@localhost:5432/siteforge?schema=public` for that service (never committed).
 
 ## Prisma
 

@@ -14,11 +14,12 @@ SiteForge is an npm workspaces monorepo (`shared`, `frontend`, `backend`). Run `
 ## Commands
 
 ```bash
-npm install                  # at the repo root; then cp backend/.env.example backend/.env
+npm install                  # at the repo root; then cp .env.example .env and cp backend/.env.example backend/.env
+npm run db:up                # start the dev PostgreSQL 16 container (Docker Compose, port 5433); db:down stops it
 npm run db:migrate -w backend # apply the Prisma migrations to the local database
 npm run dev                  # shared (tsc watch) + backend (:3001, watch) + Vite (:3000); Vite proxies /api to the backend
 npm run build                # shared → backend → frontend
-npm test                     # backend Jest tests (unit + e2e; needs the local PostgreSQL running)
+npm test                     # backend Jest tests (unit + e2e; needs the database running: npm run db:up)
 npm run e2e                  # Playwright browser checks at 375 and 1280 px (step 18; first `npm run e2e:install`)
 npm run e2e:checklist        # the full test checklist docs/qa/checklist-backend.md at both widths (step 19, ~15 min)
 npm run lint                 # ESLint on every workspace, then each workspace's tsc type-check
@@ -26,7 +27,7 @@ npm run format               # Prettier (format:check to verify only)
 npm run dev -w frontend      # one workspace only (same for build, lint)
 ```
 
-Local database: the PostgreSQL 16 installed on Windows (service `postgresql-x64-16`, port 5432), without Docker until step 03 (decision `local-db`). One-time setup: create the database `siteforge` as `postgres` and put its URL in `backend/.env` as `DATABASE_URL` (this machine connects as `postgres`, decision `db-role`; a dedicated `siteforge` role with `CREATEDB` works too). The SQL and the Prisma details are in `backend/CLAUDE.md`.
+Local database: since step 03 (T034), PostgreSQL 16 in Docker Compose (`docker-compose.yml` at the root, service `db`, image `postgres:16`, named volume `db-data`, bound to `127.0.0.1:5433`; decisions `postgres-version`, `local-db-after-docker`). Needs Docker Desktop (WSL 2) running. One-time setup: copy `.env.example` to `.env` at the root and choose `POSTGRES_PASSWORD`, run `npm run db:up` (returns once the container is healthy), put `postgresql://siteforge:<POSTGRES_PASSWORD>@localhost:5433/siteforge?schema=public` in `backend/.env` as `DATABASE_URL`, then `npm run db:migrate -w backend` (and `npm run db:seed -w backend` for the demo account). The Windows service `postgresql-x64-16` used before step 03 (decisions `local-db`, `db-role`) still runs on 5432 and works with its old URL; the two databases are separate. Details in `backend/CLAUDE.md`.
 
 React is at http://localhost:3000/, the platform admin panel at `/admin` (step 40; the first admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `backend/.env`, see `backend/CLAUDE.md`), the frozen vanilla demo at `/vanilla/index.html`, and the API at http://localhost:3000/api/… in dev (proxied to :3001).
 

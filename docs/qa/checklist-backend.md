@@ -8,7 +8,7 @@ répondent en 404.
 
 ## Comment l’utiliser
 
-- **Environnement** : `npm run dev` à la racine (API :3001, Vite :3000), PostgreSQL 16 démarré, base
+- **Environnement** : `npm run dev` à la racine (API :3001, Vite :3000), PostgreSQL 16 démarré (`npm run db:up`, conteneur Docker), base
   migrée (`npm run db:migrate -w backend`). Avec ou sans `GEMINI_API_KEY` : le point 3.7 note le
   générateur utilisé.
 - **Deux colonnes par point** : **Ordinateur** (fenêtre de 1280 px) et **Mobile (375 px)** (fenêtre de
