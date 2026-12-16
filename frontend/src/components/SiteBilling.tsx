@@ -3,6 +3,7 @@ import { AlertTriangle, Clock, ExternalLink, Loader2 } from 'lucide-react';
 import {
   BILLING_INTERVAL_LABELS,
   BILLING_MESSAGES,
+  BILLING_RETURN_REDIRECT,
   BILLING_RETURN_SUCCESS,
   billingAlertOf,
   billingHasPortal,
@@ -19,6 +20,7 @@ import {
 } from '@siteforge/shared';
 import {
   apiErrorMessage,
+  fetchBillingCheckoutState,
   fetchSiteBilling,
   openBillingPortal,
   startBillingCheckout,
@@ -105,7 +107,10 @@ export function SiteBillingPanel({
   siteId: string;
   /** Re-read when the site is published (the first publication starts the trial). */
   isPublished: boolean;
-  /** `?paiement=` the Stripe page came back with (`succes` | `annule`), or null. */
+  /**
+   * `?paiement=` the payment came back with: `succes` | `annule` from Stripe's hosted page,
+   * `retour` from a bank's 3-D Secure page (step 50: the result is read from the server), or null.
+   */
   returnResult: string | null;
   onToast: (message: string, tone?: 'success' | 'error') => void;
   /** Each fresh state, for the banner above the step (a stable function). */
@@ -116,6 +121,14 @@ export function SiteBillingPanel({
   const [interval, setChosenInterval] = useState<BillingInterval>('month');
   const [redirecting, setRedirecting] = useState(false);
   const [waiting, setWaiting] = useState(returnResult === BILLING_RETURN_SUCCESS);
+  // What the return means: paid (wait for the webhook), cancelled, or not completed (refused).
+  const [outcome, setOutcome] = useState<'success' | 'cancel' | 'not-completed' | null>(() =>
+    returnResult === BILLING_RETURN_SUCCESS
+      ? 'success'
+      : returnResult && returnResult !== BILLING_RETURN_REDIRECT
+        ? 'cancel'
+        : null,
+  );
   const announced = useRef(false);
 
   const load = useCallback(async () => {
@@ -152,9 +165,30 @@ export function SiteBillingPanel({
     if (billing) onLoaded?.(siteId, billing);
   }, [billing, siteId, onLoaded]);
 
+  // Back from a bank's page (step 50): the session's status, from the server (nothing is kept in
+  // the browser). Paid: wait for the webhook as after a success; otherwise nothing was charged.
+  useEffect(() => {
+    if (returnResult !== BILLING_RETURN_REDIRECT) return;
+    let cancelled = false;
+    fetchBillingCheckoutState(siteId)
+      .then(({ status }) => {
+        if (cancelled) return;
+        if (status === 'complete') {
+          setWaiting(true);
+          setOutcome('success');
+        } else if (status === 'open') {
+          setOutcome('not-completed');
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [returnResult, siteId]);
+
   // After a payment the webhook may come a few seconds later: read again until it is active.
   useEffect(() => {
-    if (returnResult !== BILLING_RETURN_SUCCESS) return;
+    if (outcome !== 'success') return;
     let cancelled = false;
     let timer = 0;
     const poll = async (attempt: number) => {
@@ -176,7 +210,7 @@ export function SiteBillingPanel({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [returnResult, load, onToast]);
+  }, [outcome, load, onToast]);
 
   const pay = async () => {
     setRedirecting(true);
@@ -244,12 +278,14 @@ export function SiteBillingPanel({
         )}
       </div>
 
-      {returnResult && returnResult !== BILLING_RETURN_SUCCESS && (
+      {(outcome === 'cancel' || outcome === 'not-completed') && (
         <p
           className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
           role="status"
         >
-          {BILLING_MESSAGES.paymentCanceled}
+          {outcome === 'cancel'
+            ? BILLING_MESSAGES.paymentCanceled
+            : BILLING_MESSAGES.paymentNotCompleted}
         </p>
       )}
       {waiting && (

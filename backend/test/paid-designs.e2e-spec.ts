@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import {
   DESIGN_MESSAGES,
   FREE_CUSTOM_DESIGNS,
+  type BillingCheckoutForm,
   type SiteBillingResponse,
   type SiteDesignsResponse,
 } from '@siteforge/shared';
@@ -284,10 +285,22 @@ describe('Paid extra AI designs (e2e)', () => {
     // Nothing reaches Stripe during the trial.
     expect(stripe.invoiceItemCalls).toBe(0);
 
-    // « Payer »: the subscription and the 2 designs, one Checkout total.
-    await checkout(cookie, siteId);
+    // « Payer »: the subscription and the 2 designs, one Checkout total; the payment form
+    // (step 50) shows Stripe's lines and total.
+    const form = (await checkout(cookie, siteId)).body as BillingCheckoutForm;
     const session = stripe.checkouts.at(-1)!;
     expect(session.extraDesigns).toEqual({ priceId: 'price_extra_design', quantity: 2 });
+    expect(form.lines).toEqual([
+      { kind: 'subscription', description: 'Abonnement', quantity: 1, amountCents: 2000 },
+      {
+        kind: 'extra-designs',
+        description: 'Design IA supplémentaire',
+        quantity: 2,
+        amountCents: 200,
+      },
+    ]);
+    expect(form.totalCents).toBe(2200);
+    expect(form.totalCents).toBe(session.totalCents);
 
     // A design made while the page is open isn't on it: it goes to the next invoice.
     await extraDesign(cookie, siteId);
@@ -372,8 +385,17 @@ describe('Paid extra AI designs (e2e)', () => {
     const second = stripe.checkouts.at(-1)!;
     expect(first.status).toBe('expired');
     expect(second.extraDesigns).toEqual({ priceId: 'price_extra_design', quantity: 1 });
+    // Reopened again (step 50: closing the payment form and opening it): still once, on the
+    // newest session only.
+    await checkout(cookie, siteId);
+    const third = stripe.checkouts.at(-1)!;
+    expect(second.status).toBe('expired');
+    expect(third.extraDesigns).toEqual({ priceId: 'price_extra_design', quantity: 1 });
+    expect(stripe.checkouts.filter((c) => c.siteId === siteId && c.status === 'open')).toEqual([
+      third,
+    ]);
     const design = await prisma.siteDesign.findFirstOrThrow({ where: { siteId, status: 'ready' } });
-    expect(design.stripeCheckoutSessionId).toBe(second.id);
+    expect(design.stripeCheckoutSessionId).toBe(third.id);
   });
 
   it('refuses an extra design in the past_due, canceled and blocked states, and without a price', async () => {

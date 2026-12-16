@@ -34,6 +34,39 @@ export interface ResolvedOneTimePrice {
 /** A Checkout session's status: `open` (can still be paid), `complete`, `expired`. */
 export type CheckoutStatus = 'open' | 'complete' | 'expired';
 
+/** A Checkout session's status and the subscription it created (null until paid). */
+export interface CheckoutSessionState {
+  status: CheckoutStatus;
+  subscriptionId: string | null;
+}
+
+/** What `createCheckout()` needs: the form's return url, or the hosted page's two urls. */
+export type CheckoutInput = {
+  customerId: string;
+  priceId: string;
+  siteId: string;
+  clientId: string;
+  extraDesigns?: { priceId: string; quantity: number } | null;
+} & (
+  { ui: 'elements'; returnUrl: string } | { ui: 'hosted'; successUrl: string; cancelUrl: string }
+);
+
+/** One line of a Checkout session, from Stripe. */
+export interface CheckoutLine {
+  priceId: string | null;
+  description: string;
+  quantity: number;
+  amountCents: number;
+}
+
+/** A created Checkout session: its lines and total, and its client secret or url. */
+export type CreatedCheckout = {
+  id: string;
+  lines: CheckoutLine[];
+  totalCents: number;
+  currency: string;
+} & ({ ui: 'elements'; clientSecret: string } | { ui: 'hosted'; url: string });
+
 /** Where a design's invoice item stands: still pending, on an invoice (paid or not), or gone. */
 export interface InvoiceItemState {
   /** The invoice it was put on, or null while pending. */
@@ -268,19 +301,29 @@ export class StripeGateway {
   }
 
   /**
-   * A subscription Checkout session (hosted page), cards only (decision `billing-provider`). The
-   * site's extra AI designs to bill, if any, are one one-time line (quantity = their number): Stripe
-   * puts it on the first invoice only, so the page shows one total (spec § 7).
+   * Stripe's publishable key (`STRIPE_PUBLISHABLE_KEY`, step 50), the only key the browser gets.
+   * Anything but a `pk_…` key is refused, so a secret key put there by mistake never leaves the
+   * server. `BillingNotConfiguredError` when it is missing or wrong.
    */
-  async createCheckout(input: {
-    customerId: string;
-    priceId: string;
-    siteId: string;
-    clientId: string;
-    successUrl: string;
-    cancelUrl: string;
-    extraDesigns?: { priceId: string; quantity: number } | null;
-  }): Promise<{ id: string; url: string }> {
+  publishableKey(): string {
+    const key = this.config.get<string>('STRIPE_PUBLISHABLE_KEY')?.trim();
+    if (!key) throw new BillingNotConfiguredError('STRIPE_PUBLISHABLE_KEY is not set');
+    if (!/^pk_(test|live)_[A-Za-z0-9]+$/.test(key)) {
+      throw new BillingNotConfiguredError('STRIPE_PUBLISHABLE_KEY is not a publishable key (pk_…)');
+    }
+    return key;
+  }
+
+  /**
+   * A subscription Checkout session, cards only (decisions `billing-provider`, `pay-form-wallets`).
+   * The site's extra AI designs to bill, if any, are one one-time line (quantity = their number):
+   * Stripe puts it on the first invoice only, so the form shows one total (spec § 7).
+   *
+   * `ui: 'elements'` (step 50) is SiteForge's own form with Stripe's Payment Element: it answers a
+   * client secret, and `returnUrl` is where a bank's 3-D Secure page sends the browser back.
+   * `ui: 'hosted'` is Stripe's page (step 45), kept as the fallback: it answers a url.
+   */
+  async createCheckout(input: CheckoutInput): Promise<CreatedCheckout> {
     const metadata = { siteId: input.siteId, clientId: input.clientId };
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       { price: input.priceId, quantity: 1 },
@@ -288,6 +331,10 @@ export class StripeGateway {
     if (input.extraDesigns && input.extraDesigns.quantity > 0) {
       lineItems.push({ price: input.extraDesigns.priceId, quantity: input.extraDesigns.quantity });
     }
+    const urls: Stripe.Checkout.SessionCreateParams =
+      input.ui === 'elements'
+        ? { ui_mode: 'elements', return_url: input.returnUrl }
+        : { ui_mode: 'hosted_page', success_url: input.successUrl, cancel_url: input.cancelUrl };
     const session = await this.client().checkout.sessions.create({
       mode: 'subscription',
       customer: input.customerId,
@@ -298,18 +345,41 @@ export class StripeGateway {
       client_reference_id: input.siteId,
       metadata,
       subscription_data: { metadata },
-      success_url: input.successUrl,
-      cancel_url: input.cancelUrl,
+      ...urls,
+      // The lines and amounts the form shows are Stripe's own.
+      expand: ['line_items'],
     });
+    const lines: CheckoutLine[] = (session.line_items?.data ?? []).map((item) => ({
+      priceId: item.price?.id ?? null,
+      description: item.description ?? '',
+      quantity: item.quantity ?? 1,
+      amountCents: item.amount_total,
+    }));
+    const created = {
+      id: session.id,
+      lines,
+      totalCents: session.amount_total ?? lines.reduce((sum, l) => sum + l.amountCents, 0),
+      currency: session.currency ?? 'eur',
+    };
+    if (input.ui === 'elements') {
+      if (!session.client_secret) throw new Error(`Checkout session ${session.id} has no secret`);
+      return { ...created, ui: 'elements', clientSecret: session.client_secret };
+    }
     if (!session.url) throw new Error(`Checkout session ${session.id} has no url`);
-    return { id: session.id, url: session.url };
+    return { ...created, ui: 'hosted', url: session.url };
   }
 
   /** A Checkout session's status (an earlier « Payer » page that carried extra designs). */
   async checkoutStatus(id: string): Promise<CheckoutStatus> {
+    return (await this.checkoutSession(id)).status;
+  }
+
+  /** A Checkout session's status and, once paid, the subscription it created. */
+  async checkoutSession(id: string): Promise<CheckoutSessionState> {
     const session = await this.client().checkout.sessions.retrieve(id);
-    if (session.status === 'open') return 'open';
-    return session.status === 'complete' ? 'complete' : 'expired';
+    const status: CheckoutStatus =
+      session.status === 'open' ? 'open' : session.status === 'complete' ? 'complete' : 'expired';
+    return { status, subscriptionId: idOf(session.subscription) };
   }
 
   /** Expires an open Checkout session, so it can't be paid any more (a new one replaces it). */

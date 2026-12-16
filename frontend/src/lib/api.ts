@@ -26,6 +26,8 @@ import {
   type DesignRequest,
   type SiteDesignSource,
   type SiteDesignsResponse,
+  type BillingCheckoutResponse,
+  type BillingCheckoutStatusResponse,
   type BillingInterval,
   type BillingRedirectResponse,
   type SiteBillingResponse,
@@ -688,12 +690,32 @@ export function fetchSiteBilling(siteId: string) {
   return apiRequest<SiteBillingResponse>('GET', `/sites/${encodeURIComponent(siteId)}/billing`);
 }
 
-/** « Payer »: the Stripe payment page to open (`url`). */
-export function startBillingCheckout(siteId: string, interval: BillingInterval) {
-  return apiRequest<BillingRedirectResponse>(
+/**
+ * « Payer »: Stripe's hosted payment page to open (`url`). Step 50 part A: the API's default is
+ * now the in-builder form (`ui: 'elements'`); the builder asks for the hosted page until its
+ * payment modal exists (part B).
+ */
+export async function startBillingCheckout(
+  siteId: string,
+  interval: BillingInterval,
+): Promise<BillingRedirectResponse> {
+  const res = await apiRequest<BillingCheckoutResponse>(
     'POST',
     `/sites/${encodeURIComponent(siteId)}/billing/checkout`,
-    { interval },
+    { interval, ui: 'hosted' },
+  );
+  if (res.ui !== 'hosted') throw new Error('Unexpected checkout answer');
+  return { url: res.url };
+}
+
+/**
+ * The site's last « Payer » session's status (step 50), read from Stripe by the server: Step 8
+ * asks after a bank's 3-D Secure page.
+ */
+export function fetchBillingCheckoutState(siteId: string) {
+  return apiRequest<BillingCheckoutStatusResponse>(
+    'GET',
+    `/sites/${encodeURIComponent(siteId)}/billing/checkout`,
   );
 }
 

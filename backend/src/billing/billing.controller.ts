@@ -14,6 +14,8 @@ import {
 } from '@nestjs/common';
 import {
   BILLING_MESSAGES,
+  type BillingCheckoutResponse,
+  type BillingCheckoutStatusResponse,
   type BillingRedirectResponse,
   type SiteBillingResponse,
 } from '@siteforge/shared';
@@ -39,9 +41,12 @@ export class BillingController {
   }
 
   /**
-   * `POST /api/sites/:id/billing/checkout` `{ interval: 'month' | 'year' }`: the Stripe Checkout
-   * page to open. 200 `{ url }`; 400 no period or never published; 404; 409 a subscription
-   * already runs; 503 Stripe not configured or not answering; 429.
+   * `POST /api/sites/:id/billing/checkout` `{ interval: 'month' | 'year', ui?: 'elements' | 'hosted' }`
+   * (step 50): a Checkout session. 200 `{ ui: 'elements', clientSecret, publishableKey, interval,
+   * lines, totalCents, currency }` for SiteForge's payment form (default), or `{ ui: 'hosted', url }`
+   * for Stripe's page (the fallback); the site's earlier open session is expired. 400 no period,
+   * unknown `ui` or never published; 404; 409 a subscription already runs, or the earlier session
+   * was paid and its webhook hasn't come; 503 Stripe not configured or not answering; 429.
    */
   @RateLimit('billing')
   @Post('checkout')
@@ -50,9 +55,22 @@ export class BillingController {
     @CurrentClient() client: AuthClient,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<BillingRedirectResponse> {
-    const interval = (body as { interval?: unknown } | null)?.interval;
-    return this.billing.checkout(client.id, id, interval);
+  ): Promise<BillingCheckoutResponse> {
+    return this.billing.checkout(client.id, id, body);
+  }
+
+  /**
+   * `GET /api/sites/:id/billing/checkout` (step 50): the status of the site's last « Payer »
+   * session (`none`, `open`, `complete`, `expired`), read from Stripe; Step 8 asks after a bank's
+   * 3-D Secure page. 200; 404; 503; 429.
+   */
+  @RateLimit('billing')
+  @Get('checkout')
+  checkoutState(
+    @CurrentClient() client: AuthClient,
+    @Param('id') id: string,
+  ): Promise<BillingCheckoutStatusResponse> {
+    return this.billing.checkoutState(client.id, id);
   }
 
   /**
