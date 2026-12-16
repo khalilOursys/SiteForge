@@ -37,7 +37,7 @@ While step 03 is `deferred`, `/step` never proposes the second group: 14 depends
 | 22 | Dashboard, deletion with a recovery window | T046, T047 | V1 | 12, 13 (17 only for the backup wording) | Sites dashboard (local); deletion is immediate | done |
 | 23 | Categories and products (management, images) | T048, T049 | V1 | 12 | Catalogue UI (local); no category reorder | done |
 | 24 | Storefront: pages, product, cart, order | T050, T051, T052, T053 | V1 | 13, 23, 37 | Full shop UI, local cart and orders | done |
-| 25 | Shop sections in the generator (T054, the orders, moved to step 49; decision `shop-management-panel`) | T055 | V1 | 24, 49 | None | todo |
+| 25 | Shop sections in the generator (T054, the orders, moved to step 49; decision `shop-management-panel`) | T055 | V1 | 24, 49 | None | done |
 | 26 | Custom domains with verification and TLS | T045 | V1 | 15 | None | todo |
 | 27 | Choose the payment provider and VAT (deferred until the user decides between online payment and payment at pickup or delivery; at the latest after the beta; the custom designs past the 3 free ones are now priced by step 47, decision `paid-designs-step`) | T056 | Later | 10 | None | deferred |
 | 28 | Hosted payment, webhooks, emails | T057, T058 | Later | 24, 25, 27, 40, 49 | « Bientôt disponible » placeholder | todo |

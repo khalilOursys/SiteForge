@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Logger, type LoggerService } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import {
-  SECTION_TYPES,
+  GENERATED_SECTION_TYPES,
   findSection,
   sectionVariant,
   sitePlanSchema,
@@ -186,8 +186,8 @@ function checkPlan(
   // Structure (decision `page-structure`): one page, the five sections in order.
   const types = plan.pages.flatMap((page) => page.sections.map((s: PlanSection) => s.type));
   if (plan.pages.length !== 1) errors.push(`${plan.pages.length} pages au lieu d’une`);
-  if (types.join(',') !== SECTION_TYPES.join(',')) {
-    errors.push(`sections ${types.join(', ')} au lieu de ${SECTION_TYPES.join(', ')}`);
+  if (types.join(',') !== GENERATED_SECTION_TYPES.join(',')) {
+    errors.push(`sections ${types.join(', ')} au lieu de ${GENERATED_SECTION_TYPES.join(', ')}`);
   }
 
   // Counts asked by the prompt (the schema allows more).
