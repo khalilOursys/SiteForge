@@ -324,25 +324,25 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T048, T006
 
 ### T050 : Pages catégorie et sous-catégorie : listes, tri, filtre
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** La page catégorie affiche ses sous-catégories, puis ses produits. La page sous-catégorie affiche ses produits.
 - **Critères d'acceptation :** Le tri par prix et par nouveauté fonctionne ; les filtres s'appliquent ; chaque sous-catégorie renvoie vers sa catégorie parente.
 - **Dépendances :** T049, T012
 
 ### T051 : Page produit avec stock
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.5 jours | **Statut :** Terminé
 - **Description :** Images, prix, description, état du stock.
 - **Critères d'acceptation :** Les produits en rupture ne peuvent pas être ajoutés au panier.
 - **Dépendances :** T049
 
 ### T052 : Panier stocké dans le navigateur
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Ajouter, retirer, modifier les quantités.
 - **Critères d'acceptation :** Le panier est conservé après un rechargement de la page.
 - **Dépendances :** T051
 
 ### T053 : Formulaire de commande et enregistrement (sans paiement)
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** En cours
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Formulaire des coordonnées du client ; commande enregistrée en base.
 - **Critères d'acceptation :** Commande enregistrée avec les coordonnées ; confirmation affichée.
 - **Dépendances :** T052
