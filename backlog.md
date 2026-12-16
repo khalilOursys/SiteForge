@@ -6,7 +6,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 | Phase | Tickets | Jours |
 |---|---|---|
 | MVP | 50 | 61.85 |
-| V1 | 14 | 26.1 |
+| V1 | 15 | 29.1 |
 | Plus tard | 15 | 38.5 |
 
 ## E01 Fondations
@@ -376,6 +376,12 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Description :** Sur chaque site boutique (Pack 2), les visiteurs créent un compte et s'y connectent, comme les pages `login.html` et `account.html` de la référence « Boutique Lina » (décision `shop-customer-accounts`) : page `/connexion` (« Connexion » et « Créer un compte » côte à côte : prénom, nom, e-mail, téléphone, mot de passe, accord avec la politique de confidentialité) et page `/compte` avec « Tableau de bord », « Mes commandes » (numéro, date, statut, total, articles, détail), « Adresses de livraison » (une adresse enregistrée, modifiable) et « Détails du compte » (nom, e-mail, téléphone, changement du mot de passe, suppression du compte), plus « Déconnexion ». Pour la France : euros, téléphones et codes postaux français. Un compte appartient à une seule boutique, avec sa propre session, distincte de celles du créateur et de l'administration. Le compte est facultatif pour commander (décision `customer-account-optional`) : un visiteur peut toujours commander sans compte ; connecté, le formulaire de commande est pré-rempli avec l'adresse enregistrée et la commande est liée au client. Tant que la plateforme n'envoie pas d'e-mails (étape 28), « Mot de passe oublié ? » invite à contacter la boutique, et le commerçant donne un mot de passe temporaire depuis une liste « Clients » du créateur (décision `customer-password-reset`).
 - **Critères d'acceptation :** Un visiteur crée un compte, se connecte, se déconnecte, et ne voit que ses propres commandes et données ; un visiteur non connecté commande toujours sans compte, et `/commande` lui propose « Déjà client ? Se connecter », qui y revient après la connexion ; une commande passée connecté apparaît dans « Mes commandes », une commande sans compte n'est liée à aucun client ; l'adresse enregistrée pré-remplit le formulaire ; le commerçant voit ses clients et donne un mot de passe temporaire, à changer à la connexion suivante ; un client supprime son compte (ses commandes restent pour la boutique, sans lien vers lui) ; les mots de passe sont en Argon2id et les tentatives limitées ; les pages passent à 375 px et 1280 px sans débordement ni violation axe grave ou critique, dans les 10 thèmes ; l'export RGPD du commerçant inclut ses clients.
 - **Dépendances :** T053, T072
+
+### T098 : Espace « Gérer » d’un site boutique : clients et commandes
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 3.0 jours | **Statut :** À faire
+- **Description :** Ajouté le 2026-12-16 (décision `shop-management-panel`, étape 49, avec T054). Aujourd’hui, le commerçant ne voit ses clients que dans un petit onglet « Clients » de l’étape 7 (liste et mot de passe temporaire, T080). Chaque site boutique (Pack 2) a un espace « Gérer », ouvert depuis sa carte du tableau de bord, avec un menu latéral comme le panneau d’administration, réservé au propriétaire du site (même connexion que le créateur) : « Vue d’ensemble », « Commandes » (T054) et « Clients ». La liste des clients se recherche (nom, e-mail, téléphone), se filtre (avec compte, sans compte) et se trie (plus récents, nom, nombre de commandes, total dépensé) ; la fiche d’un client montre ses coordonnées, son adresse enregistrée, sa date d’inscription, son nombre de commandes, son total dépensé et ses commandes. Le mot de passe temporaire de T080 passe sur la fiche du client.
+- **Critères d'acceptation :** Seul le propriétaire du site accède à son espace (une autre session cliente reçoit une 404) ; la fiche d’un client ne montre que les données de ce site ; recherche, filtres et tri se combinent et restent après un rechargement ; le mot de passe temporaire fonctionne toujours ; un changement de statut de commande est visible dans l’espace, dans « Mes commandes » du client et dans le panneau d’administration ; aucune donnée client dans le navigateur ; les pages passent à 375 px et 1280 px sans débordement, sans cible de moins de 44 px ni violation axe grave ou critique.
+- **Dépendances :** T053, T054, T075, T080
 
 ## E08 Paiement et plus tard
 
