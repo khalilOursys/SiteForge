@@ -170,6 +170,7 @@ export function CustomerPage({
                 rows={data.orders}
                 label={`Commandes de ${data.name}`}
                 card={false}
+                customer={false}
               />
             )}
           </section>

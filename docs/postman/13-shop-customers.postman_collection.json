@@ -183,8 +183,8 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/sites/{{siteId}}/customers",
-        "description": "Builder session (`sf_session`). 200 `ShopCustomerSummary[]`, newest first: id, names, e-mail, phone, `orderCount`, `mustChangePassword`, `createdAt`; never a hash. 404 « Site introuvable. » for another client's site."
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers?page=1",
+        "description": "Builder session (`sf_session`). 200 `ManageCustomerList` (step 49; search, filters and sorts in 16 Shop management): `items` newest first, accounts and guests, each with `orderCount` and `totalSpent`; never a hash. 404 « Site introuvable. » for another client's site."
       }
     },
     {

@@ -164,23 +164,28 @@ function Stat({
   );
 }
 
-/** The orders table of « Commandes » and the overview: each reference opens the order. */
+/**
+ * The orders table of « Commandes », the overview and a customer's page (`customer={false}`: the
+ * page already names the customer): each reference opens the order.
+ */
 export function OrdersTable({
   context,
   rows,
   label,
   busy = false,
   card = true,
+  customer = true,
 }: {
   context: ManageContext;
   rows: ManageOrderRow[];
   label: string;
   busy?: boolean;
   card?: boolean;
+  customer?: boolean;
 }) {
   return (
     <TableBox label={label} busy={busy} card={card}>
-      <table className="w-full min-w-[640px] border-collapse">
+      <table className={`w-full ${customer ? 'min-w-[640px]' : 'min-w-[480px]'} border-collapse`}>
         <caption className="sr-only">{label}</caption>
         <thead className="bg-slate-50">
           <tr className="border-y border-slate-200">
@@ -190,9 +195,11 @@ export function OrdersTable({
             <th scope="col" className={TH}>
               Date
             </th>
-            <th scope="col" className={TH}>
-              Client
-            </th>
+            {customer && (
+              <th scope="col" className={TH}>
+                Client
+              </th>
+            )}
             <th scope="col" className={TH}>
               Articles
             </th>
@@ -219,10 +226,12 @@ export function OrdersTable({
               <td className={`${TD} whitespace-nowrap text-slate-700`}>
                 {formatDateTime(order.createdAt)}
               </td>
-              <td className={`${TD} [overflow-wrap:anywhere] text-slate-700`}>
-                <span className="block font-semibold text-slate-900">{order.customerName}</span>
-                <span className="block text-xs text-slate-600">{order.customerEmail}</span>
-              </td>
+              {customer && (
+                <td className={`${TD} [overflow-wrap:anywhere] text-slate-700`}>
+                  <span className="block font-semibold text-slate-900">{order.customerName}</span>
+                  <span className="block text-xs text-slate-600">{order.customerEmail}</span>
+                </td>
+              )}
               <td className={`${TD} text-slate-700 tabular-nums`}>{order.itemCount}</td>
               <td className={`${TD} font-semibold whitespace-nowrap text-slate-900 tabular-nums`}>
                 {formatEur(order.total)}

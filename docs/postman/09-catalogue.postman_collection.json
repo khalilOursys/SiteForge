@@ -373,8 +373,8 @@
       "name": "List orders (owner)",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/sites/{{siteId}}/orders",
-        "description": "200 with the site's orders, newest first."
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders?page=1",
+        "description": "200 `ManageOrderList` (step 49: paginated, 25 per page, with search, status filter and sort; see 16 Shop management): `items` newest first, each with its status."
       }
     },
     {

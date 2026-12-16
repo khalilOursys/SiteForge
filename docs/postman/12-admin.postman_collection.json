@@ -95,8 +95,31 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/admin/clients/{{clientId}}/orders?page=1",
-        "description": "The client’s orders, newest first, 25 per page: 200 `{ items, total, page, pageSize }`, each `{ id, siteId, siteName, reference, createdAt, customerName, itemCount, total (euros), status }` (status `new`, « nouvelle », only until step 25). Each page is logged as `client.view` with `{ part: 'orders', page }`. 404 unknown client."
+        "url": "{{baseUrl}}/admin/clients/{{clientId}}/orders?status=all&page=1",
+        "description": "The client’s orders, newest first, 25 per page: 200 `{ items, total, page, pageSize }`, each `{ id, siteId, siteName, reference, createdAt, customerName, itemCount, total (euros), status }`. Each page is logged as `client.view` with `{ part: 'orders', page }`. 404 unknown client. Step 49: `status` = `all` or one order status (`new`, `confirmed`, `shipped`, `delivered`, `cancelled`); a filtered page is logged with its `status`. Saves the first order as `adminOrderId`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const first = pm.response.json().items[0];",
+              "  if (first) pm.environment.set('adminOrderId', first.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Client order detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/admin/clients/{{clientId}}/orders/{{adminOrderId}}",
+        "description": "Step 49. 200 `AdminOrderDetail` (read-only: lines, customer, address, total, status and its history). Logged as `client.view` `{ part: 'order', reference }` before reading. 404 for an order that isn't this client's."
       }
     },
     {
