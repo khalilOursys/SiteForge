@@ -84,7 +84,15 @@ test('fin de l’essai : bandeau, page de blocage, retour du propriétaire, déb
     await openSites();
     await expect(banner).toBeVisible();
     await auditScreen(page, testInfo, 'b20-tableau-essai-bientot-fini');
-    await page.getByRole('button', { name: /^Payer l’abonnement de/ }).click();
+    // Step 50: the banner's « Payer » opens the payment modal over the dashboard; then Step 8.
+    const bannerPay = page.getByRole('button', { name: /^Payer l’abonnement de/ });
+    await bannerPay.click();
+    const modal = page.getByRole('dialog', { name: 'Payer l’abonnement' });
+    await expect(modal).toBeVisible();
+    await modal.getByRole('button', { name: 'Fermer' }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(bannerPay).toBeFocused();
+    await page.goto(`/?site=${site.id}`);
     await expect(page.getByRole('region', { name: 'Abonnement' })).toBeVisible();
     await expect(banner).toBeVisible();
 
@@ -116,6 +124,17 @@ test('fin de l’essai : bandeau, page de blocage, retour du propriétaire, déb
       .click();
     const panel = page.getByRole('region', { name: 'Abonnement' });
     await expect(panel).toBeVisible({ timeout: 30_000 });
+    // Step 50: the link (`?paiement=payer`) opens the payment modal at once when Stripe is set up.
+    const billingNow = (await (await page.request.get(`/api/sites/${site.id}/billing`)).json()) as {
+      configured: boolean;
+      prices: unknown[];
+    };
+    if (billingNow.configured && billingNow.prices.length > 0) {
+      const payDialog = page.getByRole('dialog', { name: 'Payer l’abonnement' });
+      await expect(payDialog).toBeVisible({ timeout: 30_000 });
+      await payDialog.getByRole('button', { name: 'Fermer' }).click();
+      await expect(payDialog).toHaveCount(0);
+    }
     await expect(suspended).toBeVisible();
     await expect(page.getByText('Votre site est en ligne')).toHaveCount(0);
     await page.waitForTimeout(500);

@@ -126,7 +126,8 @@ export interface AxeViolation {
 export const isSampleSiteScreen = (screen: string): boolean => /^([ve]1\d|t)-/.test(screen);
 
 /** Screens of the subscription (step 45, `b..-…`): the same rule as the sample sites. */
-const isBillingScreen = (screen: string): boolean => /^b\d\d-/.test(screen);
+// `b..-` the subscription screens (step 45), `50-pay-` the payment modal (step 50).
+const isBillingScreen = (screen: string): boolean => /^(b\d\d|50-pay)-/.test(screen);
 
 /**
  * Runs axe on the current page: WCAG 2.0/2.1 A and AA, plus axe's best practices (heading order,
@@ -135,6 +136,8 @@ const isBillingScreen = (screen: string): boolean => /^b\d\d-/.test(screen);
 export async function runAxe(page: Page): Promise<AxeViolation[]> {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+    // Stripe's card fields (step 50's payment modal) are Stripe's markup, not ours.
+    .exclude('iframe[name^="__privateStripeFrame"]')
     .analyze();
   return results.violations.map((v) => ({
     id: v.id,

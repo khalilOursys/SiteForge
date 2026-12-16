@@ -60,7 +60,18 @@ npx playwright test e2e/admin.spec.ts   # le panneau seul, ~1,5 min
 - `billing-block.spec.ts` : bandeau du dernier jour, page HTTP 503 à la fin de l’essai, lien du
   propriétaire jusqu’à l’étape 8, site de retour après le paiement (écrans `b20` à `b23`). Les dates
   et le statut payé sont écrits en base : ce test n’appelle Stripe que pour lire les prix.
-- Sur les écrans `b..`, une violation axe grave ou critique fait échouer le test.
+- `pay-modal.spec.ts` (étape 50, T100) : la fenêtre de paiement de SiteForge avec une vraie
+  session Checkout en mode test (il faut les clés de test et `STRIPE_PUBLISHABLE_KEY` ; sauté
+  sinon) : récapitulatif et total lus chez Stripe, « Annuel » qui change le total, clavier (focus,
+  Tab gardé dans la fenêtre, Échap, focus rendu), carte refusée `4000 0000 0000 0002` (message en
+  français, sans quitter le créateur), Stripe.js bloqué (« Payer sur la page Stripe ») et le
+  « Payer » de « Mes sites » (écrans `50-pay-modal`, `50-pay-error`, `50-pay-fallback`,
+  `50-pay-modal-dashboard`, plus `…-ecran.png`, l’écran visible seulement). Il n’achète rien : les
+  paiements acceptés sont dans `billing-payment.spec.ts`. Les deux fichiers tournent avec un rapport
+  de pixels de 1 : à 2, l’émulation mobile de Chromium donne aux iframes de Stripe la moitié de leur
+  largeur intérieure (171 px dans 341 px), ce qu’un simple iframe d’un autre site n’a pas. Axe
+  ignore les iframes de Stripe (leur balisage n’est pas le nôtre).
+- Sur les écrans `b..` et `50-pay-…`, une violation axe grave ou critique fait échouer le test.
 - `billing-payment.spec.ts` : **vrai paiement en mode test** de Stripe, sauté sans
   `STRIPE_PAYMENT=1`. Il faut les clés de test de `backend/.env` et la CLI Stripe :
 
@@ -70,7 +81,10 @@ STRIPE_PAYMENT=1 STRIPE_WEBHOOK_SECRET=$(stripe listen --print-secret) \
   npx playwright test billing-payment
 ```
 
-Il paie avec la carte de test, puis ouvre le portail client (« Résilier l’offre », « Réactiver
+Depuis l’étape 50 (T100), il paie dans la **fenêtre de paiement de SiteForge** (Payment Element de
+Stripe, jamais `checkout.stripe.com`) : carte 3-D Secure `4000 0027 6000 3184` d’abord refusée
+(« Fail » sur la page de test de la banque, message de Stripe en français dans la fenêtre), puis
+acceptée (« Complete », écrans `50-pay-3ds-echec`, `50-pay-success`), puis ouvre le portail client (« Résilier l’offre », « Réactiver
 l’offre ») et supprime le site, ce qui résilie l’abonnement de test à la fin de sa période. Le
 portail doit avoir été enregistré une fois dans le tableau de bord de test, suspension désactivée
 (`docs/spec/abonnement.md`, § 6). Les clients Stripe de test `e2e-…@siteforge.test` restent chez

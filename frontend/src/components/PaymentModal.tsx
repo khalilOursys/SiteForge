@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, Loader2, Lock, X } from 'lucide-react';
 import type { Appearance, Stripe, StripeCheckoutLoadActionsSuccess } from '@stripe/stripe-js';
 import {
@@ -276,7 +277,9 @@ export function PaymentModal({
       setPayError(
         error.code === 'paymentFailed'
           ? paymentFailureMessage(error.paymentFailed.declineCode)
-          : PAYMENT_FORM_MESSAGES.checkCard,
+          : // No code: an incomplete card, or a 3-D Secure check that failed (« Nous ne parvenons pas
+            // à authentifier… »). Stripe.js runs with `locale: 'fr'`, so its message is French.
+            error.message?.trim() || PAYMENT_FORM_MESSAGES.checkCard,
       );
     } catch {
       setPayError(PAYMENT_FORM_MESSAGES.network);
@@ -301,7 +304,9 @@ export function PaymentModal({
   const showForm = phase !== 'failed' && phase !== 'success';
   const total = form && form.interval === interval ? form : null;
 
-  return (
+  // In `body`: Step 8's blocks are animated (a transform makes its own stacking context), so a
+  // modal rendered inside one would sit under the next block.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 backdrop-blur-xs sm:items-center sm:p-4"
       onKeyDown={onKeyDown}
@@ -490,11 +495,12 @@ export function PaymentModal({
               onClick={onClose}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
             >
-              Fermer
+              Terminé
             </button>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
