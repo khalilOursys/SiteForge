@@ -2,6 +2,7 @@ import {
   BILLING_STATE_LABELS,
   canExtendTrial,
   designLabel,
+  formatDesignPrice,
   STANDARD_DESIGN_LABEL,
   TRIAL_DAYS,
   TRIAL_EXTENSION_MAX_DAYS,
@@ -549,9 +550,13 @@ function SiteCard({
   );
 }
 
-/** The site's subscription to SiteForge, read-only (step 45): state, dates, Stripe's reference. */
+/**
+ * The site's subscription to SiteForge, read-only (step 45): state, dates, Stripe's reference; and
+ * its extra AI designs, to bill and paid (step 47, T095, decision `paid-design-admin`).
+ */
 function BillingRows({ billing }: { billing: AdminClientSite['billing'] }) {
   const { state, trialEndsAt, currentPeriodEnd, interval, subscriptionReference } = billing;
+  const extra = billing.extraDesigns;
   return (
     <>
       <Row label="Abonnement">
@@ -569,6 +574,26 @@ function BillingRows({ billing }: { billing: AdminClientSite['billing'] }) {
       {subscriptionReference && (
         <Row label="Référence Stripe">
           <span className="font-mono text-xs">{subscriptionReference}</span>
+        </Row>
+      )}
+      {extra.toBill + extra.paid > 0 && (
+        <Row label="Designs IA payants">
+          {extra.toBill > 0 ? (
+            <span className="tabular-nums">
+              {extra.toBill} à facturer
+              {extra.currency && ` (${formatDesignPrice(extra.toBillCents, extra.currency)})`}
+            </span>
+          ) : (
+            'Aucun à facturer'
+          )}
+          {extra.invoiced > 0 && (
+            <span className="block font-normal text-slate-600">
+              dont {extra.invoiced} sur la prochaine facture
+            </span>
+          )}
+          <span className="block font-normal text-slate-600">
+            {extra.paid > 1 ? `${extra.paid} payés` : `${extra.paid} payé`}
+          </span>
         </Row>
       )}
     </>

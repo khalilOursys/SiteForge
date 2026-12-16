@@ -1,6 +1,6 @@
 # Abonnement SiteForge : essai gratuit, paiement, blocage
 
-Étape 45 (tickets T091, T092, T093). Rédigé le 2026-12-14. Décisions : `subscription-billing-step`, `billing-price`, `billing-trial-length`, `billing-scope`, `billing-block-page`, `billing-existing-sites`, `billing-provider`, `billing-test-account`, `billing-admin-extend` (`docs/steps/decisions.md`).
+Étape 45 (tickets T091, T092, T093). Rédigé le 2026-12-14. Décisions : `subscription-billing-step`, `billing-price`, `billing-trial-length`, `billing-scope`, `billing-block-page`, `billing-existing-sites`, `billing-provider`, `billing-test-account`, `billing-admin-extend` ; pour les designs IA supplémentaires (§ 7, étape 47, ticket T095, rédigé le 2026-12-15) : `paid-designs-step`, `paid-design-price`, `paid-design-free-count`, `paid-design-trial`, `paid-design-states`, `paid-design-display`, `paid-design-admin` (`docs/steps/decisions.md`).
 
 Ce document décrit ce que **le client paie à SiteForge** pour son site. Il ne concerne pas les paiements des boutiques à leurs propres visiteurs (étapes 27 et 28, décision `step27-wait`).
 
@@ -93,23 +93,90 @@ Fonctionnement retenu :
 - En développement, la **CLI Stripe** transfère les webhooks du mode test vers l'API locale (`stripe listen --all-snapshot --forward-to localhost:3001/api/webhooks/billing`).
 - Suivre la documentation officielle et le SDK `stripe` à jour au moment de l'implémentation (par exemple, depuis la version d'API 2025-03-31, la fin de période se lit sur les éléments de l'abonnement et non plus sur l'abonnement lui-même).
 
-## 7. TVA et factures
+## 7. Designs IA supplémentaires
+
+Étape 47 (ticket T095). Les **3 premiers designs IA réussis** d'un site sont gratuits (décision `custom-design-access`) ; chaque design réussi suivant coûte **1,00 € TTC** et s'ajoute à la **prochaine facture de l'abonnement du site** : jamais de paiement séparé (décision `paid-designs-step`). Un paiement de 1 € à lui seul perdrait environ 27 % en frais fixes (§ 6) et ferait passer le client par une page de paiement à chaque design.
+
+Ce n'est pas une surcharge pour paiement par carte : le prix rémunère un service (un design écrit par l'IA) et ne dépend pas du moyen de paiement, donc l'interdiction des frais de carte (DSP2 art. 62(4), Code monétaire et financier L112-12) ne s'applique pas. Le prix de l'abonnement n'est pas augmenté pour répercuter les frais de Stripe.
+
+### Le prix
+
+- Un **prix Stripe ponctuel** (non récurrent) de 1,00 € TTC, TVA 20 % incluse (§ 8), dont l'identifiant (`price_…` ou `prod_…`, comme les quatre prix de l'abonnement) est dans `backend/.env` : `STRIPE_PRICE_EXTRA_DESIGN`. Le montant et la devise sont **lus chez Stripe** (avec le même cache que les prix de l'abonnement), jamais écrits dans le code : on change le prix dans Stripe sans redéployer.
+- Sans ce prix configuré (ou si Stripe ne répond pas pour le lire), le 4e design est refusé avec un message français : aucun design n'est fait sans prix connu.
+
+### Quand un design est facturé
+
+- Seul un design **réussi** compte : il est facturé quand il devient `ready` (contrôlé à 375 et 1280 px et proposé au client). Un essai qui échoue aux contrôles ou une erreur ne coûtent rien et ne comptent pas.
+- Le 4e essai et les suivants ouvrent la fenêtre de confirmation, qui affiche le prix lu chez Stripe : « 1,00 € ajouté à votre prochaine facture », bouton « Confirmer et générer ». La confirmation ne facture rien tant que le design n'a pas réussi.
+- Revenir au thème du secteur ou à un design précédent reste gratuit. Supprimer puis restaurer un site ne remet pas le compteur à zéro.
+- Les designs gratuits de la bêta (lignes déjà confirmées avant l'étape 47) restent gratuits.
+
+### États de facturation d'un design supplémentaire
+
+| État | Sens |
+|---|---|
+| `free` | un des 3 designs gratuits (ou un design confirmé pendant la bêta, avant l'étape 47) |
+| `pending` | réussi, « à facturer » : attend le premier paiement (site jamais payé) ou la création de sa ligne chez Stripe |
+| `invoiced` | ligne de facture Stripe créée sur l'abonnement du site, en attente de la prochaine facture |
+| `paid` | payé, avec la première page de paiement ou dans une facture de renouvellement réglée |
+
+### Selon l'état du site (§ 3)
+
+- `none` (jamais publié) et `trial` : le design supplémentaire est **autorisé** et reste `pending`. « Payer » (étape 8 ou tableau de bord) ajoute les designs `pending` du site à la session Checkout de l'abonnement, comme **ligne ponctuelle** (quantité = leur nombre) : la page Stripe montre l'abonnement et les designs en **un seul total** (par exemple 600 € + 5 × 1 € = 605 €), et la première facture porte les deux lignes. Un client qui ne paie jamais n'est jamais facturé pour ses designs.
+- `active` : dès qu'il réussit, le serveur crée une **ligne de facture en attente** (invoice item) chez Stripe, rattachée au client et à l'abonnement du site, au prix `STRIPE_PRICE_EXTRA_DESIGN` : Stripe l'ajoute à la **prochaine facture de renouvellement** (une facture, un prélèvement, deux lignes). Le design passe `invoiced`, puis `paid` quand cette facture est payée.
+- `past_due`, `canceled` et `blocked` : le design supplémentaire est **refusé** avant toute génération, avec un message français et le lien « Payer » (site suspendu) ou « Gérer mon abonnement » (paiement refusé, résiliation demandée). Ainsi aucune ligne n'arrive sur un abonnement qui ne sera peut-être jamais renouvelé. Les designs gratuits restent possibles dans tous les états.
+- Un site bloqué après un essai non payé garde ses designs `pending` : ils sont ajoutés à son « Payer » de réactivation.
+
+### Jamais facturé deux fois
+
+- Chaque design porte au plus **une** référence Stripe : l'identifiant de la session Checkout qui l'a emporté, ou celui de sa ligne de facture.
+- La ligne de facture est créée avec une **clé d'idempotence** tirée de l'identifiant du design et l'identifiant du design en métadonnées. Stripe ne garde les clés qu'au moins 24 heures : avant de recréer une ligne pour un design resté `pending`, le serveur cherche d'abord chez Stripe une ligne en attente portant ce design en métadonnées.
+- Si Stripe ne répond pas, le design reste `pending` et la création est réessayée : au design suivant, à la prochaine lecture de la facturation du site (`GET /api/sites/:id/billing`) et par la tâche quotidienne de 3 h (étape 45).
+- Les webhooks sont déjà enregistrés une seule fois (`billing_event`, § 6) : renvoyer un événement ne change rien.
+- Une session Checkout abandonnée ou expirée ne facture rien : ses designs restent `pending` et la prochaine session les reprend. Un design réussi **après** l'ouverture de la session n'y figure pas : il reste `pending` et part sur la facture suivante.
+
+### Webhooks
+
+- `checkout.session.completed` (déjà suivi) : les designs enregistrés avec **cette** session passent `paid`, et seulement eux.
+- `invoice.paid` (déjà suivi) : les designs dont la ligne de facture figure sur la facture payée (champ `parent.invoice_item_details.invoice_item` des lignes, depuis la version d'API 2025-03-31) passent `paid`.
+- `invoice.payment_failed` : rien ne change pour les designs (ils restent `invoiced`, Stripe réessaie ; le site passe `past_due`).
+
+### Suppression, restauration et purge (étape 22)
+
+- Supprimer un site demande déjà la résiliation de l'abonnement **à la fin de la période**. Stripe garde alors les lignes en attente et les facture sur la **dernière facture** de l'abonnement, émise à la fin de la période avec ces seules lignes et prélevée sur la carte enregistrée (vérifié en mode test) : les designs déjà faits (service rendu) sont dus, comme lors d'une résiliation dans le portail. Restaurer le site dans les 30 jours ne change rien pour eux.
+- La **purge** résilie l'abonnement immédiatement, sans facture finale : le serveur **supprime chez Stripe** les lignes encore en attente du site (jamais facturées) et ses designs `pending` ne seront jamais payés.
+- Un abonnement terminé sans que ses lignes en attente aient été payées (`blocked`) : au « Payer » de réactivation, le serveur **supprime ces lignes chez Stripe** et remet leurs designs `pending`, pour qu'ils partent dans la session Checkout du nouvel abonnement (une ligne de facture ne passe pas d'un abonnement à l'autre) ; sinon la purge les supprime.
+
+### Ce que voit le client
+
+- La fenêtre de confirmation (onglet « Design » de l'étape 6 et design à la création de l'étape 5) : le prix lu chez Stripe, « ajouté à votre prochaine facture », « Confirmer et générer » ; dans les états refusés, le message et le lien.
+- L'étape 8 et la carte du site sur le tableau de bord : « Designs IA à facturer : 3 × 1,00 € » (designs `pending` et `invoiced`), sans total de la prochaine facture (décision `paid-design-display`).
+- La page Stripe Checkout et les factures (e-mail, portail client) : la ligne « Design IA supplémentaire » avec sa quantité. Le portail Stripe montre l'historique des factures, pas la prochaine facture en préparation : c'est l'étape 8 qui annonce les designs à facturer.
+- Le panneau d'administration montre, en lecture seule, les designs supplémentaires facturés et en attente de chaque site (décision `paid-design-admin`).
+
+### Point juridique (T066)
+
+- Les **CGV de l'abonnement** listent le prix d'un design IA supplémentaire (1,00 € TTC au-delà de 3 designs réussis par site), qu'il est ajouté à la prochaine facture de l'abonnement, qu'un échec n'est jamais facturé et que les designs déjà faits restent dus après une résiliation (§ 9).
+
+Sources (documentation officielle de Stripe, consultée le 2026-12-15) : [Créer une session Checkout](https://docs.stripe.com/api/checkout/sessions/create) (mode abonnement : jusqu'à 20 prix ponctuels, présents sur la première facture seulement), [Abonnements avec Checkout](https://docs.stripe.com/payments/subscriptions), [Factures d'abonnement](https://docs.stripe.com/billing/invoices/subscription) (lignes en attente reprises par la prochaine facture, paramètre `subscription`, comportement à la résiliation), [Lignes de facture (Invoice Items)](https://docs.stripe.com/api/invoiceitems), [Résilier un abonnement](https://docs.stripe.com/billing/subscriptions/cancel) et [son API](https://docs.stripe.com/api/subscriptions/cancel) (fin de période : lignes facturées sur la dernière facture ; immédiate : non facturées sauf `invoice_now`, à supprimer pour ne pas facturer), [Requêtes idempotentes](https://docs.stripe.com/api/idempotent_requests) (clés gardées au moins 24 h), [Ligne de facture : champ `parent`](https://docs.stripe.com/api/invoice-line-item/object) et [changelog 2025-03-31](https://docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects). Vérifié en mode test le 2026-12-15 avec des horloges de test (`e2e/stripe-extra-design-probe.ts`) : la facture de renouvellement porte l'abonnement et le design (51,00 €, un seul prélèvement) ; un abonnement résilié en fin de période facture le design en attente sur une dernière facture à la fin de la période (1,00 €, prélevée automatiquement), puis se termine. Le paiement réel par Checkout (abonnement + 2 designs en un total de 52,00 €, puis un design sur la facture à venir) est le test `billing-payment.spec.ts` (étape 47).
+
+## 8. TVA et factures
 
 - Les prix sont **TTC**, TVA française à **20 %** incluse (prix Stripe en `tax_behavior: inclusive` avec un taux fixe de 20 %, sans Stripe Tax tant que les clients sont des entreprises françaises).
 - Stripe émet une **facture** à chaque paiement, envoyée par e-mail et disponible dans le portail. Elle doit porter les mentions obligatoires de SiteForge (dénomination, forme juridique, adresse, SIREN, numéro de TVA intracommunautaire, numérotation continue) : **en attente** des informations de la société (décision `legal-entity`, ticket T066).
 - Clients d'autres pays de l'UE (autoliquidation) : hors périmètre tant que SiteForge ne vend qu'en France ; à revoir si cela change (Stripe Tax ou taux par pays).
 
-## 8. Points juridiques à confirmer (T066, avant la bêta)
+## 9. Points juridiques à confirmer (T066, avant la bêta)
 
-- **CGV de l'abonnement** : prix, durée et renouvellement tacite (mensuel ou annuel), essai de 2 jours, résiliation à tout moment effective à la fin de la période payée, pas de remboursement au prorata (à confirmer), suspension du site en cas d'impayé, conservation des données pendant la suspension.
+- **CGV de l'abonnement** : prix, durée et renouvellement tacite (mensuel ou annuel), essai de 2 jours, résiliation à tout moment effective à la fin de la période payée, pas de remboursement au prorata (à confirmer), suspension du site en cas d'impayé, conservation des données pendant la suspension, prix des designs IA supplémentaires (§ 7).
 - **Droit de rétractation** : les clients sont des professionnels, en principe sans droit de rétractation ; à vérifier pour les très petites entreprises (article L221-3 du Code de la consommation) avec l'avocat.
 - **Facturation électronique** : la réforme française impose l'émission de factures électroniques entre entreprises via une plateforme agréée (échéance annoncée pour les PME et micro-entreprises : 1er septembre 2027) ; vérifier comment les factures Stripe s'y intègrent.
 - **Politique de confidentialité** : Stripe y figure comme prestataire de paiement depuis la version `2026-12-14-projet` (données transmises, carte jamais reçue par SiteForge, factures gardées 10 ans) ; à faire relire avec le reste (T066), dont les garanties de transfert hors UE.
 - **Effacement des données chez Stripe** : la purge d'un compte résilie ses abonnements mais ne supprime pas le client Stripe (nom, e-mail, factures), à cause de l'obligation de conservation des pièces comptables ; à confirmer et à écrire dans la politique de confidentialité.
 - Ce qu'il advient des données d'un site bloqué longtemps : rien n'est supprimé par le blocage ; une durée maximale de suspension avant suppression peut être décidée plus tard (non prévue aujourd'hui).
 
-## 9. Mise en ligne
+## 10. Mise en ligne
 
 - Étape 15 (hébergement, domaine de base, HTTPS) : l'adresse publique du webhook `https://<domaine>/api/webhooks/billing` déclarée dans le compte Stripe réel, son secret dans l'environnement de production.
-- Avant la bêta (étape 20) : les clés **réelles** de Stripe, les quatre prix réels, le portail client enregistré avec les réglages du § 6 (suspension désactivée), les informations de la société sur les factures, les CGV (T066), le réglage des relances et de la fin des abonnements impayés dans Stripe.
-- **Pays du compte Stripe** : le compte de test utilisé en développement est un compte **américain** (devise par défaut USD, sans la capacité « Cartes Bancaires » ; constaté le 2026-12-14). Il suffit pour les tests, mais la mise en ligne demande un compte Stripe **France** au nom de la société : réseau CB, virements en euros, factures conformes. Les produits, les quatre prix, le portail client et le webhook sont à recréer dans ce compte.
+- Avant la bêta (étape 20) : les clés **réelles** de Stripe, les quatre prix réels et celui du design IA supplémentaire (§ 7), le portail client enregistré avec les réglages du § 6 (suspension désactivée), les informations de la société sur les factures, les CGV (T066), le réglage des relances et de la fin des abonnements impayés dans Stripe.
+- **Pays du compte Stripe** : le compte de test utilisé en développement est un compte **américain** (devise par défaut USD, sans la capacité « Cartes Bancaires » ; constaté le 2026-12-14). Il suffit pour les tests, mais la mise en ligne demande un compte Stripe **France** au nom de la société : réseau CB, virements en euros, factures conformes. Les produits, les cinq prix, le portail client et le webhook sont à recréer dans ce compte.

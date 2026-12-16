@@ -8,10 +8,12 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import {
+  confirmPriceText,
   DESIGN_BRIEF_MAX_LENGTH,
   DESIGN_MESSAGES,
   DESIGNS_PER_DAY,
   designLabel,
+  extraDesignsToBillLabel,
   freeDesignsUsedLabel,
   STANDARD_DESIGN_LABEL,
   TERMS_VERSION,
@@ -216,15 +218,20 @@ test('10.5, 10.6, 10.7. Design IA à la demande, retour, instantané, confirmati
     expect((await refused.json()).message).toBe(DESIGN_MESSAGES.confirmRequired);
     await openDesignTab(page);
     await expect(page.getByText(freeDesignsUsedLabel(3))).toBeVisible();
+    // The extra design's price comes from Stripe (step 47, T095): none configured → refused.
+    const price = (await designsOf(api, siteId)).extraPrice;
+    if (!price) throw new Error('STRIPE_PRICE_EXTRA_DESIGN manquant pour l’API e2e');
     await generate.click();
     const modal = page.getByRole('dialog', { name: DESIGN_MESSAGES.confirmTitle });
     await expect(modal).toContainText(DESIGN_MESSAGES.confirmText);
+    await expect(modal).toContainText(confirmPriceText(price));
+    await expect(modal).toContainText(DESIGN_MESSAGES.confirmNotCharged);
     await modal.getByRole('button', { name: 'Annuler' }).click();
     await expect(modal).toBeHidden();
     await expect(page.getByText(DESIGN_MESSAGES.generating)).toBeHidden();
     expect((await designsOf(api, siteId)).generating).toBe(false);
     await generate.click();
-    await modal.getByRole('button', { name: 'Confirmer' }).click();
+    await modal.getByRole('button', { name: DESIGN_MESSAGES.confirmButton }).click();
     const second = designRow(page, designLabel(2));
     await expect(second.getByText('Utilisé', { exact: true })).toBeVisible({ timeout: 180_000 });
     await expect(page.getByText('4 designs créés au total')).toBeVisible();
@@ -232,8 +239,38 @@ test('10.5, 10.6, 10.7. Design IA à la demande, retour, instantané, confirmati
       "SELECT number, billing FROM site_design WHERE site_id = $1 AND status = 'ready' ORDER BY number",
       [siteId],
     );
-    expect(rows.map((r) => r.billing)).toEqual(['free', 'confirmed']);
-    return `compteur mis à 3 en base : API sans confirm → 409 « ${DESIGN_MESSAGES.confirmRequired} » ; « ${DESIGN_MESSAGES.confirmTitle} » avec le texte de la bêta ; « Annuler » ne lance rien ; « Confirmer » → ${designLabel(2)} utilisé, « 4 designs créés au total », billing confirmed.`;
+    expect(rows.map((r) => r.billing)).toEqual(['free', 'pending']);
+    const toBill = extraDesignsToBillLabel({
+      toBill: 1,
+      toBillCents: price.amountCents,
+      invoiced: 0,
+      paid: 0,
+      unitAmountCents: price.amountCents,
+      currency: price.currency,
+    })!;
+    await expect(page.getByText(toBill)).toBeVisible();
+    return `compteur mis à 3 en base : API sans confirm → 409 « ${DESIGN_MESSAGES.confirmRequired} » ; « ${DESIGN_MESSAGES.confirmTitle} » avec « ${confirmPriceText(price)} » ; « Annuler » ne lance rien ; « ${DESIGN_MESSAGES.confirmButton} » → ${designLabel(2)} utilisé, « 4 designs créés au total », billing pending, « ${toBill} ».`;
+  });
+
+  // Step 47 (T095): a site suspended at the end of its trial can't get an extra design; the tab
+  // says why and links to Step 8.
+  await item(page, testInfo, '12.18', async () => {
+    if (!firstOk) throw new Error('10.5 a échoué');
+    await db("UPDATE abonnement SET trial_ends_at = now() - interval '1 hour' WHERE site_id = $1", [
+      siteId,
+    ]);
+    const refused = await api.post(`/api/sites/${siteId}/designs`, { data: { confirm: true } });
+    expect(refused.status()).toBe(409);
+    expect((await refused.json()).message).toBe(DESIGN_MESSAGES.extraRefused.blocked);
+    await openDesignTab(page);
+    const message = page.getByText(DESIGN_MESSAGES.extraRefused.blocked, { exact: true });
+    await expect(message).toBeVisible();
+    await expect(generate).toBeDisabled();
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    const serious = axe.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
+    await message.locator('..').getByRole('button', { name: 'Payer', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Abonnement', exact: true })).toBeVisible();
+    return `fin de l’essai passée en base : API → 409 « ${DESIGN_MESSAGES.extraRefused.blocked} » ; onglet Design : bouton désactivé, même message, ${serious.length} violation axe grave ou critique ; « Payer » ouvre l’étape 8 (« Abonnement »).`;
   });
 });
 

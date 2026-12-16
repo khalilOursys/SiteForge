@@ -1,9 +1,11 @@
 import {
   isBillingInterval,
   isSiteBlocked,
+  NO_EXTRA_DESIGNS,
   siteBillingState,
   type AdminSiteBilling,
   type BillingInterval,
+  type ExtraDesignsSummary,
   type SiteBillingRow,
   type SiteBillingSummary,
 } from '@siteforge/shared';
@@ -42,12 +44,17 @@ export function isBlocked(sub: StateColumns | null, now = new Date()): boolean {
   return isSiteBlocked(billingRowOf(sub), now);
 }
 
-/** The dashboard card's billing summary (T091). */
-export function billingSummaryOf(sub: StateColumns | null, now = new Date()): SiteBillingSummary {
+/** The dashboard card's billing summary (T091), with the extra AI designs (step 47, T095). */
+export function billingSummaryOf(
+  sub: StateColumns | null,
+  now = new Date(),
+  extraDesigns: ExtraDesignsSummary = NO_EXTRA_DESIGNS,
+): SiteBillingSummary {
   return {
     state: siteBillingState(billingRowOf(sub), now),
     trialEndsAt: sub?.trialEndsAt.toISOString() ?? null,
     currentPeriodEnd: sub?.currentPeriodEnd?.toISOString() ?? null,
+    extraDesigns,
   };
 }
 
@@ -59,9 +66,10 @@ export function intervalOf(value: string | null | undefined): BillingInterval | 
 export function adminBillingOf(
   sub: Pick<Subscription, keyof typeof adminBillingSelect> | null,
   now = new Date(),
+  extraDesigns: ExtraDesignsSummary = NO_EXTRA_DESIGNS,
 ): AdminSiteBilling {
   return {
-    ...billingSummaryOf(sub, now),
+    ...billingSummaryOf(sub, now, extraDesigns),
     interval: intervalOf(sub?.interval),
     subscriptionReference: sub?.stripeSubscriptionId ?? null,
   };

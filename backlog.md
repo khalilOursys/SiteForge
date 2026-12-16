@@ -658,7 +658,7 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Dépendances :** T006
 
 ### T095 : Designs IA supplémentaires payants, ajoutés à la facture de l’abonnement
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 2.0 jours | **Statut :** Terminé
 - **Description :** Ajouté le 2026-12-15 (décision `paid-designs-step`, étape 47). Après les 3 designs sur mesure gratuits d’un site (décision `custom-design-access`), chaque nouveau design généré par l’IA coûte 1 € TTC (montant à confirmer au début de l’étape). Il n’y a pas de paiement séparé : chaque design supplémentaire est ajouté à la **prochaine facture de l’abonnement** du site, et le client paie le tout en une seule fois (par exemple 600 € d’abonnement + 5 designs = 605 €, une facture avec deux lignes). Pendant l’essai, les designs supplémentaires s’ajoutent au premier paiement (« Payer » à l’étape 8). Le prix vient de Stripe, jamais d’une constante du code.
 - **Critères d'acceptation :** La fenêtre de confirmation du 4e design et des suivants affiche le prix et « ajouté à votre prochaine facture » ; seul un design réussi est facturé (un essai échoué ou une erreur ne coûte rien) ; pendant l’essai, la page de paiement Stripe montre l’abonnement et les designs supplémentaires dans un seul total ; avec un abonnement actif, chaque design est ajouté à la facture de renouvellement suivante (une seule facture, un seul prélèvement) ; un même design n’est jamais facturé deux fois (webhook rejoué, nouvelle tentative) ; l’étape 8 et le tableau de bord montrent les designs en attente de facturation ; vérifié avec un paiement réel en mode test de Stripe, à 375 et 1280 px.
 - **Dépendances :** T071, T092
@@ -668,3 +668,13 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Description :** Ajouté le 2026-12-15 (décision `preview-pc-step`, étape 48). À l’étape 6, l’onglet « Ordinateur » de l’aperçu ne prend que la largeur du panneau (environ 840 px) : le site s’affiche dans sa mise en page tablette (icône de menu, mise en page étroite), pas comme sur un vrai PC. Un troisième onglet « Grand écran » affiche le site à une vraie largeur d’ordinateur (1440 px, à confirmer) réduite pour tenir dans le panneau ; l’onglet « Ordinateur » devient « Tablette » ; « Mobile » ne change pas.
 - **Critères d'acceptation :** Les onglets « Grand écran », « Tablette » et « Mobile » (`aria-pressed`, 44 px de haut au moins) ; « Grand écran » montre l’en-tête et la mise en page d’ordinateur du site, réduits à la largeur du panneau, sans défilement horizontal ; les liens, ancres, formulaires, le diaporama, le panier et la position de défilement après une modification fonctionnent dans chaque onglet ; l’échelle suit le redimensionnement de la fenêtre ; vérifié à 375 et 1280 px, sans débordement ni nouvelle violation axe.
 - **Dépendances :** T014
+
+### T097 : Design « nuit » du générateur de test : logo trop étroit sur ordinateur
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.1 jours | **Statut :** Terminé
+- **Gravité :** Mineure (designs sur mesure du générateur de test `SITE_GENERATOR=stub`, jamais montrés aux clients avec Gemini ; trouvé par l’étape 47 le 2026-12-15 ; présent depuis l’étape 37)
+- **Étapes :** Avec `SITE_GENERATOR=stub`, créer un site avec un logo carré, puis demander des designs sur mesure jusqu’à tomber sur le design « nuit » (choisi d’après l’identifiant du site).
+- **Résultat attendu :** Le design passe les contrôles du navigateur et est proposé au client.
+- **Résultat obtenu :** Le design échoue (« 1 link(s) or button(s) smaller than 44 × 44 px: a.nt-head__brand (40 × 44 px) ») : à partir de 992 px, le lien du logo ne s’étire plus et le logo carré limité à 2,5rem lui donne 40 px de large. Les tests e2e des designs passaient seulement quand un autre design était choisi.
+- **Critères d'acceptation :** le lien du logo du design « nuit » fait au moins 44 px de large à toutes les largeurs ; le test de paiement réel des designs supplémentaires (étape 47) obtient des designs réussis.
+- **Correction :** 2026-12-15, `min-width:44px` sur `.nt-head__brand` à partir de 992 px (`backend/src/designs/stub/design-nuit.ts`).
+- **Dépendances :** T071

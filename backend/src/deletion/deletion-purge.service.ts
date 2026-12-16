@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { purgeCutoff } from '@siteforge/shared';
 import { BillingDeletionService } from '../billing/billing-deletion.service';
+import { ExtraDesignsService } from '../billing/extra-designs.service';
 import { FilesService } from '../files/files.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -31,6 +32,7 @@ export class DeletionPurgeService {
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
     private readonly billing: BillingDeletionService,
+    private readonly extra: ExtraDesignsService,
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM, { name: 'deletion-purge' })
@@ -38,6 +40,8 @@ export class DeletionPurgeService {
     try {
       const missed = await this.billing.cancelMissed();
       if (missed > 0) this.logger.log(`${missed} subscription(s) of deleted sites cancelled`);
+      // Extra AI designs Stripe didn't take yet go on their subscription's next invoice (step 47).
+      await this.extra.pushAllPending();
       await this.purge();
     } catch (error) {
       this.logger.error(

@@ -91,7 +91,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/dashboard",
-        "description": "Step 22 (« Mes sites »). 200 { sites, deletedSites }: `sites` are the client's sites (the site shape, latest update first) with `unpublishedChanges` (true when the site is published and its draft differs from what the public site shows: run « Republish site » to clear it; catalogue changes never count, they are live); `deletedSites` are the deleted sites still restorable, most recently deleted first, with `deletedAt` and `purgeAt` (deletedAt + 30 days). 401 logged out. Each site has `billing` `{ state, trialEndsAt, currentPeriodEnd }` (step 45)."
+        "description": "Step 22 (« Mes sites »). 200 { sites, deletedSites }: `sites` are the client's sites (the site shape, latest update first) with `unpublishedChanges` (true when the site is published and its draft differs from what the public site shows: run « Republish site » to clear it; catalogue changes never count, they are live); `deletedSites` are the deleted sites still restorable, most recently deleted first, with `deletedAt` and `purgeAt` (deletedAt + 30 days). 401 logged out. Each site has `billing` `{ state, trialEndsAt, currentPeriodEnd, extraDesigns }` (step 45; `extraDesigns` since step 47: the extra AI designs to bill, invoiced and paid, shown on the card as « Designs IA à facturer : N × 1,00 € »)."
       }
     },
     {

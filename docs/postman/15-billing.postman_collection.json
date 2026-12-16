@@ -11,7 +11,7 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/sites/{{siteId}}/billing",
-        "description": "200 `{ state, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd, interval, prices, configured }`. `state`: none (never published), trial, active, past_due, canceled (online until the end of the paid period) or blocked. `prices`: the monthly and yearly price of the site’s pack, read from Stripe (`amountCents` TTC, `currency`); empty without Stripe keys or when Stripe doesn’t answer. 401 logged out, 404 unknown site."
+        "description": "200 `{ state, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd, interval, prices, configured }`. `state`: none (never published), trial, active, past_due, canceled (online until the end of the paid period) or blocked. `prices`: the monthly and yearly price of the site’s pack, read from Stripe (`amountCents` TTC, `currency`); empty without Stripe keys or when Stripe doesn’t answer. `extraDesigns` `{ toBill, toBillCents, invoiced, paid, unitAmountCents, currency }` (step 47, T095): the site's ready extra designs not paid yet (`pending` + `invoiced`) and their total in cents TTC, those already on the subscription's next invoice, those paid, and the unit price for « Designs IA à facturer : N × 1,00 € ». Each call also retries adding the `pending` extra designs of an active subscription to its next invoice. 401 logged out, 404 unknown site."
       }
     },
     {
@@ -34,7 +34,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
-        "description": "« Payer »: 200 `{ url }`, the Stripe Checkout page to open in a browser; it comes back to `<BUILDER_URL>/?site=<id>&paiement=succes|annule`. The first call creates the client’s Stripe customer (one per account). Nothing is paid until the page is filled in. 400 before the first publication, 404, 409 when a subscription already runs, 503 Stripe not configured or not answering, 429 after 20 per hour per client."
+        "description": "« Payer »: 200 `{ url }`, the Stripe Checkout page to open in a browser; it comes back to `<BUILDER_URL>/?site=<id>&paiement=succes|annule`. The first call creates the client’s Stripe customer (one per account). Nothing is paid until the page is filled in. 400 before the first publication, 404, 409 when a subscription already runs, 503 Stripe not configured or not answering, 429 after 20 per hour per client. Since step 47 (T095) the site's `pending` extra AI designs are a second, one-time line of the same Checkout (quantity = their number): one total, one payment; `checkout.session.completed` marks exactly those designs paid."
       }
     },
     {
@@ -57,7 +57,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
-        "description": "The same with the yearly price of the site’s pack: 200 `{ url }`."
+        "description": "The same with the yearly price of the site’s pack: 200 `{ url }`. Since step 47 (T095) the site's `pending` extra AI designs are a second, one-time line of the same Checkout (quantity = their number): one total, one payment; `checkout.session.completed` marks exactly those designs paid."
       }
     },
     {

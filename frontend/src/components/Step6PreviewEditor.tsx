@@ -680,6 +680,7 @@ export function Step6PreviewEditor({
               state={designs}
               renderThumbnail={renderDesignThumbnail}
               onConfirm={onConfirm}
+              onOpenBilling={() => onGoToStep(8)}
             />
           )}
 

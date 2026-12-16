@@ -9,6 +9,7 @@ import {
   purgeCutoff,
   purgeDateOf,
   type AdminActionDetails,
+  type ExtraDesignsSummary,
   type AdminActionKind,
   type AdminActionList,
   type AdminActionRow,
@@ -31,6 +32,7 @@ import {
   billingStateSelect,
   billingSummaryOf,
 } from '../billing/billing-row';
+import { ExtraDesignsService } from '../billing/extra-designs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitesUrlService } from '../sites/sites-url.service';
 import { AdminAuditService } from './admin-audit.service';
@@ -123,6 +125,7 @@ export class AdminReadService {
     private readonly prisma: PrismaService,
     private readonly audit: AdminAuditService,
     private readonly urls: SitesUrlService,
+    private readonly extra: ExtraDesignsService,
   ) {}
 
   /** « Clients »: newest sign-up first, 25 per page, with a count per chip (search applied). */
@@ -278,10 +281,11 @@ export class AdminReadService {
         include: actionInclude,
       }),
     ]);
+    const extra = await this.extra.summaries(sites.map((site) => site.id));
     return {
       client,
       viewedAt: iso(view.createdAt),
-      sites: sites.map((site) => this.toClientSite(site)),
+      sites: sites.map((site) => this.toClientSite(site, extra.get(site.id))),
       orders: {
         items: orders.map(toOrderRow),
         total: orderStats._count._all,
@@ -358,7 +362,7 @@ export class AdminReadService {
       where: { id: siteId },
       select: clientSiteSelect,
     });
-    return this.toClientSite(site);
+    return this.toClientSite(site, await this.extra.summaryOf(site.id));
   }
 
   /** « Vue d'ensemble » (decision `admin-ui-design`). */
@@ -647,7 +651,7 @@ export class AdminReadService {
     );
   }
 
-  private toClientSite(site: SiteForCard): AdminClientSite {
+  private toClientSite(site: SiteForCard, extraDesigns?: ExtraDesignsSummary): AdminClientSite {
     const online = site.status === 'published' && !site.deletedAt && site.subdomain;
     return {
       id: site.id,
@@ -662,7 +666,8 @@ export class AdminReadService {
       orderCount: site._count.orders,
       activeDesignNumber: site.activeDesign?.number ?? null,
       customDesignCount: site.customDesignCount,
-      billing: adminBillingOf(site.subscription),
+      // The extra AI designs billed and to bill, read-only (step 47, decision `paid-design-admin`).
+      billing: adminBillingOf(site.subscription, new Date(), extraDesigns),
       deletedAt: isoOrNull(site.deletedAt),
       purgeAt: purgeAtOf(site.deletedAt),
       restorable: site.deletedAt ? isRestorable(site.deletedAt) : false,

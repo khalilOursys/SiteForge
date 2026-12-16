@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingCoreModule } from '../billing/billing-core.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
 import { FilesModule } from '../files/files.module';
 import { PlansModule } from '../plans/plans.module';
@@ -14,7 +15,7 @@ import { DesignQualityService } from './quality/design-quality.service';
  * published page, and their browser checks (`DesignQualityService`, decision `design-checks`).
  */
 @Module({
-  imports: [SitesModule, FilesModule, PlansModule, CatalogueModule],
+  imports: [SitesModule, FilesModule, PlansModule, CatalogueModule, BillingCoreModule],
   controllers: [DesignsController],
   providers: [designGeneratorProvider, DesignsService, DesignQualityService],
   // DesignsService: the publishing snapshot and the published page (PublishingModule).

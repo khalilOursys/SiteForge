@@ -7,10 +7,13 @@ import {
   billingAlertOf,
   billingHasPortal,
   billingNeedsCheckout,
+  extraDesignsToBillLabel,
   TRIAL_DAYS,
   type BillingAlert,
   type BillingInterval,
   type BillingPrice,
+  type BillingState,
+  type ExtraDesignsSummary,
   type SiteBillingResponse,
   type SiteBillingSummary,
 } from '@siteforge/shared';
@@ -48,6 +51,38 @@ export function showBillingPanel() {
   const panel = document.getElementById(BILLING_PANEL_ID);
   panel?.scrollIntoView({ block: 'start' });
   panel?.focus({ preventScroll: true });
+}
+
+/** When the extra AI designs to bill will be paid, by billing state (decision `paid-design-trial`). */
+function extraDesignsWhen(state: BillingState): string {
+  if (state === 'none' || state === 'trial')
+    return 'Ajoutés à votre premier paiement de l’abonnement.';
+  if (state === 'blocked') return 'Ajoutés à votre prochain paiement de l’abonnement.';
+  return 'Ajoutés à votre prochaine facture d’abonnement.';
+}
+
+/**
+ * « Designs IA à facturer : 3 × 1,00 € » (step 47, T095, decision `paid-design-display`): the
+ * extra AI designs made and not paid yet; nothing when there are none.
+ */
+export function ExtraDesignsToBill({
+  summary,
+  state,
+  compact = false,
+}: {
+  summary: ExtraDesignsSummary;
+  state: BillingState;
+  compact?: boolean;
+}) {
+  const label = extraDesignsToBillLabel(summary);
+  if (!label) return null;
+  if (compact) return <p className="tabular-nums">{label}</p>;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+      <p className="font-semibold text-slate-900 tabular-nums">{label}</p>
+      <p className="text-xs text-slate-600">{extraDesignsWhen(state)}</p>
+    </div>
+  );
 }
 
 const BUTTON_PRIMARY =
@@ -272,6 +307,8 @@ export function SiteBillingPanel({
         </p>
       )}
 
+      <ExtraDesignsToBill summary={billing.extraDesigns} state={state} />
+
       {billingNeedsCheckout(state) && (
         <div className="space-y-3">
           {canPay ? (
@@ -366,7 +403,15 @@ export function SiteBillingLine({
 }) {
   const [redirecting, setRedirecting] = useState(false);
   const { state } = billing;
-  if (state === 'none') return null;
+  const toBill = <ExtraDesignsToBill summary={billing.extraDesigns} state={state} compact />;
+  // Never published: no subscription line, only the extra designs waiting for the first payment.
+  if (state === 'none') {
+    return extraDesignsToBillLabel(billing.extraDesigns) ? (
+      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800">
+        {toBill}
+      </div>
+    ) : null;
+  }
 
   const manage = async () => {
     setRedirecting(true);
@@ -416,7 +461,10 @@ export function SiteBillingLine({
     <div
       className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${tone}`}
     >
-      <p className={state === 'blocked' ? 'font-semibold' : undefined}>{text}</p>
+      <div className="min-w-0 space-y-0.5">
+        <p className={state === 'blocked' ? 'font-semibold' : undefined}>{text}</p>
+        {toBill}
+      </div>
       {billingNeedsCheckout(state) ? (
         <button
           type="button"
