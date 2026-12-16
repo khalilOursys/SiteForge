@@ -1195,6 +1195,30 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('<a class="sf-chip" href="/boutique"><span>Catégorie : Vêtements'));
   });
 
+  it('shows a category’s subcategories above its products, and a subcategory’s parent (T050)', () => {
+    const body = (route: Parameters<typeof shopPage>[0]) =>
+      shopPage(route).html.split('</head>')[1];
+    const level1 = body({ page: 'category', slug: 'vetements' });
+    const row = level1.slice(level1.indexOf('<nav class="sf-subcats"'));
+    assert.ok(row.startsWith('<nav class="sf-subcats" aria-labelledby="sf-subcats-title">'));
+    assert.ok(row.indexOf('<a class="sf-chip" href="/categorie/robes"><span>Robes</span>') > 0);
+    assert.ok(
+      row.indexOf('sf-subcats') < row.indexOf('class="sf-products"'),
+      'before the products',
+    );
+    const filtered = shopPage(
+      { page: 'category', slug: 'vetements' },
+      { filters: parseShopFilters('?tri=prix-croissant') },
+    );
+    assert.ok(
+      filtered.html.includes('<a class="sf-chip" href="/categorie/robes?tri=prix-croissant">'),
+    );
+    const sub = body({ page: 'category', slug: 'robes' });
+    assert.ok(!sub.includes('class="sf-subcats"'));
+    assert.ok(sub.includes('<li><a href="/categorie/vetements">Vêtements</a></li>'), 'parent link');
+    assert.ok(!body({ page: 'catalogue' }).includes('class="sf-subcats"'));
+  });
+
   it('shows Lina’s product cards: badges, second picture, quick add', () => {
     const { html } = shopPage({ page: 'catalogue' });
     const body = html.split('</head>')[1];

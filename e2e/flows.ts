@@ -84,7 +84,7 @@ export const visible = (locator: Locator): Locator => locator.filter({ visible: 
 export async function openShopCategory(root: Page | FrameLocator, name: string): Promise<void> {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const link = root
-    .getByRole('navigation', { name: 'Catégories' })
+    .getByRole('navigation', { name: 'Catégories', exact: true })
     .getByRole('link', { name: new RegExp(`^${escaped} \\(\\d+\\)$`) });
   // An off-screen frame gets no animation frames in Chromium, and the drawer opens in one.
   if ('owner' in root) await root.owner().scrollIntoViewIfNeeded();

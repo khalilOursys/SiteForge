@@ -520,6 +520,16 @@ function listingPage(
     ...(filters.q ? [{ label: `Recherche : « ${filters.q} »`, href: without({ q: '' }) }] : []),
     ...(filters.stock ? [{ label: 'En stock uniquement', href: without({ stock: false }) }] : []),
   ];
+  // A level-1 category page shows its subcategories first, then its products (T050): the
+  // sidebar's list is hidden in the « Filtres » drawer under 992 px, so they get their own row.
+  const subcategories =
+    category && !category.parentId && !missing
+      ? shop.subsOf(category.id).map((sub) => ({
+          name: sub.name,
+          href: `${shop.href(sub)}${query}`,
+          count: shop.productsIn(sub).length,
+        }))
+      : [];
   const title = missing?.title ?? category?.name ?? 'Boutique';
   const breadcrumbs = [HOME_CRUMB];
   if (category || missing) breadcrumbs.push(BOUTIQUE_CRUMB);
@@ -542,6 +552,7 @@ function listingPage(
       missing: Boolean(missing),
       breadcrumbs,
       categories,
+      subcategories,
       products,
       countLabel: filtered
         ? `${plural(products.length, 'produit', 'produits')} sur ${all.length}`
