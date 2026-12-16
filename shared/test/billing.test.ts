@@ -10,6 +10,8 @@ import {
   extendedTrialEnd,
   isBillingInterval,
   isSiteBlocked,
+  PAYMENT_FORM_MESSAGES,
+  paymentFailureMessage,
   siteBillingState,
   TRIAL_DAYS,
   trialEndOf,
@@ -146,5 +148,23 @@ describe('subscription billing states (T091–T093)', () => {
     assert.equal(isBillingInterval('year'), true);
     assert.equal(isBillingInterval('week'), false);
     assert.equal(isBillingInterval(undefined), false);
+  });
+});
+
+describe('payment form messages (step 50, T100)', () => {
+  it('turns Stripe decline codes into French messages', () => {
+    assert.equal(
+      paymentFailureMessage('insufficient_funds'),
+      PAYMENT_FORM_MESSAGES.insufficientFunds,
+    );
+    assert.equal(paymentFailureMessage('expired_card'), PAYMENT_FORM_MESSAGES.expiredCard);
+    assert.equal(paymentFailureMessage('incorrect_cvc'), PAYMENT_FORM_MESSAGES.incorrectCvc);
+    assert.equal(paymentFailureMessage('generic_decline'), PAYMENT_FORM_MESSAGES.declined);
+    assert.equal(paymentFailureMessage('card_declined'), PAYMENT_FORM_MESSAGES.declined);
+  });
+
+  it('reads a failure without a decline code as a failed 3-D Secure check', () => {
+    assert.equal(paymentFailureMessage(null), PAYMENT_FORM_MESSAGES.authentication);
+    assert.equal(paymentFailureMessage(undefined), PAYMENT_FORM_MESSAGES.authentication);
   });
 });

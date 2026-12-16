@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ExternalLink, Loader2, Store } from 'lucide-react';
-import { billingHasPortal, RECOVERY_DAYS, type SiteBillingSummary } from '@siteforge/shared';
+import {
+  BILLING_MESSAGES,
+  billingHasPortal,
+  RECOVERY_DAYS,
+  type SiteBillingSummary,
+} from '@siteforge/shared';
 import {
   fetchDashboard,
   type ApiDashboardSite,
@@ -11,7 +16,8 @@ import type { SiteProject, SiteStatus } from '../types/builder';
 import { manageHref } from '../lib/manageLinks';
 import { formatDateTimeFr, logoSrc } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
-import { SiteBillingBanner, SiteBillingLine } from './SiteBilling';
+import { PaymentModal } from './PaymentModal';
+import { billingPackLabel, SiteBillingBanner, SiteBillingLine } from './SiteBilling';
 
 /** A confirmation the app shows in its modal (same shape as `App`'s `ConfirmModalState`). */
 interface ConfirmRequest {
@@ -99,6 +105,9 @@ export function SitesDashboard({
   const [accountPassword, setAccountPassword] = useState('');
   const [accountError, setAccountError] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+  /** The site whose payment modal is open (step 50, T100). */
+  const [payingSiteId, setPayingSiteId] = useState<string | null>(null);
+  const payPoll = useRef(0);
 
   /** Applies a fresh `GET /api/dashboard` answer. */
   const apply = useCallback(
@@ -135,6 +144,37 @@ export function SitesDashboard({
       cancelled = true;
     };
   }, [userId, apply]);
+
+  // After a payment in the modal: read the dashboard again until Stripe's webhook has made the
+  // subscription active (15 reads, 2 s apart, as Step 8).
+  const waitForPayment = useCallback(
+    (siteId: string) => {
+      window.clearTimeout(payPoll.current);
+      const poll = (attempt: number) => {
+        fetchDashboard()
+          .then((fresh) => {
+            apply(fresh);
+            const state = fresh.sites.find((s) => s.id === siteId)?.billing.state;
+            if (state === 'active' || state === 'past_due') {
+              onToast(BILLING_MESSAGES.paymentConfirmed, 'success');
+              return;
+            }
+            if (attempt < 15) payPoll.current = window.setTimeout(() => poll(attempt + 1), 2000);
+          })
+          .catch(() => undefined);
+      };
+      poll(1);
+    },
+    [apply, onToast],
+  );
+  useEffect(() => () => window.clearTimeout(payPoll.current), []);
+
+  /** « Payer »: the payment modal; a failed renewal goes to Step 8 (the card is in the portal). */
+  const payFor = (siteId: string) => {
+    if (billing[siteId]?.state === 'past_due') onOpenSite(siteId, 8);
+    else setPayingSiteId(siteId);
+  };
+  const payingSite = payingSiteId ? sites.find((s) => s.id === payingSiteId) : undefined;
 
   if (!user) {
     return (
@@ -368,7 +408,7 @@ export function SitesDashboard({
                   ]
                 : [],
             )}
-            onPay={(siteId) => onOpenSite(siteId, 8)}
+            onPay={payFor}
           />
           <ul className="space-y-4" aria-busy={freshStatus === 'loading'}>
             {sites.map((site, idx) => {
@@ -462,7 +502,7 @@ export function SitesDashboard({
                       <SiteBillingLine
                         siteId={site.id}
                         billing={billing[site.id]}
-                        onPay={() => onOpenSite(site.id, 8)}
+                        onPay={() => payFor(site.id)}
                         onToast={onToast}
                       />
                     )}
@@ -674,6 +714,16 @@ export function SitesDashboard({
           </button>
         )}
       </section>
+
+      {payingSite && (
+        <PaymentModal
+          siteId={payingSite.id}
+          siteName={payingSite.plan?.businessName || payingSite.name}
+          packLabel={billingPackLabel(payingSite.pack)}
+          onClose={() => setPayingSiteId(null)}
+          onPaid={() => waitForPayment(payingSite.id)}
+        />
+      )}
     </div>
   );
 }

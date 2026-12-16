@@ -275,6 +275,56 @@ export const BILLING_RETURN_PARAM = 'paiement';
 export const BILLING_RETURN_SUCCESS = 'succes';
 export const BILLING_RETURN_CANCEL = 'annule';
 export const BILLING_RETURN_REDIRECT = 'retour';
+/** A blocked site's « Réactiver le site » link: Step 8 opens the payment modal at once (step 50). */
+export const BILLING_RETURN_PAY = 'payer';
+
+/** The payment modal's French texts (step 50, T100). */
+export const PAYMENT_FORM_MESSAGES = {
+  title: 'Payer l’abonnement',
+  loading: 'Préparation du paiement sécurisé…',
+  stripeUnavailable:
+    'Le formulaire de paiement n’a pas pu se charger (bloqueur de publicités, connexion…). Vous pouvez payer sur la page sécurisée de Stripe.',
+  hostedFallback: 'Payer sur la page Stripe',
+  declined:
+    'Votre banque a refusé le paiement : rien n’a été prélevé. Réessayez ou utilisez une autre carte.',
+  authentication:
+    'La vérification de votre banque (3-D Secure) n’a pas abouti : rien n’a été prélevé. Vous pouvez réessayer.',
+  insufficientFunds:
+    'Paiement refusé pour provision insuffisante : rien n’a été prélevé. Utilisez une autre carte.',
+  expiredCard: 'Cette carte a expiré : utilisez une autre carte.',
+  incorrectCvc: 'Le code de sécurité (CVC) est incorrect : vérifiez-le et réessayez.',
+  network: 'La connexion au service de paiement a échoué. Vérifiez votre connexion et réessayez.',
+  checkCard: 'Vérifiez les informations de votre carte ci-dessus, puis réessayez.',
+  success: 'Paiement accepté, merci !',
+  successDetail:
+    'Votre abonnement s’active dans quelques secondes : la page se met à jour toute seule.',
+  secureNote:
+    'Les données de votre carte sont saisies chez notre prestataire Stripe et ne passent jamais par SiteForge.',
+} as const;
+
+/**
+ * The French message for a refused payment (step 50), from Stripe's decline code. `null` (no code)
+ * is usually a failed or cancelled 3-D Secure check.
+ */
+export function paymentFailureMessage(declineCode: string | null | undefined): string {
+  switch (declineCode) {
+    case null:
+    case undefined:
+    case '':
+      return PAYMENT_FORM_MESSAGES.authentication;
+    case 'insufficient_funds':
+      return PAYMENT_FORM_MESSAGES.insufficientFunds;
+    case 'expired_card':
+      return PAYMENT_FORM_MESSAGES.expiredCard;
+    case 'incorrect_cvc':
+    case 'invalid_cvc':
+      return PAYMENT_FORM_MESSAGES.incorrectCvc;
+    case 'authentication_required':
+      return PAYMENT_FORM_MESSAGES.authentication;
+    default:
+      return PAYMENT_FORM_MESSAGES.declined;
+  }
+}
 
 export const BILLING_INTERVAL_LABELS: Record<BillingInterval, string> = {
   month: 'mois',

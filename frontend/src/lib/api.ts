@@ -26,7 +26,10 @@ import {
   type DesignRequest,
   type SiteDesignSource,
   type SiteDesignsResponse,
+  type BillingCheckoutForm,
+  type BillingCheckoutHosted,
   type BillingCheckoutResponse,
+  type BillingCheckoutUi,
   type BillingCheckoutStatusResponse,
   type BillingInterval,
   type BillingRedirectResponse,
@@ -691,21 +694,33 @@ export function fetchSiteBilling(siteId: string) {
 }
 
 /**
- * « Payer »: Stripe's hosted payment page to open (`url`). Step 50 part A: the API's default is
- * now the in-builder form (`ui: 'elements'`); the builder asks for the hosted page until its
- * payment modal exists (part B).
+ * « Payer » (step 50, T100): a new Checkout session for the site, which expires the earlier open
+ * one (its pending extra designs move to the new one, never billed twice). `elements` (default)
+ * answers what the payment modal needs (client secret, publishable key, Stripe's lines and total);
+ * `hosted` answers Stripe's hosted page, the fallback when Stripe.js can't load.
  */
-export async function startBillingCheckout(
+export function createBillingCheckout(
   siteId: string,
   interval: BillingInterval,
-): Promise<BillingRedirectResponse> {
+  ui: 'elements',
+): Promise<BillingCheckoutForm>;
+export function createBillingCheckout(
+  siteId: string,
+  interval: BillingInterval,
+  ui: 'hosted',
+): Promise<BillingCheckoutHosted>;
+export async function createBillingCheckout(
+  siteId: string,
+  interval: BillingInterval,
+  ui: BillingCheckoutUi,
+): Promise<BillingCheckoutResponse> {
   const res = await apiRequest<BillingCheckoutResponse>(
     'POST',
     `/sites/${encodeURIComponent(siteId)}/billing/checkout`,
-    { interval, ui: 'hosted' },
+    { interval, ui },
   );
-  if (res.ui !== 'hosted') throw new Error('Unexpected checkout answer');
-  return { url: res.url };
+  if (res.ui !== ui) throw new Error('Unexpected checkout answer');
+  return res;
 }
 
 /**

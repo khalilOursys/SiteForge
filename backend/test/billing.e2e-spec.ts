@@ -577,7 +577,8 @@ describe('Subscription billing (e2e)', () => {
   it('blocks every page and public route of a site whose trial ended unpaid (T093)', async () => {
     const { cookie } = await newClient();
     const { siteId, subdomain } = await blockedSite(cookie, `Primeur ${run}`, 'ecommerce');
-    const ownerUrl = `http://localhost:3000/?site=${siteId}`;
+    // The blocked site's link opens Step 8's payment modal at once (step 50).
+    const ownerUrl = `http://localhost:3000/?site=${siteId}&paiement=payer`;
 
     const neutral = await publicSite(subdomain).expect(503);
     expect(neutral.body).toEqual({
@@ -600,7 +601,9 @@ describe('Subscription billing (e2e)', () => {
       expect(page.headers['cache-control']).toBe('no-store');
       expect(page.headers['content-security-policy']).toContain("default-src 'none'");
       expect(page.text).toContain('Ce site est momentanément indisponible');
-      expect(page.text).toContain(`<a href="${ownerUrl}">Réactiver le site</a>`);
+      expect(page.text).toContain(
+        `<a href="${ownerUrl.replace('&', '&amp;')}">Réactiver le site</a>`,
+      );
       // Neutral: nothing about the client's billing, nor their business.
       expect(page.text).not.toMatch(/abonnement|impayé|Primeur/i);
     }
