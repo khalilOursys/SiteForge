@@ -16,7 +16,7 @@ export interface ExportFile {
   content: Buffer;
 }
 
-export type ExportPack = 'pack1';
+export type ExportPack = 'pack1' | 'pack2';
 
 /** The shared modules a generated site's page needs: the engine's entry points. */
 const ENGINE_ENTRIES = [
@@ -34,14 +34,22 @@ const TEMPLATE_SKIP = ['node_modules', 'dist', 'src/engine', 'src/design', 'src/
 
 const toPosix = (path: string) => path.split(sep).join(posix.sep);
 
-async function walk(dir: string, root = dir): Promise<string[]> {
+/** Whether `rel` is one of `skip` or inside one of them. */
+const skipped = (rel: string, skip: readonly string[]) =>
+  skip.some((path) => rel === path || rel.startsWith(`${path}/`));
+
+async function walk(
+  dir: string,
+  root = dir,
+  skip: readonly string[] = TEMPLATE_SKIP,
+): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const files: string[] = [];
   for (const entry of entries) {
     const full = join(dir, entry.name);
     const rel = toPosix(relative(root, full));
-    if (TEMPLATE_SKIP.some((skip) => rel === skip || rel.startsWith(`${skip}/`))) continue;
-    if (entry.isDirectory()) files.push(...(await walk(full, root)));
+    if (skipped(rel, skip)) continue;
+    if (entry.isDirectory()) files.push(...(await walk(full, root, skip)));
     else if (entry.isFile()) files.push(rel);
   }
   return files.sort();
@@ -53,6 +61,31 @@ export async function templateFiles(sourceDir: string, pack: ExportPack): Promis
   const paths = await walk(root);
   return Promise.all(
     paths.map(async (path) => ({ path, content: await readFile(join(root, path)) })),
+  );
+}
+
+/**
+ * The files of one folder of the repository (`backend`, `shared`…), as paths under that folder's
+ * name, minus `skip` (paths relative to the folder), every `*.spec.ts`, `.env*` and `*.tsbuildinfo`.
+ */
+export async function repositoryFiles(
+  sourceDir: string,
+  folder: string,
+  skip: readonly string[],
+): Promise<ExportFile[]> {
+  const root = join(sourceDir, folder);
+  // Never an environment file (secrets) nor a build cache, whatever the skip list forgets.
+  const paths = (await walk(root, root, skip)).filter(
+    (path) =>
+      !path.endsWith('.spec.ts') &&
+      !path.endsWith('.tsbuildinfo') &&
+      !path.split('/').some((part) => part.startsWith('.env')),
+  );
+  return Promise.all(
+    paths.map(async (path) => ({
+      path: `${folder}/${path}`,
+      content: await readFile(join(root, path)),
+    })),
   );
 }
 

@@ -1,0 +1,19 @@
+{
+  "name": "ma-boutique",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "serve": "node scripts/start.mjs --no-build",
+    "build": "npm run build -w shared && npm run build -w backend && npm run build -w frontend"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

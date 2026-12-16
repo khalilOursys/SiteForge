@@ -16,6 +16,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "eval:generation": "tsx scripts/eval-generation.ts",
+    "site:import": "tsx scripts/import-site.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

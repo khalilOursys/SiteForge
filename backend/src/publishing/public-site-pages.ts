@@ -35,6 +35,14 @@ export { DEFAULT_PUBLIC_SITE_DIR } from './site-page-assets';
 /** Vite's hashed assets, the only other files served on a site's host. */
 const ASSETS_PREFIX = '/assets/';
 
+/**
+ * Single-site mode (step 31, the exported Pack 2 shop, decision `pack2-export-admin`): the owner's
+ * « Gérer » space, the frontend build's `index.html` at `/sites/<id>/gerer…` (the React app picks
+ * the space from the path, `MANAGE_PATH_PATTERN` in the frontend), and the short address `/gerer`.
+ */
+const MANAGE_PATH = /^\/sites\/([0-9a-f-]{36})\/gerer(?:\/|$)/i;
+const MANAGE_SHORT_PATH = /^\/gerer\/?$/;
+
 const logger = new Logger('PublicSitePages');
 
 function isApiPath(path: string): boolean {
@@ -134,6 +142,13 @@ export function publicSitePages(
       );
       return;
     }
+    if (
+      urls.singleSiteSubdomain &&
+      (MANAGE_PATH.test(req.path) || MANAGE_SHORT_PATH.test(req.path))
+    ) {
+      void sendManageSpace(req, res, resolver, root);
+      return;
+    }
     const route = parseSitePath(req.path);
     if (!route) {
       sendStatusPage(res, 'not-found');
@@ -207,6 +222,50 @@ export function publicSitePages(
       }
     })();
   };
+}
+
+/**
+ * The « Gérer » space of the exported shop (single-site mode): `/gerer` redirects to
+ * `/sites/<id>/gerer`, which gets the frontend build's `index.html` (only for the shop's own id;
+ * the API checks the owner's session). 404 page without a published site or another id; 503
+ * without a frontend build.
+ */
+async function sendManageSpace(
+  req: Request,
+  res: Response,
+  resolver: PublicSiteResolver,
+  root: string,
+): Promise<void> {
+  try {
+    const resolved = await resolver.find(req.hostname);
+    const siteId = resolved?.site.id;
+    const asked = MANAGE_PATH.exec(req.path)?.[1]?.toLowerCase();
+    if (!siteId || resolved.site.pack !== 'ecommerce' || (asked && asked !== siteId)) {
+      sendStatusPage(res, 'not-found');
+      return;
+    }
+    if (!asked) {
+      res.set('Cache-Control', 'no-store').redirect(302, `/sites/${siteId}/gerer`);
+      return;
+    }
+    pageHeaders(res);
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.sendFile('index.html', { root, dotfiles: 'deny' }, (error?: Error) => {
+      if (error && !res.headersSent) {
+        logger.error('index.html not found in the frontend build: build the frontend');
+        sendStatusPage(res, 'unavailable');
+      }
+    });
+  } catch (error) {
+    if (error instanceof SiteSuspendedException) {
+      sendStatusPage(res, 'suspended', error.ownerUrl);
+      return;
+    }
+    if (!(error instanceof HttpException)) {
+      logger.error(`Manage space failed: ${error instanceof Error ? error.name : 'error'}`);
+    }
+    sendStatusPage(res, 'unavailable');
+  }
 }
 
 /** The raw query string of a request (`q=lin&tri=prix-croissant`), without the `?`. */

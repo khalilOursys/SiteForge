@@ -47,7 +47,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['backend/**/*.ts', 'shared/**/*.{ts,mjs}', '*.{js,mjs,cjs}', '**/vite.config.ts'],
+    files: [
+      'backend/**/*.ts',
+      'shared/**/*.{ts,mjs}',
+      '*.{js,mjs,cjs}',
+      '**/vite.config.ts',
+      'export-templates/*/scripts/*.mjs',
+    ],
     languageOptions: {
       globals: globals.node,
     },
