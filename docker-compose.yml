@@ -1,0 +1,27 @@
+# Development database (step 03, T034): PostgreSQL 16 in a container, next to the Windows
+# service postgresql-x64-16, which keeps port 5432 (decision local-db-after-docker).
+# Credentials come from the root .env (copy .env.example). Start it with `npm run db:up`.
+name: siteforge
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-siteforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the root .env (copy .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-siteforge}
+    ports:
+      # Bound to this machine only; 5433 on the host so the Windows service keeps 5432.
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  db-data:
