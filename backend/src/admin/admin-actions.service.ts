@@ -5,12 +5,14 @@ import {
   type AdminActionKind,
   type AdminClientPage,
   type AdminClientSite,
+  type SiteExportSource,
 } from '@siteforge/shared';
 import { AccountService, type AccountExport } from '../account/account.service';
 import { AuthService } from '../auth/auth.service';
 import { BillingService } from '../billing/billing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PublishingService } from '../publishing/publishing.service';
+import { SiteExportService, type PreparedExport } from '../site-export/site-export.service';
 import { SitesService } from '../sites/sites.service';
 import { AdminAuditService } from './admin-audit.service';
 import { AdminReadService } from './admin-read.service';
@@ -40,6 +42,7 @@ export class AdminActionsService {
     private readonly auth: AuthService,
     private readonly account: AccountService,
     private readonly billing: BillingService,
+    private readonly siteExport: SiteExportService,
   ) {}
 
   /** « Dépublier »: `PublishingService.unpublish()`. 409 when the site isn't online. */
@@ -108,6 +111,26 @@ export class AdminActionsService {
     return this.account.export(clientId);
   }
 
+  /**
+   * « Exporter en projet React » / « Exporter la boutique » (step 31, T061–T062): every check of
+   * `SiteExportService.prepare()` (404, 409), then `site.export` is logged with the pack and the
+   * version, **before** the files are read, like the GDPR export. The caller builds and sends the zip.
+   */
+  async exportSite(
+    actor: AdminActor,
+    siteId: string,
+    source: SiteExportSource,
+  ): Promise<PreparedExport> {
+    const { id } = await this.findSite(siteId);
+    const site = await this.prisma.site.findUniqueOrThrow({ where: { id } });
+    const prepared = await this.siteExport.prepare(site, source);
+    await this.log(actor, 'site.export', site.clientId, site.id, {
+      pack: prepared.pack,
+      source: prepared.source,
+    });
+    return prepared;
+  }
+
   /** A site with its owner's deletion date; 404 « Site introuvable. » (also a malformed id). */
   private async findSite(siteId: string) {
     const site = UUID_PATTERN.test(siteId)
@@ -131,7 +154,7 @@ export class AdminActionsService {
     action: Exclude<AdminActionKind, 'admin.login' | 'admin.password' | 'client.view'>,
     clientId: string,
     siteId: string | null,
-    extra: Pick<AdminActionDetails, 'sites' | 'days' | 'trialEndsAt'> = {},
+    extra: Pick<AdminActionDetails, 'sites' | 'days' | 'trialEndsAt' | 'pack' | 'source'> = {},
   ): Promise<void> {
     const details = { ...(actor.reason ? { reason: actor.reason } : {}), ...extra };
     await this.audit.log({

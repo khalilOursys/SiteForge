@@ -13,8 +13,9 @@ import type {
   AdminPage,
   AdminSiteFilter,
   AdminSiteList,
+  SiteExportSource,
 } from '@siteforge/shared';
-import { ApiError, apiRequest } from '../lib/api';
+import { ApiError, apiDownload, apiRequest, type ApiDownload } from '../lib/api';
 
 /**
  * Client of the admin API (step 40, T075; backend `src/admin/`). The admin session is the
@@ -125,6 +126,26 @@ export function restoreClient(
 /** The client's GDPR export (the same document as their own « Télécharger mes données »). */
 export function exportClient(clientId: string, reason: string): Promise<unknown> {
   return adminRequest('POST', `/clients/${encodeURIComponent(clientId)}/export`, { reason });
+}
+
+/**
+ * « Exporter en projet React » / « Exporter la boutique » (step 31): the zip and its name. A shop
+ * is always exported from its published version, whatever `source` says.
+ */
+export async function exportSite(
+  siteId: string,
+  reason: string,
+  source: SiteExportSource,
+): Promise<ApiDownload> {
+  try {
+    return await apiDownload('POST', `/admin/sites/${encodeURIComponent(siteId)}/export`, {
+      reason,
+      source,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) sessionLost?.();
+    throw error;
+  }
 }
 
 export function fetchSites(params: {

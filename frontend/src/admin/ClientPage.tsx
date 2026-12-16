@@ -3,6 +3,7 @@ import {
   canExtendTrial,
   designLabel,
   formatDesignPrice,
+  SITE_EXPORT_LABELS,
   STANDARD_DESIGN_LABEL,
   TRIAL_DAYS,
   TRIAL_EXTENSION_MAX_DAYS,
@@ -15,6 +16,7 @@ import {
   type AdminOrderDetail,
   type AdminOrderFilter,
   type AdminOrderRow,
+  type SiteExportSource,
   ADMIN_ORDER_FILTERS,
   ORDER_STATUS_LABELS,
 } from '@siteforge/shared';
@@ -25,13 +27,15 @@ import {
   Download,
   ExternalLink,
   EyeOff,
+  FileArchive,
   RotateCcw,
 } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { apiErrorMessage } from '../lib/api';
-import { downloadJson, formatEur } from '../lib/storage';
+import { downloadBlob, downloadJson, formatEur } from '../lib/storage';
 import {
   exportClient,
+  exportSite,
   extendTrial,
   fetchClientOrder,
   fetchClientOrders,
@@ -186,6 +190,49 @@ export function ClientPage({ clientId, admin }: { clientId: string; admin: Admin
     });
   };
 
+  /**
+   * « Exporter en projet React » (Pack 1: the published version or the draft) / « Exporter la
+   * boutique » (Pack 2: the published shop, the whole application with its data) (step 31).
+   */
+  const askExportSite = (site: AdminClientSite) => {
+    setStatus('');
+    const shop = site.pack === 'ecommerce';
+    const name = site.subdomain ?? site.name;
+    const published = site.status === 'published';
+    setConfirm({
+      title: shop ? `Exporter la boutique ${name} ?` : `Exporter ${name} en projet React ?`,
+      description: shop
+        ? `Le fichier zip contient l’application complète de la boutique (serveur, « Gérer » et site), son catalogue, ses commandes et les comptes de ses clients : des données personnelles. Il est téléchargé sur cet appareil : transmettez-le à ${client.email} par un moyen sûr.`
+        : `Le fichier zip contient un projet Vite + React qui affiche le site ${site.name} comme en ligne, avec ses images. Il se lance avec npm install puis npm run dev.`,
+      confirmLabel: 'Télécharger l’export',
+      tone: 'primary',
+      icon: <FileArchive className={DIALOG_ICON} strokeWidth={1.8} aria-hidden="true" />,
+      choice:
+        !shop && published
+          ? {
+              legend: 'Version à exporter',
+              initial: 'published',
+              options: [
+                { value: 'published', label: 'Version publiée', hint: 'Le site tel qu’en ligne.' },
+                {
+                  value: 'draft',
+                  label: 'Brouillon',
+                  hint: 'Avec les modifications pas encore republiées.',
+                },
+              ],
+            }
+          : undefined,
+      run: async (reason, _number, choice) => {
+        const source: SiteExportSource =
+          shop || (published && choice !== 'draft') ? 'published' : 'draft';
+        const { blob, fileName } = await exportSite(site.id, reason, source);
+        downloadBlob(blob, fileName ?? `${name}.zip`);
+        logged('site.export', reason, site, { pack: shop ? 'pack2' : 'pack1', source });
+        setStatus(`Export de ${site.name} téléchargé. L’action est inscrite dans le journal.`);
+      },
+    });
+  };
+
   const askExtendTrial = (site: AdminClientSite) => {
     setStatus('');
     const blocked = site.billing.state === 'blocked';
@@ -304,6 +351,7 @@ export function ClientPage({ clientId, admin }: { clientId: string; admin: Admin
                     onUnpublish={() => askUnpublish(site)}
                     onRestore={() => askRestoreSite(site)}
                     onExtendTrial={() => askExtendTrial(site)}
+                    onExport={() => askExportSite(site)}
                   />
                 ))}
               </div>
@@ -445,14 +493,18 @@ function SiteCard({
   onUnpublish,
   onRestore,
   onExtendTrial,
+  onExport,
 }: {
   site: AdminClientSite;
   accountDeleted: boolean;
   onUnpublish: () => void;
   onRestore: () => void;
   onExtendTrial: () => void;
+  onExport: () => void;
 }) {
   const online = site.status === 'published' && !site.deletedAt;
+  // A shop is exported from its published version; a showcase site also from its draft (step 31).
+  const exportable = !site.deletedAt && (site.pack === 'showcase' || online);
   const extendable = !site.deletedAt && !accountDeleted && canExtendTrial(site.billing.state);
   return (
     <article className={`${CARD} flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 p-5`}>
@@ -557,7 +609,14 @@ function SiteCard({
             <span className="sr-only"> de {site.name}</span>
           </button>
         )}
-        {!site.deletedAt && !online && !extendable && (
+        {exportable && (
+          <button type="button" className={BTN_OUTLINE} onClick={onExport}>
+            <FileArchive className={ICON_SM} strokeWidth={1.8} aria-hidden="true" />
+            {SITE_EXPORT_LABELS[site.pack === 'ecommerce' ? 'pack2' : 'pack1']}
+            <span className="sr-only"> {site.name}</span>
+          </button>
+        )}
+        {!site.deletedAt && !online && !extendable && !exportable && (
           <p className="m-0 text-[13px] text-slate-600">Aucune action possible sur un brouillon.</p>
         )}
       </div>

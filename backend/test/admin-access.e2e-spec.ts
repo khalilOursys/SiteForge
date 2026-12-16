@@ -527,6 +527,8 @@ describe('Admin access, route by route (e2e)', () => {
       'AdminPanelController.restoreSite': deletedSiteId,
       'AdminPanelController.extendTrial': publishedSiteId,
       'AdminPanelController.restoreClient': deletedClient.id,
+      // Step 31: unpublished by then (routes run in order), so its draft is exported.
+      'AdminPanelController.exportSite': publishedSiteId,
     };
     const hashes = (
       await prisma.adminSession.findMany({ where: { adminId: { in: adminIds } } })
@@ -537,6 +539,7 @@ describe('Admin access, route by route (e2e)', () => {
       const res = await call(route, fill(route, id ? { id } : {}), validCookie, {
         reason: 'Vérification étape 41',
         ...(route.name === 'AdminPanelController.extendTrial' ? { days: 2 } : {}),
+        ...(route.name === 'AdminPanelController.exportSite' ? { source: 'draft' } : {}),
       });
       expect([route.name, res.status < 500]).toEqual([route.name, true]);
       if (route.method !== 'put') expect([route.name, res.status]).toEqual([route.name, 200]);

@@ -125,6 +125,53 @@ export async function apiRequest<T>(
   return data as T;
 }
 
+export interface ApiDownload {
+  blob: Blob;
+  /** From `Content-Disposition`, null when the answer names none. */
+  fileName: string | null;
+}
+
+/**
+ * A call that answers a file (the admin's site export, step 31): the body as a Blob and the name
+ * from `Content-Disposition`. Errors are JSON like `apiRequest()`'s.
+ */
+export async function apiDownload(
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<ApiDownload> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'include',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, NETWORK_ERROR_MESSAGE);
+  }
+  if (!res.ok) {
+    let data: unknown;
+    try {
+      data = JSON.parse(await res.text());
+    } catch {
+      data = null;
+    }
+    const fallback = res.status >= 500 ? NETWORK_ERROR_MESSAGE : GENERIC_ERROR_MESSAGE;
+    throw new ApiError(res.status, messageOf(data) ?? fallback, data);
+  }
+  let blob: Blob;
+  try {
+    blob = await res.blob();
+  } catch {
+    throw new ApiError(0, NETWORK_ERROR_MESSAGE);
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null;
+  return { blob, fileName };
+}
+
 export function register(data: {
   name: string;
   email: string;

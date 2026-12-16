@@ -88,6 +88,11 @@ export function downloadJson(data: unknown, fileName: string) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: 'application/json;charset=utf-8',
   });
+  downloadBlob(blob, fileName);
+}
+
+/** Saves `blob` on this device under `fileName` (a zip, a JSON file…). */
+export function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

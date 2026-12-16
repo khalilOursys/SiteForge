@@ -109,6 +109,7 @@ export const ACTION_TONES: Record<AdminActionKind, BadgeTone> = {
   'site.unpublish': 'rose',
   'site.restore': 'green',
   'site.extend-trial': 'blue',
+  'site.export': 'blue',
 };
 
 /** Badge colors of a site's subscription (step 45). */
@@ -153,6 +154,13 @@ export function actionDetails(entry: AdminActionRow): string {
     parts.unshift(`${plural(details.days, 'jour', 'jours')} de plus${until}`);
   }
   if (details?.part === 'orders') parts.push(`Commandes, page ${details.page ?? 1}`);
+  if (entry.action === 'site.export' && details?.pack) {
+    parts.unshift(
+      details.pack === 'pack2'
+        ? 'Boutique complète'
+        : `Projet React, ${details.source === 'draft' ? 'brouillon' : 'version publiée'}`,
+    );
+  }
   if (entry.action === 'client.export' && typeof details?.sites === 'number') {
     parts.push(plural(details.sites, 'site exporté', 'sites exportés', 'Aucun site exporté'));
   }

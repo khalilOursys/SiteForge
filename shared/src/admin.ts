@@ -31,6 +31,7 @@ export const ADMIN_ACTIONS = [
   'site.unpublish',
   'site.restore',
   'site.extend-trial',
+  'site.export',
 ] as const;
 export type AdminActionKind = (typeof ADMIN_ACTIONS)[number];
 
@@ -44,6 +45,21 @@ export const ADMIN_ACTION_LABELS: Record<AdminActionKind, string> = {
   'site.unpublish': 'Site dépublié',
   'site.restore': 'Restauration du site',
   'site.extend-trial': 'Essai prolongé',
+  'site.export': 'Export du site',
+};
+
+/**
+ * The site export (step 31, T061–T062, decision `export-admin-only`): a showcase site becomes a
+ * React project (Pack 1), from its published version or its draft; a shop becomes the whole
+ * application locked to it (Pack 2), always from its published version.
+ */
+export const SITE_EXPORT_SOURCES = ['published', 'draft'] as const;
+export type SiteExportSource = (typeof SITE_EXPORT_SOURCES)[number];
+export type SiteExportPack = 'pack1' | 'pack2';
+/** The site card's button (admin client page). */
+export const SITE_EXPORT_LABELS: Record<SiteExportPack, string> = {
+  pack1: 'Exporter en projet React',
+  pack2: 'Exporter la boutique',
 };
 
 export function isAdminActionKind(value: unknown): value is AdminActionKind {
@@ -167,6 +183,9 @@ export interface AdminActionDetails {
   /** `site.extend-trial`: days added, and the trial's new end (ISO). */
   days?: number;
   trialEndsAt?: string;
+  /** `site.export`: which project, from which version of the site. */
+  pack?: SiteExportPack;
+  source?: SiteExportSource;
 }
 
 /** A log entry, its target resolved now: `client` / `site` are null once purged. */
@@ -323,6 +342,11 @@ export const ADMIN_ACTION_MESSAGES = {
   accountNotDeleted: 'Ce compte n’est pas supprimé.',
   accountDeletedFirst:
     'Le compte de ce client est supprimé : restaurez d’abord le compte, puis le site.',
+  exportNotPublished: 'Ce site n’est pas publié : exportez son brouillon.',
+  exportShopNotPublished:
+    'Cette boutique n’est pas publiée : le projet exporté sert sa version publiée. Elle doit être publiée pour être exportée.',
+  exportNoContent: 'Ce site n’a pas encore de contenu à exporter.',
+  exportSourceInvalid: 'Version à exporter invalide : « published » ou « draft ».',
   invalidFilter: 'Filtre invalide.',
   invalidPage: 'Numéro de page invalide.',
   searchTooLong: `La recherche ne doit pas dépasser ${ADMIN_SEARCH_MAX_LENGTH} caractères.`,

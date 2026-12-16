@@ -48,7 +48,7 @@ export default tseslint.config(
   },
   {
     files: [
-      'backend/**/*.ts',
+      'backend/**/*.{ts,mjs}',
       'shared/**/*.{ts,mjs}',
       '*.{js,mjs,cjs}',
       '**/vite.config.ts',
