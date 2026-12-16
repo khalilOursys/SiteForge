@@ -354,7 +354,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T053, T046
 
 ### T055 : Types de sections boutique dans le générateur
-- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** Terminé
 - **Description :** Le générateur peut ajouter une liste de produits et un panier.
 - **Critères d'acceptation :** Les plans générés avec une boutique s'affichent correctement.
 - **Dépendances :** T010, T050
