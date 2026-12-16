@@ -411,15 +411,15 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 
 ### T061 : Export React du pack 1
 - **Phase :** Plus tard | **Priorité :** Souhaitable | **Estimation :** 4.0 jours | **Statut :** À faire
-- **Description :** Exporter chaque site en projet React avec ses données JSON.
-- **Critères d'acceptation :** Le projet exporté démarre avec npm install et npm run dev.
-- **Dépendances :** T046
+- **Description :** L'administrateur de la plateforme exporte un site du pack 1 en projet React avec ses données JSON, depuis le panneau d'administration (étape 31 ; le client n'a pas de bouton d'export, décision `export-admin-only` du 2026-12-16).
+- **Critères d'acceptation :** Le projet exporté démarre avec npm install et npm run dev. Seul l'administrateur de la plateforme peut exporter, et chaque export est inscrit au journal des actions.
+- **Dépendances :** T046, T075
 
-### T062 : Export du pack 2 avec Docker Compose et PostgreSQL
+### T062 : Export du pack 2 sans Docker
 - **Phase :** Plus tard | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** À faire
-- **Description :** Exporter le backend, la base initialisée et le frontend pour un site.
-- **Critères d'acceptation :** L'export démarre avec docker compose up.
-- **Dépendances :** T046
+- **Description :** L'administrateur de la plateforme exporte le backend, la base initialisée et le frontend d'un site du pack 2, depuis le panneau d'administration, sans Docker (étape 31, décisions `export-admin-only` et `pack2-export-no-docker` du 2026-12-16). La version Docker Compose de cet export est l'étape 32, sans ticket.
+- **Critères d'acceptation :** L'export démarre avec npm install et npm start, sans Docker, et la boutique fonctionne avec les données initialisées. Seul l'administrateur de la plateforme peut exporter, et chaque export est inscrit au journal des actions.
+- **Dépendances :** T046, T053, T075
 
 ## E09 Nouveau template frontend
 
