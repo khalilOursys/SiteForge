@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SiteForge 15 - Billing",
-    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 45 (T091–T093, spec `docs/spec/abonnement.md`): the client pays SiteForge for each published site, after a free trial of 2 days that the first publication starts. Run Register or Login (02 Auth), 03 Sites › Create site, 05 Generation, then 11 Publishing › Publish site (starts the trial).\n\nThe server needs its Stripe TEST keys and prices in `backend/.env` (see `.env.example`); without them `configured` is false and Checkout answers 503. A real test payment: open the `url` of Checkout in a browser, card 4242 4242 4242 4242, with `stripe listen --all-snapshot --forward-to localhost:3001/api/webhooks/billing` running.\n\nThe webhook requests sign their own body: put the server’s `STRIPE_WEBHOOK_SECRET` in the secret environment variable `stripeWebhookSecret` (keep it as a current value, never commit it).\n\nRelated: the 503 of a suspended site is in 11 Publishing, the admin’s « Prolonger l’essai » in 12 Admin.",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 45 (T091–T093, spec `docs/spec/abonnement.md`): the client pays SiteForge for each published site, after a free trial of 2 days that the first publication starts. Run Register or Login (02 Auth), 03 Sites › Create site, 05 Generation, then 11 Publishing › Publish site (starts the trial).\n\nThe server needs its Stripe TEST keys and prices in `backend/.env` (see `.env.example`); without them `configured` is false and Checkout answers 503. Since step 50 (T100) « Payer » is SiteForge's own payment form: Checkout answers a client secret and the publishable key for Stripe's Payment Element (`STRIPE_PUBLISHABLE_KEY` in `backend/.env` too), so a real test payment is made in the builder (Step 8 « Payer », card 4242 4242 4242 4242) with `stripe listen --all-snapshot --forward-to localhost:3001/api/webhooks/billing` running; « Checkout (hosted page) » still gives a `url` to open in a browser.\n\nThe webhook requests sign their own body: put the server’s `STRIPE_WEBHOOK_SECRET` in the secret environment variable `stripeWebhookSecret` (keep it as a current value, never commit it).\n\nRelated: the 503 of a suspended site is in 11 Publishing, the admin’s « Prolonger l’essai » in 12 Admin.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -34,7 +34,7 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
-        "description": "« Payer »: 200 `{ url }`, the Stripe Checkout page to open in a browser; it comes back to `<BUILDER_URL>/?site=<id>&paiement=succes|annule`. The first call creates the client’s Stripe customer (one per account). Nothing is paid until the page is filled in. 400 before the first publication, 404, 409 when a subscription already runs, 503 Stripe not configured or not answering, 429 after 20 per hour per client. Since step 47 (T095) the site's `pending` extra AI designs are a second, one-time line of the same Checkout (quantity = their number): one total, one payment; `checkout.session.completed` marks exactly those designs paid."
+        "description": "« Payer » (step 50, T100): 200 `{ ui: 'elements', clientSecret, publishableKey, interval, lines, totalCents, currency }`, what the builder's payment modal needs to mount Stripe's Payment Element (Checkout session with `ui_mode: 'elements'`, cards only). `lines`: `{ kind: 'subscription' | 'extra-designs', description, quantity, amountCents }` as Stripe computed them, `totalCents` the session's `amount_total` (never constants of the code). `clientSecret` is the session's, never the secret API key; `publishableKey` is `pk_…`. Each call expires the site's earlier open session (reopening the modal or switching the period never bills twice; its pending extra designs move to the new session). After a bank's 3-D Secure redirect the browser comes back to `<BUILDER_URL>/?site=<id>&paiement=retour`. The first call creates the client's Stripe customer (one per account). 400 before the first publication or with an unknown `interval` / `ui`, 404 another client's site, 409 when a subscription already runs or when the previous session was paid and its webhook hasn't come yet (« Votre paiement a déjà été reçu… »), 503 Stripe or `STRIPE_PUBLISHABLE_KEY` not configured (no session created) or Stripe not answering, 429 after 60 per hour per client. Since step 47 (T095) the site's `pending` extra AI designs are a second, one-time line of the same session: one total, one payment; `checkout.session.completed` marks exactly those designs paid."
       }
     },
     {
@@ -57,7 +57,39 @@
           }
         },
         "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
-        "description": "The same with the yearly price of the site’s pack: 200 `{ url }`. Since step 47 (T095) the site's `pending` extra AI designs are a second, one-time line of the same Checkout (quantity = their number): one total, one payment; `checkout.session.completed` marks exactly those designs paid."
+        "description": "The same with the yearly price of the site’s pack: 200 `{ ui: 'elements', clientSecret, publishableKey, interval: 'year', lines, totalCents, currency }`. Switching the period in the modal sends this, which expires the monthly session first."
+      }
+    },
+    {
+      "name": "Checkout (hosted page, fallback)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"interval\": \"month\",\n  \"ui\": \"hosted\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+        "description": "« Payer sur la page Stripe » (step 50, decision `pay-form-fallback`): when Stripe.js can't load in the builder. 200 `{ ui: 'hosted', url }`, Stripe's hosted Checkout page of step 45, which comes back to `<BUILDER_URL>/?site=<id>&paiement=succes|annule`. Same rules as above (the earlier open session is expired first)."
+      }
+    },
+    {
+      "name": "Checkout status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+        "description": "Step 50: the site's last « Payer » session, read from Stripe. 200 `{ status: 'none' | 'open' | 'complete' | 'expired' }`: `none` no session yet, `open` not paid (refused or cancelled), `complete` paid (the subscription becomes active with the webhook), `expired` replaced or past its 24 hours. Step 8 asks after a bank's 3-D Secure page (`?paiement=retour`); nothing is kept in the browser. 404 another client's site, 503 Stripe down."
       }
     },
     {
@@ -211,6 +243,29 @@
             },
             "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
             "description": "400 « Choisissez un abonnement mensuel ou annuel. » (`interval` must be `month` or `year`)."
+          }
+        },
+        {
+          "name": "Checkout - unknown ui (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"interval\": \"month\",\n  \"ui\": \"embedded\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/sites/{{siteId}}/billing/checkout",
+            "description": "400 « Mode de paiement inconnu. » (`ui` must be `elements` or `hosted`; step 50)."
           }
         },
         {

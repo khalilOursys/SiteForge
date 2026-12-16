@@ -3,6 +3,8 @@ import { AlertTriangle, Clock, ExternalLink, Loader2 } from 'lucide-react';
 import {
   BILLING_INTERVAL_LABELS,
   BILLING_MESSAGES,
+  BILLING_RETURN_PAY,
+  BILLING_RETURN_REDIRECT,
   BILLING_RETURN_SUCCESS,
   billingAlertOf,
   billingHasPortal,
@@ -19,17 +21,23 @@ import {
 } from '@siteforge/shared';
 import {
   apiErrorMessage,
+  fetchBillingCheckoutState,
   fetchSiteBilling,
   openBillingPortal,
-  startBillingCheckout,
 } from '../lib/api';
 import { formatDateTimeFr } from '../lib/storage';
+import { PaymentModal } from './PaymentModal';
 
 /** How long Step 8 waits for Stripe's webhook after a payment: 15 reads, 2 s apart. */
 const POLL_ATTEMPTS = 15;
 const POLL_INTERVAL_MS = 2000;
 
 const INTERVAL_NAMES: Record<BillingInterval, string> = { month: 'Mensuel', year: 'Annuel' };
+
+/** « Pack 1 : Site vitrine » / « Pack 2 : Site e-commerce », for the payment modal. */
+export function billingPackLabel(pack: 'vitrine' | 'ecommerce'): string {
+  return pack === 'ecommerce' ? 'Pack 2 : Site e-commerce' : 'Pack 1 : Site vitrine';
+}
 
 function formatPrice(price: BillingPrice): string {
   return new Intl.NumberFormat('fr-FR', {
@@ -38,7 +46,7 @@ function formatPrice(price: BillingPrice): string {
   }).format(price.amountCents / 100);
 }
 
-/** Sends the browser to a Stripe page (Checkout or the portal). */
+/** Sends the browser to a Stripe page (the portal). */
 function goTo(url: string) {
   window.location.assign(url);
 }
@@ -91,21 +99,30 @@ const BUTTON_SECONDARY =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50 cursor-pointer';
 
 /**
- * Step 8's « Abonnement » panel (step 45, T091–T092): the trial's end, « Payer » with the choice of
- * a monthly or yearly price (amounts read from Stripe), « Gérer mon abonnement » once a
- * subscription runs, and after a payment the wait for Stripe's confirmation.
+ * Step 8's « Abonnement » panel (step 45, T091–T092): the trial's end, the pack's prices (read from
+ * Stripe), « Payer », which opens the payment modal where the period is chosen (step 50, T100),
+ * « Gérer mon abonnement » once a subscription runs, and after a payment the wait for Stripe's
+ * confirmation.
  */
 export function SiteBillingPanel({
   siteId,
+  siteName,
+  packLabel,
   isPublished,
   returnResult,
   onToast,
   onLoaded,
 }: {
   siteId: string;
+  siteName: string;
+  packLabel: string;
   /** Re-read when the site is published (the first publication starts the trial). */
   isPublished: boolean;
-  /** `?paiement=` the Stripe page came back with (`succes` | `annule`), or null. */
+  /**
+   * `?paiement=` the payment came back with: `succes` | `annule` from Stripe's hosted page,
+   * `retour` from a bank's 3-D Secure page (step 50: the result is read from the server), `payer`
+   * from a blocked site's link (the payment modal opens at once), or null.
+   */
   returnResult: string | null;
   onToast: (message: string, tone?: 'success' | 'error') => void;
   /** Each fresh state, for the banner above the step (a stable function). */
@@ -113,9 +130,21 @@ export function SiteBillingPanel({
 }) {
   const [billing, setBilling] = useState<SiteBillingResponse | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [interval, setChosenInterval] = useState<BillingInterval>('month');
   const [redirecting, setRedirecting] = useState(false);
+  /** The payment modal is open (step 50). */
+  const [paying, setPaying] = useState(false);
+  const autoOpened = useRef(false);
   const [waiting, setWaiting] = useState(returnResult === BILLING_RETURN_SUCCESS);
+  // What the return means: paid (wait for the webhook), cancelled, or not completed (refused).
+  const [outcome, setOutcome] = useState<'success' | 'cancel' | 'not-completed' | null>(() =>
+    returnResult === BILLING_RETURN_SUCCESS
+      ? 'success'
+      : returnResult &&
+          returnResult !== BILLING_RETURN_REDIRECT &&
+          returnResult !== BILLING_RETURN_PAY
+        ? 'cancel'
+        : null,
+  );
   const announced = useRef(false);
 
   const load = useCallback(async () => {
@@ -152,9 +181,30 @@ export function SiteBillingPanel({
     if (billing) onLoaded?.(siteId, billing);
   }, [billing, siteId, onLoaded]);
 
+  // Back from a bank's page (step 50): the session's status, from the server (nothing is kept in
+  // the browser). Paid: wait for the webhook as after a success; otherwise nothing was charged.
+  useEffect(() => {
+    if (returnResult !== BILLING_RETURN_REDIRECT) return;
+    let cancelled = false;
+    fetchBillingCheckoutState(siteId)
+      .then(({ status }) => {
+        if (cancelled) return;
+        if (status === 'complete') {
+          setWaiting(true);
+          setOutcome('success');
+        } else if (status === 'open') {
+          setOutcome('not-completed');
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [returnResult, siteId]);
+
   // After a payment the webhook may come a few seconds later: read again until it is active.
   useEffect(() => {
-    if (returnResult !== BILLING_RETURN_SUCCESS) return;
+    if (outcome !== 'success') return;
     let cancelled = false;
     let timer = 0;
     const poll = async (attempt: number) => {
@@ -176,19 +226,22 @@ export function SiteBillingPanel({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [returnResult, load, onToast]);
+  }, [outcome, load, onToast]);
 
-  const pay = async () => {
-    setRedirecting(true);
-    try {
-      const { url } = await startBillingCheckout(siteId, interval);
-      goTo(url);
-    } catch (error) {
-      setRedirecting(false);
-      onToast(apiErrorMessage(error, BILLING_MESSAGES.providerError), 'error');
-      void load();
-    }
-  };
+  // A blocked site's « Réactiver le site » (`?paiement=payer`): the modal opens once the state is
+  // known, if there is something to pay.
+  const canPay = !!billing && billing.configured && billing.prices.length > 0;
+  useEffect(() => {
+    if (returnResult !== BILLING_RETURN_PAY || autoOpened.current || !billing) return;
+    autoOpened.current = true;
+    if (canPay && billingNeedsCheckout(billing.state)) window.setTimeout(() => setPaying(true), 0);
+  }, [returnResult, billing, canPay]);
+
+  /** The modal's payment went through: wait for the webhook, as after Stripe's page. */
+  const onPaid = useCallback(() => {
+    setWaiting(true);
+    setOutcome('success');
+  }, []);
 
   const manage = async () => {
     setRedirecting(true);
@@ -228,7 +281,6 @@ export function SiteBillingPanel({
 
   const { state } = billing;
   const priceOf = (value: BillingInterval) => billing.prices.find((p) => p.interval === value);
-  const canPay = billing.configured && billing.prices.length > 0;
 
   return (
     <section
@@ -244,12 +296,14 @@ export function SiteBillingPanel({
         )}
       </div>
 
-      {returnResult && returnResult !== BILLING_RETURN_SUCCESS && (
+      {(outcome === 'cancel' || outcome === 'not-completed') && (
         <p
           className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
           role="status"
         >
-          {BILLING_MESSAGES.paymentCanceled}
+          {outcome === 'cancel'
+            ? BILLING_MESSAGES.paymentCanceled
+            : BILLING_MESSAGES.paymentNotCompleted}
         </p>
       )}
       {waiting && (
@@ -312,38 +366,23 @@ export function SiteBillingPanel({
       {billingNeedsCheckout(state) && (
         <div className="space-y-3">
           {canPay ? (
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-sm font-semibold text-slate-900">Formule</legend>
-              {(['month', 'year'] as const).map((value) => {
+            <p className="text-sm text-slate-700">
+              {(['month', 'year'] as const).flatMap((value, index) => {
                 const price = priceOf(value);
-                if (!price) return null;
-                return (
-                  <label
-                    key={value}
-                    className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-sm ${
-                      interval === value
-                        ? 'border-blue-600 bg-blue-50 text-slate-950'
-                        : 'border-slate-300 bg-white text-slate-800'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <input
-                        type="radio"
-                        name={`billing-interval-${siteId}`}
-                        value={value}
-                        checked={interval === value}
-                        onChange={() => setChosenInterval(value)}
-                        className="h-4 w-4 accent-blue-700"
-                      />
-                      <span className="font-semibold">{INTERVAL_NAMES[value]}</span>
-                    </span>
-                    <span className="tabular-nums">
+                if (!price) return [];
+                return [
+                  <span key={value}>
+                    {index > 0 && ' ou '}
+                    <span className="font-semibold text-slate-950 tabular-nums">
                       {formatPrice(price)} TTC / {BILLING_INTERVAL_LABELS[value]}
                     </span>
-                  </label>
-                );
+                  </span>,
+                ];
               })}
-            </fieldset>
+              <span className="block text-xs text-slate-600">
+                Mensuel ou annuel : vous choisissez au moment du paiement.
+              </span>
+            </p>
           ) : (
             <p className="text-sm text-amber-900">
               {billing.configured ? BILLING_MESSAGES.providerError : BILLING_MESSAGES.notConfigured}
@@ -351,16 +390,15 @@ export function SiteBillingPanel({
           )}
           <button
             type="button"
-            disabled={!canPay || redirecting || !priceOf(interval)}
-            onClick={() => void pay()}
+            disabled={!canPay || waiting}
+            onClick={() => setPaying(true)}
             className={`${BUTTON_PRIMARY} w-full sm:w-auto`}
           >
-            {redirecting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            <span>{redirecting ? 'Ouverture du paiement…' : 'Payer'}</span>
+            Payer
           </button>
           <p className="text-xs text-slate-500">
-            Paiement par carte bancaire sur la page sécurisée de notre prestataire Stripe. Vous
-            pouvez résilier à tout moment.
+            Paiement par carte bancaire, sécurisé par notre prestataire Stripe, sans quitter
+            SiteForge. Vous pouvez résilier à tout moment.
           </p>
         </div>
       )}
@@ -382,13 +420,27 @@ export function SiteBillingPanel({
           </p>
         </div>
       )}
+
+      {paying && (
+        <PaymentModal
+          siteId={siteId}
+          siteName={siteName}
+          packLabel={packLabel}
+          prices={billing.prices}
+          onClose={() => {
+            setPaying(false);
+            void load();
+          }}
+          onPaid={onPaid}
+        />
+      )}
     </section>
   );
 }
 
 /**
  * The dashboard card's subscription line (step 45, T091): the trial's end or the state, with
- * « Payer » (Step 8, where the period is chosen) or « Gérer mon abonnement » (the Stripe portal).
+ * « Payer » (the payment modal since step 50) or « Gérer mon abonnement » (the Stripe portal).
  */
 export function SiteBillingLine({
   siteId,

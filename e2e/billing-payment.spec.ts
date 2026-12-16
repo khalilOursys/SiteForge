@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
   extraDesignsToBillLabel,
+  PAYMENT_FORM_MESSAGES,
   type ExtraDesignPrice,
   type ExtraDesignsSummary,
   type SiteDesignsResponse,
@@ -11,12 +12,17 @@ import { parse } from 'dotenv';
 import Stripe from 'stripe';
 import { e2eDatabase } from './db';
 import { auditScreen, buildSite, finishAndPublish, signUp } from './flows';
+import { answer3ds, fillCard, modalShot, paymentDialog } from './pay-flows';
 
 // Step 45 (T092): a real payment in Stripe's TEST mode, from « Payer » to the active subscription
-// confirmed by the signed webhook, then Stripe's portal. Opt-in, because it needs the Stripe test keys of backend/.env
-// and, in another terminal, `stripe listen --all-snapshot --forward-to localhost:3201/api/webhooks/billing`
+// confirmed by the signed webhook, then Stripe's portal. Since step 50 (T100) the payment is made in
+// SiteForge's own modal (Stripe's Payment Element), with 3-D Secure cards; never on
+// checkout.stripe.com. Opt-in, because it needs the Stripe test keys of backend/.env and, in another
+// terminal, `stripe listen --all-snapshot --forward-to localhost:3201/api/webhooks/billing`
 // (its whsec_… as STRIPE_WEBHOOK_SECRET): STRIPE_PAYMENT=1 npx playwright test billing-payment
 test.skip(!process.env.STRIPE_PAYMENT, 'Set STRIPE_PAYMENT=1 with `stripe listen` running.');
+// Stripe's frames at 375 px: see pay-modal.spec.ts (Chromium's emulated pixel ratio 2 halves them).
+test.use({ deviceScaleFactor: 1 });
 
 /** Each test's own client address, so the sign-up rate limit doesn't stop the second one. */
 async function ownAddress(page: Page, testInfo: TestInfo, network: number): Promise<void> {
@@ -30,23 +36,12 @@ async function ownAddress(page: Page, testInfo: TestInfo, network: number): Prom
   );
 }
 
-/** Fills Stripe's hosted Checkout page with its documented test card and pays. */
-async function payWithTestCard(page: Page, testInfo: TestInfo, screenshot: string): Promise<void> {
-  // The whole form is in a Stripe iframe.
-  const form = page.frameLocator('iframe[src*="elements-inner-habanero"]');
-  const cardNumber = form.getByRole('textbox', { name: 'Numéro de carte' });
-  await expect(cardNumber).toBeVisible({ timeout: 60_000 });
-  await cardNumber.fill('4242 4242 4242 4242');
-  await form.getByRole('textbox', { name: /Date d.expiration/ }).fill('12 / 34');
-  await form.getByRole('textbox', { name: 'Code de sécurité' }).fill('123');
-  await form.getByRole('textbox', { name: 'Nom du titulaire de la carte' }).fill('Client de test');
-  await form.getByRole('combobox', { name: 'Pays' }).selectOption({ label: 'France' });
-  // « Enregistrer mes informations » (Link) would ask for a phone number.
-  const saveInfo = form.getByRole('checkbox', { name: /Enregistrer/ });
-  if ((await saveInfo.count()) && (await saveInfo.isChecked())) await saveInfo.uncheck();
-  await page.screenshot({ path: testInfo.outputPath(screenshot), fullPage: true });
-  // At 375 px Playwright finds the button « outside of the viewport » of Stripe's nested frames.
-  await form.getByRole('button', { name: /^S.abonner|^Payer et s.abonner/ }).dispatchEvent('click');
+/** Pays in the modal with a test card; the page never goes to Stripe's hosted page. */
+async function payInModal(page: Page, number: string): Promise<void> {
+  const dialog = paymentDialog(page);
+  await fillCard(dialog, number);
+  await dialog.getByRole('button', { name: /^Payer \d/ }).click();
+  expect(page.url()).not.toMatch(/checkout\.stripe\.com/);
 }
 
 test('a test card payment makes the subscription active; the portal cancels and resumes it', async ({
@@ -63,12 +58,28 @@ test('a test card payment makes the subscription active; the portal cancels and 
   await expect(panel.getByText(/Essai gratuit/)).toBeVisible();
   const siteId = ((await (await page.request.get('/api/sites')).json()) as { id: string }[])[0].id;
   await panel.getByRole('button', { name: 'Payer' }).click();
-  await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+  const dialog = paymentDialog(page);
+  await expect(dialog.getByRole('button', { name: /^Payer \d/ })).toBeEnabled({ timeout: 60_000 });
 
-  await payWithTestCard(page, testInfo, 'stripe-checkout.png');
+  // A 3-D Secure card whose check fails: the French message in the modal, nothing charged.
+  await payInModal(page, '4000 0027 6000 3184');
+  await answer3ds(page, false);
+  // Stripe's own French message (no decline code for a failed check).
+  await expect(dialog.getByRole('alert')).toHaveText(/authentifier votre moyen de paiement/, {
+    timeout: 60_000,
+  });
+  await modalShot(page, testInfo, '50-pay-3ds-echec');
+  // The same card, the check passed: paid without leaving the builder.
+  await payInModal(page, '4000 0027 6000 3184');
+  await answer3ds(page, true);
+  await expect(dialog.getByText(PAYMENT_FORM_MESSAGES.success)).toBeVisible({ timeout: 60_000 });
+  expect(page.url()).toMatch(/localhost:3200/);
+  await auditScreen(page, testInfo, '50-pay-success');
+  await modalShot(page, testInfo, '50-pay-success');
+  await dialog.getByRole('button', { name: 'Terminé' }).click();
+  await expect(dialog).toHaveCount(0);
 
-  // Back on Step 8: the panel waits for the webhook, then shows the running subscription.
-  await page.waitForURL(/localhost:3200/, { timeout: 90_000 });
+  // Step 8 waits for the webhook, then shows the running subscription.
   await expect(panel.getByText('Abonnement actif')).toBeVisible({ timeout: 60_000 });
   await expect(panel.getByText(/prochain renouvellement le/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Gérer mon abonnement' })).toBeVisible();
@@ -199,19 +210,27 @@ test('extra AI designs: in the first Checkout total, then on the renewal invoice
       currency: unit.currency,
     })!;
 
-  // « Payer »: Stripe's page shows the subscription and the 2 designs in one total.
+  // « Payer »: the modal shows the subscription and the 2 designs in one total, as Stripe's invoice.
   const panel = page.getByRole('region', { name: 'Abonnement' });
   await page.goto(`/?site=${siteId}`);
   await expect(panel.getByText(toBillLabel(2, price))).toBeVisible();
   await expect(panel.getByText('Ajoutés à votre premier paiement de l’abonnement.')).toBeVisible();
   await panel.getByRole('button', { name: 'Payer' }).click();
-  await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
-  // The order summary lists the designs' line (collapsed under « Détails » at 375 px).
-  const designItem = page.getByText('Design IA supplémentaire').first();
-  await expect(designItem).toBeAttached({ timeout: 60_000 });
-  if (!testInfo.project.use.isMobile) await expect(designItem).toBeVisible();
-  await payWithTestCard(page, testInfo, 'stripe-checkout-designs.png');
-  await page.waitForURL(/localhost:3200/, { timeout: 90_000 });
+  const dialog = paymentDialog(page);
+  const formatEur = (cents: number) =>
+    new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  const designLine = dialog.getByText('Design IA supplémentaire × 2').locator('..');
+  await expect(designLine).toContainText(formatEur(2 * price.amountCents), { timeout: 60_000 });
+  const modalTotal = await dialog
+    .getByText('Total TTC à payer aujourd’hui')
+    .locator('..')
+    .locator('dd')
+    .innerText();
+  await expect(dialog.getByRole('button', { name: /^Payer \d/ })).toBeEnabled({ timeout: 60_000 });
+  await modalShot(page, testInfo, '50-pay-designs');
+  await payInModal(page, '4242 4242 4242 4242');
+  await expect(dialog.getByText(PAYMENT_FORM_MESSAGES.success)).toBeVisible({ timeout: 60_000 });
+  await dialog.getByRole('button', { name: 'Terminé' }).click();
   await expect(panel.getByText('Abonnement actif')).toBeVisible({ timeout: 60_000 });
   await expect
     .poll(extraDesigns, { timeout: 60_000 })
@@ -224,9 +243,11 @@ test('extra AI designs: in the first Checkout total, then on the renewal invoice
   );
   const subscription = rows[0].stripe_subscription_id;
   const [first] = (await stripe.invoices.list({ subscription, limit: 1 })).data;
-  const designLine = first.lines.data.find((line) => line.description?.includes('Design IA'));
-  expect(designLine?.quantity).toBe(2);
-  expect(designLine?.amount).toBe(2 * price.amountCents);
+  const invoiceDesigns = first.lines.data.find((line) => line.description?.includes('Design IA'));
+  expect(invoiceDesigns?.quantity).toBe(2);
+  expect(invoiceDesigns?.amount).toBe(2 * price.amountCents);
+  // The modal's total is the invoice's (Stripe's amounts, never a constant of the code).
+  expect(modalTotal.replace(/\s/g, ' ')).toBe(formatEur(first.total).replace(/\s/g, ' '));
   expect(first.lines.data).toHaveLength(2);
   expect(first.status).toBe('paid');
   expect(first.amount_paid).toBe(first.total);

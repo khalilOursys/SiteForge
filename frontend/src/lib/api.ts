@@ -26,6 +26,11 @@ import {
   type DesignRequest,
   type SiteDesignSource,
   type SiteDesignsResponse,
+  type BillingCheckoutForm,
+  type BillingCheckoutHosted,
+  type BillingCheckoutResponse,
+  type BillingCheckoutUi,
+  type BillingCheckoutStatusResponse,
   type BillingInterval,
   type BillingRedirectResponse,
   type SiteBillingResponse,
@@ -688,12 +693,44 @@ export function fetchSiteBilling(siteId: string) {
   return apiRequest<SiteBillingResponse>('GET', `/sites/${encodeURIComponent(siteId)}/billing`);
 }
 
-/** « Payer »: the Stripe payment page to open (`url`). */
-export function startBillingCheckout(siteId: string, interval: BillingInterval) {
-  return apiRequest<BillingRedirectResponse>(
+/**
+ * « Payer » (step 50, T100): a new Checkout session for the site, which expires the earlier open
+ * one (its pending extra designs move to the new one, never billed twice). `elements` (default)
+ * answers what the payment modal needs (client secret, publishable key, Stripe's lines and total);
+ * `hosted` answers Stripe's hosted page, the fallback when Stripe.js can't load.
+ */
+export function createBillingCheckout(
+  siteId: string,
+  interval: BillingInterval,
+  ui: 'elements',
+): Promise<BillingCheckoutForm>;
+export function createBillingCheckout(
+  siteId: string,
+  interval: BillingInterval,
+  ui: 'hosted',
+): Promise<BillingCheckoutHosted>;
+export async function createBillingCheckout(
+  siteId: string,
+  interval: BillingInterval,
+  ui: BillingCheckoutUi,
+): Promise<BillingCheckoutResponse> {
+  const res = await apiRequest<BillingCheckoutResponse>(
     'POST',
     `/sites/${encodeURIComponent(siteId)}/billing/checkout`,
-    { interval },
+    { interval, ui },
+  );
+  if (res.ui !== ui) throw new Error('Unexpected checkout answer');
+  return res;
+}
+
+/**
+ * The site's last « Payer » session's status (step 50), read from Stripe by the server: Step 8
+ * asks after a bank's 3-D Secure page.
+ */
+export function fetchBillingCheckoutState(siteId: string) {
+  return apiRequest<BillingCheckoutStatusResponse>(
+    'GET',
+    `/sites/${encodeURIComponent(siteId)}/billing/checkout`,
   );
 }
 

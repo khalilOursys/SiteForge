@@ -101,9 +101,10 @@ export function clientOrIp(req: AuthRequest): string {
 }
 
 export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
-  // « Payer » and « Gérer mon abonnement » (step 45) each create a Stripe session: 20 per hour
-  // per client.
-  billing: [{ name: 'billing', limit: 20, windowMs: HOUR_MS, tracker: clientOrIp }],
+  // « Payer » and « Gérer mon abonnement » (step 45) each create a Stripe session, and since step 50
+  // so do opening the payment form and switching its period (and reading the session's status
+  // after a bank's page): 60 per hour per client.
+  billing: [{ name: 'billing', limit: 60, windowMs: HOUR_MS, tracker: clientOrIp }],
   auth: [
     // Brute force on one account: 5 per minute per IP + email.
     {

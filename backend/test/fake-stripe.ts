@@ -3,7 +3,10 @@ import type { BillingInterval } from '@siteforge/shared';
 import {
   BillingNotConfiguredError,
   StripeGateway,
+  type CheckoutInput,
+  type CheckoutSessionState,
   type CheckoutStatus,
+  type CreatedCheckout,
   type InvoiceItemState,
   type ProviderSubscription,
   type ResolvedOneTimePrice,
@@ -27,13 +30,22 @@ export interface FakeInvoiceItem {
 /** One Checkout session of the fake, with what it would charge. */
 export interface FakeCheckout {
   id: string;
+  ui: 'elements' | 'hosted';
   customerId: string;
   priceId: string;
   siteId: string;
-  successUrl: string;
-  cancelUrl: string;
+  clientId: string;
+  /** `elements` (step 50): where a bank's 3-D Secure page comes back to. */
+  returnUrl?: string;
+  /** `hosted`: Stripe's page's two return urls. */
+  successUrl?: string;
+  cancelUrl?: string;
   extraDesigns?: { priceId: string; quantity: number } | null;
   status: CheckoutStatus;
+  /** The subscription its payment created (set by a test when it « pays » it). */
+  subscriptionId?: string | null;
+  clientSecret?: string;
+  totalCents: number;
 }
 
 /**
@@ -82,16 +94,58 @@ export class FakeStripeGateway extends StripeGateway {
     return `cus_e2e_${randomUUID().slice(0, 8)}`;
   }
 
-  async createCheckout(
-    input: Omit<FakeCheckout, 'id' | 'status'> & { clientId: string },
-  ): Promise<{ id: string; url: string }> {
+  /** The fake's amount of a price id (`price_<pack>_<interval>` or the extra design's). */
+  private amountOf(priceId: string): number {
+    if (this.extraPrice && priceId === this.extraPrice.id) return this.extraPrice.amountCents;
+    const [, pack, interval] = priceId.split('_');
+    return (pack === 'ecommerce' ? 4000 : 2000) * (interval === 'year' ? 10 : 1);
+  }
+
+  async createCheckout(input: CheckoutInput): Promise<CreatedCheckout> {
     const id = `cs_test_${randomUUID().slice(0, 12)}`;
-    this.checkouts.push({ ...input, id, status: 'open' });
-    return { id, url: `https://checkout.stripe.test/c/pay/${id}` };
+    const lines = [
+      {
+        priceId: input.priceId,
+        description: 'Abonnement',
+        quantity: 1,
+        amountCents: this.amountOf(input.priceId),
+      },
+    ];
+    if (input.extraDesigns && input.extraDesigns.quantity > 0) {
+      const { priceId, quantity } = input.extraDesigns;
+      lines.push({
+        priceId,
+        description: 'Design IA supplémentaire',
+        quantity,
+        amountCents: this.amountOf(priceId) * quantity,
+      });
+    }
+    const totalCents = lines.reduce((sum, l) => sum + l.amountCents, 0);
+    const created = { id, lines, totalCents, currency: 'eur' };
+    if (input.ui === 'elements') {
+      const clientSecret = `${id}_secret_${randomUUID().slice(0, 8)}`;
+      this.checkouts.push({ ...input, id, status: 'open', clientSecret, totalCents });
+      return { ...created, ui: 'elements', clientSecret };
+    }
+    this.checkouts.push({ ...input, id, status: 'open', totalCents });
+    return { ...created, ui: 'hosted', url: `https://checkout.stripe.test/c/pay/${id}` };
   }
 
   async checkoutStatus(id: string): Promise<CheckoutStatus> {
-    return this.checkouts.find((c) => c.id === id)?.status ?? 'expired';
+    return (await this.checkoutSession(id)).status;
+  }
+
+  async checkoutSession(id: string): Promise<CheckoutSessionState> {
+    const session = this.checkouts.find((c) => c.id === id);
+    return {
+      status: session?.status ?? 'expired',
+      subscriptionId: session?.status === 'complete' ? (session.subscriptionId ?? null) : null,
+    };
+  }
+
+  /** The fake's publishable key (step 50): the real gateway's check would refuse a secret key. */
+  publishableKey(): string {
+    return 'pk_test_e2eFakePublishableKey';
   }
 
   async expireCheckout(id: string): Promise<void> {

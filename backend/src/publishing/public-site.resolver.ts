@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  BILLING_RETURN_PARAM,
+  BILLING_RETURN_PAY,
   PUBLISH_MESSAGES,
   resolvePlanDesign,
   SITE_SUSPENDED_CODE,
@@ -88,7 +90,9 @@ export class PublicSiteResolver {
       return null;
     }
     if (isBlocked(subscription)) {
-      throw new SiteSuspendedException(siteBillingUrl(this.builderUrl, site.id));
+      throw new SiteSuspendedException(
+        siteBillingUrl(this.builderUrl, site.id, { [BILLING_RETURN_PARAM]: BILLING_RETURN_PAY }),
+      );
     }
     const snapshot = readSnapshot(site.publishedSnapshot);
     if (!snapshot) {

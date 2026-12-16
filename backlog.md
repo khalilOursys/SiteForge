@@ -695,7 +695,17 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Dépendances :** T096
 
 ### T100 : Formulaire de paiement de l’abonnement intégré au créateur
-- **Phase :** MVP | **Priorité :** Important | **Estimation :** 2.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 2.5 jours | **Statut :** Terminé
 - **Description :** Ajouté le 2026-12-16 (décision `custom-payment-form-step`, étape 50). Aujourd’hui, « Payer » (étape 8 et tableau de bord) redirige le navigateur vers la page de paiement hébergée de Stripe (Checkout). À la place, « Payer » ouvre une fenêtre (modale) au design de SiteForge, sans quitter le créateur : le site et son pack, la période (mois ou année), les lignes (abonnement, « Design IA supplémentaire » × n) et le total TTC lus dans la session Stripe, puis le formulaire de carte (Payment Element de Stripe, aux couleurs du créateur) et « Payer <total> ». La session Checkout des étapes 45 et 47 est gardée (mode d’interface personnalisé) : mêmes lignes, même webhook, 3-D Secure géré par Stripe. Les champs de carte restent des cadres Stripe : aucun numéro de carte ne passe par SiteForge. « Gérer mon abonnement » ouvre toujours le portail Stripe.
 - **Critères d'acceptation :** Un paiement test se termine sans redirection vers `checkout.stripe.com` ; une carte refusée et une carte 3-D Secure affichent des messages en français dans la fenêtre, et le client peut réessayer ; les lignes et le total de la fenêtre sont ceux de la facture Stripe, designs supplémentaires compris ; fermer puis rouvrir la fenêtre ne facture jamais deux fois ; l’abonnement devient actif à partir du webhook signé, comme avant ; la fenêtre s’utilise au clavier (focus piégé puis rendu, Échap) et passe à 375 et 1280 px sans débordement, sans cible de moins de 44 px ni violation axe grave ou critique ; seule la clé publiable de Stripe arrive dans le navigateur.
 - **Dépendances :** T092, T095
+
+### T101 : Fenêtre de paiement : recouverte par le bloc suivant de l’étape 8
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.1 jours | **Statut :** Terminé
+- **Gravité :** Majeure (la fenêtre de paiement de l’étape 8 inutilisable en partie ; trouvé par l’étape 50, partie C, le 2026-12-16, avant toute mise en ligne ; présent depuis la partie B)
+- **Étapes :** À 1280 px, ouvrir l’étape 8 d’un site publié en essai, « Payer », puis bloquer Stripe.js pour faire apparaître « Payer sur la page Stripe » (`e2e/pay-modal.spec.ts`).
+- **Résultat attendu :** La fenêtre et son fond couvrent toute la page ; tous ses boutons se cliquent.
+- **Résultat obtenu :** La fenêtre était rendue dans l’encadré « Abonnement », lui-même dans un bloc animé (`MotionBlock`, une transformation crée son propre contexte d’empilement) : l’en-tête, le pied de page et le bloc suivant de l’étape 8 (« Retour », « Voir tous mes sites ») passaient par-dessus, et « Payer sur la page Stripe » ne recevait pas le clic.
+- **Critères d'acceptation :** la fenêtre couvre la page à 375 et 1280 px depuis l’étape 8 et « Mes sites » ; `pay-modal.spec.ts` clique tous ses boutons.
+- **Correction :** 2026-12-16, la fenêtre est rendue dans `body` par un portail React (`createPortal`, `frontend/src/components/PaymentModal.tsx`).
+- **Dépendances :** T100

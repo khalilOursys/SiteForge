@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { jest } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -19,7 +20,11 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
-import { StripeGateway, type ProviderSubscription } from '../src/billing/stripe.gateway';
+import {
+  BillingNotConfiguredError,
+  StripeGateway,
+  type ProviderSubscription,
+} from '../src/billing/stripe.gateway';
 import { BillingDeletionService } from '../src/billing/billing-deletion.service';
 import { DeletionPurgeService } from '../src/deletion/deletion-purge.service';
 import type { PackType } from '../src/generated/prisma/client';
@@ -84,8 +89,13 @@ describe('Subscription billing (e2e)', () => {
     http().post(`/api/sites/${siteId}/publish`).set('Cookie', cookie).expect(200);
   const billing = (cookie: string, siteId: string) =>
     http().get(`/api/sites/${siteId}/billing`).set('Cookie', cookie);
-  const checkout = (cookie: string, siteId: string, interval: unknown = 'month') =>
-    http().post(`/api/sites/${siteId}/billing/checkout`).set('Cookie', cookie).send({ interval });
+  const checkout = (cookie: string, siteId: string, interval: unknown = 'month', ui?: unknown) =>
+    http()
+      .post(`/api/sites/${siteId}/billing/checkout`)
+      .set('Cookie', cookie)
+      .send(ui === undefined ? { interval } : { interval, ui });
+  const checkoutState = (cookie: string, siteId: string) =>
+    http().get(`/api/sites/${siteId}/billing/checkout`).set('Cookie', cookie);
   const portal = (cookie: string, siteId: string) =>
     http().post(`/api/sites/${siteId}/billing/portal`).set('Cookie', cookie);
 
@@ -275,10 +285,14 @@ describe('Subscription billing (e2e)', () => {
     expect((await checkout(cookie, shop, 'week').expect(400)).body.message).toEqual([
       BILLING_MESSAGES.intervalRequired,
     ]);
-    const res = await checkout(cookie, shop, 'year').expect(200);
-    expect(res.body.url).toMatch(/^https:\/\/checkout\.stripe\.test\//);
+    // Stripe's hosted page (step 50: the fallback when Stripe.js can't load).
+    const res = await checkout(cookie, shop, 'year', 'hosted').expect(200);
+    expect(res.body).toEqual({
+      ui: 'hosted',
+      url: expect.stringMatching(/^https:\/\/checkout\.stripe\.test\//),
+    });
     const sent = stripe.checkouts.at(-1)!;
-    expect(sent).toMatchObject({ priceId: 'price_ecommerce_year', siteId: shop });
+    expect(sent).toMatchObject({ ui: 'hosted', priceId: 'price_ecommerce_year', siteId: shop });
     expect(sent.successUrl).toBe(`http://localhost:3000/?site=${shop}&paiement=succes`);
     expect(sent.cancelUrl).toBe(`http://localhost:3000/?site=${shop}&paiement=annule`);
 
@@ -306,7 +320,9 @@ describe('Subscription billing (e2e)', () => {
     await publish(owner.cookie, siteId);
     await billing(intruder.cookie, siteId).expect(404);
     await checkout(intruder.cookie, siteId).expect(404);
+    await checkoutState(intruder.cookie, siteId).expect(404);
     await portal(intruder.cookie, siteId).expect(404);
+    expect(stripe.checkouts.some((c) => c.siteId === siteId)).toBe(false);
     await http().get(`/api/sites/${siteId}/billing`).expect(401);
   });
 
@@ -450,6 +466,99 @@ describe('Subscription billing (e2e)', () => {
     expect((await billing(cookie, siteId).expect(200)).body.state).toBe('active');
   });
 
+  it('answers the payment form’s session: client secret, publishable key, Stripe’s lines (T100)', async () => {
+    const { cookie } = await newClient();
+    const shop = await newSite(cookie, `Fromagerie ${run}`, 'ecommerce');
+    await publish(cookie, shop);
+    expect((await checkoutState(cookie, shop).expect(200)).body).toEqual({ status: 'none' });
+    expect((await checkout(cookie, shop, 'month', 'iframe').expect(400)).body.message).toEqual([
+      BILLING_MESSAGES.invalidUi,
+    ]);
+
+    // No `ui`: the in-builder form (Stripe's `ui_mode: 'elements'`).
+    const res = await checkout(cookie, shop, 'month').expect(200);
+    const sent = stripe.checkouts.at(-1)!;
+    expect(res.body).toEqual({
+      ui: 'elements',
+      clientSecret: sent.clientSecret,
+      publishableKey: 'pk_test_e2eFakePublishableKey',
+      interval: 'month',
+      lines: [{ kind: 'subscription', description: 'Abonnement', quantity: 1, amountCents: 4000 }],
+      totalCents: 4000,
+      currency: 'eur',
+    });
+    expect(sent).toMatchObject({ ui: 'elements', priceId: 'price_ecommerce_month', siteId: shop });
+    // A bank's 3-D Secure page comes back to Step 8; no success or cancel page.
+    expect(sent.returnUrl).toBe(`http://localhost:3000/?site=${shop}&paiement=retour`);
+    expect(sent.successUrl).toBeUndefined();
+    expect(sent.cancelUrl).toBeUndefined();
+    // Never a secret key in the answer (the fake gateway has none; the real one reads only
+    // STRIPE_PUBLISHABLE_KEY, `pk_…`, see stripe.gateway.spec.ts).
+    expect(JSON.stringify(res.body)).not.toMatch(/(sk|rk)_(test|live)_|whsec_/);
+    expect((await checkoutState(cookie, shop).expect(200)).body).toEqual({ status: 'open' });
+  });
+
+  it('expires the earlier session when the form is reopened or the period switched (T100)', async () => {
+    const { cookie } = await newClient();
+    const siteId = await newSite(cookie, `Librairie ${run}`);
+    await publish(cookie, siteId);
+    const sessions = () => stripe.checkouts.filter((c) => c.siteId === siteId);
+
+    await checkout(cookie, siteId, 'month').expect(200);
+    await checkout(cookie, siteId, 'month').expect(200); // closed and reopened
+    const year = await checkout(cookie, siteId, 'year').expect(200); // period switched
+    expect(year.body.lines[0]).toMatchObject({ kind: 'subscription', amountCents: 20000 });
+    await checkout(cookie, siteId, 'year', 'hosted').expect(200); // the fallback
+    expect(sessions().map((c) => c.status)).toEqual(['expired', 'expired', 'expired', 'open']);
+    const row = await prisma.subscription.findUniqueOrThrow({ where: { siteId } });
+    expect(row.stripeCheckoutSessionId).toBe(sessions().at(-1)!.id);
+  });
+
+  it('never opens a second payment once the earlier session is paid (T100)', async () => {
+    const { cookie } = await newClient();
+    const siteId = await newSite(cookie, `Atelier ${run}`);
+    await publish(cookie, siteId);
+    await checkout(cookie, siteId).expect(200);
+    const session = stripe.checkouts.at(-1)!;
+
+    // Paid (3-D Secure passed, back on Step 8), the webhook not here yet.
+    const sub = remoteSubscription(siteId);
+    session.status = 'complete';
+    session.subscriptionId = sub.id;
+    expect((await checkoutState(cookie, siteId).expect(200)).body).toEqual({ status: 'complete' });
+    expect((await billing(cookie, siteId).expect(200)).body.state).toBe('trial');
+    expect((await checkout(cookie, siteId).expect(409)).body.message).toBe(
+      BILLING_MESSAGES.checkoutCompleted,
+    );
+    expect(stripe.checkouts.filter((c) => c.siteId === siteId)).toHaveLength(1);
+
+    // The webhook: active, and « Payer » is the portal's job.
+    await checkoutCompleted(siteId, sub.id).post().expect(200);
+    expect((await billing(cookie, siteId).expect(200)).body.state).toBe('active');
+    expect((await checkout(cookie, siteId).expect(409)).body.message).toBe(
+      BILLING_MESSAGES.alreadyActive,
+    );
+  });
+
+  it('answers 503 for the form without a publishable key, creating nothing at Stripe', async () => {
+    const { cookie } = await newClient();
+    const siteId = await newSite(cookie, `Sans clé ${run}`);
+    await publish(cookie, siteId);
+    const spy = jest.spyOn(stripe, 'publishableKey').mockImplementation(() => {
+      throw new BillingNotConfiguredError('STRIPE_PUBLISHABLE_KEY is not set');
+    });
+    try {
+      expect((await checkout(cookie, siteId).expect(503)).body.message).toBe(
+        BILLING_MESSAGES.notConfigured,
+      );
+      expect(stripe.checkouts.some((c) => c.siteId === siteId)).toBe(false);
+      // The hosted page doesn't need it.
+      await checkout(cookie, siteId, 'month', 'hosted').expect(200);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('ignores events it doesn’t use and subscriptions of no known site', async () => {
     expect(
       (await sendEvent('customer.created', { id: 'cus_x', object: 'customer' }).post().expect(200))
@@ -468,7 +577,8 @@ describe('Subscription billing (e2e)', () => {
   it('blocks every page and public route of a site whose trial ended unpaid (T093)', async () => {
     const { cookie } = await newClient();
     const { siteId, subdomain } = await blockedSite(cookie, `Primeur ${run}`, 'ecommerce');
-    const ownerUrl = `http://localhost:3000/?site=${siteId}`;
+    // The blocked site's link opens Step 8's payment modal at once (step 50).
+    const ownerUrl = `http://localhost:3000/?site=${siteId}&paiement=payer`;
 
     const neutral = await publicSite(subdomain).expect(503);
     expect(neutral.body).toEqual({
@@ -491,7 +601,9 @@ describe('Subscription billing (e2e)', () => {
       expect(page.headers['cache-control']).toBe('no-store');
       expect(page.headers['content-security-policy']).toContain("default-src 'none'");
       expect(page.text).toContain('Ce site est momentanément indisponible');
-      expect(page.text).toContain(`<a href="${ownerUrl}">Réactiver le site</a>`);
+      expect(page.text).toContain(
+        `<a href="${ownerUrl.replace('&', '&amp;')}">Réactiver le site</a>`,
+      );
       // Neutral: nothing about the client's billing, nor their business.
       expect(page.text).not.toMatch(/abonnement|impayé|Primeur/i);
     }

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -10,15 +11,19 @@ import {
   BILLING_MESSAGES,
   BILLING_RETURN_CANCEL,
   BILLING_RETURN_PARAM,
+  BILLING_RETURN_REDIRECT,
   BILLING_RETURN_SUCCESS,
   billingHasPortal,
   billingNeedsCheckout,
+  isBillingCheckoutUi,
   isBillingInterval,
   siteBillingState,
   canExtendTrial,
   extendedTrialEnd,
   trialEndOf,
   trialKeyOf,
+  type BillingCheckoutResponse,
+  type BillingCheckoutStatusResponse,
   type BillingPrice,
   type BillingRedirectResponse,
   type SiteBillingResponse,
@@ -137,17 +142,24 @@ export class BillingService {
   }
 
   /**
-   * `POST /api/sites/:id/billing/checkout` (T092): a Stripe Checkout page for the site's pack and
-   * the chosen period. 400 before the first publication or without a period; 409 while a
-   * subscription runs (the portal manages it); 503 when Stripe isn't configured or doesn't answer.
+   * `POST /api/sites/:id/billing/checkout` `{ interval, ui? }` (T092, T100): a Stripe Checkout
+   * session for the site's pack and the chosen period. `ui: 'elements'` (default, step 50) answers
+   * what SiteForge's payment form needs (client secret, publishable key, Stripe's lines and
+   * total); `ui: 'hosted'` answers Stripe's page (the fallback). The site's earlier session is
+   * expired first if still open, so closing and reopening the form, or switching the period, never
+   * leaves two payable sessions. 400 before the first publication, without a period or with an
+   * unknown `ui`; 409 while a subscription runs (the portal manages it) or when the earlier session
+   * was paid and its webhook hasn't come yet; 503 when Stripe isn't configured or doesn't answer.
    */
   async checkout(
     clientId: string,
     siteId: string,
-    interval: unknown,
-  ): Promise<BillingRedirectResponse> {
+    body: unknown,
+  ): Promise<BillingCheckoutResponse> {
+    const { interval, ui = 'elements' } = (body ?? {}) as { interval?: unknown; ui?: unknown };
     if (!isBillingInterval(interval))
       throw new BadRequestException([BILLING_MESSAGES.intervalRequired]);
+    if (!isBillingCheckoutUi(ui)) throw new BadRequestException([BILLING_MESSAGES.invalidUi]);
     const site = await this.sites.findOwned(clientId, siteId);
     const sub = await this.prisma.subscription.findUnique({ where: { siteId: site.id } });
     if (!sub) throw new BadRequestException([BILLING_MESSAGES.notPublished]);
@@ -155,24 +167,93 @@ export class BillingService {
       throw new ConflictException(BILLING_MESSAGES.alreadyActive);
     }
     return this.callStripe(async () => {
+      // Read before anything is created at Stripe: a missing key creates no session.
+      const publishableKey = ui === 'elements' ? this.stripe.publishableKey() : null;
+      await this.closeEarlierCheckout(sub);
       const price = await this.stripe.price(site.pack, interval);
       const customerId = await this.customerOf(clientId);
       // The extra AI designs « à facturer » go on this first payment, one total (step 47, § 7).
       const extra = await this.extra.forCheckout(site.id);
-      const session = await this.stripe.createCheckout({
+      const base = {
         customerId,
         priceId: price.id,
         siteId: site.id,
         clientId,
-        successUrl: this.returnUrl(site.id, BILLING_RETURN_SUCCESS),
-        cancelUrl: this.returnUrl(site.id, BILLING_RETURN_CANCEL),
         extraDesigns: extra.priceId
           ? { priceId: extra.priceId, quantity: extra.designIds.length }
           : null,
-      });
+      };
+      const session =
+        ui === 'elements'
+          ? await this.stripe.createCheckout({
+              ...base,
+              ui,
+              returnUrl: this.returnUrl(site.id, BILLING_RETURN_REDIRECT),
+            })
+          : await this.stripe.createCheckout({
+              ...base,
+              ui,
+              successUrl: this.returnUrl(site.id, BILLING_RETURN_SUCCESS),
+              cancelUrl: this.returnUrl(site.id, BILLING_RETURN_CANCEL),
+            });
       await this.extra.attachCheckout(extra.designIds, session.id);
-      return { url: session.url };
+      await this.prisma.subscription.update({
+        where: { id: sub.id },
+        data: { stripeCheckoutSessionId: session.id },
+      });
+      if (session.ui === 'hosted') return { ui: 'hosted', url: session.url };
+      return {
+        ui: 'elements',
+        clientSecret: session.clientSecret,
+        publishableKey: publishableKey as string,
+        interval,
+        lines: session.lines.map((line) => ({
+          kind: line.priceId === price.id ? 'subscription' : 'extra-designs',
+          description: line.description,
+          quantity: line.quantity,
+          amountCents: line.amountCents,
+        })),
+        totalCents: session.totalCents,
+        currency: session.currency,
+      };
     });
+  }
+
+  /**
+   * The site's last « Payer » session, before a new one (step 50): still open, it is expired (its
+   * designs are freed for the new one by `forCheckout()`); paid but its subscription not recorded
+   * yet (the webhook is on its way), 409, never a second payment.
+   */
+  private async closeEarlierCheckout(sub: {
+    stripeCheckoutSessionId: string | null;
+    stripeSubscriptionId: string | null;
+  }): Promise<void> {
+    const id = sub.stripeCheckoutSessionId;
+    if (!id) return;
+    const earlier = await this.stripe.checkoutSession(id);
+    if (earlier.status === 'open') await this.stripe.expireCheckout(id);
+    else if (
+      earlier.status === 'complete' &&
+      earlier.subscriptionId &&
+      earlier.subscriptionId !== sub.stripeSubscriptionId
+    ) {
+      throw new ConflictException(BILLING_MESSAGES.checkoutCompleted);
+    }
+  }
+
+  /**
+   * `GET /api/sites/:id/billing/checkout` (step 50): the status of the site's last « Payer »
+   * session, read from Stripe, for Step 8 back from a bank's 3-D Secure page. The subscription
+   * itself still becomes active only with the signed webhook.
+   */
+  async checkoutState(clientId: string, siteId: string): Promise<BillingCheckoutStatusResponse> {
+    const site = await this.sites.findOwned(clientId, siteId);
+    const sub = await this.prisma.subscription.findUnique({ where: { siteId: site.id } });
+    const id = sub?.stripeCheckoutSessionId;
+    if (!id) return { status: 'none' };
+    return this.callStripe(async () => ({
+      status: (await this.stripe.checkoutSession(id)).status,
+    }));
   }
 
   /**
@@ -217,11 +298,13 @@ export class BillingService {
     return id;
   }
 
-  /** Stripe errors → 503 with a French message (logged without any key). */
+  /** Stripe errors → 503 with a French message (logged without any key or client secret). */
   private async callStripe<T>(call: () => Promise<T>): Promise<T> {
     try {
       return await call();
     } catch (error) {
+      // Our own answers (the 409 of an earlier paid session) go through as they are.
+      if (error instanceof HttpException) throw error;
       if (error instanceof BillingNotConfiguredError) {
         this.logger.warn(`Billing not configured: ${error.message}`);
         throw new ServiceUnavailableException(BILLING_MESSAGES.notConfigured);

@@ -193,15 +193,138 @@ export interface SiteBillingSummary {
   extraDesigns: ExtraDesignsSummary;
 }
 
-/** `POST /api/sites/:id/billing/checkout` and `…/billing/portal`: the provider's page to open. */
+/** `POST /api/sites/:id/billing/portal`: the provider's page to open. */
 export interface BillingRedirectResponse {
   url: string;
 }
 
-/** Query parameter the payment page returns with to Step 8 (`?paiement=succes|annule`). */
+/**
+ * How « Payer » shows the Checkout session (step 50, T100): `elements` is SiteForge's own payment
+ * form in a modal, with Stripe's Payment Element (Stripe's `ui_mode: 'elements'`); `hosted` is
+ * Stripe's hosted page of step 45, kept for when Stripe.js can't load (decision
+ * `pay-form-fallback`). The default is `elements`.
+ */
+export const BILLING_CHECKOUT_UIS = ['elements', 'hosted'] as const;
+export type BillingCheckoutUi = (typeof BILLING_CHECKOUT_UIS)[number];
+
+export function isBillingCheckoutUi(value: unknown): value is BillingCheckoutUi {
+  return typeof value === 'string' && (BILLING_CHECKOUT_UIS as readonly string[]).includes(value);
+}
+
+/** `POST /api/sites/:id/billing/checkout` body. */
+export interface BillingCheckoutRequest {
+  interval: BillingInterval;
+  /** Default `elements`. */
+  ui?: BillingCheckoutUi;
+}
+
+/** What a line of the Checkout session is: the pack's subscription, or the extra AI designs. */
+export type BillingCheckoutLineKind = 'subscription' | 'extra-designs';
+
+/** One line of the Checkout session, as Stripe computed it (never a constant of the code). */
+export interface BillingCheckoutLine {
+  kind: BillingCheckoutLineKind;
+  /** Stripe's product name, for reference (the builder shows its own French label per kind). */
+  description: string;
+  quantity: number;
+  /** The line's amount TTC in cents (unit price × quantity). */
+  amountCents: number;
+}
+
+/** `elements`: what the payment modal needs to mount Stripe's Payment Element. */
+export interface BillingCheckoutForm {
+  ui: 'elements';
+  /** The session's client secret, for Stripe.js (`initCheckout…`). Never the secret API key. */
+  clientSecret: string;
+  /** Stripe's publishable key (`pk_…`), the only key that reaches the browser. */
+  publishableKey: string;
+  interval: BillingInterval;
+  lines: BillingCheckoutLine[];
+  /** What is charged now, TTC in cents: the session's `amount_total`. */
+  totalCents: number;
+  currency: string;
+}
+
+/** `hosted`: Stripe's page to open (the fallback). */
+export interface BillingCheckoutHosted {
+  ui: 'hosted';
+  url: string;
+}
+
+/** `POST /api/sites/:id/billing/checkout`. */
+export type BillingCheckoutResponse = BillingCheckoutForm | BillingCheckoutHosted;
+
+/**
+ * `GET /api/sites/:id/billing/checkout`: the last Checkout session « Payer » opened for the site,
+ * read from Stripe (step 50: Step 8 asks after a 3-D Secure redirect, nothing is kept in the
+ * browser). `none`: no session yet; `open`: not paid (the bank refused, or it was cancelled);
+ * `complete`: paid, the subscription becomes active with the webhook; `expired`: replaced or
+ * past its 24 hours.
+ */
+export type BillingCheckoutStatus = 'none' | 'open' | 'complete' | 'expired';
+
+export interface BillingCheckoutStatusResponse {
+  status: BillingCheckoutStatus;
+}
+
+/**
+ * Query parameter the payment returns with to Step 8: `?paiement=succes|annule` from Stripe's
+ * hosted page, `?paiement=retour` from the payment form after a bank's 3-D Secure page (step 50).
+ */
 export const BILLING_RETURN_PARAM = 'paiement';
 export const BILLING_RETURN_SUCCESS = 'succes';
 export const BILLING_RETURN_CANCEL = 'annule';
+export const BILLING_RETURN_REDIRECT = 'retour';
+/** A blocked site's « Réactiver le site » link: Step 8 opens the payment modal at once (step 50). */
+export const BILLING_RETURN_PAY = 'payer';
+
+/** The payment modal's French texts (step 50, T100). */
+export const PAYMENT_FORM_MESSAGES = {
+  title: 'Payer l’abonnement',
+  loading: 'Préparation du paiement sécurisé…',
+  stripeUnavailable:
+    'Le formulaire de paiement n’a pas pu se charger (bloqueur de publicités, connexion…). Vous pouvez payer sur la page sécurisée de Stripe.',
+  hostedFallback: 'Payer sur la page Stripe',
+  declined:
+    'Votre banque a refusé le paiement : rien n’a été prélevé. Réessayez ou utilisez une autre carte.',
+  authentication:
+    'La vérification de votre banque (3-D Secure) n’a pas abouti : rien n’a été prélevé. Vous pouvez réessayer.',
+  insufficientFunds:
+    'Paiement refusé pour provision insuffisante : rien n’a été prélevé. Utilisez une autre carte.',
+  expiredCard: 'Cette carte a expiré : utilisez une autre carte.',
+  incorrectCvc: 'Le code de sécurité (CVC) est incorrect : vérifiez-le et réessayez.',
+  network: 'La connexion au service de paiement a échoué. Vérifiez votre connexion et réessayez.',
+  checkCard: 'Vérifiez les informations de votre carte ci-dessus, puis réessayez.',
+  success: 'Paiement accepté, merci !',
+  successDetail:
+    'Votre abonnement s’active dans quelques secondes : la page se met à jour toute seule.',
+  secureNote:
+    'Les données de votre carte sont saisies chez notre prestataire Stripe et ne passent jamais par SiteForge.',
+} as const;
+
+/**
+ * The French message for a refused payment (step 50), from Stripe's decline code. `null` (no code)
+ * is usually a failed or cancelled 3-D Secure check.
+ */
+export function paymentFailureMessage(declineCode: string | null | undefined): string {
+  switch (declineCode) {
+    case null:
+    case undefined:
+    case '':
+      return PAYMENT_FORM_MESSAGES.authentication;
+    case 'insufficient_funds':
+      return PAYMENT_FORM_MESSAGES.insufficientFunds;
+    case 'expired_card':
+      return PAYMENT_FORM_MESSAGES.expiredCard;
+    case 'incorrect_cvc':
+    case 'invalid_cvc':
+      return PAYMENT_FORM_MESSAGES.incorrectCvc;
+    case 'authentication_required':
+      return PAYMENT_FORM_MESSAGES.authentication;
+    default:
+      return PAYMENT_FORM_MESSAGES.declined;
+  }
+}
 
 export const BILLING_INTERVAL_LABELS: Record<BillingInterval, string> = {
   month: 'mois',
@@ -233,4 +356,10 @@ export const BILLING_MESSAGES = {
   pastDue:
     'Le dernier paiement a échoué : mettez à jour votre carte pour garder votre site en ligne.',
   invalidSignature: 'Signature du webhook invalide.',
+  invalidUi: 'Mode de paiement inconnu.',
+  /** A completed payment whose webhook hasn't come yet: no second « Payer ». */
+  checkoutCompleted:
+    'Votre paiement a déjà été reçu : la confirmation arrive dans quelques secondes.',
+  /** Back from the bank's page with the payment not done (refused or cancelled). */
+  paymentNotCompleted: 'Le paiement n’a pas abouti : rien n’a été prélevé. Vous pouvez réessayer.',
 } as const;

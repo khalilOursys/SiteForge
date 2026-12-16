@@ -54,7 +54,7 @@ import {
 import { getActiveProducts } from '../lib/storefront';
 import { DesignBriefField } from './DesignBriefField';
 import { MotionBlock } from './MotionBlock';
-import { SiteBillingPanel } from './SiteBilling';
+import { billingPackLabel, SiteBillingPanel } from './SiteBilling';
 import { SECTION_LABELS } from './SectionContentEditor';
 import { useSiteDesigns } from './useSiteDesigns';
 
@@ -1909,7 +1909,9 @@ export function Step8Publish({
 }: {
   site: SiteProject;
   domainSimMode: DomainSimMode;
-  /** `?paiement=` the Stripe payment page came back with (step 45), or null. */
+  /**
+   * `?paiement=` the payment came back with (step 45; `retour` and `payer` since step 50), or null.
+   */
   billingReturn?: string | null;
   /** The subscription's fresh state, for the banner above the step (step 45, T093). */
   onBillingLoaded?: (siteId: string, billing: SiteBillingSummary) => void;
@@ -2236,6 +2238,8 @@ export function Step8Publish({
       <MotionBlock delay={0.16}>
         <SiteBillingPanel
           siteId={site.id}
+          siteName={site.plan?.businessName || site.name}
+          packLabel={billingPackLabel(site.pack)}
           isPublished={isPublished}
           returnResult={billingReturn}
           onToast={onToast}
