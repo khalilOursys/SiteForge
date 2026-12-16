@@ -13,7 +13,7 @@ import { toShopOrder } from './catalogue.mappers';
 import { CatalogueService } from './catalogue.service';
 import { parseBody } from './parse-body';
 
-/** The owner's list returns at most this many orders (newest first) until step 25 pages it. */
+/** The account export and a customer's « Mes commandes » return at most this many orders. */
 export const ORDERS_LIST_LIMIT = 500;
 
 export const ORDER_MESSAGES = {
@@ -59,7 +59,7 @@ export class OrdersService {
     private readonly catalogue: CatalogueService,
   ) {}
 
-  /** The owner's orders, newest first (site ownership already checked). */
+  /** A site's orders, newest first, for the account export (site ownership already checked). */
   async list(siteId: string): Promise<ShopOrder[]> {
     const orders = await this.prisma.order.findMany({
       where: { siteId },

@@ -4,6 +4,7 @@ import {
   ADMIN_CLIENT_PAGE_ACTIONS,
   ADMIN_CLIENT_PAGE_ORDERS,
   ADMIN_PAGE_SIZE,
+  MANAGE_MESSAGES,
   centsToEuros,
   isRestorable,
   purgeCutoff,
@@ -18,6 +19,8 @@ import {
   type AdminClientPage,
   type AdminClientSite,
   type AdminLastSiteAction,
+  type AdminOrderDetail,
+  type AdminOrderFilter,
   type AdminOrderRow,
   type AdminOverview,
   type AdminPage,
@@ -35,6 +38,7 @@ import {
 import { ExtraDesignsService } from '../billing/extra-designs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SitesUrlService } from '../sites/sites-url.service';
+import { toManageOrderDetail } from '../catalogue/manage-orders.service';
 import { AdminAuditService } from './admin-audit.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -303,6 +307,7 @@ export class AdminReadService {
     adminId: string,
     clientId: string,
     page: number | undefined,
+    status: AdminOrderFilter,
     ip?: string,
   ): Promise<AdminPage<AdminOrderRow>> {
     await this.assertClient(clientId);
@@ -311,10 +316,17 @@ export class AdminReadService {
       adminId,
       action: 'client.view',
       clientId,
-      details: { part: 'orders', page: paging.page },
+      details: {
+        part: 'orders',
+        page: paging.page,
+        ...(status === 'all' ? {} : { status }),
+      },
       ip,
     });
-    const where = { site: { clientId } } satisfies Prisma.OrderWhereInput;
+    const where = {
+      site: { clientId },
+      ...(status === 'all' ? {} : { status }),
+    } satisfies Prisma.OrderWhereInput;
     const [orders, total] = await Promise.all([
       this.prisma.order.findMany({
         where,
@@ -326,6 +338,38 @@ export class AdminReadService {
       this.prisma.order.count({ where }),
     ]);
     return { items: orders.map(toOrderRow), total, page: paging.page, pageSize: ADMIN_PAGE_SIZE };
+  }
+
+  /**
+   * One order of the client's sites (step 49): the buyer's details, lines and status history,
+   * read-only. 404 when it isn't one of this client's; logged (`part: 'order'`) before it is read.
+   */
+  async clientOrder(
+    adminId: string,
+    clientId: string,
+    orderId: string,
+    ip?: string,
+  ): Promise<AdminOrderDetail> {
+    await this.assertClient(clientId);
+    const found =
+      UUID_PATTERN.test(orderId) &&
+      (await this.prisma.order.findFirst({
+        where: { id: orderId, site: { clientId } },
+        select: { reference: true },
+      }));
+    if (!found) throw new NotFoundException(MANAGE_MESSAGES.orderNotFound);
+    await this.audit.log({
+      adminId,
+      action: 'client.view',
+      clientId,
+      details: { part: 'order', reference: found.reference },
+      ip,
+    });
+    const order = await this.prisma.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: { items: true, statusChanges: true, site: { select: { name: true } } },
+    });
+    return { ...toManageOrderDetail(order), siteId: order.siteId, siteName: order.site.name };
   }
 
   /** The client header of the client page (also returned by « Restaurer le compte »). */

@@ -1,4 +1,4 @@
-import type { ShopCategory, ShopOrder, ShopProduct, SitePlanV2 } from '@siteforge/shared';
+import type { ShopCategory, ShopProduct, SitePlanV2 } from '@siteforge/shared';
 
 export type PackType = 'vitrine' | 'ecommerce';
 /** API values (decision `enum-values`); the UI shows « Brouillon » / « Publié ». */
@@ -75,7 +75,7 @@ export interface BusinessInfo {
 
 /**
  * A site in the app's memory. Since step 12 the API is its only store: `id` is the API id, the
- * fields come from `GET /api/sites` (+ its plan, catalogue and orders), and nothing is kept in
+ * fields come from `GET /api/sites` (+ its plan and catalogue), and nothing is kept in
  * localStorage. Wizard fields typed but not yet saved live only here until their step saves them.
  */
 export interface SiteProject {
@@ -92,7 +92,6 @@ export interface SiteProject {
   plan: SitePlanV2 | null;
   categories: ShopCategory[];
   products: ShopProduct[];
-  orders: ShopOrder[];
   createdAt: string;
   updatedAt: string;
   /** Start of the current online period; null for a draft. */

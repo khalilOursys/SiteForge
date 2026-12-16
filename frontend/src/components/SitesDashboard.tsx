@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2, Store } from 'lucide-react';
 import { billingHasPortal, RECOVERY_DAYS, type SiteBillingSummary } from '@siteforge/shared';
 import {
   fetchDashboard,
@@ -8,6 +8,7 @@ import {
   type AuthClient,
 } from '../lib/api';
 import type { SiteProject, SiteStatus } from '../types/builder';
+import { manageHref } from '../lib/manageLinks';
 import { formatDateTimeFr, logoSrc } from '../lib/storage';
 import { MotionBlock } from './MotionBlock';
 import { SiteBillingBanner, SiteBillingLine } from './SiteBilling';
@@ -525,6 +526,15 @@ export function SitesDashboard({
                           >
                             Catalogue ({site.products.length})
                           </button>
+                        )}
+                        {site.pack === 'ecommerce' && (
+                          // The shop's « Gérer » space (step 49, decision `manage-entry`): its own
+                          // page, with the same login.
+                          <a href={manageHref(site.id)} className={BUTTON_SECONDARY}>
+                            <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Gérer</span>
+                            <span className="sr-only"> la boutique {site.name}</span>
+                          </a>
                         )}
                       </div>
 

@@ -181,6 +181,7 @@ describe('Admin access, route by route (e2e)', () => {
   // The fixtures, filled in beforeAll.
   let owner: { id: string; email: string; cookie: string };
   let draftShopId: string;
+  let orderId: string;
   let publishedSiteId: string;
   let deletedSiteId: string;
   let deletedClient: { id: string; email: string };
@@ -233,6 +234,7 @@ describe('Admin access, route by route (e2e)', () => {
   function fill(route: Route, ids: Record<string, string> = {}): string {
     const defaults: Record<string, string> = {
       id: route.path.startsWith('/api/admin/clients') ? owner.id : draftShopId,
+      orderId,
     };
     return route.path
       .replace(/:(\w+)/g, (_match, name: string) => ids[name] ?? defaults[name] ?? randomUUID())
@@ -261,6 +263,22 @@ describe('Admin access, route by route (e2e)', () => {
     // A client with a draft shop, a published site and a deleted site; another, deleted account.
     owner = await newClient('owner');
     draftShopId = await newSite(owner.cookie, 'Boutique brouillon', 'ecommerce');
+    // An order of that shop (step 49): the `:orderId` of the owner's and the admin's order routes.
+    orderId = (
+      await prisma.order.create({
+        data: {
+          siteId: draftShopId,
+          reference: `CMD-${run.toUpperCase()}`,
+          customerName: 'Acheteur test',
+          customerEmail: 'acheteur@exemple.fr',
+          customerPhone: '06 12 34 56 78',
+          customerAddress: '1 rue de test',
+          customerPostalCode: '75001',
+          customerCity: 'Paris',
+          totalCents: 0,
+        },
+      })
+    ).id;
     publishedSiteId = await newSite(owner.cookie, 'Vitrine en ligne', 'showcase');
     await app
       .get(PlanService)

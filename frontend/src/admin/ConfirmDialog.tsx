@@ -12,6 +12,8 @@ export interface ConfirmRequest {
   /** `danger` for « Dépublier », `primary` for restore and export. */
   tone: 'danger' | 'primary';
   icon: ReactNode;
+  /** No « Motif » field: an action that isn't logged (the shop's « Gérer » space, step 49). */
+  noReason?: boolean;
   /** The « Motif » can't be left empty (« Prolonger l'essai »). */
   reasonRequired?: boolean;
   /** A whole number asked before the « Motif » (« Nombre de jours »). */
@@ -140,21 +142,23 @@ export function ConfirmDialog({
               />
             </div>
           )}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${ids}-reason`} className="text-[13px] font-semibold text-slate-900">
-              Motif, inscrit dans le journal{request.reasonRequired ? '' : ' (facultatif)'}
-            </label>
-            <textarea
-              id={`${ids}-reason`}
-              rows={2}
-              required={request.reasonRequired}
-              maxLength={ADMIN_REASON_MAX_LENGTH}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="Par exemple : demande du client"
-              className={`${INPUT} min-h-16 resize-y py-2.5`}
-            />
-          </div>
+          {!request.noReason && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`${ids}-reason`} className="text-[13px] font-semibold text-slate-900">
+                Motif, inscrit dans le journal{request.reasonRequired ? '' : ' (facultatif)'}
+              </label>
+              <textarea
+                id={`${ids}-reason`}
+                rows={2}
+                required={request.reasonRequired}
+                maxLength={ADMIN_REASON_MAX_LENGTH}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Par exemple : demande du client"
+                className={`${INPUT} min-h-16 resize-y py-2.5`}
+              />
+            </div>
+          )}
           {error && (
             <p role="alert" className="m-0 rounded-xl bg-rose-50 px-3.5 py-2.5 text-rose-800">
               {error}

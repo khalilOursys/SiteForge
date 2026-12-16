@@ -80,9 +80,15 @@ enum DesignBilling {
   @@map("design_billing")
 }
 
-/// Order status (step 12): new = « nouvelle ». Step 25 adds the rest of the workflow.
+/// Order status (step 12; the workflow since step 49, decision `order-statuses`): new = « nouvelle »,
+/// confirmed = « confirmée », shipped = « expédiée », delivered = « livrée », cancelled = « annulée ».
+/// The allowed changes are `ORDER_STATUS_TRANSITIONS` in shared `shop-manage.ts`.
 enum OrderStatus {
   new
+  confirmed
+  shipped
+  delivered
+  cancelled
 
   @@map("order_status")
 }
@@ -425,16 +431,34 @@ model Order {
   /// (decision `customer-account-optional`: never linked afterwards) and once the account is deleted.
   customerId String? @map("customer_id") @db.Uuid
 
-  site     Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  customer ShopCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  items    OrderItem[]
+  site          Site                @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  customer      ShopCustomer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+  statusChanges OrderStatusChange[]
 
   @@unique([siteId, reference])
   // « Mes commandes »: a customer's orders, newest first.
   @@index([customerId, createdAt])
   // The owner's list: a site's orders, newest first.
   @@index([siteId, createdAt])
+  // « À traiter » and the status chips of « Commandes » (step 49).
+  @@index([siteId, status])
   @@map("commande")
+}
+
+/// A status change of an order by the shop's owner (step 49, T054), oldest first on the order's
+/// page. Deleted with the order.
+model OrderStatusChange {
+  id         String      @id @default(uuid()) @db.Uuid
+  orderId    String      @map("order_id") @db.Uuid
+  fromStatus OrderStatus @map("from_status")
+  toStatus   OrderStatus @map("to_status")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("historique_statut_commande")
 }
 
 /// A line of an order: a snapshot of the product's name and price when the order was placed.

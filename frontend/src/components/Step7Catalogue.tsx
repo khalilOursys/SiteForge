@@ -6,9 +6,8 @@ import {
   parseEuroInput,
   PRODUCT_IMAGE_ACCEPT,
 } from '@siteforge/shared';
-import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { ShopCustomerSummary } from '@siteforge/shared';
+import { ArrowDown, ArrowUp, Store, Users } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ShopCategory, ShopProduct, SiteProject } from '../types/builder';
 import {
   addProductImage,
@@ -20,8 +19,6 @@ import {
   deleteProduct,
   deleteProductImage,
   fetchCatalogue,
-  fetchOrders,
-  fetchShopCustomers,
   reorderCategories,
   reorderProductImages,
   updateCategory,
@@ -29,18 +26,17 @@ import {
   updateProductImage,
   uploadCategoryImage,
 } from '../lib/api';
-import { checkImageFile, checkProductImageFile, formatDateTimeFr, formatEur } from '../lib/storage';
+import { checkImageFile, checkProductImageFile, formatEur } from '../lib/storage';
 import {
   createSampleCatalogueData,
   getActiveProducts,
   getLevel1Categories,
   getSubcategoriesOf,
   getVisibleLevel1Categories,
-  ORDER_STATUS_LABELS,
   PRODUCT_STATUS_LABELS,
 } from '../lib/storefront';
+import { manageHref } from '../lib/manageLinks';
 import { MotionBlock } from './MotionBlock';
-import { ShopCustomersPanel } from './ShopCustomersPanel';
 
 interface Step7CatalogueProps {
   site: SiteProject;
@@ -57,7 +53,14 @@ interface Step7CatalogueProps {
     confirmLabel: string;
     onConfirm: () => void;
   }) => void;
+  /**
+   * Set in the shop's « Gérer » space (step 49, decision `manage-pages`): only that tab's forms and
+   * lists, without the wizard's header, tabs and step buttons (the space has its own).
+   */
+  manageTab?: CatalogueTab;
 }
+
+export type CatalogueTab = 'categories' | 'produits';
 
 /** An image in the product form: already on the API (`id`), or a file to upload on save. */
 interface DraftImage {
@@ -81,7 +84,8 @@ const IMAGE_ICON_BUTTON =
   'flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
- * Step 7 (Pack 2): categories, products and orders, all on the API since step 12. Every change is
+ * Step 7 (Pack 2): categories and products (the orders are in the « Gérer » space since step 49),
+ * all on the API since step 12. Every change is
  * sent first and the screen shows the API's answer; validation messages come from the shared
  * schemas (French).
  */
@@ -93,8 +97,10 @@ export function Step7Catalogue({
   onOpenStorePreview,
   onToast,
   onConfirmAction,
+  manageTab,
 }: Step7CatalogueProps) {
-  const [tab, setTab] = useState<'categories' | 'produits' | 'commandes' | 'clients'>('categories');
+  const [wizardTab, setTab] = useState<CatalogueTab>('categories');
+  const tab = manageTab ?? wizardTab;
   const [busy, setBusy] = useState(false);
 
   // Category form state
@@ -120,53 +126,6 @@ export function Step7Catalogue({
   const [prodImages, setProdImages] = useState<DraftImage[]>([]);
   /** The product form's last error (local check or API, French), shown above its button. */
   const [prodError, setProdError] = useState<string | null>(null);
-
-  // The orders tab shows the API's latest list (orders arrive from the storefront).
-  const siteId = site.id;
-  useEffect(() => {
-    if (tab !== 'commandes') return;
-    let cancelled = false;
-    fetchOrders(siteId)
-      .then((orders) => {
-        if (!cancelled) onPatchSite((s) => ({ ...s, orders }));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, siteId, onPatchSite]);
-
-  // The « Clients » tab (step 38, T080): the shop's customer accounts, fetched when it opens.
-  const [customers, setCustomers] = useState<{
-    siteId: string;
-    list: ShopCustomerSummary[];
-  } | null>(null);
-  const [customersError, setCustomersError] = useState<{ siteId: string; message: string } | null>(
-    null,
-  );
-  const [customersLoad, setCustomersLoad] = useState(0);
-  useEffect(() => {
-    if (tab !== 'clients') return;
-    let cancelled = false;
-    fetchShopCustomers(siteId)
-      .then((list) => {
-        if (cancelled) return;
-        setCustomers({ siteId, list });
-        setCustomersError(null);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setCustomersError({
-            siteId,
-            message: apiErrorMessage(err, 'La liste des clients n’a pas pu être chargée.'),
-          });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, siteId, customersLoad]);
-  const shopCustomers = customers?.siteId === siteId ? customers.list : null;
 
   if (site.pack !== 'ecommerce') {
     return (
@@ -610,73 +569,95 @@ export function Step7Catalogue({
 
   return (
     <div className="space-y-6">
-      <MotionBlock variant="hero" className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="font-mono text-xs text-slate-500">Étape 7 sur 8 · Catalogue Pack 2</p>
-          <h1 className="text-3xl font-bold text-slate-950">
-            Gérez vos catégories, produits et commandes
-          </h1>
-          <p className="max-w-2xl text-sm text-slate-600">
-            Maximum 2 niveaux (catégorie puis sous-catégorie optionnelle). Les catégories vides ou
-            masquées n’apparaissent pas sur la boutique.
-          </p>
-        </div>
+      {!manageTab && (
+        <>
+          <MotionBlock variant="hero" className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1">
+              <p className="font-mono text-xs text-slate-500">Étape 7 sur 8 · Catalogue Pack 2</p>
+              <h1 className="text-3xl font-bold text-slate-950">
+                Gérez vos catégories et produits
+              </h1>
+              <p className="max-w-2xl text-sm text-slate-600">
+                Maximum 2 niveaux (catégorie puis sous-catégorie optionnelle). Les catégories vides
+                ou masquées n’apparaissent pas sur la boutique.
+              </p>
+            </div>
 
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void addSamples()}
-            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
-          >
-            Ajouter des exemples (Vêtements & Accessoires)
-          </button>
-          <button
-            type="button"
-            onClick={onOpenStorePreview}
-            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
-          >
-            Tester la boutique en aperçu
-          </button>
-        </div>
-      </MotionBlock>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void addSamples()}
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+              >
+                Ajouter des exemples (Vêtements & Accessoires)
+              </button>
+              <button
+                type="button"
+                onClick={onOpenStorePreview}
+                className="min-h-11 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                Tester la boutique en aperçu
+              </button>
+            </div>
+          </MotionBlock>
 
-      <MotionBlock delay={0.04} className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-1"
-          role="tablist"
-        >
-          {(
-            [
-              { id: 'categories', label: `Catégories (${site.categories.length})` },
-              { id: 'produits', label: `Produits (${site.products.length})` },
-              { id: 'commandes', label: `Commandes (${site.orders.length})` },
-              {
-                id: 'clients',
-                label: shopCustomers ? `Clients (${shopCustomers.length})` : 'Clients',
-              },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                tab === t.id
-                  ? 'bg-white text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-950'
-              }`}
+          <MotionBlock delay={0.04} className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              className="inline-flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-1"
+              role="tablist"
             >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <span className="text-xs text-slate-500">
-          Paiement en ligne : <strong>Bientôt disponible</strong> · Variantes hors v1
-        </span>
-      </MotionBlock>
+              {(
+                [
+                  { id: 'categories', label: `Catégories (${site.categories.length})` },
+                  { id: 'produits', label: `Produits (${site.products.length})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={`min-h-11 rounded-md px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    tab === t.id
+                      ? 'bg-white text-slate-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-950'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Orders and customers are in the shop's « Gérer » space (step 49, `manage-entry`). */}
+              <a
+                href={manageHref(site.id, '/commandes')}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+              >
+                Commandes
+              </a>
+              <a
+                href={manageHref(site.id, '/clients')}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+              >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                Clients
+              </a>
+              <a
+                href={manageHref(site.id)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                Gérer la boutique
+              </a>
+              <span className="text-xs text-slate-500">
+                Paiement en ligne : <strong>Bientôt disponible</strong> · Variantes hors v1
+              </span>
+            </div>
+          </MotionBlock>
+        </>
+      )}
 
       {tab === 'categories' && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -1363,134 +1344,27 @@ export function Step7Catalogue({
         </div>
       )}
 
-      {tab === 'commandes' && (
-        <div className="space-y-4">
-          {site.orders.length === 0 ? (
-            <MotionBlock className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-              <h2 className="text-lg font-bold">Aucune commande enregistrée</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Les commandes soumises depuis le panier de la boutique apparaissent ici avec le
-                statut « nouvelle ».
-              </p>
-              <button
-                type="button"
-                onClick={onOpenStorePreview}
-                className="mt-4 min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
-              >
-                Tester la boutique et passer une commande
-              </button>
-            </MotionBlock>
-          ) : (
-            [...site.orders]
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-              .map((ord, idx) => (
-                <MotionBlock
-                  key={ord.id}
-                  delay={idx * 0.06}
-                  className="space-y-3 rounded-2xl border border-slate-900/10 bg-white p-5 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <strong className="font-mono text-sm text-slate-950">{ord.reference}</strong>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-emerald-700">
-                        Statut : {ORDER_STATUS_LABELS[ord.status] ?? ord.status}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{formatDateTimeFr(ord.createdAt)}</span>
-                    </div>
-                    <strong className="text-base tabular-nums text-slate-950">
-                      {formatEur(ord.total)}
-                    </strong>
-                  </div>
-                  <div className="text-sm text-slate-600">
-                    <strong className="text-slate-900">Client :</strong> {ord.customer.name} ·{' '}
-                    {ord.customer.email} · {ord.customer.phone}
-                    <br />
-                    <strong className="text-slate-900">Adresse :</strong> {ord.customer.address},{' '}
-                    {ord.customer.postalCode} {ord.customer.city}
-                    {ord.customer.notes && (
-                      <>
-                        <br />
-                        <strong className="text-slate-900">Note :</strong> {ord.customer.notes}
-                      </>
-                    )}
-                  </div>
-                  <div className="overflow-x-auto rounded-lg border border-slate-200">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                        <tr>
-                          <th className="px-3 py-2 font-semibold">Article</th>
-                          <th className="px-3 py-2 text-right font-semibold">Qté</th>
-                          <th className="px-3 py-2 text-right font-semibold">Prix unitaire</th>
-                          <th className="px-3 py-2 text-right font-semibold">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {ord.items.map((it, i) => (
-                          <tr key={i}>
-                            <td className="px-3 py-2">{it.name}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{it.quantity}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">
-                              {formatEur(it.unitPrice)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                              {formatEur(it.lineTotal)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </MotionBlock>
-              ))
-          )}
-        </div>
-      )}
-
-      {tab === 'clients' && (
-        <ShopCustomersPanel
-          siteId={siteId}
-          customers={shopCustomers}
-          loadError={customersError?.siteId === siteId ? customersError.message : null}
-          onRetry={() => {
-            setCustomersError(null);
-            setCustomersLoad((n) => n + 1);
-          }}
-          onCustomerChanged={(changed) =>
-            setCustomers((current) =>
-              current && current.siteId === siteId
-                ? {
-                    siteId,
-                    list: current.list.map((c) => (c.id === changed.id ? changed : c)),
-                  }
-                : current,
-            )
-          }
-          onToast={onToast}
-          onConfirmAction={onConfirmAction}
-        />
-      )}
-
-      <MotionBlock
-        delay={0.12}
-        className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
-      >
-        <button
-          type="button"
-          onClick={() => onGoToStep(6)}
-          className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+      {!manageTab && (
+        <MotionBlock
+          delay={0.12}
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5"
         >
-          ← Retour à l’aperçu
-        </button>
-        <button
-          type="button"
-          onClick={() => onGoToStep(8)}
-          className="min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
-        >
-          Continuer vers la publication →
-        </button>
-      </MotionBlock>
+          <button
+            type="button"
+            onClick={() => onGoToStep(6)}
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
+          >
+            ← Retour à l’aperçu
+          </button>
+          <button
+            type="button"
+            onClick={() => onGoToStep(8)}
+            className="min-h-11 rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          >
+            Continuer vers la publication →
+          </button>
+        </MotionBlock>
+      )}
     </div>
   );
 }

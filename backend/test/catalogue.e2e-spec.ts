@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import {
   CATALOGUE_LIMITS,
   CATALOGUE_MESSAGES,
+  type ManageOrderList,
   type ShopCatalogue,
   type ShopOrder,
 } from '@siteforge/shared';
@@ -788,11 +789,12 @@ describe('Catalogue and orders (e2e)', () => {
       const row = await prisma.order.findUniqueOrThrow({ where: { id: placed.id } });
       expect(row.totalCents).toBe(23200);
 
+      // The owner's order page (step 49): the same order, plus its link and empty history.
       const owner = await http()
-        .get(`/api/sites/${shopId}/orders`)
+        .get(`/api/sites/${shopId}/orders/${placed.id}`)
         .set('Cookie', cookie)
         .expect(200);
-      expect(owner.body).toEqual([placed]);
+      expect(owner.body).toMatchObject({ ...placed, customerId: null, history: [] });
     });
 
     it('refuses short stock, drafts and hidden products with 409, saving nothing', async () => {
@@ -845,11 +847,16 @@ describe('Catalogue and orders (e2e)', () => {
         .delete(`/api/sites/${shopId}/products/${robe.id}`)
         .set('Cookie', cookie)
         .expect(204);
-      const owner = await http()
+      const list = await http()
         .get(`/api/sites/${shopId}/orders`)
         .set('Cookie', cookie)
         .expect(200);
-      expect((owner.body as ShopOrder[])[0].items[1]).toEqual({
+      const newest = (list.body as ManageOrderList).items[0];
+      const owner = await http()
+        .get(`/api/sites/${shopId}/orders/${newest.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect((owner.body as ShopOrder).items[1]).toEqual({
         productId: null,
         name: 'Robe lin',
         unitPrice: 115,

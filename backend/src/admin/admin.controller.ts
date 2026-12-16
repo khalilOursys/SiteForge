@@ -4,6 +4,7 @@ import type {
   AdminClientList,
   AdminClientPage,
   AdminClientSite,
+  AdminOrderDetail,
   AdminOrderRow,
   AdminOverview,
   AdminPage,
@@ -19,7 +20,7 @@ import {
   AdminActionsQuery,
   AdminClientsQuery,
   AdminExtendTrialDto,
-  AdminPageQuery,
+  AdminOrdersQuery,
   AdminReasonDto,
   AdminSitesQuery,
 } from './dto';
@@ -57,15 +58,29 @@ export class AdminPanelController {
     return this.read.clientPage(admin.id, id, req.ip);
   }
 
-  /** The client's orders, 25 per page (« Afficher les N autres »); each page logged as a view. */
+  /**
+   * The client's orders, 25 per page (« Afficher les N autres »), `?status=` one status (step 49);
+   * each page logged as a view.
+   */
   @Get('clients/:id/orders')
   clientOrders(
     @CurrentAdmin() admin: AuthAdmin,
     @Param('id') id: string,
-    @Query() query: AdminPageQuery,
+    @Query() query: AdminOrdersQuery,
     @Req() req: AdminRequest,
   ): Promise<AdminPage<AdminOrderRow>> {
-    return this.read.clientOrders(admin.id, id, query.page, req.ip);
+    return this.read.clientOrders(admin.id, id, query.page, query.status ?? 'all', req.ip);
+  }
+
+  /** One order of the client's sites, read-only (step 49); logged as a view before it is read. */
+  @Get('clients/:id/orders/:orderId')
+  clientOrder(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Param('orderId') orderId: string,
+    @Req() req: AdminRequest,
+  ): Promise<AdminOrderDetail> {
+    return this.read.clientOrder(admin.id, id, orderId, req.ip);
   }
 
   /**

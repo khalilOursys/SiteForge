@@ -9,8 +9,11 @@ import { CATALOGUE_LIMITS, CATALOGUE_MESSAGES } from './shop-rules.js';
 export const PRODUCT_STATUSES = ['active', 'draft'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
-/** Step 25 adds the rest of the workflow (`order-statuses`). */
-export const ORDER_STATUSES = ['new'] as const;
+/**
+ * The order workflow (step 49, decision `order-statuses`): its labels and allowed changes are in
+ * `shop-manage.ts`.
+ */
+export const ORDER_STATUSES = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 // ---------------------------------------------------------------------------------------------

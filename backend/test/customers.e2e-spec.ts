@@ -6,8 +6,8 @@ import {
   CUSTOMER_LIMITS,
   CUSTOMER_MESSAGES,
   SHOP_PRIVACY_VERSION,
+  type ManageCustomerList,
   type ShopCustomerAccount,
-  type ShopCustomerSummary,
   type ShopOrder,
 } from '@siteforge/shared';
 import request from 'supertest';
@@ -358,7 +358,7 @@ describe('Shop customer accounts (e2e)', () => {
     await placeOrder(shopA, a.cookie);
 
     const list = await http().get(`/api/sites/${shopA}/customers`).set('Cookie', owner).expect(200);
-    const row = (list.body as ShopCustomerSummary[]).find((c) => c.id === a.account.id);
+    const row = (list.body as ManageCustomerList).items.find((c) => c.id === a.account.id);
     expect(row).toMatchObject({ email: a.email, phone: '06 12 34 56 78', orderCount: 1 });
     expect(JSON.stringify(list.body)).not.toMatch(/passwordHash|tokenHash|argon2|sessions/i);
 

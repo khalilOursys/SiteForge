@@ -1,0 +1,315 @@
+{
+  "info": {
+    "name": "SiteForge 16 - Shop management « Gérer »",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 49 (T054, T098): the « Gérer » space of a Pack 2 site, its orders and customers. Every route uses the builder's session (`sf_session`, 02 Auth › Login) and answers only the site's owner: 404 « Site introuvable. » for another client's site or a deleted one; an admin session (`sf_admin`) opens nothing here (401 without `sf_session`). Lists are paginated (25 per page) with `counts` per filter chip, the search applied; query strings are checked by the shared schemas (400, `message: string[]` in French).\n\nOrder workflow: `new` → `confirmed` → `shipped` → `delivered`; a forward move may skip a step, never go back; `cancelled` from `new`, `confirmed` or `shipped` puts the stock back; `delivered` and `cancelled` are final. A change sends `from` (the status the page showed): 409 when the order has changed meanwhile.\n\nPrerequisites: a Pack 2 site in `siteId` with a product in `productId` and at least one order (09 Catalogue › Place order (shop)), and a shop customer with an order (13 Shop customers, before Delete account, sets `shopCustomerId`). Run in order: List orders saves `manageOrderId` (the newest order, status `new`), List customers saves `guestCustomerKey` (the first guest). Confirm, then Mark shipped, then Cancel (stock back): run them once per new order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Overview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/manage/overview",
+        "description": "200 `ManageOverview`: `statusCounts` (every status, every date), `last30Days` { orders, revenue (euros, cancelled left out), newCustomers (accounts created) }, `customerCount`, `productCount`, `categoryCount` and `recentOrders`. 404 « Boutique introuvable. » for a showcase site."
+      }
+    },
+    {
+      "name": "List orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders?q=&status=all&sort=newest&page=1",
+        "description": "200 `ManageOrderList` { items, total, page, pageSize, counts }. `q`: reference, name or e-mail (100 characters at most). `status`: `all`, `to-handle` (new, confirmed, shipped) or one status. `sort`: `newest`, `oldest`, `total-desc`, `total-asc`. Saves the newest order as `manageOrderId`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const first = pm.response.json().items[0];",
+              "  if (first) pm.environment.set('manageOrderId', first.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List orders - to handle, by total",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders?status=to-handle&sort=total-desc&page=1",
+        "description": "200: the orders still to handle (new, confirmed, shipped), the highest total first."
+      }
+    },
+    {
+      "name": "Order detail",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}",
+        "description": "200 `ManageOrderDetail`: reference, status, lines (name and unit price as ordered), customer, address, notes, total, `customerId` (an account) or `guestKey` (a guest), `history` [{ from, to, at }]. 404 « Commande introuvable. » for an order of another site."
+      }
+    },
+    {
+      "name": "Confirm order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}/status",
+        "description": "200 the order detail, status `confirmed`, one more `history` entry. The customer's « Mes commandes » shows « Confirmée ».",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"confirmed\",\n  \"from\": \"new\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Mark shipped",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}/status",
+        "description": "200, status `shipped` (« Expédiée » for the customer).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"shipped\",\n  \"from\": \"confirmed\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Cancel order",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}/status",
+        "description": "200, status `cancelled`: in the same transaction, each line's quantity goes back on its product (if it still exists). Final: no further change.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"cancelled\",\n  \"from\": \"shipped\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "List customers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers?q=&type=all&sort=newest&page=1",
+        "description": "200 `ManageCustomerList` { items, total, page, pageSize, counts { all, account, guest } }. Each row: `kind` (`account` or `guest`: orders without an account, grouped by e-mail), `id` (the account id or the guest key), name, e-mail, phone, `orderCount` (every order), `totalSpent` (euros, cancelled orders left out), `mustChangePassword`, `createdAt`; never a hash. `q`: name, e-mail or phone (digits only compared). `sort`: `newest`, `name`, `orders`, `spent`. Saves the first guest's key as `guestCustomerKey`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const guest = pm.response.json().items.find((row) => row.kind === 'guest');",
+              "  if (guest) pm.environment.set('guestCustomerKey', guest.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List customers - guests by total spent",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers?type=guest&sort=spent&page=1",
+        "description": "200: the guest buyers only, the highest total spent first."
+      }
+    },
+    {
+      "name": "Customer page (account)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers/{{shopCustomerId}}",
+        "description": "200 `ManageCustomerDetail`: details, saved address, sign-up date, `mustChangePassword`, `orderCount`, `totalSpent`, `lastOrderAt` and the orders (100 at most). The temporary password stays `POST …/customers/:customerId/temporary-password` (13 Shop customers). 404 « Client introuvable. » for a customer of another shop."
+      }
+    },
+    {
+      "name": "Customer page (guest)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/customers/guests/{{guestCustomerKey}}",
+        "description": "200 `ManageCustomerDetail` of a guest (`kind: guest`, `mustChangePassword` false, the address of the latest order): the orders placed without an account with that e-mail (also those of a deleted account). The key is the MD5 of the lowercased e-mail (32 hex characters)."
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Change status - backwards (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}/status",
+            "description": "400 « Une commande « annulée » ne peut pas passer à « nouvelle ». » (run after Cancel order): a status never goes back, and a cancelled or delivered order is final.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"new\",\n  \"from\": \"cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change status - changed meanwhile (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}/status",
+            "description": "409 « Le statut de cette commande a changé entre-temps. Rechargez la page pour voir son statut actuel. » when the order is no longer in `from` (run after Confirm order): two tabs can't both cancel and restock.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"confirmed\",\n  \"from\": \"new\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change status - unknown status (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sites/{{siteId}}/orders/{{manageOrderId}}/status",
+            "description": "400 « Statut de commande inconnu. ».",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"perdue\",\n  \"from\": \"new\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List orders - invalid filter (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/orders?status=archived",
+            "description": "400 « Filtre invalide. »."
+          }
+        },
+        {
+          "name": "List customers - invalid sort (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/customers?sort=age",
+            "description": "400 « Tri invalide. »."
+          }
+        },
+        {
+          "name": "List customers - page 0 (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/customers?page=0",
+            "description": "400 « Numéro de page invalide. »."
+          }
+        },
+        {
+          "name": "Order detail - unknown (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/orders/00000000-0000-4000-8000-000000000000",
+            "description": "404 « Commande introuvable. »."
+          }
+        },
+        {
+          "name": "Customer page - unknown (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/customers/00000000-0000-4000-8000-000000000000",
+            "description": "404 « Client introuvable. »."
+          }
+        },
+        {
+          "name": "Customer page - unknown guest (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/customers/guests/00000000000000000000000000000000",
+            "description": "404 « Client introuvable. » (no order without an account with that e-mail)."
+          }
+        },
+        {
+          "name": "Overview - another client's site (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/00000000-0000-4000-8000-000000000000/manage/overview",
+            "description": "404 « Site introuvable. »: a site that isn't the logged-in client's."
+          }
+        }
+      ]
+    }
+  ]
+}

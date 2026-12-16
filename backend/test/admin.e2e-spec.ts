@@ -169,6 +169,7 @@ describe('Admin panel routes (e2e)', () => {
       ['get', '/api/admin/clients'],
       ['get', `/api/admin/clients/${client.id}`],
       ['get', `/api/admin/clients/${client.id}/orders`],
+      ['get', `/api/admin/clients/${client.id}/orders/${randomUUID()}`],
       ['post', `/api/admin/clients/${client.id}/restore`],
       ['post', `/api/admin/clients/${client.id}/export`],
       ['get', '/api/admin/sites'],

@@ -17,7 +17,6 @@ import {
   customerPasswordSchema,
   customerSignupSchema,
   type ShopCustomerAccount,
-  type ShopCustomerSummary,
   type ShopOrder,
 } from '@siteforge/shared';
 import * as argon2 from 'argon2';
@@ -211,29 +210,6 @@ export class ShopCustomersService {
 
   // -------------------------------------------------------------------------------------------
   // The shop owner (builder session; site ownership already checked)
-
-  /** The owner's « Clients » list, newest first. */
-  async list(siteId: string): Promise<ShopCustomerSummary[]> {
-    const customers = await this.prisma.shopCustomer.findMany({
-      where: { siteId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        phone: true,
-        mustChangePassword: true,
-        createdAt: true,
-        _count: { select: { orders: true } },
-      },
-    });
-    return customers.map(({ _count, createdAt, ...customer }) => ({
-      ...customer,
-      orderCount: _count.orders,
-      createdAt: createdAt.toISOString(),
-    }));
-  }
 
   /**
    * « Mot de passe temporaire » (decision `customer-password-reset`): a new random password,

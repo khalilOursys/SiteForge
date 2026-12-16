@@ -6,6 +6,8 @@ import type {
   AdminClientList,
   AdminClientPage,
   AdminClientSite,
+  AdminOrderDetail,
+  AdminOrderFilter,
   AdminOrderRow,
   AdminOverview,
   AdminPage,
@@ -93,11 +95,24 @@ export function fetchClientPage(clientId: string): Promise<AdminClientPage> {
   return adminRequest('GET', `/clients/${encodeURIComponent(clientId)}`);
 }
 
+/** Each page read, with its status filter (step 49), is logged as a view of the client's orders. */
 export function fetchClientOrders(
   clientId: string,
   page: number,
+  status: AdminOrderFilter = 'all',
 ): Promise<AdminPage<AdminOrderRow>> {
-  return adminRequest('GET', `/clients/${encodeURIComponent(clientId)}/orders${query({ page })}`);
+  return adminRequest(
+    'GET',
+    `/clients/${encodeURIComponent(clientId)}/orders${query({ page, status: status === 'all' ? undefined : status })}`,
+  );
+}
+
+/** One order's detail, read-only (step 49); logged as a view on the server. */
+export function fetchClientOrder(clientId: string, orderId: string): Promise<AdminOrderDetail> {
+  return adminRequest(
+    'GET',
+    `/clients/${encodeURIComponent(clientId)}/orders/${encodeURIComponent(orderId)}`,
+  );
 }
 
 export function restoreClient(
