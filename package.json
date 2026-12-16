@@ -19,7 +19,9 @@
     "e2e:install": "playwright install chromium",
     "e2e:report": "playwright show-report e2e/.output/report",
     "e2e:checklist": "playwright test -c playwright.checklist.config.ts",
-    "e2e:compare": "tsx e2e/compare.ts"
+    "e2e:compare": "tsx e2e/compare.ts",
+    "db:up": "docker compose up -d --wait --quiet-pull db",
+    "db:down": "docker compose stop db"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

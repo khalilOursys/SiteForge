@@ -14,7 +14,7 @@ npx tsx e2e/summarize.ts [mobile-375|desktop-1280]   # tableaux Markdown (mise e
 npm run e2e:report    # rapport HTML (traces des échecs)
 ```
 
-- Il faut la base PostgreSQL locale (`DATABASE_URL` de `backend/.env`). Les comptes créés
+- Il faut la base PostgreSQL locale (`npm run db:up`, `DATABASE_URL` de `backend/.env`). Les comptes créés
   (`e2e-…@siteforge.test`) sont supprimés à la fin (`global-teardown.ts`), avec leurs sites.
 - L’API de test force le générateur stub (`SITE_GENERATOR=stub`) : aucun appel Gemini. Le domaine
   est vérifié avec la simulation de développement « libre » (pas d’appel RDAP).

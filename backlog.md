@@ -48,7 +48,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T001
 
 ### T034 : Lancer PostgreSQL en local avec Docker Compose
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** Terminé
 - **Description :** Conteneur de base de données pour le développement.
 - **Critères d'acceptation :** docker compose up démarre la base ; le backend s'y connecte.
 - **Dépendances :** T001
