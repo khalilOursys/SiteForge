@@ -132,4 +132,4 @@ The panel uses the builder's own fonts and Tailwind palette, so it needs no new 
 
 - « Changer mon mot de passe » (part A, decision `admin-accounts`): build it in the login card's style, on a page reached from the sidebar footer.
 - Loading and error states: reuse the builder's patterns. Each list's empty state is a centred `slate-600` line, for example « Aucun client ne correspond à cette recherche. ».
-- Later steps add to these screens: step 25 adds order statuses and their history, step 28 adds payment status, and step 33 moves the screens to the new template.
+- Later steps add to these screens: step 49 adds order statuses and their history, step 28 adds payment status, and step 33 moves the screens to the new template.
