@@ -300,7 +300,7 @@
     {{! Model features.alternating-rows (step 51, T102): one row per item, the picture and the text }}
     {{! side by side, swapping sides every other row; the model's numbered gradient tile without   }}
     {{! a picture.                                                                                 }}
-    <ul class="sf-fm-list sf-fm-rows">
+    <ul class="sf-fm-list sf-fm-rows" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-rows__item">
         <div class="sf-fm-rows__media">
@@ -319,7 +319,7 @@
     {{#variant arch-gallery}}
     {{! Model features.arch-gallery: columns of centred items, each under an arch medallion (the      }}
     {{! picture, or a gradient with its number).                                                     }}
-    <ul class="sf-fm-list sf-fm-arch">
+    <ul class="sf-fm-list sf-fm-arch" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-arch__item">
         <div class="sf-fm-arch__frame"><div class="sf-fm-arch__picture">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-fm-arch__art" aria-hidden="true"><span class="sf-fm-num"></span></div>{{/if}}</div></div>
@@ -333,7 +333,7 @@
     {{#variant bento-asymmetric}}
     {{! Model features.bento-asymmetric: tiles of different widths (7/5, 4/8, 6/6 of 12 at ≥ 992 px), }}
     {{! the first on the primary colour; the picture at the bottom of a tile.                       }}
-    <ul class="sf-fm-list sf-fm-bento">
+    <ul class="sf-fm-list sf-fm-bento" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-bento__item">
         <div class="sf-fm-bento__top" aria-hidden="true"><span class="sf-fm-num sf-fm-bento__num"></span><span class="sf-fm-bento__dash"></span></div>
@@ -348,7 +348,7 @@
     {{#variant cards-grid}}
     {{! Model features.cards-grid: bordered cards on the surface, the picture on top or a tinted     }}
     {{! number square.                                                                                }}
-    <ul class="sf-fm-list sf-fm-cards">
+    <ul class="sf-fm-list sf-fm-cards" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-cards__item">
         {{#if this.image}}<div class="sf-fm-cards__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<span class="sf-fm-num sf-fm-cards__num" aria-hidden="true"></span>{{/if}}
@@ -362,7 +362,7 @@
     {{#variant gradient-showcase}}
     {{! Model features.gradient-showcase: the section on the palette's gradient with soft glows, the  }}
     {{! items as translucent cards, an accent number square without a picture.                      }}
-    <ul class="sf-fm-list sf-fm-glass">
+    <ul class="sf-fm-list sf-fm-glass" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-glass__item">
         {{#if this.image}}<div class="sf-fm-glass__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<span class="sf-fm-num sf-fm-glass__num" aria-hidden="true"></span>{{/if}}
@@ -403,7 +403,7 @@
     {{#variant minimal-table}}
     {{! Model features.minimal-table: full-width rows between thin rules: the number (and a small     }}
     {{! picture), the title, the text; the heading split in two columns at ≥ 992 px.               }}
-    <ul class="sf-fm-list sf-fm-table">
+    <ul class="sf-fm-list sf-fm-table" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-table__item">
         <div class="sf-fm-table__lead"><span class="sf-fm-num sf-fm-table__num" aria-hidden="true"></span>{{#if this.image}}<div class="sf-fm-table__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{/if}}</div>
@@ -419,7 +419,7 @@
     {{#variant numbered-steps}}
     {{! Model features.numbered-steps: numbered steps joined by a line (down on phones, across from   }}
     {{! 768 px), the picture above the text.                                                         }}
-    <ol class="sf-fm-list sf-fm-steps">
+    <ol class="sf-fm-list sf-fm-steps" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-steps__item">
         <div class="sf-fm-steps__marker" aria-hidden="true"><span class="sf-fm-steps__num">{{@number}}</span><span class="sf-fm-steps__line"></span></div>
@@ -436,7 +436,7 @@
     {{#variant playful-stickers}}
     {{! Model features.playful-stickers: cards with a thick ink border and an offset shadow, a        }}
     {{! coloured number badge, shapes behind; the heading under a pill of two colour dots.          }}
-    <ul class="sf-fm-list sf-fm-stickers">
+    <ul class="sf-fm-list sf-fm-stickers" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-stickers__item">
         <div class="sf-fm-stickers__top" aria-hidden="true"><span class="sf-fm-stickers__badge">{{@number}}</span><span class="sf-fm-stickers__dash"></span></div>
@@ -451,7 +451,7 @@
     {{#variant sticky-split}}
     {{! Model features.sticky-split: the heading on the left, staying in view at ≥ 992 px, and the    }}
     {{! items as a ruled list on the right, each after its number or small picture.                }}
-    <ul class="sf-fm-list sf-fm-sticky">
+    <ul class="sf-fm-list sf-fm-sticky" data-sf="reveal" data-sf-anim="stagger">
       {{#each section.items}}
       <li class="sf-fm-sticky__item">
         <div class="sf-fm-sticky__lead">{{#if this.image}}<div class="sf-fm-sticky__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<span class="sf-fm-num sf-fm-sticky__num" aria-hidden="true"></span>{{/if}}</div>

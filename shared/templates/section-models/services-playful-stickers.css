@@ -84,6 +84,13 @@
   transform: translate(-2px, -2px);
 }
 
+/* After the entrance (data-sf="reveal" stagger, whose visible rule sets transform: none), the
+   hover lift still applies, without the stagger's delay. */
+.sf-fm-stickers.is-visible > .sf-fm-stickers__item:hover {
+  transform: translate(-2px, -2px);
+  transition-delay: 0s;
+}
+
 .sf-fm-stickers__top {
   display: flex;
   align-items: center;

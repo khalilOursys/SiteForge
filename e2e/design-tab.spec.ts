@@ -159,6 +159,61 @@ test('Step 6 « Design »: a custom design on request, used, and back (T071)', a
   await expect.poll(heroModel, { timeout: 10_000 }).toBe(next);
   await auditScreen(page, testInfo, '51-section-models');
 
+  // The services' model, picked with a click on its tile.
+  const servicesModel = async () => {
+    const plan = (await (await api.get(`/api/sites/${site.id}/plan`)).json()) as {
+      plan: { pages: { sections: { type: string; model?: string }[] }[] };
+    };
+    return plan.plan.pages[0].sections.find((s) => s.type === 'services')?.model ?? null;
+  };
+  const servicesBefore = await servicesModel();
+  expect(SECTION_MODEL_VARIANTS.services).toContain(servicesBefore);
+  const service = SECTION_MODEL_VARIANTS.services.find((m) => m !== servicesBefore)!;
+  const servicesPicker = page.getByRole('group', { name: /^Services : modèle/ });
+  await servicesPicker
+    .locator('label')
+    .filter({ hasText: SECTION_MODEL_LABELS.services[service] })
+    .click();
+  await expect(
+    servicesPicker.getByRole('radio', { name: SECTION_MODEL_LABELS.services[service] }),
+  ).toBeChecked();
+  await expect
+    .poll(() =>
+      sitePreview(page)
+        .locator(`section[data-sf-variant="${service}"]`)
+        .count()
+        .catch(() => 0),
+    )
+    .toBeGreaterThan(0);
+  await expect.poll(servicesModel, { timeout: 10_000 }).toBe(service);
+
+  // Both kept after a reload, and in the published site (the publish snapshot).
+  await page.reload();
+  await openDesignTab(page);
+  await expect(
+    page
+      .getByRole('group', { name: /^Accueil : modèle/ })
+      .getByRole('radio', { name: SECTION_MODEL_LABELS.hero[next] }),
+  ).toBeChecked();
+  await expect(
+    page
+      .getByRole('group', { name: /^Services : modèle/ })
+      .getByRole('radio', { name: SECTION_MODEL_LABELS.services[service] }),
+  ).toBeChecked();
+  const pub = await api.post(`/api/sites/${site.id}/publish`);
+  expect(pub.status(), await pub.text()).toBeLessThan(300);
+  const { publicUrl } = (await (await api.get(`/api/sites/${site.id}`)).json()) as {
+    publicUrl: string;
+  };
+  const published = await context.newPage();
+  expect((await published.goto(publicUrl))?.status()).toBe(200);
+  await expect(published.locator('section[data-sf-variant]').first()).toHaveAttribute(
+    'data-sf-variant',
+    next,
+  );
+  await expect(published.locator(`section[data-sf-variant="${service}"]`).first()).toBeVisible();
+  await published.close();
+
   // Back to the standard template, then to the design: the preview follows at once.
   await page.getByRole('button', { name: 'Utiliser le design standard du secteur' }).click();
   await expect(
