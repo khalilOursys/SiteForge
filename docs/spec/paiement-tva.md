@@ -1,6 +1,6 @@
 # Paiement des boutiques et affichage de la TVA (T056)
 
-Étape 27, partie A — rédigé le 2026-12-17. Statut : **comparaison terminée, décision en attente (partie B)**.
+Étape 27, partie A — rédigé le 2026-12-17. Statut : **décidé le 2026-12-17** (partie B) : **Stripe Connect**, sans commission, et les règles de TVA du § 4 approuvées telles quelles (décisions `payment-provider` et `shop-vat-display`). Les points **[expert-comptable]** restent à confirmer.
 
 Ce document concerne les **ventes des boutiques** (Pack 2) à leurs propres clients. L'argent va au commerçant, pas à SiteForge. L'abonnement que le client paie à SiteForge pour son site est un autre sujet, déjà traité (étapes 45, 47 et 50, Stripe Billing, `docs/spec/abonnement.md`).
 
@@ -48,7 +48,7 @@ Points clés :
 - **SumUp** est intéressant pour les commerçants qui ont déjà un terminal SumUp (paiement par carte au retrait), mais son encaissement en ligne pour le compte d'un tiers est peu documenté.
 - **PayPlug** et **Lyra/PayZen** n'ont pas d'offre plateforme simple et publique ; Lyra impose des coûts fixes trop lourds pour une petite boutique.
 
-### Recommandation
+### Recommandation — retenue le 2026-12-17
 
 **Stripe Connect**, avec comptes connectés de type « Standard » (Stripe gère la tarification et la relation avec le commerçant), paiements directs, **Stripe Checkout** (page hébergée, ou intégrée comme la fenêtre de paiement de l'étape 50), sans commission. Raisons :
 
