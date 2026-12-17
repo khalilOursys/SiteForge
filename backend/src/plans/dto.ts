@@ -9,13 +9,15 @@ import {
 import {
   INVALID_REASSURANCE_MESSAGE,
   INVALID_SECTION_MESSAGE,
+  INVALID_MODEL_MESSAGE,
   INVALID_THEME_MESSAGE,
   INVALID_VARIANT_MESSAGE,
 } from './plan.service';
 
 /**
- * `PATCH /api/sites/:id/sections/:sectionId`: the new content and/or layout variant (step 35); at
- * least one of them. The content is checked with Zod, the variant against its section type.
+ * `PATCH /api/sites/:id/sections/:sectionId`: the new content, layout variant (step 35) and/or
+ * section model (step 51, hero and services); at least one of them. The content is checked with
+ * Zod, the variant and the model against the section's type.
  */
 export class UpdateSectionDto {
   @IsOptional()
@@ -25,6 +27,10 @@ export class UpdateSectionDto {
   @IsOptional()
   @IsString({ message: INVALID_VARIANT_MESSAGE })
   variant?: string;
+
+  @IsOptional()
+  @IsString({ message: INVALID_MODEL_MESSAGE })
+  model?: string;
 }
 
 /** `PATCH /api/sites/:id/theme` (step 35): a theme id, or null for the sector's own theme. */

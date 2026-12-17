@@ -14,7 +14,9 @@ import {
   designRecipeSchema,
   DESIGNS_PER_DAY,
   NO_EXTRA_DESIGNS,
+  findSection,
   pickDesignRecipe,
+  pickSectionModels,
   type SiteDesignFiles,
   type SiteDesignsResponse,
 } from '@siteforge/shared';
@@ -37,9 +39,11 @@ import {
 import { DesignCallError } from '../src/designs/gemini/gemini-design.generator';
 import { StubDesignGenerator } from '../src/designs/stub/stub-design.generator';
 import { GeneratorError } from '../src/generation/gemini/gemini.generator';
+import { PlanService } from '../src/plans/plan.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { TERMS } from './auth-fixtures';
 import { FakeStripeGateway } from './fake-stripe';
+import { v2Sample } from './plan-fixtures';
 
 // Step 37 (T071), part C: generating a custom design (decisions `design-storage` (4),
 // `custom-design-access`). `POST /api/sites/:id/designs` answers 202 and the design is written in
@@ -55,6 +59,18 @@ class ScriptedGenerator implements DesignGenerator {
   readonly stub = new StubDesignGenerator();
   readonly queue: Script[] = [];
   readonly calls: { input: DesignInput; retry?: DesignRetry }[] = [];
+  /** The section models' answer (step 51): a value, or an error thrown; null: none asked. */
+  modelsAnswer: unknown = null;
+  readonly modelCalls: { hero: readonly string[]; services: readonly string[] }[] = [];
+
+  pickModels(
+    _input: DesignInput,
+    models: { hero: readonly string[]; services: readonly string[] },
+  ): Promise<unknown> {
+    this.modelCalls.push(models);
+    if (this.modelsAnswer instanceof Error) return Promise.reject(this.modelsAnswer);
+    return Promise.resolve(this.modelsAnswer);
+  }
 
   generate(input: DesignInput, retry?: DesignRetry): Promise<unknown> {
     this.calls.push({ input, retry });
@@ -181,6 +197,8 @@ describe('Custom design generation (e2e)', () => {
   afterEach(() => {
     generator.queue.length = 0;
     generator.calls.length = 0;
+    generator.modelCalls.length = 0;
+    generator.modelsAnswer = null;
     quality.queue.length = 0;
     quality.checked.length = 0;
   });
@@ -269,10 +287,28 @@ describe('Custom design generation (e2e)', () => {
     expect(source.body.html).toContain('{{> sections}}');
   });
 
-  it('gives each new design of a site another look, numbered in order', async () => {
+  it('gives each new design of a site another look and its section models (step 51)', async () => {
     const { cookie, siteId } = await newSite();
+    const plans = app.get(PlanService);
+    await plans.savePlan(siteId, v2Sample());
+    await plans.savePlan(siteId, v2Sample());
+    // The generator's answer, among the models offered.
+    generator.modelsAnswer = { hero: 'split-image', services: 'cards-grid' };
     await generate(cookie, siteId);
+    expect(generator.modelCalls[0].hero).toContain('split-image');
+    let plan = (await plans.loadPlan(siteId))!;
+    expect(findSection(plan, 'hero')?.model).toBe('split-image');
+    expect(findSection(plan, 'services')?.model).toBe('cards-grid');
+
+    // An unknown answer, or a failed call: the server's pick by style, sector and site id.
+    generator.modelsAnswer = new GeneratorError('Gemini returned no text');
     await generate(cookie, siteId);
+    const { style, sector, pack } = generator.calls.at(-1)!.input;
+    const expected = pickSectionModels({ siteId, style, sector, pack });
+    plan = (await plans.loadPlan(siteId))!;
+    expect(findSection(plan, 'hero')?.model).toBe(expected.hero);
+    expect(findSection(plan, 'services')?.model).toBe(expected.services);
+
     const after = await list(cookie, siteId);
     expect(after.designs.map((d) => d.number)).toEqual([1, 2]);
     expect(after.activeDesignId).toBe(after.designs[1].id);

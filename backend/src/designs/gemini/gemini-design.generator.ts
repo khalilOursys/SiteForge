@@ -31,7 +31,10 @@ import {
 import {
   buildDesignCallPrompt,
   buildDesignRepairPrompt,
+  buildModelsPrompt,
   GEMINI_DESIGN_INSTRUCTION,
+  GEMINI_MODELS_INSTRUCTION,
+  modelsJsonSchema,
   parseDesignAnswer,
 } from './design-prompt';
 
@@ -55,6 +58,8 @@ export const DESIGN_CALL_ATTEMPTS = 2;
  */
 export const DESIGN_SERVER_ERROR_PAUSES_MS: readonly number[] = [20_000, 60_000, 120_000];
 /** The repair call (a design that failed only in the browser): CSS added, some blocks rewritten. */
+/** The section models call (step 51): a short JSON answer. */
+export const DESIGN_MODELS_LIMITS = { timeoutMs: 60_000, maxOutputTokens: 8_192 } as const;
 export const DESIGN_REPAIR_LIMITS = { timeoutMs: 150_000, maxOutputTokens: 49_152 } as const;
 
 /**
@@ -263,6 +268,24 @@ export class GeminiDesignGenerator implements DesignGenerator {
     }
     // A showcase design's shop blocks: the contract's bare markup (`designCalls()`).
     return { html: withContractBlocks(files.html), css: files.css };
+  }
+
+  /**
+   * The hero's and services' section models (step 51): one short JSON call, enums only, no retry
+   * (`DesignsService` picks itself when this throws or answers something else).
+   */
+  async pickModels(
+    input: DesignInput,
+    models: { hero: readonly string[]; services: readonly string[] },
+  ): Promise<unknown> {
+    return geminiJsonCall(this.client, this.logger, {
+      model: this.model,
+      contents: buildModelsPrompt(input, models),
+      systemInstruction: GEMINI_MODELS_INSTRUCTION,
+      responseJsonSchema: modelsJsonSchema(models),
+      maxOutputTokens: DESIGN_MODELS_LIMITS.maxOutputTokens,
+      timeoutMs: this.options.callTimeoutMs ?? DESIGN_MODELS_LIMITS.timeoutMs,
+    });
   }
 
   private repair(

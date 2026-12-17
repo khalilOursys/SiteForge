@@ -56,10 +56,11 @@ export class PlansController {
   }
 
   /**
-   * `{ content?, variant? }`, at least one: the content is checked against the schema of the
-   * section's type (T015), the variant against `SECTION_VARIANTS` of that type (step 35). 200 with
-   * the section `{ id, type, variant, content }`; 400 invalid content or variant (French message
-   * first); 404 site or section.
+   * `{ content?, variant?, model? }`, at least one: the content is checked against the schema of
+   * the section's type (T015), the variant against `SECTION_VARIANTS` of that type (step 35), the
+   * model against `SECTION_MODEL_VARIANTS` (step 51: hero and services, what a custom design draws
+   * them with). 200 with the section `{ id, type, variant, model?, content }`; 400 invalid content,
+   * variant or model (French message first); 404 site or section.
    */
   @Patch('sections/:sectionId')
   async updateSection(
@@ -69,12 +70,13 @@ export class PlansController {
     @Body() dto: UpdateSectionDto,
   ): Promise<PlanSection> {
     const site = await this.sites.findOwned(client.id, id);
-    if (dto.content === undefined && dto.variant === undefined) {
+    if (dto.content === undefined && dto.variant === undefined && dto.model === undefined) {
       throw new BadRequestException([INVALID_SECTION_MESSAGE]);
     }
     return this.plans.updateSection(site.id, sectionId, {
       content: dto.content,
       variant: dto.variant,
+      model: dto.model,
     });
   }
 

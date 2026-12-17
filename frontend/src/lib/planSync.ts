@@ -45,7 +45,7 @@ export interface PlanChanges {
   legal?: SiteLegalInfo | null;
   /** The partner brands of a shop's home page (step 38); null removes them. Absent: unchanged. */
   brands?: SiteBrand[] | null;
-  /** Sections whose content or layout (`variant`, step 35) changed. */
+  /** Sections whose content, layout (`variant`, step 35) or section model (`model`, step 51) changed. */
   sections: PlanSection[];
 }
 
@@ -109,7 +109,8 @@ export function diffPlans(saved: SitePlanV2, local: SitePlanV2): PlanChanges {
     if (
       !before ||
       !sameJson(before.content, section.content) ||
-      (before.variant ?? null) !== (section.variant ?? null)
+      (before.variant ?? null) !== (section.variant ?? null) ||
+      modelOf(before) !== modelOf(section)
     ) {
       changes.sections.push(section);
     }
@@ -198,4 +199,9 @@ export function applySaved(
     }
   }
   return next;
+}
+
+/** A hero's or services' section model (step 51), null for the others or when unset. */
+function modelOf(section: PlanSection): string | null {
+  return ('model' in section ? section.model : undefined) ?? null;
 }

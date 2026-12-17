@@ -31,6 +31,7 @@ export * from './site-template.js';
 export * from './site-page.js';
 export * from './design.js';
 export * from './design-recipe.js';
+export * from './section-model-pick.js';
 export * from './design-files.js';
 export * from './billing.js';
 export * from './shop-manage.js';

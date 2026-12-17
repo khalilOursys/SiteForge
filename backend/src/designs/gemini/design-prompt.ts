@@ -5,6 +5,7 @@ import {
   DESIGN_HTML_MAX_BYTES,
   DESIGN_PLATFORM_CLASSES,
   designRecipeLines,
+  SECTION_MODEL_FITS,
   SECTOR_LABELS,
   themeFontFamilies,
   type SiteDesignFiles,
@@ -307,4 +308,51 @@ export function buildDesignRepairPrompt(
     );
   }
   return lines.join('\n');
+}
+
+/**
+ * The section models call (step 51, decision `section-models-design`): after the design is
+ * written, Gemini picks the hero's and services' models among those that suit the site
+ * (`suitableSectionModels()`), with their French descriptions. JSON answer, enums only.
+ */
+export const GEMINI_MODELS_INSTRUCTION =
+  'Tu es un webdesigner senior. Tu choisis, pour le site d’une petite entreprise française, la mise en page de la section d’accueil et celle de la section des services parmi les modèles proposés. Réponds uniquement en JSON, avec les identifiants donnés.';
+
+export function buildModelsPrompt(
+  input: DesignInput,
+  models: { hero: readonly string[]; services: readonly string[] },
+): string {
+  const list = (type: 'hero' | 'services') =>
+    models[type].map((id) => {
+      const fits = SECTION_MODEL_FITS[type] as Record<string, { description: string }>;
+      return `- ${id} : ${fits[id]?.description ?? ''}`;
+    });
+  return [
+    'Choisis un modèle pour l’accueil (hero) et un pour les services, qui vont ensemble et conviennent à cette entreprise, à son style et à sa recette de mise en page. Varie : ne prends pas toujours le premier.',
+    ...businessLines(input),
+    `Style choisi par le client : ${input.style}.`,
+    '',
+    'Modèles d’accueil (hero) :',
+    ...list('hero'),
+    '',
+    'Modèles des services :',
+    ...list('services'),
+    '',
+    'Réponse : {"hero": "<identifiant>", "services": "<identifiant>"}',
+  ].join('\n');
+}
+
+/** The JSON schema of the models call's answer (enums of the models offered). */
+export function modelsJsonSchema(models: {
+  hero: readonly string[];
+  services: readonly string[];
+}): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: {
+      hero: { type: 'string', enum: [...models.hero] },
+      services: { type: 'string', enum: [...models.services] },
+    },
+    required: ['hero', 'services'],
+  };
 }

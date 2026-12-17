@@ -259,7 +259,7 @@ describe('Plan editing (e2e)', () => {
     expect(findSection(read!, 'hero')).toEqual(hero);
   });
 
-  it("saves a section's layout variant (step 35), alone or with its content", async () => {
+  it("saves a section's layout variant (step 35) and section model (step 51)", async () => {
     const cookie = await newClient();
     const { siteId, plan } = await siteWithPlan(cookie);
     const server = app.getHttpServer();
@@ -307,6 +307,49 @@ describe('Plan editing (e2e)', () => {
 
     const read = await plans.loadPlan(siteId);
     expect(findSection(read!, 'services')?.variant).toBe('cards');
+
+    // Step 51: a hero's or services' section model, kept by a new plan.
+    const about = findSection(plan, 'about')!;
+
+    const withModel = await request(server)
+      .patch(`/api/sites/${siteId}/sections/${hero.id}`)
+      .set('Cookie', cookie)
+      .send({ model: 'typo-minimal' })
+      .expect(200);
+    expect(withModel.body).toEqual({ ...hero, model: 'typo-minimal' });
+    await request(server)
+      .patch(`/api/sites/${siteId}/sections/${services.id}`)
+      .set('Cookie', cookie)
+      .send({ model: 'sticky-split', content: services.content })
+      .expect(200);
+
+    // A model of the other type, an unknown one, or on a section without models: 400.
+    for (const [id, model] of [
+      [hero.id, 'sticky-split'],
+      [services.id, 'cards'],
+      [about.id, 'split-image'],
+      [services.id, 4],
+    ] as const) {
+      const bad = await request(server)
+        .patch(`/api/sites/${siteId}/sections/${id}`)
+        .set('Cookie', cookie)
+        .send({ model })
+        .expect(400);
+      expect(bad.body.message.length).toBeGreaterThan(0);
+    }
+
+    const withModels = await plans.loadPlan(siteId);
+    expect(findSection(withModels!, 'hero')?.model).toBe('typo-minimal');
+    expect(findSection(withModels!, 'services')?.model).toBe('sticky-split');
+    expect(findSection(withModels!, 'about')).not.toHaveProperty('model');
+
+    // A new plan without models (« Régénérer le plan ») keeps the ones picked.
+    const fresh = structuredClone(withModels!);
+    for (const page of fresh.pages)
+      for (const section of page.sections) delete (section as { model?: string }).model;
+    const saved = await plans.savePlan(siteId, fresh);
+    expect(findSection(saved, 'hero')?.model).toBe('typo-minimal');
+    expect(findSection(saved, 'services')?.model).toBe('sticky-split');
   });
 
   it('saves the theme (step 35): one of the 10, or null for the sector’s own', async () => {

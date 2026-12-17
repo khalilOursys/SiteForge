@@ -31,11 +31,13 @@ import {
 import {
   buildDesignCallPrompt,
   buildDesignRepairPrompt,
+  buildModelsPrompt,
   DESIGN_BLOCKS_DELIMITER,
   DESIGN_CSS_DELIMITER,
   DESIGN_HTML_DELIMITER,
   designFontList,
   GEMINI_DESIGN_INSTRUCTION,
+  modelsJsonSchema,
   parseDesignAnswer,
   quotedBrief,
 } from './gemini/design-prompt';
@@ -60,6 +62,7 @@ const INPUT: DesignInput = {
   description: 'Pains au levain et viennoiseries pur beurre, au cœur de Nantes.',
   pack: 'showcase',
   sector: 'food',
+  style: 'chaleureux',
   theme: 'food',
   palette: { primary: '#7c2d12', secondary: '#1c1917', accent: '#ca8a04' },
   brief: null,
@@ -351,6 +354,30 @@ describe('design prompts', () => {
     expect(prompt).toContain(DESIGN_CSS_DELIMITER);
     expect(prompt).toContain('- The answer changes nothing');
     expect(prompt).toContain('--sf-primary #7c2d12');
+  });
+});
+
+describe('section models prompt (step 51)', () => {
+  const models = { hero: ['arch-showcase', 'split-image'], services: ['alternating-rows'] };
+
+  it('lists only the models offered, with their descriptions, and the business', () => {
+    const prompt = buildModelsPrompt(INPUT, models);
+    expect(prompt).toContain('- arch-showcase : Mise en page chaleureuse');
+    expect(prompt).toContain('- alternating-rows : ');
+    expect(prompt).not.toContain('typo-minimal');
+    expect(prompt).toContain('Boulangerie Martin');
+    expect(prompt).toContain('Style choisi par le client : chaleureux.');
+  });
+
+  it('answers enums of those models only', () => {
+    expect(modelsJsonSchema(models)).toEqual({
+      type: 'object',
+      properties: {
+        hero: { type: 'string', enum: ['arch-showcase', 'split-image'] },
+        services: { type: 'string', enum: ['alternating-rows'] },
+      },
+      required: ['hero', 'services'],
+    });
   });
 });
 

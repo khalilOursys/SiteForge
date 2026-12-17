@@ -638,16 +638,19 @@ export type ImageSectionType = (typeof IMAGE_SECTION_TYPES)[number];
  */
 export function missingImageAlts(
   plan: Pick<SitePlanV2, 'pages'>,
-): (ImageSectionType | 'gallery')[] {
-  const missing: (ImageSectionType | 'gallery')[] = [];
-  const lacksAlt = (picture: { image: string; imageAlt: string }) =>
-    picture.image.trim() !== '' && !picture.imageAlt.trim();
+): (ImageSectionType | 'gallery' | 'services')[] {
+  const missing: (ImageSectionType | 'gallery' | 'services')[] = [];
+  const lacksAlt = (picture: { image?: string; imageAlt?: string }) =>
+    (picture.image ?? '').trim() !== '' && !(picture.imageAlt ?? '').trim();
   const hero = findSection(plan, 'hero');
   if (hero && heroSlides(hero.content).some(lacksAlt)) missing.push('hero');
   const about = findSection(plan, 'about');
   if (about && lacksAlt(about.content)) missing.push('about');
   const gallery = findSection(plan, 'gallery');
   if (gallery && gallery.content.images.some(lacksAlt)) missing.push('gallery');
+  // The services items' pictures (step 51, decision `section-models-item-images`).
+  const services = findSection(plan, 'services');
+  if (services && services.content.items.some(lacksAlt)) missing.push('services');
   return missing;
 }
 

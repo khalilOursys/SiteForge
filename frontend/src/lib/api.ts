@@ -560,16 +560,20 @@ export function updateSitePalette(siteId: string, palette: SitePalette) {
 }
 
 /**
- * Saves a section's content and, since step 35, its layout (`variant`). 400 when the content
- * doesn't match the section type's schema or the variant is unknown; 404 unknown section.
+ * Saves a section's content and, since step 35, its layout (`variant`), and since step 51 a hero's
+ * or services' section model (`model`, what a custom design draws it with). 400 when the content
+ * doesn't match the section type's schema or the variant or model is unknown; 404 unknown section.
  */
 export function updateSectionContent(siteId: string, section: PlanSection) {
+  const model = 'model' in section ? section.model : undefined;
   return apiRequest<PlanSection>(
     'PATCH',
     `/sites/${encodeURIComponent(siteId)}/sections/${encodeURIComponent(section.id)}`,
-    section.variant
-      ? { content: section.content, variant: section.variant }
-      : { content: section.content },
+    {
+      content: section.content,
+      ...(section.variant ? { variant: section.variant } : {}),
+      ...(model ? { model } : {}),
+    },
   );
 }
 

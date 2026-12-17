@@ -322,6 +322,9 @@ model Section {
   /// Layout variant (step 35, `SECTION_VARIANTS` in `shared`). Null for sections saved before
   /// step 35: the type's first variant.
   variant   String?
+  /// The section model drawing a hero or services section under a custom design (step 51,
+  /// `SECTION_MODEL_VARIANTS` in `shared`). Null: `defaultSectionModel()` by the site id.
+  model     String?
   position  Int
   content   Json
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
