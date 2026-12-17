@@ -392,13 +392,13 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T020
 
 ### T057 : Intégration de la page de paiement hébergée
-- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 4.0 jours | **Statut :** En cours
+- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 4.0 jours | **Statut :** Terminé
 - **Description :** Redirection vers la page de paiement du fournisseur.
 - **Critères d'acceptation :** Un paiement test se termine et revient sur le site.
 - **Dépendances :** T056, T053
 
 ### T058 : Webhooks de paiement et e-mails de confirmation
-- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** En cours
+- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 3.0 jours | **Statut :** Terminé
 - **Description :** Confirmer les commandes à partir des événements du fournisseur ; envoyer les e-mails.
 - **Critères d'acceptation :** Le statut des commandes se met à jour à partir des webhooks.
 - **Dépendances :** T057
