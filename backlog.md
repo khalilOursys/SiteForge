@@ -386,7 +386,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 ## E08 Paiement et plus tard
 
 ### T056 : Choisir le fournisseur de paiement et la TVA
-- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** Plus tard | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Comparer les fournisseurs pour les commerçants français ; décider de l'affichage de la TVA.
 - **Critères d'acceptation :** Décision consignée dans la spécification.
 - **Dépendances :** T020
