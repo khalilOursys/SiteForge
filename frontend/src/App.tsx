@@ -32,6 +32,7 @@ import {
 } from './lib/api';
 import {
   BILLING_RETURN_PARAM,
+  SHOP_STRIPE_RETURN_PARAM,
   RECOVERY_DAYS,
   type SiteBillingSummary,
   TERMS_MESSAGES,
@@ -130,10 +131,18 @@ export default function App() {
   const [billingReturn, setBillingReturn] = useState<{
     siteId: string;
     result: string | null;
+    /** Back from a shop's Stripe onboarding (step 28): Step 7's « Paiement et TVA » instead. */
+    stripe: string | null;
   } | null>(() => {
     const params = new URLSearchParams(window.location.search);
     const siteId = params.get('site');
-    return siteId ? { siteId, result: params.get(BILLING_RETURN_PARAM) } : null;
+    return siteId
+      ? {
+          siteId,
+          result: params.get(BILLING_RETURN_PARAM),
+          stripe: params.get(SHOP_STRIPE_RETURN_PARAM),
+        }
+      : null;
   });
   const billingReturnOpened = useRef(false);
 
@@ -257,7 +266,7 @@ export default function App() {
       return;
     }
     setActiveSiteId(billingReturn.siteId);
-    setWizardStep(8);
+    setWizardStep(billingReturn.stripe ? 7 : 8);
     setView('wizard');
   }, [billingReturn, authStatus, currentUser, sitesStatus, userSites]);
 
@@ -265,7 +274,10 @@ export default function App() {
   const billingReturnShown = useRef(false);
   useEffect(() => {
     if (!billingReturn) return;
-    const onIt = view === 'wizard' && wizardStep === 8 && activeSiteId === billingReturn.siteId;
+    const onIt =
+      view === 'wizard' &&
+      wizardStep === (billingReturn.stripe ? 7 : 8) &&
+      activeSiteId === billingReturn.siteId;
     if (onIt) billingReturnShown.current = true;
     else if (billingReturnShown.current) setBillingReturn(null);
   }, [billingReturn, view, wizardStep, activeSiteId]);
@@ -1222,6 +1234,7 @@ export default function App() {
                 }}
                 onToast={showToast}
                 onConfirmAction={(opts) => setConfirmModal(opts)}
+                stripeReturn={billingReturn?.siteId === activeSite.id ? billingReturn.stripe : null}
               />
             )}
 

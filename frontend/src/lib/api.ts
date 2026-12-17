@@ -35,6 +35,9 @@ import {
   type BillingRedirectResponse,
   type SiteBillingResponse,
   type SiteBillingSummary,
+  type ShopOnboardingLink,
+  type ShopPaymentSettings,
+  type ShopPaymentSettingsInput,
 } from '@siteforge/shared';
 import type { PackType, StylePreset } from '../types/builder';
 
@@ -786,5 +789,33 @@ export function openBillingPortal(siteId: string) {
   return apiRequest<BillingRedirectResponse>(
     'POST',
     `/sites/${encodeURIComponent(siteId)}/billing/portal`,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// The shop's own payments (step 28, T057)
+
+/** The shop's payment settings and its Stripe account's state (`refresh`: read from Stripe). */
+export function fetchShopPayments(siteId: string, refresh = false) {
+  return apiRequest<ShopPaymentSettings>(
+    'GET',
+    `/sites/${encodeURIComponent(siteId)}/payments${refresh ? '?refresh=true' : ''}`,
+  );
+}
+
+/** Saves part of the settings (VAT status, methods, in-person means). */
+export function updateShopPayments(siteId: string, input: ShopPaymentSettingsInput) {
+  return apiRequest<ShopPaymentSettings>(
+    'PATCH',
+    `/sites/${encodeURIComponent(siteId)}/payments`,
+    input,
+  );
+}
+
+/** Stripe's onboarding page for the shop's account (created the first time), to open at once. */
+export function startShopOnboarding(siteId: string) {
+  return apiRequest<ShopOnboardingLink>(
+    'POST',
+    `/sites/${encodeURIComponent(siteId)}/payments/onboarding`,
   );
 }

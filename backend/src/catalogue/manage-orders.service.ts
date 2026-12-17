@@ -42,6 +42,8 @@ export const orderRowSelect = {
   customerEmail: true,
   customerId: true,
   totalCents: true,
+  paymentMethod: true,
+  paymentStatus: true,
   items: { select: { quantity: true } },
 } satisfies Prisma.OrderSelect;
 
@@ -58,6 +60,8 @@ export function toManageOrderRow(row: RowSource): ManageOrderRow {
     customerId: row.customerId,
     itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
     total: centsToEuros(row.totalCents),
+    paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
   };
 }
 

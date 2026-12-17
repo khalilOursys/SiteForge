@@ -6,7 +6,13 @@
 // filters, the cart page, the order page (`POST /api/public/sites/<id>/orders`, which recomputes
 // prices and checks the stock). Visitor
 // data is written with `textContent` only. In the Step 6 preview nothing is ordered.
-import type { ShopCatalogue, ShopCustomerAccount, ShopOrder, ShopProduct } from '@siteforge/shared';
+import type {
+  PlacedShopOrder,
+  PublicShopCatalogue,
+  ShopCustomerAccount,
+  ShopOrder,
+  ShopProduct,
+} from '@siteforge/shared';
 import { ACCOUNT_ORDERS_PATH } from '@siteforge/shared/customer-rules';
 import {
   CART_STORAGE_KEY,
@@ -25,6 +31,16 @@ import {
   type CartLine,
   type OrderField,
 } from '@siteforge/shared/shop-rules';
+import {
+  IN_PERSON_MEAN_LABELS,
+  PAYMENT_METHOD_LABELS,
+  VAT_FRANCHISE_MENTION,
+  inPersonMeansFor,
+  vatBreakdown,
+  vatShareLabel,
+  type PaymentMethod,
+  type ShopCheckoutSettings,
+} from '@siteforge/shared/shop-payment';
 import {
   apiErrorMessage,
   fieldValue,
@@ -485,14 +501,22 @@ function thumbnail(product: ShopProduct | undefined, className: string): HTMLEle
   return box;
 }
 
-async function fetchCatalogue(siteId: string): Promise<Map<string, ShopProduct>> {
+async function fetchCatalogue(
+  siteId: string,
+): Promise<{ products: Map<string, ShopProduct>; checkout: ShopCheckoutSettings | null }> {
   const response = await fetch(`/api/public/sites/${encodeURIComponent(siteId)}/catalogue`, {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) throw new Error(String(response.status));
-  const catalogue = (await response.json()) as ShopCatalogue;
-  return new Map(catalogue.products.map((p) => [p.id, p]));
+  const catalogue = (await response.json()) as PublicShopCatalogue;
+  return {
+    products: new Map(catalogue.products.map((p) => [p.id, p])),
+    checkout: catalogue.checkout ?? null,
+  };
 }
+
+/** A price in euros × a quantity, in cents (the VAT is computed in cents, spec § 4.6). */
+const centsOf = (price: number, quantity: number) => Math.round(price * 100) * quantity;
 
 /**
  * The visitor's cart kept to the live catalogue: articles no longer for sale leave it, quantities
@@ -502,6 +526,8 @@ async function fetchCatalogue(siteId: string): Promise<Map<string, ShopProduct>>
 function liveCartOf(siteId: string) {
   const state = {
     products: new Map<string, ShopProduct>(),
+    /** What the shop's checkout offers (step 28), from the public catalogue. */
+    checkout: null as ShopCheckoutSettings | null,
     notice: '',
     writing: false,
   };
@@ -534,10 +560,47 @@ function liveCartOf(siteId: string) {
       (sum, line) => sum + lineTotal(state.products.get(line.productId)?.price ?? 0, line.quantity),
       0,
     );
+  /** The cart's lines in cents with their VAT rate, for `vatBreakdown()`. */
+  const vatLinesOf = (cart: CartLine[]) =>
+    cart.map((line) => {
+      const product = state.products.get(line.productId);
+      return {
+        lineTotalCents: centsOf(product?.price ?? 0, line.quantity),
+        vatRateBp: product?.vatRateBp ?? 0,
+      };
+    });
   const load = async () => {
-    state.products = await fetchCatalogue(siteId);
+    const catalogue = await fetchCatalogue(siteId);
+    state.products = catalogue.products;
+    state.checkout = catalogue.checkout;
   };
-  return { state, save, lines, totalOf, load };
+  return { state, save, lines, totalOf, vatLinesOf, load };
+}
+
+/**
+ * A summary card's VAT block (`data-sf-vat`, decision `shop-vat-display`): « dont TVA 20 % : x € »
+ * per rate for a shop subject to VAT, else « TVA non applicable, art. 293 B du CGI ».
+ */
+function fillVat(
+  root: HTMLElement,
+  checkout: ShopCheckoutSettings | null,
+  lines: { lineTotalCents: number; vatRateBp: number }[],
+): void {
+  const box = root.querySelector<HTMLElement>('[data-sf-vat]');
+  if (!box) return;
+  box.replaceChildren();
+  if (checkout?.vatStatus === 'franchise') box.append(el('p', '', VAT_FRANCHISE_MENTION));
+  else if (checkout?.vatStatus === 'subject') {
+    for (const share of vatBreakdown(lines)) {
+      const row = el('p');
+      row.append(
+        el('span', '', vatShareLabel(share.rateBp)),
+        el('span', '', formatEuros(share.vatCents / 100)),
+      );
+      box.append(row);
+    }
+  }
+  box.hidden = box.childElementCount === 0;
 }
 
 /** Fills a summary card's `data-sf-sum` amounts. */
@@ -712,6 +775,7 @@ export function initCartPage(root: HTMLElement): void {
 
     linesBox.append(table, actions);
     fillSummary(summary, cart.totalOf(lines));
+    fillVat(summary, cart.state.checkout, cart.vatLinesOf(lines));
     if (focus) {
       const target = linesBox.querySelector<HTMLButtonElement>(`[data-action="${focus}"]`);
       (target && !target.disabled ? target : table).focus?.();
@@ -731,7 +795,36 @@ export function initCartPage(root: HTMLElement): void {
   onCartChange(() => {
     if (!cart.state.writing && cart.state.products.size) render();
   });
-  void load();
+  void cancelledPayment(siteId).then((notice) => {
+    if (notice) cart.state.notice = notice;
+    void load();
+  });
+}
+
+/**
+ * Back from Stripe's page without paying (`/panier?paiement=annule&commande=<id>`, step 28): the
+ * open payment is cancelled at once, so the order's held stock comes back, and the cart (kept in
+ * this browser) stays. Answers the notice to show, or '' when the page wasn't such a return.
+ */
+async function cancelledPayment(siteId: string): Promise<string> {
+  const params = new URLSearchParams(window.location.search);
+  const orderId = params.get('commande');
+  if (params.get('paiement') !== 'annule' || !orderId || isPreview()) return '';
+  window.history.replaceState(null, '', window.location.pathname);
+  try {
+    const response = await fetch(
+      `/api/public/sites/${encodeURIComponent(siteId)}/orders/${encodeURIComponent(orderId)}/cancel-payment`,
+      { method: 'POST', headers: { Accept: 'application/json' } },
+    );
+    if (response.ok && ((await response.json()) as ShopOrder).paymentStatus === 'paid') {
+      // Paid just before coming back: the order is placed, the cart is done.
+      writeCart(siteId, []);
+      return SHOP_MESSAGES.paymentReceived;
+    }
+  } catch {
+    // The held stock comes back when the payment page expires.
+  }
+  return SHOP_MESSAGES.paymentCancelled;
 }
 
 const ICON_BAG = [
@@ -867,6 +960,60 @@ export function initMiniCart(root: HTMLElement): void {
   });
 }
 
+/** How long the success page waits for the payment's confirmation: 6 reads, 2 s apart. */
+const CONFIRM_ATTEMPTS = 6;
+const CONFIRM_INTERVAL_MS = 2000;
+
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/** An error alert (with an optional link) in place of `box`'s content. */
+function alertIn(box: HTMLElement, message: string, link?: { href: string; label: string }): void {
+  const alert = el('div', 'sf-alert sf-alert--error');
+  alert.setAttribute('role', 'alert');
+  alert.append(el('p', '', message));
+  if (link) {
+    const a = el('a', 'sf-btn sf-btn--outline', link.label);
+    a.href = link.href;
+    alert.append(a);
+  }
+  box.replaceChildren(alert);
+  box.hidden = false;
+}
+
+/**
+ * The in-person option's line: the means the merchant ticked (no cash above 1,000 €, art. D112-3
+ * CMF), or « à convenir » when none is ticked.
+ */
+function inPersonMeansText(checkout: ShopCheckoutSettings | null, totalCents: number): string {
+  const ticked = checkout?.inPersonMeans ?? [];
+  const means = inPersonMeansFor(ticked, totalCents);
+  if (!means.length) return 'Règlement à convenir avec l’entreprise, à la livraison ou au retrait.';
+  const cashDropped = ticked.includes('cash') && !means.includes('cash');
+  return `Moyens acceptés : ${means.map((m) => IN_PERSON_MEAN_LABELS[m]).join(', ')}.${
+    cashDropped ? ' Espèces non acceptées au-delà de 1 000 €.' : ''
+  }`;
+}
+
+/** « Payé en ligne par carte », « À la livraison ou au retrait »… */
+function paymentLine(order: ShopOrder): string {
+  if (order.paymentMethod === 'in_person') return PAYMENT_METHOD_LABELS.in_person;
+  if (order.paymentStatus === 'paid') return 'Payé en ligne par carte';
+  if (order.paymentStatus === 'refunded') return 'Remboursé';
+  return 'Paiement en ligne en cours de confirmation';
+}
+
+/** The order's VAT per rate, from its frozen lines (euros → cents). */
+function orderVatShares(order: ShopOrder) {
+  const byRate = new Map<number, number>();
+  for (const item of order.items) {
+    byRate.set(item.vatRateBp, (byRate.get(item.vatRateBp) ?? 0) + Math.round(item.vat * 100));
+  }
+  return [...byRate]
+    .map(([rateBp, vatCents]) => ({ rateBp, vatCents }))
+    .filter((share) => share.vatCents > 0)
+    .sort((a, b) => b.rateBp - a.rateBp);
+}
+
 /** The confirmation (Boutique Lina's confirmation.html), drawn from the order the API returned. */
 function confirmationOf(order: ShopOrder, member: boolean): HTMLElement[] {
   const card = el('div', 'sf-card sf-confirm__card');
@@ -877,10 +1024,20 @@ function confirmationOf(order: ShopOrder, member: boolean): HTMLElement[] {
   intro.append('Votre commande est enregistrée sous la référence ');
   intro.append(el('strong', '', order.reference));
   intro.append('.');
+  const online = order.paymentMethod === 'online';
+  const paid = order.paymentStatus === 'paid';
   hero.append(
     mark,
-    el('p', 'sf-tag sf-tag--ok', 'Commande enregistrée'),
-    el('h2', 'sf-confirm__title', 'Merci, votre commande est enregistrée'),
+    el(
+      'p',
+      'sf-tag sf-tag--ok',
+      online ? (paid ? 'Paiement reçu' : 'Paiement en cours') : 'Commande enregistrée',
+    ),
+    el(
+      'h2',
+      'sf-confirm__title',
+      online && paid ? 'Merci, votre commande est payée' : 'Merci, votre commande est enregistrée',
+    ),
     intro,
   );
   const notice = el('div', 'sf-notice');
@@ -888,12 +1045,19 @@ function confirmationOf(order: ShopOrder, member: boolean): HTMLElement[] {
   const noticeText = el('p');
   noticeText.append(el('strong', '', 'Prise de contact : '));
   noticeText.append(
-    `merci ${order.customer.name}, l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement. Le paiement en ligne n’est pas encore disponible.`,
+    online
+      ? `merci ${order.customer.name}, ${paid ? 'votre paiement est reçu' : 'votre paiement est en cours de confirmation'}. L’entreprise vous recontacte pour convenir de la livraison ou du retrait.`
+      : `merci ${order.customer.name}, l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement.`,
   );
   notice.append(noticeText);
   const steps = el('ol', 'sf-steps');
   steps.setAttribute('aria-label', 'Étapes de la commande');
-  ['Enregistrée', 'Prise de contact', 'Préparation', 'Livraison ou retrait'].forEach((label, i) => {
+  [
+    online && paid ? 'Enregistrée et payée' : 'Enregistrée',
+    'Prise de contact',
+    'Préparation',
+    'Livraison ou retrait',
+  ].forEach((label, i) => {
     const li = el('li', i === 0 ? 'sf-steps__item is-done' : 'sf-steps__item');
     const dot = el('span', 'sf-steps__dot');
     if (i === 0) dot.append(icon(ICON_CHECK));
@@ -916,7 +1080,7 @@ function confirmationOf(order: ShopOrder, member: boolean): HTMLElement[] {
         : date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
     ],
     ['Total', formatEuros(order.total)],
-    ['Règlement', 'À convenir avec l’entreprise'],
+    ['Règlement', paymentLine(order)],
   ]) {
     const item = el('div');
     item.append(el('dt', '', label), el('dd', '', value));
@@ -960,6 +1124,23 @@ function confirmationOf(order: ShopOrder, member: boolean): HTMLElement[] {
   // The unit price column hides on small screens: its empty cell hides with it.
   totalRow.append(totalLabel, el('td', 'is-unit'), el('td', 'is-num', formatEuros(order.total)));
   foot.append(totalRow);
+  // The VAT per rate, or the 293 B mention (decision `shop-vat-display`).
+  const vatRows: [string, string][] =
+    order.vatStatus === 'franchise'
+      ? [[VAT_FRANCHISE_MENTION, '']]
+      : orderVatShares(order).map((share) => [
+          vatShareLabel(share.rateBp),
+          formatEuros(share.vatCents / 100),
+        ]);
+  for (const [label, amount] of vatRows) {
+    const row = el('tr', 'sf-ordertable__vat');
+    const th = el('th', 'is-num', label);
+    th.scope = 'row';
+    th.colSpan = amount ? 2 : 4;
+    row.append(th);
+    if (amount) row.append(el('td', 'is-unit'), el('td', 'is-num', amount));
+    foot.append(row);
+  }
   table.append(head, body, foot);
   details.append(detailsTitle, table);
 
@@ -1021,9 +1202,75 @@ export function initCheckoutPage(root: HTMLElement): void {
   const count = root.querySelector<HTMLElement>('[data-sf-checkout-count]');
   const status = root.querySelector<HTMLElement>('[data-sf-order-status]');
   const confirmBox = root.querySelector<HTMLElement>('[data-sf-confirmation]');
+  const payBox = root.querySelector<HTMLElement>('[data-sf-payopts]');
+  const payNote = root.querySelector<HTMLElement>('[data-sf-paynote]');
+  const submit = root.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (!loading || !body || !form || !linesBox || !confirmBox) return;
   const cart = liveCartOf(siteId);
   let done = false;
+  // Step 28: the payment method chosen among those the shop offers (`checkout` of the catalogue).
+  let method: PaymentMethod = 'in_person';
+  // Until the visitor picks one, the first method offered (online when the shop takes it).
+  let methodChosen = false;
+
+  /** The note and the button follow the chosen method. */
+  const showMethod = () => {
+    payBox?.querySelectorAll<HTMLElement>('.sf-payopt').forEach((option) => {
+      option.classList.toggle('is-selected', option.dataset.method === method);
+    });
+    if (payNote) {
+      payNote.textContent =
+        method === 'online' ? SHOP_MESSAGES.paymentOnlineNote : SHOP_MESSAGES.paymentInPersonNote;
+    }
+    if (submit)
+      submit.textContent = method === 'online' ? 'Valider et payer' : 'Valider la commande';
+  };
+
+  /** « Règlement »: one option per method the shop offers now; online first when offered. */
+  const renderPayment = (totalCents: number) => {
+    if (!payBox) return;
+    const checkout = cart.state.checkout;
+    const methods: PaymentMethod[] = [];
+    if (checkout?.online) methods.push('online');
+    if (!checkout || checkout.inPerson) methods.push('in_person');
+    if (!methodChosen || !methods.includes(method)) method = methods[0] ?? 'in_person';
+    payBox.replaceChildren();
+    for (const option of methods) {
+      const id = `sf-pay-${option}`;
+      const li = el('li', 'sf-payopt');
+      li.dataset.method = option;
+      const radio = el('input', 'sf-payopt__radio');
+      radio.type = 'radio';
+      radio.name = 'paymentMethod';
+      radio.value = option;
+      radio.id = id;
+      radio.checked = option === method;
+      radio.setAttribute('aria-labelledby', `${id}-title`);
+      radio.setAttribute('aria-describedby', `${id}-text`);
+      radio.addEventListener('change', () => {
+        method = option;
+        methodChosen = true;
+        showMethod();
+      });
+      const mark = el('span', 'sf-payopt__mark');
+      mark.setAttribute('aria-hidden', 'true');
+      const title = el('p', 'sf-payopt__title', PAYMENT_METHOD_LABELS[option]);
+      title.id = `${id}-title`;
+      const text = el(
+        'p',
+        'sf-payopt__text',
+        option === 'online'
+          ? 'Carte bancaire, sur la page de paiement sécurisée de Stripe.'
+          : inPersonMeansText(checkout, totalCents),
+      );
+      text.id = `${id}-text`;
+      const info = el('div');
+      info.append(title, text);
+      li.append(radio, mark, info);
+      payBox.append(li);
+    }
+    showMethod();
+  };
   // The logged-in customer (decision `customer-account-optional`), or null for a guest.
   let member: ShopCustomerAccount | null = null;
 
@@ -1057,6 +1304,9 @@ export function initCheckoutPage(root: HTMLElement): void {
       linesBox.append(li);
     }
     fillSummary(root, cart.totalOf(lines));
+    const vatLines = cart.vatLinesOf(lines);
+    fillVat(root, cart.state.checkout, vatLines);
+    renderPayment(vatLines.reduce((sum, line) => sum + line.lineTotalCents, 0));
   };
 
   const load = async () => {
@@ -1068,6 +1318,45 @@ export function initCheckoutPage(root: HTMLElement): void {
       loading.hidden = false;
       body.hidden = true;
     }
+  };
+
+  /**
+   * Back from Stripe after paying (`/commande?paiement=ok&session_id=…`): the order of that
+   * session, read again for a few seconds while the payment is being confirmed. Paid or still
+   * confirming: the confirmation, and the cart is emptied; not completed: the cart stays.
+   */
+  const confirmPayment = async (sessionId: string) => {
+    window.history.replaceState(null, '', window.location.pathname);
+    done = true;
+    loading.textContent = 'Confirmation du paiement…';
+    const url = `/api/public/sites/${encodeURIComponent(siteId)}/checkout/${encodeURIComponent(sessionId)}`;
+    for (let attempt = 1; attempt <= CONFIRM_ATTEMPTS; attempt++) {
+      try {
+        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (response.status === 404) break;
+        if (response.ok) {
+          const order = (await response.json()) as ShopOrder;
+          if (order.paymentStatus === 'pending' && attempt < CONFIRM_ATTEMPTS) {
+            await wait(CONFIRM_INTERVAL_MS);
+            continue;
+          }
+          if (order.paymentStatus === 'failed') {
+            alertIn(loading, SHOP_MESSAGES.paymentNotCompleted, {
+              href: CART_PATH,
+              label: 'Retour au panier',
+            });
+            return;
+          }
+          cart.save([]);
+          showConfirmation(order);
+          return;
+        }
+      } catch {
+        // Retried below.
+      }
+      await wait(CONFIRM_INTERVAL_MS);
+    }
+    alertIn(loading, SHOP_MESSAGES.checkoutLoadFailed);
   };
 
   const showConfirmation = (order: ShopOrder) => {
@@ -1105,19 +1394,31 @@ export function initCheckoutPage(root: HTMLElement): void {
       showStatus(status, 'info', [SHOP_MESSAGES.orderPreview]);
       return;
     }
-    const submit = root.querySelector<HTMLButtonElement>('button[type="submit"]');
     if (submit) submit.disabled = true;
     form.setAttribute('aria-busy', 'true');
+    let redirecting = false;
     void (async () => {
       try {
         const response = await fetch(`/api/public/sites/${encodeURIComponent(siteId)}/orders`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customer, items, website: fieldValue(form, 'website') }),
+          body: JSON.stringify({
+            customer,
+            items,
+            paymentMethod: method,
+            website: fieldValue(form, 'website'),
+          }),
         });
         if (response.ok) {
-          const order = (await response.json()) as ShopOrder;
+          const order = (await response.json()) as PlacedShopOrder;
           done = true;
+          if (order.checkoutUrl) {
+            // Online: Stripe's page; the cart stays until the payment is confirmed.
+            redirecting = true;
+            showStatus(status, 'info', [SHOP_MESSAGES.redirecting]);
+            window.location.assign(order.checkoutUrl);
+            return;
+          }
           cart.save([]);
           form.reset();
           status?.replaceChildren();
@@ -1130,8 +1431,10 @@ export function initCheckoutPage(root: HTMLElement): void {
       } catch {
         showStatus(status, 'error', [SHOP_MESSAGES.orderFailed]);
       } finally {
-        if (submit) submit.disabled = false;
-        form.removeAttribute('aria-busy');
+        if (!redirecting) {
+          if (submit) submit.disabled = false;
+          form.removeAttribute('aria-busy');
+        }
       }
     })();
   });
@@ -1139,7 +1442,10 @@ export function initCheckoutPage(root: HTMLElement): void {
   onCartChange(() => {
     if (!cart.state.writing && !done && cart.state.products.size) render();
   });
-  void load();
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get('session_id');
+  if (params.get('paiement') === 'ok' && sessionId && !isPreview()) void confirmPayment(sessionId);
+  else void load();
   if (!isPreview()) void loadMember(root, form, siteId).then((account) => (member = account));
 }
 

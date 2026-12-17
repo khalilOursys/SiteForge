@@ -93,6 +93,35 @@ enum OrderStatus {
   @@map("order_status")
 }
 
+/// The merchant's VAT status (step 28, shared `VAT_STATUSES`): franchise en base (default) or
+/// « assujetti ».
+enum VatStatus {
+  franchise
+  subject
+
+  @@map("vat_status")
+}
+
+/// How a shop's customer pays (step 28, decision `shop-payment-modes`).
+enum PaymentMethod {
+  online
+  in_person
+
+  @@map("payment_method")
+}
+
+/// An order's payment status (step 28), separate from its processing `OrderStatus` (step 49):
+/// unpaid (in person), pending (Checkout open), paid, refunded, failed (expired or refused).
+enum PaymentStatus {
+  unpaid
+  pending
+  paid
+  refunded
+  failed
+
+  @@map("payment_status")
+}
+
 /// A customer account (UserAccount in the prototype).
 model Client {
   id               String    @id @default(uuid()) @db.Uuid
@@ -227,6 +256,22 @@ model Site {
   /// Successful custom designs ever made for the site (decision `custom-design-access`: 3 free,
   /// then a confirmation). Never decremented, kept through deletion and restore.
   customDesignCount Int       @default(0) @map("custom_design_count")
+
+  // The shop's own payments (step 28, T057, spec `docs/spec/paiement-tva.md` § 5).
+  /// Declared by the merchant: franchise en base (no VAT, the 293 B mention) or « assujetti ».
+  vatStatus              VatStatus @default(franchise) @map("vat_status")
+  /// « Paiement en ligne », shown only once Stripe allows charges (`stripeChargesEnabled`).
+  paymentOnlineEnabled   Boolean   @default(false) @map("payment_online_enabled")
+  /// « Paiement à la livraison / au retrait » (decision `shop-payment-modes`).
+  paymentInPersonEnabled Boolean   @default(true) @map("payment_in_person_enabled")
+  /// The in-person means ticked by the merchant (shared `IN_PERSON_MEANS`); empty: « à convenir ».
+  paymentInPersonMeans   String[]  @default([]) @map("payment_in_person_methods")
+  /// The merchant's Stripe connected account (`acct_…`, Standard-like, decision `payment-provider`).
+  stripeAccountId        String?   @unique @map("stripe_account_id")
+  /// The account's state, read from Stripe on return from onboarding and by `account.updated`.
+  stripeChargesEnabled   Boolean   @default(false) @map("stripe_charges_enabled")
+  stripePayoutsEnabled   Boolean   @default(false) @map("stripe_payouts_enabled")
+  stripeDetailsSubmitted Boolean   @default(false) @map("stripe_details_submitted")
   /// Soft deletion (step 22, T047): set by « Supprimer », hidden from every query, restorable for
   /// `RECOVERY_DAYS` (shared), then erased with its files by the daily purge. Null otherwise.
   deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
@@ -374,6 +419,8 @@ model Product {
   /// Units in stock (≥ 0, CHECK constraint). An order decrements it.
   stock               Int           @default(0)
   status              ProductStatus
+  /// VAT rate in basis points (step 28: 2000, 1000, 550, 210), ignored under the franchise.
+  vatRateBp           Int           @default(2000) @map("vat_rate_bp")
   createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -424,6 +471,21 @@ model Order {
   customerNotes      String      @default("") @map("customer_notes")
   /// Sum of the lines, recomputed by the server from the database prices.
   totalCents         Int         @map("total_cents")
+
+  // Payment and VAT (step 28, T057). `paymentStatus` is separate from `status`.
+  paymentMethod           PaymentMethod @default(in_person) @map("payment_method")
+  paymentStatus           PaymentStatus @default(unpaid) @map("payment_status")
+  /// The shop's VAT status when the order was placed.
+  vatStatus               VatStatus     @default(franchise) @map("vat_status")
+  /// Sum of the lines' VAT (0 under the franchise).
+  vatTotalCents           Int           @default(0) @map("vat_total_cents")
+  /// The Checkout session of an online order (`cs_…`, on the merchant's account).
+  stripeCheckoutSessionId String?       @unique @map("stripe_checkout_session_id")
+  /// Its PaymentIntent once paid (`pi_…`): the reference the merchant finds in Stripe.
+  stripePaymentIntentId   String?       @map("stripe_payment_intent_id")
+  /// When an open Checkout session stops holding the stock (its `expires_at`).
+  paymentExpiresAt        DateTime?     @map("payment_expires_at") @db.Timestamptz(3)
+  paidAt                  DateTime?     @map("paid_at") @db.Timestamptz(3)
   createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -443,6 +505,8 @@ model Order {
   @@index([siteId, createdAt])
   // « À traiter » and the status chips of « Commandes » (step 49).
   @@index([siteId, status])
+  // The sweep of online orders whose Checkout session expired (step 28).
+  @@index([paymentStatus, paymentExpiresAt])
   @@map("commande")
 }
 
@@ -471,6 +535,10 @@ model OrderItem {
   unitPriceCents Int      @map("unit_price_cents")
   quantity       Int
   lineTotalCents Int      @map("line_total_cents")
+  /// The product's VAT rate when ordered (step 28) and the VAT included in the line (0 under the
+  /// franchise): a frozen copy.
+  vatRateBp      Int      @default(2000) @map("vat_rate_bp")
+  vatCents       Int      @default(0) @map("vat_cents")
   position       Int
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)

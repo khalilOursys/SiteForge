@@ -16,7 +16,9 @@ import {
   productImageOrderSchema,
   productImageUpdateSchema,
   productUpdateSchema,
+  checkoutSettingsOf,
   visibleCatalogue,
+  type PublicShopCatalogue,
   type ShopCatalogue,
   type ShopCategory,
   type ShopProduct,
@@ -29,6 +31,7 @@ import { isPubliclyReachable, reachableSelect } from '../publishing/published-sn
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
 import { toShopCategory, toShopProduct, type ProductWithImages } from './catalogue.mappers';
 import { parseBody } from './parse-body';
+import { PAYMENT_SELECT, paymentConfigOf, type PublicShop } from './shop-payment-config';
 
 export const CATEGORY_NOT_FOUND_MESSAGE = 'Catégorie introuvable.';
 export const PRODUCT_NOT_FOUND_MESSAGE = 'Produit introuvable.';
@@ -80,26 +83,38 @@ export class CatalogueService {
    * site, and for a site that isn't a Pack 2 shop. Only a published shop answers, or a draft to its
    * owner (`viewerClientId`, the builder's preview; step 13).
    */
-  async getPublicCatalogue(siteId: string, viewerClientId: string | null): Promise<ShopCatalogue> {
-    await this.findShop(siteId, viewerClientId);
-    return visibleCatalogue(await this.getCatalogue(siteId));
+  async getPublicCatalogue(
+    siteId: string,
+    viewerClientId: string | null,
+  ): Promise<PublicShopCatalogue> {
+    const shop = await this.findShop(siteId, viewerClientId);
+    return {
+      ...visibleCatalogue(await this.getCatalogue(siteId)),
+      checkout: checkoutSettingsOf(shop.payment),
+    };
   }
 
   /**
    * A Pack 2 site for the public routes, or 404: unknown, not published or blocked for its unpaid
    * subscription (unless `viewerClientId` owns it; T022–T023, T093), or not a shop.
    */
-  async findShop(siteId: string, viewerClientId: string | null): Promise<{ id: string }> {
+  async findShop(siteId: string, viewerClientId: string | null): Promise<PublicShop> {
     if (!UUID_PATTERN.test(siteId)) throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
     const site = await this.prisma.site.findFirst({
       where: { id: siteId, deletedAt: null },
-      select: { id: true, pack: true, ...reachableSelect },
+      select: { id: true, pack: true, name: true, ...reachableSelect, ...PAYMENT_SELECT },
     });
     if (!site || !isPubliclyReachable(site, viewerClientId)) {
       throw new NotFoundException(SITE_NOT_FOUND_MESSAGE);
     }
     if (site.pack !== 'ecommerce') throw new NotFoundException(SHOP_NOT_FOUND_MESSAGE);
-    return { id: site.id };
+    return {
+      id: site.id,
+      name: site.name,
+      subdomain: site.subdomain,
+      stripeAccountId: site.stripeAccountId,
+      payment: paymentConfigOf(site),
+    };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -253,6 +268,7 @@ export class CatalogueService {
           compareAtPriceCents,
           stock: input.stock,
           status: input.status,
+          vatRateBp: input.vatRateBp,
         },
         include: WITH_IMAGES,
       }),
@@ -273,6 +289,7 @@ export class CatalogueService {
     if (input.description !== undefined) data.description = input.description;
     if (input.stock !== undefined) data.stock = input.stock;
     if (input.status !== undefined) data.status = input.status;
+    if (input.vatRateBp !== undefined) data.vatRateBp = input.vatRateBp;
     const priceCents = input.price !== undefined ? eurosToCents(input.price) : current.priceCents;
     const compareAtPriceCents =
       input.compareAtPrice === undefined

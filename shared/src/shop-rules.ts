@@ -87,10 +87,24 @@ export const SHOP_MESSAGES = {
   orderFailed: 'La commande n’a pas pu être enregistrée. Réessayez dans un instant.',
   orderPreview:
     'Aperçu : le formulaire est valide, mais aucune commande n’est envoyée depuis l’éditeur.',
-  paymentSoon: 'Paiement en ligne bientôt disponible.',
-  paymentLater: 'La commande est enregistrée sans règlement ; l’entreprise vous recontacte.',
-  paymentNote:
-    'Paiement en ligne : bientôt disponible. La commande est enregistrée sans règlement ; l’entreprise vous recontacte.',
+  // Step 28: the payment methods the shop offers are drawn at checkout (`shop-payment.ts`).
+  paymentAtCheckout: 'Paiement au moment de commander.',
+  paymentWays:
+    'Selon la boutique : en ligne par carte, ou à la livraison ou au retrait. Les prix et le stock sont vérifiés à la commande.',
+  paymentOnlineNote:
+    'Après validation, vous êtes redirigé vers la page de paiement sécurisée de Stripe. Votre panier est conservé jusqu’au paiement.',
+  paymentInPersonNote:
+    'La commande est enregistrée sans paiement en ligne : l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement.',
+  paymentCancelled:
+    'Paiement annulé : la commande n’a pas été enregistrée et votre panier est conservé. Vous pouvez la valider à nouveau.',
+  paymentPending:
+    'Votre paiement est en cours de confirmation. Vous recevrez la confirmation de la boutique dès qu’il sera validé.',
+  paymentNotCompleted:
+    'Le paiement n’a pas abouti : la commande est annulée et rien n’a été débité. Votre panier est conservé.',
+  checkoutLoadFailed:
+    'La confirmation du paiement n’a pas pu être chargée. Actualisez la page dans un instant.',
+  redirecting: 'Redirection vers la page de paiement sécurisée…',
+  paymentReceived: 'Votre paiement a bien été reçu : votre commande est enregistrée.',
 } as const;
 
 // ---------------------------------------------------------------------------------------------

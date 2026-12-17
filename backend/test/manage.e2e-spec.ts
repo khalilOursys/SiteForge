@@ -158,6 +158,8 @@ describe('« Gérer » space: orders (e2e)', () => {
       customerId: null,
       itemCount: 3,
       total: 19.5,
+      paymentMethod: 'in_person',
+      paymentStatus: 'unpaid',
     });
 
     // Search: e-mail, name (case and accents as typed), reference; counts follow the search.

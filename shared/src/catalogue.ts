@@ -5,6 +5,20 @@
 // « brouillon », « nouvelle ».
 import { z } from 'zod';
 import { CATALOGUE_LIMITS, CATALOGUE_MESSAGES } from './shop-rules.js';
+import {
+  DEFAULT_VAT_RATE_BP,
+  IN_PERSON_MEANS,
+  PAYMENT_METHODS,
+  SHOP_PAYMENT_MESSAGES,
+  VAT_STATUSES,
+  isVatRateBp,
+  type InPersonMean,
+  type PaymentMethod,
+  type PaymentStatus,
+  type ShopCheckoutSettings,
+  type StripeAccountState,
+  type VatStatus,
+} from './shop-payment.js';
 
 export const PRODUCT_STATUSES = ['active', 'draft'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
@@ -129,6 +143,10 @@ const productFields = {
     .min(0, CATALOGUE_MESSAGES.invalidStock)
     .max(CATALOGUE_LIMITS.stockMax, CATALOGUE_MESSAGES.invalidStock),
   status: z.enum(PRODUCT_STATUSES, { error: CATALOGUE_MESSAGES.invalidStatus }),
+  /** VAT rate in basis points (step 28, `VAT_RATES_BP`); ignored while the shop is under the franchise. */
+  vatRateBp: z
+    .number({ error: SHOP_PAYMENT_MESSAGES.invalidVatRate })
+    .refine(isVatRateBp, { message: SHOP_PAYMENT_MESSAGES.invalidVatRate }),
 };
 
 /** `POST /api/sites/:id/products`. Images are uploaded separately (multipart). */
@@ -141,6 +159,7 @@ export const productCreateSchema = z
     compareAtPrice: productFields.compareAtPrice.default(null),
     stock: productFields.stock.default(0),
     status: productFields.status.default('active'),
+    vatRateBp: productFields.vatRateBp.default(DEFAULT_VAT_RATE_BP),
   })
   .superRefine((value, ctx) => {
     const error = compareAtPriceError(value.price, value.compareAtPrice);
@@ -257,6 +276,13 @@ export const orderRequestSchema = z.object({
     )
     .min(1, CATALOGUE_MESSAGES.cartEmpty)
     .max(CATALOGUE_LIMITS.orderLinesMax, CATALOGUE_MESSAGES.tooManyLines),
+  /**
+   * The payment method the customer chose (step 28, decision `shop-payment-modes`), among those the
+   * shop offers (the public catalogue's `checkout`). Left out: in person.
+   */
+  paymentMethod: z
+    .enum(PAYMENT_METHODS, { error: SHOP_PAYMENT_MESSAGES.invalidMethod })
+    .default('in_person'),
   /** Honeypot, as on the contact form: a filled value gets a fake receipt and nothing is saved. */
   website: z.string().max(200).optional(),
 });
@@ -299,6 +325,8 @@ export interface ShopProduct {
   compareAtPrice: number | null;
   stock: number;
   status: ProductStatus;
+  /** VAT rate in basis points (step 28): 2000, 1000, 550 or 210. */
+  vatRateBp: number;
   /** In display order. */
   images: ShopProductImage[];
   createdAt: string;
@@ -311,6 +339,11 @@ export interface ShopCatalogue {
   products: ShopProduct[];
 }
 
+/** `GET /api/public/sites/:id/catalogue`: the catalogue and what the checkout offers (step 28). */
+export interface PublicShopCatalogue extends ShopCatalogue {
+  checkout: ShopCheckoutSettings;
+}
+
 export interface ShopOrderItem {
   /** null once the product has been deleted; the name and price are the order-time snapshot. */
   productId: string | null;
@@ -320,6 +353,10 @@ export interface ShopOrderItem {
   quantity: number;
   /** Euros. */
   lineTotal: number;
+  /** The product's VAT rate when ordered, basis points (step 28). */
+  vatRateBp: number;
+  /** The VAT included in `lineTotal`, euros; 0 under the franchise. */
+  vat: number;
 }
 
 export interface ShopOrderCustomer {
@@ -341,7 +378,70 @@ export interface ShopOrder {
   items: ShopOrderItem[];
   /** Euros. */
   total: number;
+  /** How the customer pays (step 28). */
+  paymentMethod: PaymentMethod;
+  /** Separate from `status` (the processing). */
+  paymentStatus: PaymentStatus;
+  /** The shop's VAT status when the order was placed. */
+  vatStatus: VatStatus;
+  /** The VAT included in `total`, euros; 0 under the franchise. */
+  vatTotal: number;
+  /** When the online payment succeeded, or null. */
+  paidAt: string | null;
   createdAt: string;
+}
+
+/**
+ * `POST /api/public/sites/:id/orders`: the order, and for an online payment the url of Stripe's
+ * payment page to go to (null for an order paid in person).
+ */
+export interface PlacedShopOrder extends ShopOrder {
+  checkoutUrl: string | null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The shop's payment settings (step 28, owner)
+
+/**
+ * `PATCH /api/sites/:id/payments`: a field left out is unchanged. The service checks the merged
+ * settings keep at least one payment method on.
+ */
+export const shopPaymentSettingsSchema = z
+  .object({
+    vatStatus: z.enum(VAT_STATUSES, { error: SHOP_PAYMENT_MESSAGES.invalidVatStatus }),
+    onlineEnabled: z.boolean({ error: SHOP_PAYMENT_MESSAGES.noMethod }),
+    inPersonEnabled: z.boolean({ error: SHOP_PAYMENT_MESSAGES.noMethod }),
+    inPersonMeans: z
+      .array(z.enum(IN_PERSON_MEANS, { error: SHOP_PAYMENT_MESSAGES.invalidMeans }), {
+        error: SHOP_PAYMENT_MESSAGES.invalidMeans,
+      })
+      .max(IN_PERSON_MEANS.length, SHOP_PAYMENT_MESSAGES.invalidMeans)
+      .transform((means) => IN_PERSON_MEANS.filter((mean) => means.includes(mean))),
+  })
+  .partial();
+export type ShopPaymentSettingsInput = z.input<typeof shopPaymentSettingsSchema>;
+
+/** `GET /api/sites/:id/payments`: the settings and the Stripe account's state (never its keys). */
+export interface ShopPaymentSettings {
+  vatStatus: VatStatus;
+  onlineEnabled: boolean;
+  inPersonEnabled: boolean;
+  inPersonMeans: InPersonMean[];
+  stripe: {
+    state: StripeAccountState;
+    chargesEnabled: boolean;
+    payoutsEnabled: boolean;
+    detailsSubmitted: boolean;
+  };
+  /** What the shop's checkout offers with these settings. */
+  checkout: ShopCheckoutSettings;
+  /** SiteForge has Stripe set up (`STRIPE_SECRET_KEY`): otherwise onboarding answers 503. */
+  providerConfigured: boolean;
+}
+
+/** `POST /api/sites/:id/payments/onboarding`: Stripe's onboarding page to open (single use). */
+export interface ShopOnboardingLink {
+  url: string;
 }
 
 // ---------------------------------------------------------------------------------------------

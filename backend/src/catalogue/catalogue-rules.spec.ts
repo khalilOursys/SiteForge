@@ -137,6 +137,7 @@ describe('visibleCatalogueIds (storefront visibility)', () => {
         ...product(`p-${cat}`, cat),
         name: cat,
         description: '',
+        vatRateBp: 2000,
         price: 1,
         compareAtPrice: null,
         stock: 1,

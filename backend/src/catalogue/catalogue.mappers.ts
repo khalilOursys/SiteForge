@@ -36,6 +36,7 @@ export function toShopProduct(row: ProductWithImages): ShopProduct {
     compareAtPrice: row.compareAtPriceCents === null ? null : centsToEuros(row.compareAtPriceCents),
     stock: row.stock,
     status: row.status,
+    vatRateBp: row.vatRateBp,
     images: [...row.images]
       .sort((a, b) => a.position - b.position)
       .map((image) => ({ id: image.id, url: fileUrl(image.path), alt: image.alt })),
@@ -68,8 +69,15 @@ export function toShopOrder(row: OrderWithItems): ShopOrder {
         unitPrice: centsToEuros(item.unitPriceCents),
         quantity: item.quantity,
         lineTotal: centsToEuros(item.lineTotalCents),
+        vatRateBp: item.vatRateBp,
+        vat: centsToEuros(item.vatCents),
       })),
     total: centsToEuros(row.totalCents),
+    paymentMethod: row.paymentMethod,
+    paymentStatus: row.paymentStatus,
+    vatStatus: row.vatStatus,
+    vatTotal: centsToEuros(row.vatTotalCents),
+    paidAt: row.paidAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

@@ -37,7 +37,7 @@ export function buildStubFaq(input: GenerationInput): FaqItem[] {
         topic: 'Commandes',
         question: 'Comment se passe le paiement ?',
         answer:
-          'Le paiement en ligne n’est pas encore disponible : votre commande est enregistrée sans règlement, puis nous vous recontactons pour convenir de la livraison ou du retrait, et du règlement.',
+          'Au moment de commander, vous choisissez parmi les modes de paiement que nous proposons : en ligne par carte, ou à la livraison ou au retrait. Nous vous recontactons ensuite pour convenir de la livraison ou du retrait.',
       },
     );
   } else {
