@@ -181,6 +181,95 @@ export class OrderPaymentsService {
     else if (state.status === 'expired') await this.fail(orderId);
   }
 
+  /**
+   * A Connect `checkout.session.*` webhook (part B, T058). Only a session this platform stored on
+   * an order **of the shop whose account sent the event** counts: a merchant has a full Stripe
+   * Dashboard and could make a session with any metadata. Completed and paid (or an async payment
+   * succeeded) → `paid`; an async payment failed or the session expired unpaid → the order is
+   * failed, cancelled and restocked. A completed session still unpaid (a delayed method) waits for
+   * its `async_payment_*` event. Returns whether an order matched.
+   */
+  async applyWebhook(
+    accountId: string | null,
+    type: string,
+    session: ShopCheckoutState,
+  ): Promise<boolean> {
+    const order = await this.ownOrderOfSession(accountId, session.id);
+    if (!order) return false;
+    if (type === 'checkout.session.async_payment_failed') await this.fail(order.id);
+    else await this.apply(order.id, session);
+    return true;
+  }
+
+  /**
+   * `charge.refunded` (decision `shop-refunds`: refunds are made in the merchant's Stripe
+   * Dashboard): a fully refunded payment turns its paid order `refunded`; a partial refund changes
+   * nothing. The processing status stays the owner's. Returns whether an order changed.
+   */
+  async markRefunded(accountId: string | null, paymentIntentId: string | null): Promise<boolean> {
+    if (!accountId || !paymentIntentId) return false;
+    const { count } = await this.prisma.order.updateMany({
+      where: {
+        stripePaymentIntentId: paymentIntentId,
+        paymentMethod: 'online',
+        paymentStatus: 'paid',
+        site: { is: { stripeAccountId: accountId } },
+      },
+      data: { paymentStatus: 'refunded' },
+    });
+    if (count > 0) this.logger.log(`Payment ${paymentIntentId} refunded`);
+    return count > 0;
+  }
+
+  /**
+   * The owner cancelled an online order still waiting for its payment in « Gérer » (the stock is
+   * already back): its Checkout session is expired so it can't be paid any more, and the payment
+   * becomes `failed`. A session paid in the meantime is marked paid instead (the merchant refunds
+   * it in Stripe). Never throws: the sweep settles it later if Stripe doesn't answer.
+   */
+  async afterOwnerCancel(orderId: string): Promise<void> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        paymentMethod: true,
+        paymentStatus: true,
+        stripeCheckoutSessionId: true,
+        site: { select: { stripeAccountId: true } },
+      },
+    });
+    if (order?.paymentMethod !== 'online' || order.paymentStatus !== 'pending') return;
+    try {
+      if (!order.stripeCheckoutSessionId || !order.site.stripeAccountId) {
+        await this.fail(orderId);
+        return;
+      }
+      const state = await this.gateway.expireCheckout(
+        order.site.stripeAccountId,
+        order.stripeCheckoutSessionId,
+      );
+      await this.apply(orderId, state);
+    } catch (error) {
+      this.logger.warn(`Cancelled order ${orderId}: payment not settled: ${String(error)}`);
+    }
+  }
+
+  private async ownOrderOfSession(
+    accountId: string | null,
+    sessionId: string,
+  ): Promise<{ id: string } | null> {
+    if (!accountId) return null;
+    const order = await this.prisma.order.findUnique({
+      where: { stripeCheckoutSessionId: sessionId },
+      select: { id: true, site: { select: { stripeAccountId: true } } },
+    });
+    if (!order) return null;
+    if (order.site.stripeAccountId !== accountId) {
+      this.logger.warn(`Checkout ${sessionId}: event from another account, ignored`);
+      return null;
+    }
+    return { id: order.id };
+  }
+
   /** `pending` (or a failed one Stripe still charged) → `paid`. Replays change nothing. */
   async markPaid(orderId: string, paymentIntentId: string | null): Promise<boolean> {
     const { count } = await this.prisma.order.updateMany({

@@ -190,6 +190,22 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
        WHERE site.subdomain = $1`,
       [subdomain],
     );
+    // Step 28: the shop's Stripe account is active and its newest order (Lucas) was paid online.
+    // Rows only, no Stripe: the admin page shows them read-only.
+    await db!.query(
+      `UPDATE site SET stripe_account_id = 'acct_e2e' || substr(md5(id::text), 1, 12),
+              stripe_charges_enabled = true, stripe_payouts_enabled = true,
+              stripe_details_submitted = true, payment_online_enabled = true
+       WHERE subdomain = $1`,
+      [subdomain],
+    );
+    await db!.query(
+      `UPDATE commande SET payment_method = 'online', payment_status = 'paid', paid_at = now(),
+              stripe_payment_intent_id = 'pi_e2e_admin_paid'
+       WHERE customer_name = 'Lucas Bernard'
+         AND site_id = (SELECT id FROM site WHERE subdomain = $1)`,
+      [subdomain],
+    );
   } finally {
     await db!.end();
   }
@@ -237,6 +253,12 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   await expect(page.getByText(/Ouverture de cette fiche inscrite dans le journal/)).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Commandes/ })).toContainText('2');
   await expect(page.getByRole('cell', { name: 'Camille Durand' })).toBeVisible();
+  // Step 28: the shop's payments and each order's payment status, read-only.
+  await expect(
+    page.getByRole('definition').filter({ hasText: 'Paiements en ligne actifs' }),
+  ).toContainText(/acct_e2e/);
+  await expect(page.getByText('Payée (en ligne)', { exact: true })).toBeVisible();
+  await expect(page.getByText('À régler (en personne)', { exact: true })).toBeVisible();
   const paidDesigns = page.getByRole('term').filter({ hasText: 'Designs IA payants' });
   await expect(paidDesigns).toHaveCount(1);
   await expect(page.getByRole('definition').filter({ hasText: '2 à facturer' })).toContainText(
@@ -252,6 +274,8 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   await firstOrder.click();
   await expect(firstOrder).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('heading', { name: 'Historique du statut' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Paiement' })).toBeVisible();
+  await expect(page.getByText('pi_e2e_admin_paid')).toBeVisible();
   await audit(page, testInfo, 'a04b-fiche-client-commande');
   await page.locator('#admin-order-status').selectOption('cancelled');
   await expect(page.getByText('Aucune commande avec ce statut.')).toBeVisible();

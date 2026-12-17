@@ -206,4 +206,6 @@ export const SHOP_PAYMENT_MESSAGES = {
   notConfigured: 'Le paiement en ligne n’est pas encore configuré sur SiteForge.',
   noAccount: 'Créez d’abord le compte Stripe de la boutique.',
   checkoutNotFound: 'Ce paiement est introuvable.',
+  invalidSignature: 'Signature du webhook invalide.',
+  webhookNotConfigured: 'Le webhook des paiements des boutiques n’est pas configuré.',
 } as const;

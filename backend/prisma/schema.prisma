@@ -507,6 +507,8 @@ model Order {
   @@index([siteId, status])
   // The sweep of online orders whose Checkout session expired (step 28).
   @@index([paymentStatus, paymentExpiresAt])
+  // `charge.refunded` finds its order by the PaymentIntent (step 28, part B).
+  @@index([stripePaymentIntentId])
   @@map("commande")
 }
 
@@ -780,4 +782,20 @@ model BillingEvent {
   receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
 
   @@map("evenement_facturation")
+}
+
+/**
+ * A Stripe Connect webhook event already handled (step 28, T058): the shops' payments and their
+ * connected accounts, a separate endpoint from the subscription's. Its unique id makes a replay
+ * change nothing.
+ */
+model ShopPaymentEvent {
+  /// Stripe event id (`evt_…`).
+  id         String   @id
+  type       String
+  /// The connected account it came from (`acct_…`).
+  accountId  String?  @map("account_id")
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("evenement_paiement")
 }

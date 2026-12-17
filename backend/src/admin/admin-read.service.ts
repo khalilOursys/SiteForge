@@ -9,6 +9,7 @@ import {
   isRestorable,
   purgeCutoff,
   purgeDateOf,
+  stripeAccountStateOf,
   type AdminActionDetails,
   type ExtraDesignsSummary,
   type AdminActionKind,
@@ -18,6 +19,7 @@ import {
   type AdminClientList,
   type AdminClientPage,
   type AdminClientSite,
+  type AdminShopPayments,
   type AdminLastSiteAction,
   type AdminOrderDetail,
   type AdminOrderFilter,
@@ -77,6 +79,8 @@ const orderSelect = {
   customerName: true,
   totalCents: true,
   status: true,
+  paymentMethod: true,
+  paymentStatus: true,
   site: { select: { name: true } },
   items: { select: { quantity: true } },
 } as const;
@@ -96,6 +100,14 @@ const clientSiteSelect = {
   activeDesign: { select: { number: true } },
   subscription: { select: adminBillingSelect },
   _count: { select: { orders: true } },
+  // Step 28: the shop's payments, read-only.
+  vatStatus: true,
+  paymentOnlineEnabled: true,
+  paymentInPersonEnabled: true,
+  stripeAccountId: true,
+  stripeChargesEnabled: true,
+  stripePayoutsEnabled: true,
+  stripeDetailsSubmitted: true,
 } as const;
 type SiteForCard = Prisma.SiteGetPayload<{ select: typeof clientSiteSelect }>;
 
@@ -115,6 +127,27 @@ function toOrderRow(order: OrderForRow): AdminOrderRow {
     itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
     total: centsToEuros(order.totalCents),
     status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+  };
+}
+
+function shopPaymentsOf(site: SiteForCard): AdminShopPayments {
+  return {
+    onlineEnabled: site.paymentOnlineEnabled,
+    inPersonEnabled: site.paymentInPersonEnabled,
+    vatStatus: site.vatStatus,
+    stripe: {
+      state: stripeAccountStateOf({
+        accountId: site.stripeAccountId,
+        detailsSubmitted: site.stripeDetailsSubmitted,
+        chargesEnabled: site.stripeChargesEnabled,
+      }),
+      accountReference: site.stripeAccountId,
+      chargesEnabled: site.stripeChargesEnabled,
+      payoutsEnabled: site.stripePayoutsEnabled,
+      detailsSubmitted: site.stripeDetailsSubmitted,
+    },
   };
 }
 
@@ -369,7 +402,12 @@ export class AdminReadService {
       where: { id: orderId },
       include: { items: true, statusChanges: true, site: { select: { name: true } } },
     });
-    return { ...toManageOrderDetail(order), siteId: order.siteId, siteName: order.site.name };
+    return {
+      ...toManageOrderDetail(order),
+      siteId: order.siteId,
+      siteName: order.site.name,
+      paymentReference: order.paymentMethod === 'online' ? order.stripePaymentIntentId : null,
+    };
   }
 
   /** The client header of the client page (also returned by « Restaurer le compte »). */
@@ -712,6 +750,7 @@ export class AdminReadService {
       customDesignCount: site.customDesignCount,
       // The extra AI designs billed and to bill, read-only (step 47, decision `paid-design-admin`).
       billing: adminBillingOf(site.subscription, new Date(), extraDesigns),
+      shopPayments: site.pack === 'ecommerce' ? shopPaymentsOf(site) : null,
       deletedAt: isoOrNull(site.deletedAt),
       purgeAt: purgeAtOf(site.deletedAt),
       restorable: site.deletedAt ? isRestorable(site.deletedAt) : false,

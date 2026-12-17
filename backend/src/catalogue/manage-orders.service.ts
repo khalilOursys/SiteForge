@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toShopOrder } from './catalogue.mappers';
+import { OrderPaymentsService } from './order-payments.service';
 import { UUID_PATTERN } from './catalogue.service';
 import { parseBody } from './parse-body';
 
@@ -125,7 +126,10 @@ export function toManageOrderDetail(row: DetailSource): ManageOrderDetail {
  */
 @Injectable()
 export class ManageOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly payments: OrderPaymentsService,
+  ) {}
 
   /** `?q=&status=&sort=&page=`; 400 with a French message on a bad parameter. */
   async list(siteId: string, rawQuery: unknown): Promise<ManageOrderList> {
@@ -185,7 +189,7 @@ export class ManageOrdersService {
     if (!canChangeOrderStatus(from, to)) {
       throw new BadRequestException([MANAGE_MESSAGES.invalidTransition(from, to)]);
     }
-    return this.prisma.$transaction(async (tx) => {
+    const detail = await this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { id: orderId, siteId },
         include: { items: true },
@@ -207,6 +211,16 @@ export class ManageOrdersService {
       });
       return toManageOrderDetail(updated);
     });
+    // An online order still waiting for its payment: its Checkout session can't be paid any more.
+    if (
+      to === 'cancelled' &&
+      detail.paymentMethod === 'online' &&
+      detail.paymentStatus === 'pending'
+    ) {
+      await this.payments.afterOwnerCancel(detail.id);
+      return this.detail(siteId, detail.id);
+    }
+    return detail;
   }
 
   /** Decision `cancel-restock`: the ordered quantities go back on the products still in the shop. */

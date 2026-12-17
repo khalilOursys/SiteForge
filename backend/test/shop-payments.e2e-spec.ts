@@ -14,12 +14,9 @@ import { configureApp } from '../src/app.setup';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
 import { OrderPaymentsService } from '../src/catalogue/order-payments.service';
 import { PrismaService } from '../src/prisma/prisma.service';
-import {
-  ShopPaymentsGateway,
-  type ShopCheckoutInput,
-  type ShopCheckoutState,
-} from '../src/shop-payments/shop-payments.gateway';
+import { ShopPaymentsGateway } from '../src/shop-payments/shop-payments.gateway';
 import { TERMS } from './auth-fixtures';
+import { FakeShopGateway } from './fake-shop-gateway';
 
 // Step 28, part A (T057): a shop's payment settings and Stripe onboarding, the VAT per product and
 // on the orders, and the online order's Checkout session (held stock, success page, back to the
@@ -33,60 +30,6 @@ const CUSTOMER = {
   postalCode: '69003',
   city: 'Lyon',
 };
-
-class FakeShopGateway {
-  configured = true;
-  accounts = 0;
-  checkouts: ShopCheckoutInput[] = [];
-  failCheckout = false;
-  /** What `checkoutState()` / `expireCheckout()` answer, per session id. */
-  states = new Map<string, Partial<ShopCheckoutState>>();
-
-  isConfigured() {
-    return this.configured;
-  }
-  createAccount() {
-    this.accounts++;
-    return Promise.resolve(`acct_fake_${randomUUID().slice(0, 8)}`);
-  }
-  onboardingLink(accountId: string, refreshUrl: string, returnUrl: string) {
-    return Promise.resolve(
-      `https://connect.stripe.test/${accountId}?r=${encodeURIComponent(refreshUrl)}&b=${encodeURIComponent(returnUrl)}`,
-    );
-  }
-  accountState() {
-    return Promise.resolve({ chargesEnabled: true, payoutsEnabled: false, detailsSubmitted: true });
-  }
-  createCheckout(input: ShopCheckoutInput) {
-    if (this.failCheckout) return Promise.reject(new Error('Stripe down'));
-    this.checkouts.push(input);
-    const id = `cs_test_${randomUUID().replace(/-/g, '')}`;
-    return Promise.resolve({
-      id,
-      url: `https://checkout.stripe.test/${id}`,
-      expiresAt: input.expiresAt,
-    });
-  }
-  private state(id: string): ShopCheckoutState {
-    return {
-      id,
-      status: 'open',
-      paid: false,
-      paymentIntentId: null,
-      orderId: null,
-      ...this.states.get(id),
-    };
-  }
-  checkoutState(_account: string, id: string) {
-    return Promise.resolve(this.state(id));
-  }
-  expireCheckout(_account: string, id: string) {
-    const current = this.state(id);
-    if (current.status !== 'open') return Promise.resolve(current);
-    this.states.set(id, { ...current, status: 'expired' });
-    return Promise.resolve(this.state(id));
-  }
-}
 
 describe('Shop payments (e2e)', () => {
   let app: INestApplication;

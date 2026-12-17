@@ -1,0 +1,346 @@
+{
+  "info": {
+    "name": "SiteForge 17 - Shop payments",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Select the « SiteForge local » environment (SiteForge.postman_environment.json) before sending. Start the backend with `npm run dev` at the repo root.\n\nStep 28 (T057, T058, decisions `shop-payment-modes`, `shop-vat-display`, `platform-fee`, `in-person-methods`, `shop-refunds`): a Pack 2 shop's customers pay the shop, online through Stripe Connect (the merchant's own connected account, a direct charge, no SiteForge commission) or at delivery or pickup; the shop's VAT status and a VAT rate per product. Run Register or Login (02 Auth) first, then create a shop (03 Sites, `pack: ecommerce`), a category and a product (09 Catalogue) and publish it (11 Publishing). The webhook requests need `stripeConnectWebhookSecret` equal to the server's `STRIPE_CONNECT_WEBHOOK_SECRET` (in development, printed by `stripe listen --forward-connect-to localhost:3001/api/webhooks/shop-payments`)."
+  },
+  "item": [
+    {
+      "name": "Get payment settings",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/payments",
+        "description": "Owner (builder session). 200 `ShopPaymentSettings` `{ vatStatus, onlineEnabled, inPersonEnabled, inPersonMeans, stripe: { state: none|incomplete|pending|active, chargesEnabled, payoutsEnabled, detailsSubmitted }, checkout: { vatStatus, online, inPerson, inPersonMeans }, providerConfigured }`. `?refresh=true` re-reads the connected account from Stripe first (back from the onboarding). 401 logged out, 404 unknown site or another client's, 404 « Le paiement n’existe que pour les boutiques (Pack 2). » for a showcase site. Run 03 Sites « Create site » with `pack: ecommerce` first so `siteId` is a shop."
+      }
+    },
+    {
+      "name": "Update payment settings",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/sites/{{siteId}}/payments",
+        "description": "Partial: any of `vatStatus` (`franchise` | `subject`), `onlineEnabled`, `inPersonEnabled`, `inPersonMeans` (`cash`, `card`, `cheque`; empty = « à convenir »). 200 the settings. Online may be on before Stripe allows charges: the checkout offers it only once `chargesEnabled`. 400 when both methods would be off (« Activez au moins un mode de paiement. ») or a value is unknown.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"vatStatus\": \"subject\",\n  \"onlineEnabled\": true,\n  \"inPersonEnabled\": true,\n  \"inPersonMeans\": [\n    \"cash\",\n    \"cheque\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Start Stripe onboarding",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/sites/{{siteId}}/payments/onboarding",
+        "description": "Creates the shop's Stripe connected account when it has none (one per site), then answers 200 `{ url }`: Stripe's hosted onboarding (single use, a few minutes). Stripe sends the merchant back to `BUILDER_URL/?site=<id>&stripe=retour` (or `stripe=relancer` when the link expired). 503 `notConfigured` without `STRIPE_SECRET_KEY`, `stripeUnavailable` when Stripe fails; 429 (`billing` limit, 60/h per client)."
+      }
+    },
+    {
+      "name": "Place an online order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/orders",
+        "description": "Public. Needs a published shop whose Stripe account takes charges and online payment on. 201 `PlacedShopOrder` (`paymentMethod: online`, `paymentStatus: pending`, `checkoutUrl`: Stripe Checkout, a direct charge on the shop's account). The stock is held 31 minutes. 409 « Ce mode de paiement n’est pas proposé… » when online isn't offered; 503 when Stripe refuses (the order is cancelled, stock back).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customer\": {\n    \"name\": \"Camille Durand\",\n    \"email\": \"camille@example.fr\",\n    \"phone\": \"06 12 34 56 78\",\n    \"address\": \"12 rue des Lilas\",\n    \"postalCode\": \"69003\",\n    \"city\": \"Lyon\"\n  },\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"paymentMethod\": \"online\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.environment.set('onlineOrderId', body.id);",
+              "const m = /\\/(cs_[A-Za-z0-9_]+)/.exec(body.checkoutUrl || '');",
+              "if (m) pm.environment.set('checkoutSessionId', m[1]);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Checkout return (success page)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/checkout/{{checkoutSessionId}}",
+        "description": "What the shop's `/commande?paiement=ok&session_id=…` page reads: the session is read from Stripe and its order updated (paid once), so it works before the webhook. 200 `ShopOrder`. 404 unknown session or one of another shop. `checkoutSessionId` is set by « Place an online order » only when Stripe's url ends with the session id; otherwise copy it from the order in the database."
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Cancel the payment (back to the cart)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/orders/{{onlineOrderId}}/cancel-payment",
+        "description": "What the shop's `/panier?paiement=annule` page calls: the session is expired, the order cancelled and its stock put back. 200 `ShopOrder` (`paymentStatus: failed`, `status: cancelled`), or `paid` when the customer paid meanwhile. 409 already paid or refunded."
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Connect webhook (signed event)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Stripe-Signature",
+            "value": "{{stripeSignature}}"
+          }
+        ],
+        "url": "{{baseUrl}}/webhooks/shop-payments",
+        "description": "Step 28, part B (T058). What Stripe Connect calls for the shops' connected accounts (a separate endpoint from `/webhooks/billing`, « Events from: Connected accounts »): public, no session. 200 `{ received: true, duplicate: false }`. The pre-request script makes a new event id and the `Stripe-Signature` header from `stripeConnectWebhookSecret` (the server's `STRIPE_CONNECT_WEBHOOK_SECRET`). Events used: `account.updated` (the account re-read from Stripe and stored on its site), `checkout.session.completed` / `async_payment_succeeded` (→ `paid`), `async_payment_failed` / `expired` (→ the order cancelled, stock back), `charge.refunded` (full refund → `refunded`). A session only counts for an order of the shop whose account (`account`) sent it. This sample event is only recorded (`evenement_paiement`). 503 without `STRIPE_CONNECT_WEBHOOK_SECRET`; 500 when handling fails (the event row is removed, Stripe retries).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{shopPaymentEventId}}\",\n  \"object\": \"event\",\n  \"type\": \"payout.paid\",\n  \"account\": \"acct_postman\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"po_postman\",\n      \"object\": \"payout\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Stripe's signature scheme: HMAC-SHA256 of `<timestamp>.<raw body>` with the Connect webhook secret.",
+              "if (pm.info.requestName.indexOf('same event') < 0 || !pm.environment.get('shopPaymentEventId')) {",
+              "  pm.environment.set('shopPaymentEventId', 'evt_postman_' + Date.now());",
+              "}",
+              "const timestamp = Math.floor(Date.now() / 1000);",
+              "const body = pm.variables.replaceIn(pm.request.body.raw);",
+              "pm.request.body.update({ mode: 'raw', raw: body });",
+              "const secret = pm.environment.get('stripeConnectWebhookSecret') || '';",
+              "const signature = CryptoJS.HmacSHA256(timestamp + '.' + body, secret).toString();",
+              "pm.variables.set('stripeSignature', 't=' + timestamp + ',v1=' + signature);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Connect webhook (same event again)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Stripe-Signature",
+            "value": "{{stripeSignature}}"
+          }
+        ],
+        "url": "{{baseUrl}}/webhooks/shop-payments",
+        "description": "Run after « Connect webhook (signed event) »: the same event id, signed again: 200 `{ received: true, duplicate: true }`, nothing changes.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{shopPaymentEventId}}\",\n  \"object\": \"event\",\n  \"type\": \"payout.paid\",\n  \"account\": \"acct_postman\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"po_postman\",\n      \"object\": \"payout\"\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Stripe's signature scheme: HMAC-SHA256 of `<timestamp>.<raw body>` with the Connect webhook secret.",
+              "if (pm.info.requestName.indexOf('same event') < 0 || !pm.environment.get('shopPaymentEventId')) {",
+              "  pm.environment.set('shopPaymentEventId', 'evt_postman_' + Date.now());",
+              "}",
+              "const timestamp = Math.floor(Date.now() / 1000);",
+              "const body = pm.variables.replaceIn(pm.request.body.raw);",
+              "pm.request.body.update({ mode: 'raw', raw: body });",
+              "const secret = pm.environment.get('stripeConnectWebhookSecret') || '';",
+              "const signature = CryptoJS.HmacSHA256(timestamp + '.' + body, secret).toString();",
+              "pm.variables.set('stripeSignature', 't=' + timestamp + ',v1=' + signature);"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Error cases",
+      "item": [
+        {
+          "name": "Get payment settings - logged out (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/sites/{{siteId}}/payments",
+            "description": "401 without the builder session."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Update payment settings - no method (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sites/{{siteId}}/payments",
+            "description": "400 `[« Activez au moins un mode de paiement. »]`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"onlineEnabled\": false,\n  \"inPersonEnabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update payment settings - unknown VAT status (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sites/{{siteId}}/payments",
+            "description": "400 « Choisissez un régime de TVA valide. ».",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vatStatus\": \"exempt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Place an order - method not offered (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/orders",
+            "description": "409 `methodUnavailable` when the shop doesn't offer online payment right now (no Stripe account able to take charges, or online off).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": {\n    \"name\": \"Camille Durand\",\n    \"email\": \"camille@example.fr\",\n    \"phone\": \"06 12 34 56 78\",\n    \"address\": \"12 rue des Lilas\",\n    \"postalCode\": \"69003\",\n    \"city\": \"Lyon\"\n  },\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"paymentMethod\": \"online\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Checkout return - unknown session (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/checkout/cs_test_unknown",
+            "description": "404 « Ce paiement est introuvable. »."
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "Connect webhook - bad signature (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Stripe-Signature",
+                "value": "t=1,v1=deadbeef"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/shop-payments",
+            "description": "400 « Signature du webhook invalide. »: the signature doesn't match the body and secret.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_postman_forged\",\n  \"object\": \"event\",\n  \"type\": \"payout.paid\",\n  \"account\": \"acct_postman\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"po_postman\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ]
+    }
+  ]
+}

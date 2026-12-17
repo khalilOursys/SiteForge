@@ -137,6 +137,16 @@ export class ShopPaymentsService {
     }
   }
 
+  /**
+   * `account.updated` (part B): the account is read again from Stripe, since events can come out of
+   * order, and stored on its site. An account no site uses is ignored. Returns the sites updated.
+   */
+  async syncAccount(accountId: string): Promise<number> {
+    const known = await this.prisma.site.count({ where: { stripeAccountId: accountId } });
+    if (known === 0) return 0;
+    return this.applyAccountState(accountId, await this.gateway.accountState(accountId));
+  }
+
   /** Stores a connected account's state (on return from onboarding, `account.updated`). */
   async applyAccountState(accountId: string, state: ConnectedAccountState): Promise<number> {
     const { count } = await this.prisma.site.updateMany({
