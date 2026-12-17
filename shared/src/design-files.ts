@@ -1005,7 +1005,7 @@ export function checkDesignTemplate(files: SiteDesignFiles): string[] {
       `style.css: "${declaration}" is invalid CSS, so the browser ignores it and the grid becomes one column: repeat(auto-fill|auto-fit, …) can only sit next to fixed sizes (18rem, minmax(12rem, 1fr)), never next to fr, auto or content sizes; use e.g. minmax(16rem, 1.4fr) repeat(auto-fit, minmax(11rem, 1fr)) or a plain column count in a media query`,
     );
   }
-  return [...problems, ...checkSiteTemplate(design, OPTIONAL_DESIGN_DEFINES)];
+  return [...problems, ...checkSiteTemplate(design, OPTIONAL_DESIGN_DEFINES, false)];
 }
 
 /**

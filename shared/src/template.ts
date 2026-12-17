@@ -418,6 +418,50 @@ function renderNodes(nodes: TemplateNode[], state: RenderState): string {
   return out;
 }
 
+/** The variant names the `{{#variant}}` blocks of a define and of the fragments it calls name. */
+const blockNames = new WeakMap<TemplateNode[], string[]>();
+function variantBlockNames(template: ParsedTemplate, define: TemplateNode[]): string[] {
+  const cached = blockNames.get(define);
+  if (cached) return cached;
+  const names: string[] = [];
+  const seen = new Set<string>();
+  const walk = (nodes: TemplateNode[]) => {
+    for (const node of nodes) {
+      if (node.kind === 'variant') {
+        for (const name of node.names) if (!names.includes(name)) names.push(name);
+        walk(node.body);
+      } else if (node.kind === 'if') {
+        walk(node.then);
+        walk(node.otherwise);
+      } else if (node.kind === 'each') {
+        walk(node.body);
+      } else if (node.kind === 'partial' && !seen.has(node.name)) {
+        seen.add(node.name);
+        const fragment = template.defines.get(node.name);
+        if (fragment) walk(fragment);
+      }
+    }
+  };
+  walk(define);
+  blockNames.set(define, names);
+  return names;
+}
+
+/**
+ * The variant a section renders in: its own, unless the define has `{{#variant}}` blocks and none
+ * for it (a custom design of step 37 written before a type got new layouts, step 51): then the
+ * first one its blocks name, so the section still shows instead of an empty block.
+ */
+function blockVariant(
+  template: ParsedTemplate,
+  define: TemplateNode[],
+  variant: string | undefined,
+): string | undefined {
+  const names = variantBlockNames(template, define);
+  if (!names.length || (variant !== undefined && names.includes(variant))) return variant;
+  return names[0];
+}
+
 function renderPartial(name: string, state: RenderState): string {
   if (SECTION_LISTS.includes(name)) {
     if (state.section) throw new TemplateError(`{{> ${name}}} inside a section`);
@@ -430,7 +474,8 @@ function renderPartial(name: string, state: RenderState): string {
         }
         const define = state.template.defines.get(section.type);
         if (!define) throw new TemplateError(`No {{#define ${section.type}}} in the template`);
-        const variant = typeof section.variant === 'string' ? section.variant : undefined;
+        const named = typeof section.variant === 'string' ? section.variant : undefined;
+        const variant = blockVariant(state.template, define, named);
         return renderNodes(define, { ...state, section, variant, frames: [] });
       })
       .join('');

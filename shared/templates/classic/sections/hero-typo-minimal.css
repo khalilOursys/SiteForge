@@ -1,0 +1,86 @@
+/* ---------------------------------------------------------------- Hero model: typo-minimal */
+.sf-hm--typo {
+  padding-block: 3.5rem;
+  background: var(--sf-surface);
+}
+
+.sf-hm-typo__head {
+  max-width: 64rem;
+  min-width: 0;
+}
+
+.sf-hm .sf-hm-typo__title {
+  font-size: clamp(2.25rem, 7.5vw, 4.5rem);
+  line-height: 1.06;
+}
+
+.sf-hm-typo__bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid color-mix(in srgb, var(--sf-ink) 18%, transparent);
+}
+
+.sf-hm--typo .sf-hm__lead {
+  max-width: none;
+  margin: 0;
+}
+
+.sf-hm--typo .sf-hm__actions {
+  margin-top: 0;
+}
+
+.sf-hm-typo__picture {
+  margin-top: 2.5rem;
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  border-radius: var(--sf-radius);
+  background: var(--sf-surface-alt);
+}
+
+.sf-hm-typo__strip {
+  height: 0.75rem;
+  margin-top: 2.5rem;
+  border-radius: var(--sf-radius);
+  background: linear-gradient(
+    90deg,
+    var(--sf-primary) 0%,
+    var(--sf-secondary) 50%,
+    var(--sf-accent) 100%
+  );
+}
+
+@media (min-width: 576px) {
+  .sf-hm--typo {
+    padding-block: 5rem;
+  }
+
+  .sf-hm-typo__picture {
+    margin-top: 3.5rem;
+    aspect-ratio: 21 / 7;
+  }
+
+  .sf-hm-typo__strip {
+    height: 1rem;
+    margin-top: 3.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .sf-hm-typo__bar {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    align-items: center;
+  }
+
+  .sf-hm--typo .sf-hm__actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-hm--typo {
+    padding-block: 7rem;
+  }
+}

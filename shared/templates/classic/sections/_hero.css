@@ -1,0 +1,179 @@
+/* ================================================================ Section models (step 51, T102)
+   The user's section models (docs/section-models/), rewritten as layouts of the hero (sf-hm-*) and
+   of the services (sf-fm-*): this file holds what the hero models share, then one file per model
+   (sections/<type>-<model>.css), joined after base.css in name order by siteTemplate(). Theme variables only: --sf-surface is the models' « background »,
+   --sf-surface-alt their « surface », --sf-ink / --sf-ink-muted their text, the palette's
+   --sf-primary / --sf-secondary / --sf-accent their colours. */
+
+/* ---------------------------------------------------------------- Hero models: shared */
+.sf-hm {
+  overflow: hidden;
+  background: var(--sf-surface-alt);
+  color: var(--sf-ink);
+  padding-block: 3rem;
+}
+
+.sf-hm__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.sf-hm__text {
+  min-width: 0;
+}
+
+.sf-hm__title {
+  font-family: var(--sf-font-heading);
+  font-weight: var(--sf-heading-weight);
+  letter-spacing: var(--sf-heading-tracking);
+  text-transform: var(--sf-heading-case);
+  font-size: clamp(1.875rem, 6vw, 3.75rem);
+  line-height: 1.15;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.sf-hm__lead {
+  max-width: 36rem;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--sf-ink-muted);
+  overflow-wrap: break-word;
+}
+
+.sf-hm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.sf-hm__actions:empty {
+  display: none;
+}
+
+@media (min-width: 576px) {
+  .sf-hm {
+    padding-block: 4rem;
+  }
+
+  .sf-hm__lead {
+    font-size: 1.125rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .sf-hm__actions .sf-btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-hm {
+    padding-block: 6rem;
+  }
+}
+
+/* The carousel (decision `section-models-hero-slides`): on a light model the arrows and the dots
+   sit in a row under the slide, in the ink colour, instead of over a dark banner. */
+.sf-hero--model .sf-hero__slider .sf-hm {
+  padding-bottom: 5.5rem;
+}
+
+.sf .sf-hero--model .sf-hero__arrow {
+  top: auto;
+  bottom: 1.25rem;
+  transform: none;
+}
+
+.sf-hero--model .sf-hero__arrow--prev {
+  left: max(1rem, calc((100% - var(--sf-container)) / 2 + 1rem));
+}
+
+.sf-hero--model .sf-hero__arrow--next {
+  right: max(1rem, calc((100% - var(--sf-container)) / 2 + 1rem));
+}
+
+.sf .sf-hero--model .sf-hero__dots {
+  bottom: 1.25rem;
+}
+
+.sf-hero--model .sf-hero__dots .sf-slider__dot::before,
+.sf-hero--model .sf-hero__dots .sf-slider__dot[aria-current='true']::before {
+  background: var(--sf-ink);
+}
+
+@media (min-width: 992px) {
+  .sf .sf-hero--model .sf-hero__arrow {
+    bottom: 1.5rem;
+  }
+}
+
+/* The dark models (centered-gradient, fullbleed-overlay): light text and light buttons; the
+   carousel's dots back in the surface colour. Every palette colour has 4.5:1 against the theme's
+   surfaces (the contrast rule), so the surface colour reads on the primary and secondary. */
+.sf-hm--dark {
+  color: var(--sf-surface);
+}
+
+.sf-hm--dark .sf-hm__title,
+.sf-hm--dark .sf-hm__lead,
+.sf-hm--dark .sf-eyebrow {
+  color: var(--sf-surface);
+}
+
+.sf .sf-hm-btn-light {
+  background: var(--sf-surface);
+  border-color: var(--sf-surface);
+  color: var(--sf-primary);
+}
+
+.sf .sf-hm-btn-light:hover {
+  background: transparent;
+  border-color: var(--sf-surface);
+  color: var(--sf-surface);
+}
+
+.sf .sf-hm-btn-ghost {
+  background: transparent;
+  border-color: var(--sf-surface);
+  color: var(--sf-surface);
+}
+
+.sf .sf-hm-btn-ghost:hover {
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+}
+
+.sf-hm--dark .sf-btn:focus-visible {
+  outline-color: var(--sf-surface);
+}
+
+.sf-hero--model.sf-hero--model-dark .sf-hero__dots .sf-slider__dot::before,
+.sf-hero--model.sf-hero--model-dark .sf-hero__dots .sf-slider__dot[aria-current='true']::before {
+  background: var(--sf-surface);
+}
+
+/* Pictures and the no-photo art fill their box. */
+.sf-hm img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sf-hm__art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sf-hm__art > span {
+  display: block;
+}

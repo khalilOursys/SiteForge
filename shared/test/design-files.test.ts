@@ -533,10 +533,34 @@ describe('checkDesignTemplate', () => {
     );
     const problems = checkDesignTemplate({ html, css: DESIGN_CSS });
     assert.ok(problems.includes('Unknown variant "grid" in "services"'), problems.join(' | '));
+    // Step 51: a design needn't have a block for every layout (new ones come after it was made).
     assert.ok(
-      problems.includes('No block for the variant "list" of "services"'),
+      !problems.some((p) => p.startsWith('No block for the variant')),
       problems.join(' | '),
     );
+  });
+
+  it('renders a section whose layout it has no block for with its first block (step 51)', () => {
+    const html = DESIGN_HTML.replace(
+      '{{#each section.items}}',
+      '{{#variant cards}}<p>bloc cartes</p>{{/variant}}{{#variant list}}<p>bloc liste</p>{{/variant}}{{#each section.items}}',
+    ).replace(
+      /(\{\{#define services\}\}[\s\S]*?) data-sf-variant="\{\{section\.variant\}\}"/,
+      '$1',
+    );
+    const files = design(html);
+    assert.deepEqual(checkDesignTemplate(files), []);
+    const render = (variant: string) => {
+      const p = plan();
+      for (const section of p.pages[0].sections) {
+        if (section.type === 'services') section.variant = variant as never;
+      }
+      return renderSitePage({ plan: p, design: files, route: { page: 'services' } }).html;
+    };
+    assert.ok(render('list').includes('bloc liste'));
+    assert.ok(!render('list').includes('bloc cartes'));
+    const model = render('alternating-rows');
+    assert.ok(model.includes('bloc cartes') && !model.includes('bloc liste'));
   });
 });
 

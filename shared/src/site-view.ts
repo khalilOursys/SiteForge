@@ -391,6 +391,11 @@ function sectionView(
           title: item.title,
           description: item.description,
           price: item.priceHint,
+          // Step 51 (decision `section-models-item-images`): the client's picture, shown by the
+          // section models only; below the fold, so always lazy.
+          image: item.image?.trim() ?? '',
+          imageAlt: item.imageAlt ?? '',
+          loading: 'lazy',
         })),
         moreHref: teaser ? (links.services ?? '') : '',
       };

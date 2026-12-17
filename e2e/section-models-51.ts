@@ -39,10 +39,14 @@ const ORIGIN = 'http://models.test';
 const SITE_ID = 'site-sample';
 
 /** The model → its section type and its variant id in the template. */
-const MODELS: Record<string, { type: 'hero' | 'services'; variant: string }> = {
-  'hero.arch-showcase': { type: 'hero', variant: 'arch-showcase' },
-  'features.alternating-rows': { type: 'services', variant: 'alternating-rows' },
-};
+const MODELS: Record<string, { type: 'hero' | 'services'; variant: string }> = Object.fromEntries(
+  readdirSync(path.join(path.resolve(import.meta.dirname, '..'), 'docs', 'section-models'))
+    .filter((name) => /^(hero|features)\./.test(name))
+    .map((name) => {
+      const [kind, variant] = name.split('.');
+      return [name, { type: kind === 'hero' ? 'hero' : 'services', variant }] as const;
+    }),
+);
 
 const photo = (id: string, w = 800) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70`;
@@ -104,12 +108,23 @@ function samplePlan(sample: SampleId, theme?: SiteTheme): SitePlanV2 {
   return plan;
 }
 
-function withVariant(plan: SitePlanV2, model: string, slides: boolean): SitePlanV2 {
+function withVariant(
+  plan: SitePlanV2,
+  model: string,
+  slides: boolean,
+  itemPhotos = false,
+): SitePlanV2 {
   const { type, variant } = MODELS[model];
   for (const page of plan.pages) {
     for (const section of page.sections) {
       if (section.type === type) (section as { variant?: string }).variant = variant;
       if (section.type === 'hero' && !slides) section.content.extraSlides = [];
+      if (section.type === 'services' && itemPhotos) {
+        section.content.items.forEach((item, i) => {
+          item.image = photo(ITEM_PHOTOS[i % ITEM_PHOTOS.length], 700);
+          item.imageAlt = item.title;
+        });
+      }
     }
   }
   return plan;
@@ -230,8 +245,9 @@ function ourPage(
   slides: boolean,
   theme?: SiteTheme,
   pathname = '/',
+  itemPhotos = false,
 ) {
-  const plan = withVariant(samplePlan(sample, theme), model, slides);
+  const plan = withVariant(samplePlan(sample, theme), model, slides, itemPhotos);
   const route = parseSitePath(pathname);
   if (!route) throw new Error(`No route ${pathname}`);
   return renderSitePage({
@@ -389,6 +405,14 @@ async function main() {
         scope,
         true,
       );
+      if (type === 'services')
+        add(
+          `/ours-photos/${model}/${sample}${ourPath}`,
+          ourPage(model, sample, runtime, false, undefined, ourPath, true),
+          'Modèle classic, avec photos',
+          scope,
+          true,
+        );
       if (type === 'hero')
         add(
           `/ours-slides/${model}/${sample}/`,

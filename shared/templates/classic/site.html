@@ -136,7 +136,7 @@
 {{! Lina's hero carousel (decision `lina-hero-slides`): 1 to 3 slides, each a fragment hero-slide }}
 {{! in the section's variant. Several: a native scroll-snap track (swipe works without the       }}
 {{! script) that the runtime's slider drives with round arrows and bar dots, looping.            }}
-<section class="sf-hero sf-hero--{{section.variant}}{{#variant arch-showcase}} sf-hero--model{{/variant}}" id="{{section.anchor}}">
+<section class="sf-hero sf-hero--{{section.variant}}{{#variant arch-showcase bento-mosaic centered-gradient diagonal-split editorial-framed floating-card fullbleed-overlay playful-blobs split-image typo-minimal}} sf-hero--model{{/variant}}{{#variant centered-gradient fullbleed-overlay}} sf-hero--model-dark{{/variant}}" id="{{section.anchor}}">
   {{#if section.multiple}}
   <div class="sf-slider sf-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
     <div class="sf-slider__track sf-hero__track" data-sf-track>
@@ -211,6 +211,220 @@
         {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
       </div>
     </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant bento-mosaic}}
+{{! Model hero.bento-mosaic: tiles; the text, the action tile on the primary colour with the button  }}
+{{! and its arrow, a dotted gradient tile, and the photo the full height on the right (≥ 992 px).    }}
+<div class="sf-hm sf-hm--bento">
+  <div class="sf-container sf-hm-bento">
+    <div class="sf-hm-bento__tiles">
+      <div class="sf-hm-bento__card">
+        {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+        {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+        {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      </div>
+      {{#if this.ctaLabel}}
+      <div class="sf-hm-bento__action">
+        <span class="sf-hm-bento__dash" aria-hidden="true"></span>
+        <div class="sf-hm-bento__links">
+          <a class="sf-btn sf-hm-btn-light sf-hm-bento__cta" href="{{url this.ctaHref}}"><span>{{this.ctaLabel}}</span><span aria-hidden="true">→</span></a>
+          {{#if this.moreLabel}}<a class="sf-btn sf-hm-btn-ghost" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+        </div>
+      </div>
+      <div class="sf-hm-bento__dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      {{else}}
+      <div class="sf-hm-bento__strip" aria-hidden="true"><span></span><span></span></div>
+      {{/if}}
+    </div>
+    <div class="sf-hm-bento__media">
+      {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-bento__art" aria-hidden="true"><span></span><span></span></div>{{/if}}
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant centered-gradient}}
+{{! Model hero.centered-gradient: centred light text on the palette's gradient with a soft glow, the  }}
+{{! photo in a translucent frame under it.                                                          }}
+<div class="sf-hm sf-hm--dark sf-hm--gradient">
+  <span class="sf-hm-grad__glow" aria-hidden="true"></span>
+  <div class="sf-container sf-hm-grad">
+    <div class="sf-hm-grad__text">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-hm-btn-light" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-hm-btn-ghost" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+    <div class="sf-hm-grad__frame">
+      <div class="sf-hm-grad__picture">
+        {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-grad__art" aria-hidden="true"><span></span><span></span></div>{{/if}}
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant diagonal-split}}
+{{! Model hero.diagonal-split: the text on the left, the photo on the right cut by a diagonal        }}
+{{! (≥ 992 px); stacked on phones, the photo full width under the text.                             }}
+<div class="sf-hm sf-hm--diagonal">
+  <div class="sf-hm-diag">
+    <div class="sf-hm-diag__text">
+      <div class="sf-hm-diag__marks" aria-hidden="true"><span></span><span></span></div>
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+    <div class="sf-hm-diag__media">
+      {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-diag__art" aria-hidden="true"><span></span><span></span></div>{{/if}}
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant editorial-framed}}
+{{! Model hero.editorial-framed: a very large title the full width between two rules, then the text  }}
+{{! and the button beside a framed photo.                                                           }}
+<div class="sf-hm sf-hm--editorial">
+  <div class="sf-container">
+    <div class="sf-hm-ed">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title sf-hm-ed__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title sf-hm-ed__title">{{this.title}}</h2>{{/if}}
+      <div class="sf-hm-ed__grid">
+        <div class="sf-hm-ed__text">
+          {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+          <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+        </div>
+        <div class="sf-hm-ed__media">
+          <div class="sf-hm-ed__picture">
+            {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-ed__art" aria-hidden="true"></div>{{/if}}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant floating-card}}
+{{! Model hero.floating-card: a wide photo, and a card with the text over its bottom left corner,    }}
+{{! a primary rule on its top edge.                                                                  }}
+<div class="sf-hm sf-hm--floating">
+  <div class="sf-container sf-hm-float">
+    <div class="sf-hm-float__picture">
+      {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-float__art" aria-hidden="true"><span></span><span></span></div>{{/if}}
+    </div>
+    <div class="sf-hm-float__card">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant fullbleed-overlay}}
+{{! Model hero.fullbleed-overlay: the photo the full width under a dark veil, the text bottom left    }}
+{{! behind an accent rule; the palette's dark gradient without a photo.                               }}
+<div class="sf-hm sf-hm--dark sf-hm--fullbleed">
+  <div class="sf-hm-full__bg">
+    {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm-full__art" aria-hidden="true"><span class="sf-hm-full__glow"></span><span class="sf-hm-full__diamond"></span></div>{{/if}}
+  </div>
+  <div class="sf-hm-full__veil" aria-hidden="true"></div>
+  <div class="sf-container sf-hm-full">
+    <div class="sf-hm-full__text">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-hm-btn-light" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-hm-btn-ghost" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant playful-blobs}}
+{{! Model hero.playful-blobs: the text with a pill of three colour dots, the photo tilted in a thick   }}
+{{! frame among coloured shapes (left at ≥ 992 px), the button with a hard shadow.                    }}
+<div class="sf-hm sf-hm--blobs">
+  <span class="sf-hm-blobs__shape sf-hm-blobs__shape--a" aria-hidden="true"></span>
+  <span class="sf-hm-blobs__shape sf-hm-blobs__shape--b" aria-hidden="true"></span>
+  <div class="sf-container sf-hm__grid">
+    <div class="sf-hm__text sf-hm-blobs__text">
+      <span class="sf-hm-blobs__pill" aria-hidden="true"><span></span><span></span><span></span></span>
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+    <div class="sf-hm__media sf-hm-blobs__media">
+      <span class="sf-hm-blobs__dot" aria-hidden="true"></span>
+      <span class="sf-hm-blobs__tile" aria-hidden="true"></span>
+      <div class="sf-hm-blobs__frame">
+        <div class="sf-hm-blobs__picture">
+          {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-blobs__art" aria-hidden="true"><span></span><span></span></div>{{/if}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant split-image}}
+{{! Model hero.split-image: the text on the left under an accent bar, the photo on the right on an   }}
+{{! offset block of the secondary colour.                                                           }}
+<div class="sf-hm sf-hm--split">
+  <div class="sf-container sf-hm__grid">
+    <div class="sf-hm__text">
+      <span class="sf-hm-split__bar" aria-hidden="true"></span>
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+    <div class="sf-hm__media sf-hm-split__media">
+      <span class="sf-hm-split__offset" aria-hidden="true"></span>
+      <div class="sf-hm-split__picture">
+        {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm__art sf-hm-split__art" aria-hidden="true"><span></span><span></span></div>{{/if}}
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
+{{#variant typo-minimal}}
+{{! Model hero.typo-minimal: large type, a ruled bar with the text and the buttons, and a panoramic  }}
+{{! strip of the photo at the bottom (a thin gradient line without one).                             }}
+<div class="sf-hm sf-hm--typo">
+  <div class="sf-container">
+    <div class="sf-hm-typo__head">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title sf-hm-typo__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title sf-hm-typo__title">{{this.title}}</h2>{{/if}}
+    </div>
+    <div class="sf-hm-typo__bar">
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+    {{#if this.image}}<div class="sf-hm-typo__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<div class="sf-hm-typo__strip" aria-hidden="true"></div>{{/if}}
   </div>
 </div>
 {{/variant}}
@@ -723,19 +937,167 @@
     {{/variant}}
     {{#variant alternating-rows}}
     {{! Model features.alternating-rows (step 51, T102): one row per item, the picture and the text }}
-    {{! side by side, swapping sides every other row; the model's numbered gradient tile until    }}
-    {{! items have pictures.                                                                       }}
-    <ul class="sf-fm-rows">
+    {{! side by side, swapping sides every other row; the model's numbered gradient tile without   }}
+    {{! a picture.                                                                                 }}
+    <ul class="sf-fm-list sf-fm-rows">
       {{#each section.items}}
       <li class="sf-fm-rows__item">
-        <div class="sf-fm-rows__media" aria-hidden="true">
-          <div class="sf-fm-rows__art"><span class="sf-fm-rows__square"></span><span class="sf-fm-rows__big">{{@number}}</span></div>
+        <div class="sf-fm-rows__media">
+          {{#if this.image}}<div class="sf-fm-rows__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<div class="sf-fm-rows__art" aria-hidden="true"><span class="sf-fm-rows__square"></span><span class="sf-fm-rows__big">{{@number}}</span></div>{{/if}}
         </div>
         <div class="sf-fm-rows__text">
           <span class="sf-fm-rows__badge" aria-hidden="true">{{@number}}</span>
           <h3 class="sf-fm-rows__title">{{this.title}}</h3>
           {{#if this.description}}<p class="sf-fm-rows__desc">{{this.description}}</p>{{/if}}
           {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+        </div>
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant arch-gallery}}
+    {{! Model features.arch-gallery: columns of centred items, each under an arch medallion (the      }}
+    {{! picture, or a gradient with its number).                                                     }}
+    <ul class="sf-fm-list sf-fm-arch">
+      {{#each section.items}}
+      <li class="sf-fm-arch__item">
+        <div class="sf-fm-arch__frame"><div class="sf-fm-arch__picture">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-fm-arch__art" aria-hidden="true"><span class="sf-fm-num"></span></div>{{/if}}</div></div>
+        <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant bento-asymmetric}}
+    {{! Model features.bento-asymmetric: tiles of different widths (7/5, 4/8, 6/6 of 12 at ≥ 992 px), }}
+    {{! the first on the primary colour; the picture at the bottom of a tile.                       }}
+    <ul class="sf-fm-list sf-fm-bento">
+      {{#each section.items}}
+      <li class="sf-fm-bento__item">
+        <div class="sf-fm-bento__top" aria-hidden="true"><span class="sf-fm-num sf-fm-bento__num"></span><span class="sf-fm-bento__dash"></span></div>
+        <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+        {{#if this.image}}<div class="sf-fm-bento__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant cards-grid}}
+    {{! Model features.cards-grid: bordered cards on the surface, the picture on top or a tinted     }}
+    {{! number square.                                                                                }}
+    <ul class="sf-fm-list sf-fm-cards">
+      {{#each section.items}}
+      <li class="sf-fm-cards__item">
+        {{#if this.image}}<div class="sf-fm-cards__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<span class="sf-fm-num sf-fm-cards__num" aria-hidden="true"></span>{{/if}}
+        <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant gradient-showcase}}
+    {{! Model features.gradient-showcase: the section on the palette's gradient with soft glows, the  }}
+    {{! items as translucent cards, an accent number square without a picture.                      }}
+    <ul class="sf-fm-list sf-fm-glass">
+      {{#each section.items}}
+      <li class="sf-fm-glass__item">
+        {{#if this.image}}<div class="sf-fm-glass__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<span class="sf-fm-num sf-fm-glass__num" aria-hidden="true"></span>{{/if}}
+        <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant horizontal-carousel}}
+    {{! Model features.horizontal-carousel: a row of cards that scrolls sideways (swipe, keyboard in   }}
+    {{! the focusable row, and the platform slider's arrows and dots), each with its picture or a     }}
+    {{! gradient with its number.                                                                    }}
+    <div class="sf-slider sf-fm-scroll" data-sf="slider">
+      <div class="sf-fm-scroll__bar">
+        <span class="sf-fm-scroll__marks" aria-hidden="true"><span></span><span></span><span></span></span>
+        <div class="sf-slider__nav" data-sf-nav>
+          <button class="sf-slider__btn" type="button" data-sf-prev aria-label="Prestations précédentes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button class="sf-slider__btn" type="button" data-sf-next aria-label="Prestations suivantes"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div>
+      </div>
+      <ul class="sf-fm-list sf-slider__track sf-fm-scroll__track" data-sf-track tabindex="0" aria-label="{{section.title}}">
+        {{#each section.items}}
+        <li class="sf-fm-scroll__item">
+          <div class="sf-fm-scroll__picture">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-fm-scroll__art" aria-hidden="true"><span class="sf-fm-num"></span><span class="sf-fm-scroll__ring"></span></div>{{/if}}</div>
+          <div class="sf-fm-scroll__body">
+          <h3 class="sf-fm__title">{{this.title}}</h3>
+          {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+          {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+          </div>
+        </li>
+        {{/each}}
+      </ul>
+      <div class="sf-slider__dots" data-sf-dots></div>
+    </div>
+    {{/variant}}
+    {{#variant minimal-table}}
+    {{! Model features.minimal-table: full-width rows between thin rules: the number (and a small     }}
+    {{! picture), the title, the text; the heading split in two columns at ≥ 992 px.               }}
+    <ul class="sf-fm-list sf-fm-table">
+      {{#each section.items}}
+      <li class="sf-fm-table__item">
+        <div class="sf-fm-table__lead"><span class="sf-fm-num sf-fm-table__num" aria-hidden="true"></span>{{#if this.image}}<div class="sf-fm-table__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{/if}}</div>
+        <h3 class="sf-fm__title">{{this.title}}</h3>
+        <div class="sf-fm-table__text">
+          {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+          {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+        </div>
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant numbered-steps}}
+    {{! Model features.numbered-steps: numbered steps joined by a line (down on phones, across from   }}
+    {{! 768 px), the picture above the text.                                                         }}
+    <ol class="sf-fm-list sf-fm-steps">
+      {{#each section.items}}
+      <li class="sf-fm-steps__item">
+        <div class="sf-fm-steps__marker" aria-hidden="true"><span class="sf-fm-steps__num">{{@number}}</span><span class="sf-fm-steps__line"></span></div>
+        <div class="sf-fm-steps__body">
+          {{#if this.image}}<div class="sf-fm-steps__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{/if}}
+          <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+    {{/variant}}
+    {{#variant playful-stickers}}
+    {{! Model features.playful-stickers: cards with a thick ink border and an offset shadow, a        }}
+    {{! coloured number badge, shapes behind; the heading under a pill of two colour dots.          }}
+    <ul class="sf-fm-list sf-fm-stickers">
+      {{#each section.items}}
+      <li class="sf-fm-stickers__item">
+        <div class="sf-fm-stickers__top" aria-hidden="true"><span class="sf-fm-stickers__badge">{{@number}}</span><span class="sf-fm-stickers__dash"></span></div>
+        {{#if this.image}}<div class="sf-fm-stickers__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{/if}}
+        <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant sticky-split}}
+    {{! Model features.sticky-split: the heading on the left, staying in view at ≥ 992 px, and the    }}
+    {{! items as a ruled list on the right, each after its number or small picture.                }}
+    <ul class="sf-fm-list sf-fm-sticky">
+      {{#each section.items}}
+      <li class="sf-fm-sticky__item">
+        <div class="sf-fm-sticky__lead">{{#if this.image}}<div class="sf-fm-sticky__picture"><img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}"></div>{{else}}<span class="sf-fm-num sf-fm-sticky__num" aria-hidden="true"></span>{{/if}}</div>
+        <div class="sf-fm-sticky__text">
+          <h3 class="sf-fm__title">{{this.title}}</h3>
+        {{#if this.description}}<p class="sf-fm__desc">{{this.description}}</p>{{/if}}
+        {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
         </div>
       </li>
       {{/each}}

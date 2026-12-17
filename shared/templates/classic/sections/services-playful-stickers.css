@@ -1,0 +1,154 @@
+/* ---------------------------------------------------------------- Services model: playful-stickers */
+.sf .sf-services--playful-stickers {
+  position: relative;
+  overflow: hidden;
+  background: var(--sf-surface);
+}
+
+.sf-services--playful-stickers::before,
+.sf-services--playful-stickers::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.sf-services--playful-stickers::before {
+  top: 4rem;
+  left: -4rem;
+  width: 11rem;
+  height: 11rem;
+  border-radius: 9999px;
+  background: var(--sf-accent);
+  opacity: 0.15;
+}
+
+.sf-services--playful-stickers::after {
+  right: -3rem;
+  bottom: 3rem;
+  width: 13rem;
+  height: 13rem;
+  border-radius: calc(var(--sf-radius) * 2);
+  background: var(--sf-secondary);
+  opacity: 0.15;
+  transform: rotate(12deg);
+}
+
+.sf-services--playful-stickers > .sf-container {
+  position: relative;
+  z-index: 1;
+}
+
+.sf-services--playful-stickers .sf-heading {
+  max-width: 48rem;
+  margin-inline: 0;
+  text-align: left;
+}
+
+/* The model's pill of two colour dots above the heading. */
+.sf-services--playful-stickers .sf-heading::before {
+  content: '';
+  display: block;
+  width: 3.25rem;
+  height: 1.375rem;
+  margin-bottom: 1rem;
+  border: 2px solid var(--sf-ink);
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle, var(--sf-primary) 0 0.3125rem, transparent 0.34rem) 0.5rem 50% /
+      0.625rem 0.625rem no-repeat,
+    radial-gradient(circle, var(--sf-accent) 0 0.3125rem, transparent 0.34rem) 1.625rem 50% /
+      0.625rem 0.625rem no-repeat,
+    var(--sf-surface-alt);
+}
+
+.sf-fm-stickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.sf-fm-stickers__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 1.5rem;
+  border: 2px solid var(--sf-ink);
+  border-radius: calc(var(--sf-radius) * 1.25);
+  background: var(--sf-surface-alt);
+  box-shadow: 5px 5px 0 0 var(--sf-ink);
+  transition: transform 0.2s var(--sf-ease);
+}
+
+.sf-fm-stickers__item:hover {
+  transform: translate(-2px, -2px);
+}
+
+.sf-fm-stickers__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  margin-bottom: 1.25rem;
+}
+
+.sf-fm-stickers__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--sf-ink);
+  border-radius: 9999px;
+  background: var(--sf-primary);
+  font-family: var(--sf-font-heading);
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--sf-surface);
+}
+
+.sf-fm-stickers__item:nth-child(3n + 2) .sf-fm-stickers__badge {
+  background: var(--sf-secondary);
+}
+
+.sf-fm-stickers__item:nth-child(3n) .sf-fm-stickers__badge {
+  background: var(--sf-accent);
+}
+
+.sf-fm-stickers__dash {
+  width: 2.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--sf-ink) 15%, transparent);
+}
+
+.sf-fm-stickers__picture {
+  width: 100%;
+  margin-bottom: 1.25rem;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 2px solid var(--sf-ink);
+  border-radius: var(--sf-radius);
+  background: var(--sf-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-fm-stickers__item:hover {
+    transform: none;
+  }
+}
+
+@media (min-width: 576px) {
+  .sf-fm-stickers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-fm-stickers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.75rem;
+  }
+}

@@ -44,8 +44,30 @@ export type GeneratedSectionType = (typeof GENERATED_SECTION_TYPES)[number];
  * A new site's hero and services take one of these only (decision `section-models-ai`).
  */
 export const SECTION_MODEL_VARIANTS = {
-  hero: ['arch-showcase'],
-  services: ['alternating-rows'],
+  hero: [
+    'arch-showcase',
+    'bento-mosaic',
+    'centered-gradient',
+    'diagonal-split',
+    'editorial-framed',
+    'floating-card',
+    'fullbleed-overlay',
+    'playful-blobs',
+    'split-image',
+    'typo-minimal',
+  ],
+  services: [
+    'alternating-rows',
+    'arch-gallery',
+    'bento-asymmetric',
+    'cards-grid',
+    'gradient-showcase',
+    'horizontal-carousel',
+    'minimal-table',
+    'numbered-steps',
+    'playful-stickers',
+    'sticky-split',
+  ],
 } as const;
 
 /**
@@ -157,10 +179,20 @@ export const highlightSchema = z.object({
   text: optionalText(600),
 });
 
-export const serviceItemSchema = z.object({
+/** A services item as the AI writes it (`planJsonSchema`): no picture. */
+const generatedServiceItemSchema = z.object({
   title: requiredText(120),
   description: optionalText(1000),
   priceHint: optionalText(120),
+});
+
+/**
+ * A services item. Since step 51 (decision `section-models-item-images`) an optional picture the
+ * client uploads in Step 6 (never the AI's); the section models show it, `cards` and `list` don't.
+ */
+export const serviceItemSchema = generatedServiceItemSchema.extend({
+  image: optionalText(2048).optional(),
+  imageAlt: optionalText(250).optional(),
 });
 
 /** One item of the reassurance strip (step 38, T082): a platform icon, a short title, one line. */
@@ -259,6 +291,11 @@ export const servicesContentSchema = z.object({
   title: requiredText(160),
   intro: optionalText(1000),
   items: z.array(serviceItemSchema).min(1).max(12),
+});
+
+/** The services content the AI writes: items without a picture (step 51). */
+const generatedServicesContentSchema = servicesContentSchema.extend({
+  items: z.array(generatedServiceItemSchema).min(1).max(12),
 });
 
 export const contactContentSchema = z.object({
@@ -407,7 +444,7 @@ export const sectionSchema = z.discriminatedUnion('type', [
 const generatedSectionSchema = z.discriminatedUnion('type', [
   heroSectionSchema,
   aboutSectionSchema,
-  servicesSectionSchema,
+  servicesSectionSchema.extend({ content: generatedServicesContentSchema }),
   contactSectionSchema,
   footerSectionSchema,
 ]);
