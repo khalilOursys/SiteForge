@@ -1,13 +1,13 @@
 /* ---------------------------------------------------------------- Hero model: diagonal-split */
 .sf-hm--diagonal {
   padding-block: 0;
-  background: var(--sf-surface-alt);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm-diag {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  max-width: var(--sf-container);
+  max-width: var(--sm-container);
   margin-inline: auto;
 }
 
@@ -38,7 +38,7 @@
 .sf-hm-diag__marks span:last-child {
   width: 2.5rem;
   height: 0.625rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: var(--sf-accent);
 }
 
@@ -55,7 +55,7 @@
   min-width: 0;
   min-height: 18rem;
   overflow: hidden;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
 .sf-hm-diag__media > img,
@@ -71,8 +71,8 @@
 .sf-hm-diag__art span:first-child {
   width: 11rem;
   height: 11rem;
-  border: 4px solid color-mix(in srgb, var(--sf-surface) 35%, transparent);
-  border-radius: calc(var(--sf-radius) * 1.5);
+  border: 4px solid color-mix(in srgb, var(--sm-surface) 35%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.5);
   transform: rotate(12deg);
 }
 
@@ -80,8 +80,8 @@
   position: absolute;
   width: 6rem;
   height: 6rem;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
   opacity: 0.25;
   transform: rotate(-12deg);
 }

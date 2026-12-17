@@ -1,9 +1,9 @@
 /* ---------------------------------------------------------------- Services model: bento-asymmetric */
-.sf .sf-services--bento-asymmetric {
-  background: var(--sf-surface);
+.sf-sm.sf-sm-services--bento-asymmetric {
+  background: var(--sm-surface);
 }
 
-.sf-services--bento-asymmetric .sf-heading {
+.sf-sm-services--bento-asymmetric .sf-sm-heading {
   max-width: 42rem;
   margin-inline: 0;
   text-align: left;
@@ -22,9 +22,9 @@
   min-width: 0;
   padding: 1.5rem;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--sf-ink) 10%, transparent);
-  border-radius: calc(var(--sf-radius) * 1.25);
-  background: var(--sf-surface-alt);
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 10%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sm-surface-alt);
 }
 
 .sf-fm-bento__top {
@@ -42,7 +42,7 @@
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  border-radius: calc(var(--sf-radius) * 0.75);
+  border-radius: calc(var(--sm-radius) * 0.75);
   background: color-mix(in srgb, var(--sf-secondary) 18%, transparent);
   font-size: 0.75rem;
   font-weight: 700;
@@ -52,7 +52,7 @@
 .sf-fm-bento__dash {
   width: 2rem;
   height: 0.375rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: var(--sf-accent);
   opacity: 0.6;
 }
@@ -67,7 +67,7 @@
   margin-top: 1.5rem;
   aspect-ratio: 16 / 8;
   overflow: hidden;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
 }
 
 /* The first tile on the primary colour (4.5:1 with the surface colour, the contrast rule). */
@@ -78,16 +78,16 @@
 
 .sf-fm-bento__item:first-child .sf-fm__title,
 .sf-fm-bento__item:first-child .sf-fm__desc {
-  color: var(--sf-surface);
+  color: var(--sm-surface);
 }
 
 .sf-fm-bento__item:first-child .sf-fm-bento__num {
   background: var(--sf-accent);
-  color: var(--sf-surface);
+  color: var(--sm-surface);
 }
 
 .sf-fm-bento__item:first-child .sf-fm-bento__dash {
-  background: var(--sf-surface);
+  background: var(--sm-surface);
   opacity: 0.4;
 }
 

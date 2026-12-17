@@ -38,10 +38,13 @@ export const GENERATED_SECTION_TYPES = ['hero', 'about', 'services', 'contact', 
 export type GeneratedSectionType = (typeof GENERATED_SECTION_TYPES)[number];
 
 /**
- * The layouts made from the user's section models (step 51, T102, decision `section-models-step`;
- * `docs/section-models/`, table in `docs/steps/site-design-plan.md` « Étape 51 »): the `hero.*`
- * models for the hero, the `features.*` ones for the services (decision `section-models-features`).
- * A new site's hero and services take one of these only (decision `section-models-ai`).
+ * The user's section models (step 51, T102, decisions `section-models-step` and
+ * `section-models-design`; `docs/section-models/`, table in `docs/steps/site-design-plan.md`
+ * « Étape 51 »): under a custom AI design (step 37) the hero is drawn by one of the `hero.*`
+ * models and the services by one of the `features.*` ones (decision `section-models-features`),
+ * named by the section's `model` (`sectionModel()`), in the design's colours and fonts. The
+ * standard design never shows them (decision `section-models-standard`): its layouts stay
+ * `SECTION_VARIANTS`.
  */
 export const SECTION_MODEL_VARIANTS = {
   hero: [
@@ -71,6 +74,42 @@ export const SECTION_MODEL_VARIANTS = {
 } as const;
 
 /**
+ * The section models' French names (step 51; proposed in `docs/steps/site-design-plan.md`
+ * « Étape 51 », confirmed by the user in part D): the Step 6 picker under a custom design.
+ */
+export const SECTION_MODEL_LABELS: {
+  [T in keyof typeof SECTION_MODEL_VARIANTS]: Record<
+    (typeof SECTION_MODEL_VARIANTS)[T][number],
+    string
+  >;
+} = {
+  hero: {
+    'arch-showcase': 'Arche',
+    'bento-mosaic': 'Mosaïque bento',
+    'centered-gradient': 'Dégradé centré',
+    'diagonal-split': 'Diagonale',
+    'editorial-framed': 'Éditorial encadré',
+    'floating-card': 'Carte flottante',
+    'fullbleed-overlay': 'Plein écran voilé',
+    'playful-blobs': 'Formes ludiques',
+    'split-image': 'Image à droite',
+    'typo-minimal': 'Typographie',
+  },
+  services: {
+    'alternating-rows': 'Rangées alternées',
+    'arch-gallery': 'Galerie en arches',
+    'bento-asymmetric': 'Bento asymétrique',
+    'cards-grid': 'Grille de cartes',
+    'gradient-showcase': 'Vitrine dégradée',
+    'horizontal-carousel': 'Carrousel horizontal',
+    'minimal-table': 'Tableau épuré',
+    'numbered-steps': 'Étapes numérotées',
+    'playful-stickers': 'Stickers ludiques',
+    'sticky-split': 'Colonne fixe',
+  },
+};
+
+/**
  * Layout variants of each section type (step 35, T070, decision `site-variants`: 2 per type). The
  * AI picks one per section; the first is the default for sections saved before step 35. What each
  * variant looks like is in `docs/steps/site-design-plan.md` and the section components. Since
@@ -78,10 +117,9 @@ export const SECTION_MODEL_VARIANTS = {
  * banner: a type with one variant has no choice in Step 6 (see `RETIRED_VARIANTS`).
  */
 export const SECTION_VARIANTS = {
-  // Step 51 (T102): the section models after the existing layouts, which keep the default.
-  hero: ['centered', ...SECTION_MODEL_VARIANTS.hero],
+  hero: ['centered'],
   about: ['split', 'stacked'],
-  services: ['cards', 'list', ...SECTION_MODEL_VARIANTS.services],
+  services: ['cards', 'list'],
   // Step 21 (T044): the photo grid or a mosaic with a large first photo; the week as a table or
   // as day cards; the map link as a card or a full-width band.
   gallery: ['grid', 'mosaic'],
@@ -93,12 +131,18 @@ export const SECTION_VARIANTS = {
 
 /**
  * Variants a type no longer has (decision `lina-hero-banner`: the hero's « split », text beside
- * the picture). Plans and published snapshots that still name one keep parsing, and
- * `sectionVariant()` reads it as the type's default, so they render as the banner.
+ * the picture; step 51: the section models, layouts of the standard design for a few hours of
+ * development on 2026-12-17 before they moved to `model`, decision `section-models-design`).
+ * Plans and published snapshots that still name one keep parsing, and `sectionVariant()` reads it
+ * as the type's default, so they render as the banner (the cards for the services).
  */
 export const RETIRED_VARIANTS = {
-  hero: ['split'],
+  hero: ['split', ...SECTION_MODEL_VARIANTS.hero],
+  services: SECTION_MODEL_VARIANTS.services,
 } as const;
+export type SectionModelType = keyof typeof SECTION_MODEL_VARIANTS;
+export type SectionModel<T extends SectionModelType = SectionModelType> =
+  (typeof SECTION_MODEL_VARIANTS)[T][number];
 export type SectionVariant<T extends SectionType = SectionType> =
   (typeof SECTION_VARIANTS)[T][number];
 
@@ -380,6 +424,11 @@ export const heroSectionSchema = z.object({
   type: z.literal('hero'),
   /** Absent in sections saved before step 35: the first variant then. « split » is retired. */
   variant: z.enum([...SECTION_VARIANTS.hero, ...RETIRED_VARIANTS.hero]).optional(),
+  /**
+   * The section model drawing it under a custom design (step 51, `sectionModel()`): chosen with
+   * the design or in Step 6, never written by the plan's AI. Ignored by the standard design.
+   */
+  model: z.enum(SECTION_MODEL_VARIANTS.hero).optional(),
   content: heroContentSchema,
 });
 export const aboutSectionSchema = z.object({
@@ -393,7 +442,9 @@ export const servicesSectionSchema = z.object({
   id: sectionIdSchema,
   type: z.literal('services'),
   /** Absent in sections saved before step 35: the first variant then. */
-  variant: z.enum(SECTION_VARIANTS.services).optional(),
+  variant: z.enum([...SECTION_VARIANTS.services, ...RETIRED_VARIANTS.services]).optional(),
+  /** The section model drawing it under a custom design (step 51, like the hero's). */
+  model: z.enum(SECTION_MODEL_VARIANTS.services).optional(),
   content: servicesContentSchema,
 });
 export const gallerySectionSchema = z.object({
@@ -442,9 +493,9 @@ export const sectionSchema = z.discriminatedUnion('type', [
 
 /** The sections the AI writes (`GENERATED_SECTION_TYPES`): what `planJsonSchema` offers it. */
 const generatedSectionSchema = z.discriminatedUnion('type', [
-  heroSectionSchema,
+  heroSectionSchema.omit({ model: true }),
   aboutSectionSchema,
-  servicesSectionSchema.extend({ content: generatedServicesContentSchema }),
+  servicesSectionSchema.omit({ model: true }).extend({ content: generatedServicesContentSchema }),
   contactSectionSchema,
   footerSectionSchema,
 ]);
@@ -739,6 +790,52 @@ export function sectionVariant<T extends SectionType>(section: {
       ? section.variant
       : defaultVariant(section.type)
   ) as SectionVariant<T>;
+}
+
+/** FNV-1a, for a stable pick by site. */
+function hashText(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** Whether `name` is one of the section models of `type` (step 51). */
+export function isSectionModel<T extends SectionModelType>(
+  type: T,
+  name: unknown,
+): name is SectionModel<T> {
+  return (
+    typeof name === 'string' && (SECTION_MODEL_VARIANTS[type] as readonly string[]).includes(name)
+  );
+}
+
+/**
+ * The model a site's hero or services shows when its section names none (a custom design made
+ * before step 51): one of the type's models picked by a hash of the site id, so sites differ and
+ * a site keeps the same one.
+ */
+export function defaultSectionModel<T extends SectionModelType>(
+  type: T,
+  siteId = '',
+): SectionModel<T> {
+  const models = SECTION_MODEL_VARIANTS[type];
+  return models[hashText(`${type}:${siteId}`) % models.length] as SectionModel<T>;
+}
+
+/**
+ * The section model drawing a hero or services section under a custom design (step 51, decision
+ * `section-models-design`): its own `model`, else `defaultSectionModel()` for the site.
+ */
+export function sectionModel<T extends SectionModelType>(
+  section: { type: T; model?: string },
+  siteId = '',
+): SectionModel<T> {
+  return isSectionModel(section.type, section.model)
+    ? section.model
+    : defaultSectionModel(section.type, siteId);
 }
 
 /** What `resolvePlanDesign()` works the sector out from when the plan has none. */

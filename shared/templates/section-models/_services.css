@@ -4,12 +4,12 @@
 .sf-fm__title {
   margin: 0;
   font-family: var(--sf-font-heading);
-  font-weight: var(--sf-heading-weight);
-  letter-spacing: var(--sf-heading-tracking);
-  text-transform: var(--sf-heading-case);
+  font-weight: var(--sm-heading-weight);
+  letter-spacing: var(--sm-heading-tracking);
+  text-transform: var(--sm-heading-case);
   font-size: 1.25rem;
   line-height: 1.3;
-  color: var(--sf-ink);
+  color: var(--sm-ink);
   overflow-wrap: break-word;
 }
 
@@ -17,7 +17,7 @@
   margin: 0.625rem 0 0;
   font-size: 0.9375rem;
   line-height: 1.65;
-  color: var(--sf-ink-muted);
+  color: var(--sm-ink-muted);
   overflow-wrap: break-word;
 }
 
@@ -33,7 +33,7 @@
   counter-increment: sf-fm;
 }
 
-.sf-fm-list .sf-chip {
+.sf-fm-list .sf-sm-chip {
   margin-top: 1rem;
 }
 

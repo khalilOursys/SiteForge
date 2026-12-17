@@ -6,7 +6,6 @@ import {
   resolvePlanDesign,
   GENERATED_SECTION_TYPES,
   SECTION_TYPES,
-  SECTION_MODEL_VARIANTS,
   SECTION_VARIANTS,
   sectionVariant,
   SECTORS,
@@ -129,22 +128,15 @@ describe('detectSector (step 35)', () => {
 });
 
 describe('section variants (step 35)', () => {
-  it('keeps the existing variants first, the first by default, then the section models (step 51)', () => {
+  it('has 2 variants per section type but the hero, the first by default', () => {
     for (const type of SECTION_TYPES) {
-      const models: readonly string[] =
-        type in SECTION_MODEL_VARIANTS
-          ? SECTION_MODEL_VARIANTS[type as keyof typeof SECTION_MODEL_VARIANTS]
-          : [];
-      const own = SECTION_VARIANTS[type].length - models.length;
-      expect(own).toBe(type === 'hero' ? 1 : 2);
-      expect(SECTION_VARIANTS[type].slice(own)).toEqual(models);
+      expect(SECTION_VARIANTS[type].length).toBe(type === 'hero' ? 1 : 2);
       expect(defaultVariant(type)).toBe(SECTION_VARIANTS[type][0]);
     }
   });
 
   it('reads a retired hero « split » as the banner (decision lina-hero-banner)', () => {
-    expect(SECTION_VARIANTS.hero[0]).toBe('centered');
-    expect(SECTION_VARIANTS.hero).not.toContain('split');
+    expect(SECTION_VARIANTS.hero).toEqual(['centered']);
     expect(sectionVariant({ type: 'hero', variant: 'split' })).toBe('centered');
     const plan = v2Sample();
     (plan.pages[0].sections[0] as { variant?: string }).variant = 'split';

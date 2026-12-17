@@ -59,55 +59,6 @@ ${reassurance(P)}
 </main>
 {{> footer}}
 
-{{#define hero}}
-<section class="kq-hero" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  {{#if section.multiple}}
-  <div class="kq-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
-    <div class="kq-hero__track" data-sf-track>
-      {{#each section.slides}}
-      <div class="kq-hero__slide" id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
-      {{/each}}
-    </div>
-    <div class="kq-hero__controls">
-      <div class="kq-arrows" data-sf-nav>
-        <button type="button" data-sf-prev aria-label="Diapositive précédente">${PREV_ICON}</button>
-        <button type="button" data-sf-next aria-label="Diapositive suivante">${NEXT_ICON}</button>
-      </div>
-      <div class="kq-dots" data-sf-dots></div>
-    </div>
-  </div>
-  {{else}}
-  {{#each section.slides}}{{> hero-slide}}{{/each}}
-  {{/if}}
-  {{#if section.highlights}}
-  <h2 class="sf-visually-hidden">Nos points forts</h2>
-  <ol class="kq-hero__points">
-    {{#each section.highlights}}
-    <li>
-      <h3>{{this.title}}</h3>
-      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ol>
-  {{/if}}
-</section>
-{{/define}}
-
-{{#define hero-slide}}
-<article class="kq-slide">
-  <div class="kq-slide__text">
-    {{#if site.tagline}}<p class="kq-kicker">{{site.tagline}}</p>{{/if}}
-    {{#if this.first}}<h1 class="kq-slide__title">{{this.title}}</h1>{{else}}<h2 class="kq-slide__title">{{this.title}}</h2>{{/if}}
-    {{#if this.subtitle}}<p class="kq-slide__lead">{{this.subtitle}}</p>{{/if}}
-    <div class="kq-actions">
-      {{#if this.ctaLabel}}<a class="kq-button" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
-      {{#if this.moreLabel}}<a class="kq-more" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
-    </div>
-  </div>
-  <figure class="kq-slide__media">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}</figure>
-</article>
-{{/define}}
-
 {{#define about}}
 <section class="kq-story" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
   <div class="kq-story__media" data-sf="reveal" data-sf-anim="zoom">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
@@ -127,26 +78,6 @@ ${reassurance(P)}
     {{/each}}
   </ul>
   {{/if}}
-</section>
-{{/define}}
-
-{{#define services}}
-<section class="kq-carte" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <div class="kq-sechead">
-    <p class="kq-kicker">{{section.eyebrow}}</p>
-    <h2 class="kq-title">{{section.title}}</h2>
-    {{#if section.intro}}<p class="kq-sechead__intro">{{section.intro}}</p>{{/if}}
-  </div>
-  <ol class="kq-carte__list" data-sf="reveal" data-sf-anim="stagger">
-    {{#each section.items}}
-    <li class="kq-carte__row">
-      <h3 class="kq-carte__name">{{this.title}}</h3>
-      {{#if this.price}}<p class="kq-carte__price">{{this.price}}</p>{{/if}}
-      {{#if this.description}}<p class="kq-carte__desc">{{this.description}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ol>
-  {{#if section.moreHref}}<a class="kq-more" href="{{url section.moreHref}}">Voir toutes nos prestations</a>{{/if}}
 </section>
 {{/define}}
 
@@ -503,7 +434,7 @@ ${infoDefines(P)}
 </html>
 `;
 
-const ROOT = `--sf-surface:#faf6ef;--sf-surface-alt:#f0e8da;--sf-ink:#221d17;--sf-ink-muted:#5b5148;--sf-line:#d6c9b4;--dz-card:#fffdf9;--dz-field:#ffffff;--dz-radius:2px;--dz-btn-radius:0;--dz-border:1px;--dz-btn-case:none;--kq-serif:'Fraunces Variable',Georgia,'Times New Roman',serif;--kq-sans:'Mulish Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--kq-wrap:min(74rem,100% - 2.5rem);`;
+const ROOT = `--sf-surface:#faf6ef;--sf-surface-alt:#f0e8da;--sf-ink:#221d17;--sf-ink-muted:#5b5148;--sf-line:#d6c9b4;--sf-font-heading:var(--kq-serif);--sf-font-body:var(--kq-sans);--sf-radius:2px;--sf-radius-button:0px;--sf-heading-weight:500;--sf-heading-case:none;--sf-heading-tracking:-0.01em;--sf-button-case:none;--dz-card:#fffdf9;--dz-field:#ffffff;--dz-radius:2px;--dz-btn-radius:0;--dz-border:1px;--dz-btn-case:none;--kq-serif:'Fraunces Variable',Georgia,'Times New Roman',serif;--kq-sans:'Mulish Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--kq-wrap:min(74rem,100% - 2.5rem);`;
 
 const CSS = `*,*::before,*::after{box-sizing:border-box;}
 html{scroll-behavior:smooth;}

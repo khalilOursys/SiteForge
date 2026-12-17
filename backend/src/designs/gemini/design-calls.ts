@@ -24,10 +24,13 @@ export interface DesignCall {
   maxOutputTokens: number;
 }
 
-/** The skeleton, the design system and the showcase blocks: every site. */
+/**
+ * The skeleton, the design system and the showcase blocks: every site. No hero nor services since
+ * step 51 (decision `section-models-design`): the platform's section models draw them.
+ */
 const SKELETON: DesignCall = {
   id: 'skeleton',
-  blocks: ['hero', 'hero-slide', 'about', 'services', 'contact', 'cta', 'socials', 'footer'],
+  blocks: ['about', 'contact', 'cta', 'socials', 'footer'],
   partsCss: ['common'],
   timeoutMs: 180_000,
   maxOutputTokens: 65_536,

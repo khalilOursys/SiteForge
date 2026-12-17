@@ -1,9 +1,9 @@
 /* ---------------------------------------------------------------- Services model: arch-gallery */
-.sf .sf-services--arch-gallery {
-  background: var(--sf-surface-alt);
+.sf-sm.sf-sm-services--arch-gallery {
+  background: var(--sm-surface-alt);
 }
 
-.sf-services--arch-gallery .sf-title::after {
+.sf-sm-services--arch-gallery .sf-sm-title::after {
   content: '';
   display: block;
   width: 4rem;
@@ -37,13 +37,13 @@
   padding: 0.375rem;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--sf-accent) 50%, transparent);
-  border-radius: 9999px 9999px var(--sf-radius) var(--sf-radius);
-  background: var(--sf-surface);
+  border-radius: 9999px 9999px var(--sm-radius) var(--sm-radius);
+  background: var(--sm-surface);
 }
 
 .sf-fm-arch__picture > img,
 .sf-fm-arch__art {
-  border-radius: 9999px 9999px calc(var(--sf-radius) * 0.75) calc(var(--sf-radius) * 0.75);
+  border-radius: 9999px 9999px calc(var(--sm-radius) * 0.75) calc(var(--sm-radius) * 0.75);
 }
 
 .sf-fm-arch__art {
@@ -65,7 +65,7 @@
   font-family: var(--sf-font-heading);
   font-size: 1.5rem;
   font-weight: 300;
-  color: var(--sf-surface);
+  color: var(--sm-surface);
   opacity: 0.9;
 }
 

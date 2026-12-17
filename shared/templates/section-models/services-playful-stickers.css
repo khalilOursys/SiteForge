@@ -1,18 +1,18 @@
 /* ---------------------------------------------------------------- Services model: playful-stickers */
-.sf .sf-services--playful-stickers {
+.sf-sm.sf-sm-services--playful-stickers {
   position: relative;
   overflow: hidden;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
-.sf-services--playful-stickers::before,
-.sf-services--playful-stickers::after {
+.sf-sm-services--playful-stickers::before,
+.sf-sm-services--playful-stickers::after {
   content: '';
   position: absolute;
   pointer-events: none;
 }
 
-.sf-services--playful-stickers::before {
+.sf-sm-services--playful-stickers::before {
   top: 4rem;
   left: -4rem;
   width: 11rem;
@@ -22,43 +22,43 @@
   opacity: 0.15;
 }
 
-.sf-services--playful-stickers::after {
+.sf-sm-services--playful-stickers::after {
   right: -3rem;
   bottom: 3rem;
   width: 13rem;
   height: 13rem;
-  border-radius: calc(var(--sf-radius) * 2);
+  border-radius: calc(var(--sm-radius) * 2);
   background: var(--sf-secondary);
   opacity: 0.15;
   transform: rotate(12deg);
 }
 
-.sf-services--playful-stickers > .sf-container {
+.sf-sm-services--playful-stickers > .sf-sm-container {
   position: relative;
   z-index: 1;
 }
 
-.sf-services--playful-stickers .sf-heading {
+.sf-sm-services--playful-stickers .sf-sm-heading {
   max-width: 48rem;
   margin-inline: 0;
   text-align: left;
 }
 
 /* The model's pill of two colour dots above the heading. */
-.sf-services--playful-stickers .sf-heading::before {
+.sf-sm-services--playful-stickers .sf-sm-heading::before {
   content: '';
   display: block;
   width: 3.25rem;
   height: 1.375rem;
   margin-bottom: 1rem;
-  border: 2px solid var(--sf-ink);
+  border: 2px solid var(--sm-ink);
   border-radius: 9999px;
   background:
     radial-gradient(circle, var(--sf-primary) 0 0.3125rem, transparent 0.34rem) 0.5rem 50% /
       0.625rem 0.625rem no-repeat,
     radial-gradient(circle, var(--sf-accent) 0 0.3125rem, transparent 0.34rem) 1.625rem 50% /
       0.625rem 0.625rem no-repeat,
-    var(--sf-surface-alt);
+    var(--sm-surface-alt);
 }
 
 .sf-fm-stickers {
@@ -73,11 +73,11 @@
   align-items: flex-start;
   min-width: 0;
   padding: 1.5rem;
-  border: 2px solid var(--sf-ink);
-  border-radius: calc(var(--sf-radius) * 1.25);
-  background: var(--sf-surface-alt);
-  box-shadow: 5px 5px 0 0 var(--sf-ink);
-  transition: transform 0.2s var(--sf-ease);
+  border: 2px solid var(--sm-ink);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sm-surface-alt);
+  box-shadow: 5px 5px 0 0 var(--sm-ink);
+  transition: transform 0.2s var(--sm-ease);
 }
 
 .sf-fm-stickers__item:hover {
@@ -100,13 +100,13 @@
   justify-content: center;
   width: 2.5rem;
   height: 2.5rem;
-  border: 2px solid var(--sf-ink);
+  border: 2px solid var(--sm-ink);
   border-radius: 9999px;
   background: var(--sf-primary);
   font-family: var(--sf-font-heading);
   font-size: 0.875rem;
   font-weight: 800;
-  color: var(--sf-surface);
+  color: var(--sm-surface);
 }
 
 .sf-fm-stickers__item:nth-child(3n + 2) .sf-fm-stickers__badge {
@@ -121,7 +121,7 @@
   width: 2.5rem;
   height: 0.5rem;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--sf-ink) 15%, transparent);
+  background: color-mix(in srgb, var(--sm-ink) 15%, transparent);
 }
 
 .sf-fm-stickers__picture {
@@ -129,9 +129,9 @@
   margin-bottom: 1.25rem;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border: 2px solid var(--sf-ink);
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface);
+  border: 2px solid var(--sm-ink);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {

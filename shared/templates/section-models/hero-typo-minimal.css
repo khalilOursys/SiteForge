@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------- Hero model: typo-minimal */
 .sf-hm--typo {
   padding-block: 3.5rem;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
 .sf-hm-typo__head {
@@ -20,7 +20,7 @@
   gap: 1.5rem;
   margin-top: 2.5rem;
   padding-top: 2rem;
-  border-top: 1px solid color-mix(in srgb, var(--sf-ink) 18%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--sm-ink) 18%, transparent);
 }
 
 .sf-hm--typo .sf-hm__lead {
@@ -36,14 +36,14 @@
   margin-top: 2.5rem;
   aspect-ratio: 16 / 7;
   overflow: hidden;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface-alt);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm-typo__strip {
   height: 0.75rem;
   margin-top: 2.5rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: linear-gradient(
     90deg,
     var(--sf-primary) 0%,

@@ -258,7 +258,8 @@ describe('Custom design generation (e2e)', () => {
     const row = await prisma.siteDesign.findUniqueOrThrow({ where: { id: design.id } });
     expect(row).toMatchObject({ status: 'ready', attempts: 1, model: 'stub' });
     expect(row.htmlHash).toMatch(/^[0-9a-f]{64}$/);
-    expect(row.markers).toMatchObject({ defines: expect.arrayContaining(['hero', 'contact']) });
+    // No hero nor services: the platform's section models draw them (step 51).
+    expect(row.markers).toMatchObject({ defines: expect.arrayContaining(['about', 'contact']) });
     expect(designFolders(siteId)).toEqual([design.id]);
 
     const source = await http()

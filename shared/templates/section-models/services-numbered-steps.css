@@ -1,9 +1,9 @@
 /* ---------------------------------------------------------------- Services model: numbered-steps */
-.sf .sf-services--numbered-steps {
-  background: var(--sf-surface-alt);
+.sf-sm.sf-sm-services--numbered-steps {
+  background: var(--sm-surface-alt);
 }
 
-.sf-services--numbered-steps .sf-heading {
+.sf-sm-services--numbered-steps .sf-sm-heading {
   max-width: 48rem;
   margin-inline: 0;
   text-align: left;
@@ -42,7 +42,7 @@
   font-family: var(--sf-font-heading);
   font-size: 1rem;
   font-weight: 700;
-  color: var(--sf-surface);
+  color: var(--sm-surface);
 }
 
 .sf-fm-steps__line {
@@ -65,8 +65,8 @@
   margin-bottom: 1rem;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
 }
 
 @media (min-width: 768px) {

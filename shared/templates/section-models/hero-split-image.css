@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------------- Hero model: split-image */
 .sf-hm--split {
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
 .sf-hm-split__bar {
@@ -8,7 +8,7 @@
   width: 3.5rem;
   height: 0.375rem;
   margin-bottom: 1.25rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: var(--sf-accent);
 }
 
@@ -25,7 +25,7 @@
 .sf-hm-split__offset {
   position: absolute;
   inset: 0;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: var(--sf-secondary);
   opacity: 0.25;
   transform: translate(0.75rem, 0.75rem);
@@ -35,9 +35,9 @@
   position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--sf-ink) 12%, transparent);
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface-alt);
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 12%, transparent);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm-split__art {
@@ -53,8 +53,8 @@
   content: '';
   position: absolute;
   inset: 1.5rem;
-  border: 1px solid color-mix(in srgb, var(--sf-surface) 35%, transparent);
-  border-radius: var(--sf-radius);
+  border: 1px solid color-mix(in srgb, var(--sm-surface) 35%, transparent);
+  border-radius: var(--sm-radius);
 }
 
 .sf-hm-split__art span:first-child {
@@ -63,8 +63,8 @@
   left: 2rem;
   width: 5rem;
   height: 5rem;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
   opacity: 0.2;
 }
 

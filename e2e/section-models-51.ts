@@ -1,14 +1,15 @@
-// Step 51 (T102, decision `section-models-step`): the user's section models (docs/section-models/,
-// React + Tailwind) next to their rewrite as layouts of the template `classic`, for the approval.
-// The originals are rendered with React's server renderer and a Tailwind build of their classes,
-// their `--color-*` / `--font-*` / `--radius` variables mapped to the theme's `--sf-*` ones; ours
-// through the real `renderSitePage()` with the section's variant set. Both with the sample sites'
-// texts (bakery in the theme « food », clothing shop in « fashion »), screens of the section at 375
-// and 1280 px, overflow and axe on our pages. Throwaway tooling (like e2e/lina-38.ts).
+// Step 51 (T102, decisions `section-models-step`, `section-models-design`): the user's section
+// models (docs/section-models/, React + Tailwind) next to their rewrite as the platform's section
+// models of the custom designs (shared/templates/section-models.html), for the approval. The
+// originals are rendered with React's server renderer and a Tailwind build of their classes, their
+// `--color-*` / `--font-*` / `--radius` variables mapped to the theme's `--sf-*` ones; ours through
+// the real `renderSitePage()` with the section's `model` set, under the bare design (the contract,
+// only `--sf-surface` declared) and the stub's 3 designs. Both with the sample sites' texts (bakery
+// in the theme « food », clothing shop in « fashion »), screens of the section at 375 and 1280 px,
+// overflow, small text and targets, and axe on our pages. Throwaway tooling (like e2e/lina-38.ts).
 //
 //   npx tsx e2e/section-models-51.ts                       → e2e/.output/section-models-51/index.html
 //   npx tsx e2e/section-models-51.ts --only=hero.arch-showcase,features.alternating-rows
-//   npx tsx e2e/section-models-51.ts --themes              → ours in the 10 themes too (no originals)
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -18,14 +19,19 @@ import { compile } from '@tailwindcss/node';
 import { Scanner } from '@tailwindcss/oxide';
 import { buildSync } from 'esbuild';
 import {
+  cleanDesignCss,
+  cleanDesignHtml,
+  designContractSource,
+  designFontThemes,
   escapeHtml,
   parseSitePath,
   parseShopFilters,
   renderSitePage,
-  SITE_THEMES,
+  type SiteDesignFiles,
   type SitePlanV2,
   type SiteTheme,
 } from '@siteforge/shared';
+import { STUB_DESIGNS, stubDesignFiles } from '../backend/src/designs/stub/stub-designs';
 import { buildStubPlan } from '../backend/src/generation/stub/stub.generator';
 import { STYLE_PALETTES } from '../frontend/src/lib/storage';
 import { SAMPLES } from './flows';
@@ -37,6 +43,23 @@ const WIDTHS = [375, 1280] as const;
 const NOW = new Date('2026-12-17T10:00:00Z');
 const ORIGIN = 'http://models.test';
 const SITE_ID = 'site-sample';
+
+/** The designs ours are drawn under: the bare contract (only its surface), then the stub's 3. */
+const DESIGNS: { id: string; label: string; files: SiteDesignFiles }[] = [
+  {
+    id: 'nu',
+    label: 'Design nu',
+    files: {
+      html: cleanDesignHtml(designContractSource()).text,
+      css: cleanDesignCss(':root{--sf-surface:#ffffff;}').text,
+    },
+  },
+  ...STUB_DESIGNS.map((design) => ({
+    id: design.id,
+    label: `Design « ${design.id} »`,
+    files: stubDesignFiles(design),
+  })),
+];
 
 /** The model → its section type and its variant id in the template. */
 const MODELS: Record<string, { type: 'hero' | 'services'; variant: string }> = Object.fromEntries(
@@ -117,7 +140,7 @@ function withVariant(
   const { type, variant } = MODELS[model];
   for (const page of plan.pages) {
     for (const section of page.sections) {
-      if (section.type === type) (section as { variant?: string }).variant = variant;
+      if (section.type === type) (section as { model?: string }).model = variant;
       if (section.type === 'hero' && !slides) section.content.extraSlides = [];
       if (section.type === 'services' && itemPhotos) {
         section.content.items.forEach((item, i) => {
@@ -243,11 +266,11 @@ function ourPage(
   sample: SampleId,
   runtime: string,
   slides: boolean,
-  theme?: SiteTheme,
+  design: SiteDesignFiles,
   pathname = '/',
   itemPhotos = false,
 ) {
-  const plan = withVariant(samplePlan(sample, theme), model, slides, itemPhotos);
+  const plan = withVariant(samplePlan(sample), model, slides, itemPhotos);
   const route = parseSitePath(pathname);
   if (!route) throw new Error(`No route ${pathname}`);
   return renderSitePage({
@@ -259,7 +282,13 @@ function ourPage(
     route,
     filters: parseShopFilters(''),
     now: NOW,
-    assets: { fontStylesheets: fontStylesheets(plan.theme as SiteTheme), runtimeCode: runtime },
+    design,
+    assets: {
+      fontStylesheets: designFontThemes(plan.theme as SiteTheme, design.css).flatMap((theme) =>
+        fontStylesheets(theme),
+      ),
+      runtimeCode: runtime,
+    },
   }).html;
 }
 
@@ -357,7 +386,6 @@ async function main() {
     .find((arg) => arg.startsWith('--only='))
     ?.slice(7)
     .split(',');
-  const themes = process.argv.includes('--themes');
   const available = readdirSync(MODELS_DIR).filter((name) => name in MODELS);
   const models = only ? available.filter((name) => only.includes(name)) : available;
   mkdirSync(OUT, { recursive: true });
@@ -376,7 +404,7 @@ async function main() {
   }[] = [];
   for (const model of models) {
     const { type } = MODELS[model];
-    const scope = type === 'hero' ? '.sf-hero' : '.sf-services';
+    const scope = type === 'hero' ? '.sf-sm-hero' : '.sf-sm-services';
     const ourPath = type === 'hero' ? '/' : '/services';
     for (const sample of Object.keys(SAMPLE_SITES) as SampleId[]) {
       const add = (key: string, html: string, label: string, sel: string, ours: boolean) => {
@@ -398,39 +426,33 @@ async function main() {
           'main > section',
           false,
         );
-      add(
-        `/ours/${model}/${sample}${ourPath}`,
-        ourPage(model, sample, runtime, false, undefined, ourPath),
-        'Modèle classic',
-        scope,
-        true,
-      );
-      if (type === 'services')
+      for (const [index, design] of DESIGNS.entries()) {
+        const base = `/ours/${design.id}/${model}/${sample}`;
         add(
-          `/ours-photos/${model}/${sample}${ourPath}`,
-          ourPage(model, sample, runtime, false, undefined, ourPath, true),
-          'Modèle classic, avec photos',
+          `${base}${ourPath}`,
+          ourPage(model, sample, runtime, false, design.files, ourPath),
+          design.label,
           scope,
           true,
         );
-      if (type === 'hero')
-        add(
-          `/ours-slides/${model}/${sample}/`,
-          ourPage(model, sample, runtime, true),
-          'Modèle classic, 3 diapositives',
-          scope,
-          true,
-        );
-      if (themes) {
-        for (const theme of SITE_THEMES) {
+        // Item pictures and the 3 slides under the bare design and one stub design.
+        if (index > 1) continue;
+        if (type === 'services')
           add(
-            `/theme/${theme}/${model}/${sample}${ourPath}`,
-            ourPage(model, sample, runtime, type === 'hero', theme, ourPath),
-            `Thème ${theme}`,
+            `/ours-photos/${design.id}/${model}/${sample}${ourPath}`,
+            ourPage(model, sample, runtime, false, design.files, ourPath, true),
+            `${design.label}, avec photos`,
             scope,
             true,
           );
-        }
+        if (type === 'hero')
+          add(
+            `/ours-slides/${design.id}/${model}/${sample}/`,
+            ourPage(model, sample, runtime, true, design.files),
+            `${design.label}, 3 diapositives`,
+            scope,
+            true,
+          );
       }
     }
   }
@@ -479,7 +501,7 @@ async function main() {
     .join('');
   writeFileSync(
     path.join(OUT, 'index.html'),
-    `<!doctype html><meta charset="utf-8"><title>Étape 51 · modèles de sections</title><style>body{font:14px system-ui;margin:1rem}.row{display:flex;gap:1rem;align-items:flex-start;overflow-x:auto}.row figure{margin:0}.w375 img{width:375px}.w1280 img{width:620px}figcaption{font-weight:600;margin:.25rem 0}img{border:1px solid #ccc}</style><h1>Étape 51 · modèles de sections (original / modèle classic)</h1>${rows}<h2>Contrôles</h2><pre>${escapeHtml(failures.join('\n') || 'Aucun problème.')}</pre>`,
+    `<!doctype html><meta charset="utf-8"><title>Étape 51 · modèles de sections</title><style>body{font:14px system-ui;margin:1rem}.row{display:flex;gap:1rem;align-items:flex-start;overflow-x:auto}.row figure{margin:0}.w375 img{width:375px}.w1280 img{width:620px}figcaption{font-weight:600;margin:.25rem 0}img{border:1px solid #ccc}</style><h1>Étape 51 · modèles de sections (original / sous les designs sur mesure)</h1>${rows}<h2>Contrôles</h2><pre>${escapeHtml(failures.join('\n') || 'Aucun problème.')}</pre>`,
   );
   console.log(`${shots.length} screens → ${path.join(OUT, 'index.html')}`);
   if (failures.length) {

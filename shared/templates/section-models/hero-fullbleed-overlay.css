@@ -5,7 +5,7 @@
   align-items: flex-end;
   min-height: 72vh;
   padding-block: 0;
-  background: var(--sf-ink);
+  background: var(--sm-ink);
 }
 
 .sf-hm-full__bg {
@@ -21,7 +21,7 @@
     125deg,
     var(--sf-primary) 0%,
     var(--sf-secondary) 50%,
-    var(--sf-ink) 100%
+    var(--sm-ink) 100%
   );
 }
 
@@ -43,8 +43,8 @@
   left: 33%;
   width: 16rem;
   height: 16rem;
-  border: 1px solid color-mix(in srgb, var(--sf-surface) 25%, transparent);
-  border-radius: var(--sf-radius);
+  border: 1px solid color-mix(in srgb, var(--sm-surface) 25%, transparent);
+  border-radius: var(--sm-radius);
   transform: rotate(45deg);
 }
 
@@ -53,9 +53,9 @@
   inset: 0;
   background: linear-gradient(
     to top,
-    var(--sf-ink) 0%,
-    color-mix(in srgb, var(--sf-ink) 78%, transparent) 45%,
-    color-mix(in srgb, var(--sf-ink) 30%, transparent) 100%
+    var(--sm-ink) 0%,
+    color-mix(in srgb, var(--sm-ink) 78%, transparent) 45%,
+    color-mix(in srgb, var(--sm-ink) 30%, transparent) 100%
   );
 }
 

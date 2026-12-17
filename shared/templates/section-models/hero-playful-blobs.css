@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------- Hero model: playful-blobs */
 .sf-hm--blobs {
   position: relative;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
 .sf-hm-blobs__shape {
@@ -39,9 +39,9 @@
   gap: 0.5rem;
   margin-bottom: 1.25rem;
   padding: 0.375rem 0.875rem;
-  border: 2px solid var(--sf-ink);
+  border: 2px solid var(--sm-ink);
   border-radius: 9999px;
-  background: var(--sf-surface-alt);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm-blobs__pill span {
@@ -63,16 +63,16 @@
   margin: 1.25rem 0 0;
 }
 
-.sf .sf-hm--blobs .sf-hm__actions .sf-btn--solid {
-  border: 2px solid var(--sf-ink);
-  box-shadow: 4px 4px 0 0 var(--sf-ink);
+.sf-sm .sf-hm--blobs .sf-hm__actions .sf-sm-btn--solid {
+  border: 2px solid var(--sm-ink);
+  box-shadow: 4px 4px 0 0 var(--sm-ink);
   transition:
-    background-color 0.25s var(--sf-ease),
-    color 0.25s var(--sf-ease),
-    transform 0.2s var(--sf-ease);
+    background-color 0.25s var(--sm-ease),
+    color 0.25s var(--sm-ease),
+    transform 0.2s var(--sm-ease);
 }
 
-.sf .sf-hm--blobs .sf-hm__actions .sf-btn--solid:hover {
+.sf-sm .sf-hm--blobs .sf-hm__actions .sf-sm-btn--solid:hover {
   transform: translate(-2px, -2px);
 }
 
@@ -101,7 +101,7 @@
   bottom: -1rem;
   width: 5rem;
   height: 5rem;
-  border-radius: calc(var(--sf-radius) * 1.5);
+  border-radius: calc(var(--sm-radius) * 1.5);
   background: var(--sf-primary);
   opacity: 0.8;
   transform: rotate(12deg);
@@ -110,11 +110,11 @@
 .sf-hm-blobs__frame {
   position: relative;
   padding: 0.75rem;
-  border: 2px solid var(--sf-ink);
-  border-radius: calc(var(--sf-radius) * 1.5);
-  background: var(--sf-surface-alt);
+  border: 2px solid var(--sm-ink);
+  border-radius: calc(var(--sm-radius) * 1.5);
+  background: var(--sm-surface-alt);
   transform: rotate(-2deg);
-  transition: transform 0.3s var(--sf-ease);
+  transition: transform 0.3s var(--sm-ease);
 }
 
 .sf-hm-blobs__frame:hover {
@@ -124,7 +124,7 @@
 .sf-hm-blobs__picture {
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
 }
 
 .sf-hm-blobs__art {
@@ -140,7 +140,7 @@
   width: 6rem;
   height: 6rem;
   border-radius: 9999px;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
   opacity: 0.35;
 }
 
@@ -150,8 +150,8 @@
   bottom: 1.5rem;
   width: 4rem;
   height: 4rem;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
   opacity: 0.45;
   transform: rotate(12deg);
 }
@@ -162,7 +162,7 @@
     transform: rotate(-2deg);
   }
 
-  .sf .sf-hm--blobs .sf-hm__actions .sf-btn--solid:hover {
+  .sf-sm .sf-hm--blobs .sf-hm__actions .sf-sm-btn--solid:hover {
     transform: none;
   }
 }

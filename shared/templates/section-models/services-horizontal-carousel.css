@@ -1,11 +1,11 @@
 /* ---------------------------------------------------------------- Services model: horizontal-carousel
    The platform's slider (data-sf="slider": swipe, the focusable row scrolls with the keyboard,
    arrows and dots from the script) with the model's wide cards; the heading on the left. */
-.sf .sf-services--horizontal-carousel {
-  background: var(--sf-surface-alt);
+.sf-sm.sf-sm-services--horizontal-carousel {
+  background: var(--sm-surface-alt);
 }
 
-.sf-services--horizontal-carousel .sf-heading {
+.sf-sm-services--horizontal-carousel .sf-sm-heading {
   max-width: 42rem;
   margin-inline: 0;
   margin-bottom: 1.5rem;
@@ -28,7 +28,7 @@
 
 .sf-fm-scroll__marks span {
   height: 0.5rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
 }
 
 .sf-fm-scroll__marks span:nth-child(1) {
@@ -49,7 +49,7 @@
   opacity: 0.5;
 }
 
-.sf .sf-fm-scroll__track {
+.sf-sm .sf-fm-scroll__track {
   grid-auto-columns: min(82vw, 22rem);
   gap: 1.25rem;
   padding-bottom: 1rem;
@@ -59,15 +59,15 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--sf-ink) 10%, transparent);
-  border-radius: calc(var(--sf-radius) * 1.25);
-  background: var(--sf-surface);
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 10%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sm-surface);
 }
 
 .sf-fm-scroll__picture {
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  background: var(--sf-surface-alt);
+  background: var(--sm-surface-alt);
 }
 
 .sf-fm-scroll__art {
@@ -88,14 +88,14 @@
   font-family: var(--sf-font-heading);
   font-size: 1.875rem;
   font-weight: 700;
-  color: var(--sf-surface);
+  color: var(--sm-surface);
   opacity: 0.85;
 }
 
 .sf-fm-scroll__ring {
   width: 2.5rem;
   height: 2.5rem;
-  border: 2px solid color-mix(in srgb, var(--sf-surface) 45%, transparent);
+  border: 2px solid color-mix(in srgb, var(--sm-surface) 45%, transparent);
   border-radius: 9999px;
 }
 
@@ -113,7 +113,7 @@
 }
 
 @media (min-width: 576px) {
-  .sf .sf-fm-scroll__track {
+  .sf-sm .sf-fm-scroll__track {
     grid-auto-columns: 21rem;
     gap: 1.5rem;
   }
@@ -138,7 +138,7 @@
     margin-bottom: 1.5rem;
   }
 
-  .sf .sf-fm-scroll__track {
+  .sf-sm .sf-fm-scroll__track {
     grid-auto-columns: 23rem;
   }
 }

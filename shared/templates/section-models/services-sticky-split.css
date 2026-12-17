@@ -1,29 +1,29 @@
 /* ---------------------------------------------------------------- Services model: sticky-split
    The heading on the left, in view while the list scrolls (position: sticky at ≥ 992 px, under the
    sticky site header), the items as a ruled list on the right. */
-.sf .sf-services--sticky-split {
-  background: var(--sf-surface);
+.sf-sm.sf-sm-services--sticky-split {
+  background: var(--sm-surface);
 }
 
-.sf-services--sticky-split .sf-heading {
+.sf-sm-services--sticky-split .sf-sm-heading {
   max-width: 42rem;
   margin-inline: 0;
   text-align: left;
 }
 
-.sf-services--sticky-split .sf-heading::after {
+.sf-sm-services--sticky-split .sf-sm-heading::after {
   content: '';
   display: block;
   width: 5rem;
   height: 0.25rem;
   margin-top: 2rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: linear-gradient(90deg, var(--sf-primary) 0%, var(--sf-accent) 100%);
 }
 
 .sf-fm-sticky {
   min-width: 0;
-  border-block: 1px solid color-mix(in srgb, var(--sf-ink) 14%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--sm-ink) 14%, transparent);
 }
 
 .sf-fm-sticky__item {
@@ -34,7 +34,7 @@
 }
 
 .sf-fm-sticky__item + .sf-fm-sticky__item {
-  border-top: 1px solid color-mix(in srgb, var(--sf-ink) 14%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--sm-ink) 14%, transparent);
 }
 
 .sf-fm-sticky__lead {
@@ -54,8 +54,8 @@
   width: 4rem;
   height: 4rem;
   overflow: hidden;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface-alt);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
 }
 
 .sf-fm-sticky__text {
@@ -89,21 +89,21 @@
 }
 
 @media (min-width: 992px) {
-  .sf-services--sticky-split > .sf-container {
+  .sf-sm-services--sticky-split > .sf-sm-container {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: start;
     gap: 0 4rem;
   }
 
-  .sf-services--sticky-split .sf-heading {
+  .sf-sm-services--sticky-split .sf-sm-heading {
     position: sticky;
     top: 7rem;
     grid-row: 1 / span 2;
     margin-bottom: 0;
   }
 
-  .sf-services--sticky-split .sf-services__more {
+  .sf-sm-services--sticky-split .sf-sm-services__more {
     grid-column: 2;
     text-align: left;
   }

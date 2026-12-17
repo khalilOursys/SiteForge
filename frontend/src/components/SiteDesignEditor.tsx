@@ -19,35 +19,9 @@ import { SECTION_LABELS } from './SectionContentEditor';
 export const VARIANT_LABELS: {
   [T in SectionType]: Record<(typeof SECTION_VARIANTS)[T][number], string>;
 } = {
-  // Step 51 (T102): the section models' names, proposed in `docs/steps/site-design-plan.md`.
-  hero: {
-    centered: 'Bandeau',
-    'arch-showcase': 'Arche',
-    'bento-mosaic': 'Mosaïque bento',
-    'centered-gradient': 'Dégradé centré',
-    'diagonal-split': 'Diagonale',
-    'editorial-framed': 'Éditorial encadré',
-    'floating-card': 'Carte flottante',
-    'fullbleed-overlay': 'Plein écran voilé',
-    'playful-blobs': 'Formes ludiques',
-    'split-image': 'Image à droite',
-    'typo-minimal': 'Typographie',
-  },
+  hero: { centered: 'Bandeau' },
   about: { split: 'Côte à côte', stacked: 'Empilé' },
-  services: {
-    cards: 'Cartes',
-    list: 'Liste',
-    'alternating-rows': 'Rangées alternées',
-    'arch-gallery': 'Galerie en arches',
-    'bento-asymmetric': 'Bento asymétrique',
-    'cards-grid': 'Grille de cartes',
-    'gradient-showcase': 'Vitrine dégradée',
-    'horizontal-carousel': 'Carrousel horizontal',
-    'minimal-table': 'Tableau épuré',
-    'numbered-steps': 'Étapes numérotées',
-    'playful-stickers': 'Stickers ludiques',
-    'sticky-split': 'Colonne fixe',
-  },
+  services: { cards: 'Cartes', list: 'Liste' },
   gallery: { grid: 'Grille', mosaic: 'Mosaïque' },
   hours: { table: 'Tableau', cards: 'Cartes' },
   map: { card: 'Carte', band: 'Bandeau' },

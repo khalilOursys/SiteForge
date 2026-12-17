@@ -1,12 +1,12 @@
 /* ---------------------------------------------------------------- Hero model: editorial-framed */
 .sf-hm--editorial {
   padding-block: 2.5rem;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
 .sf-hm-ed {
   padding-block: 2rem;
-  border-block: 1px solid color-mix(in srgb, var(--sf-ink) 20%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--sm-ink) 20%, transparent);
 }
 
 .sf-hm .sf-hm-ed__title {
@@ -20,7 +20,7 @@
   gap: 2rem;
   margin-top: 2rem;
   padding-top: 2rem;
-  border-top: 1px solid color-mix(in srgb, var(--sf-ink) 14%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--sm-ink) 14%, transparent);
 }
 
 .sf-hm-ed__text {
@@ -37,20 +37,20 @@
 .sf-hm-ed__media {
   min-width: 0;
   padding: 0.75rem;
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface-alt);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm-ed__picture {
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: calc(var(--sf-radius) * 0.75);
+  border-radius: calc(var(--sm-radius) * 0.75);
 }
 
 .sf-hm-ed__art {
   background: linear-gradient(
     120deg,
-    var(--sf-surface-alt) 0%,
+    var(--sm-surface-alt) 0%,
     var(--sf-secondary) 55%,
     var(--sf-primary) 100%
   );
@@ -60,7 +60,7 @@
 .sf-hm-ed__art::after {
   content: '';
   position: absolute;
-  background: color-mix(in srgb, var(--sf-surface) 35%, transparent);
+  background: color-mix(in srgb, var(--sm-surface) 35%, transparent);
 }
 
 .sf-hm-ed__art::before {

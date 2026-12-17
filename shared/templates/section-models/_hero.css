@@ -8,8 +8,8 @@
 /* ---------------------------------------------------------------- Hero models: shared */
 .sf-hm {
   overflow: hidden;
-  background: var(--sf-surface-alt);
-  color: var(--sf-ink);
+  background: var(--sm-surface-alt);
+  color: var(--sm-ink);
   padding-block: 3rem;
 }
 
@@ -26,9 +26,9 @@
 
 .sf-hm__title {
   font-family: var(--sf-font-heading);
-  font-weight: var(--sf-heading-weight);
-  letter-spacing: var(--sf-heading-tracking);
-  text-transform: var(--sf-heading-case);
+  font-weight: var(--sm-heading-weight);
+  letter-spacing: var(--sm-heading-tracking);
+  text-transform: var(--sm-heading-case);
   font-size: clamp(1.875rem, 6vw, 3.75rem);
   line-height: 1.15;
   margin: 0;
@@ -39,7 +39,7 @@
   max-width: 36rem;
   font-size: 1rem;
   line-height: 1.65;
-  color: var(--sf-ink-muted);
+  color: var(--sm-ink-muted);
   overflow-wrap: break-word;
 }
 
@@ -65,7 +65,7 @@
 }
 
 @media (max-width: 575.98px) {
-  .sf-hm__actions .sf-btn {
+  .sf-hm__actions .sf-sm-btn {
     flex: 1 1 100%;
   }
 }
@@ -78,35 +78,35 @@
 
 /* The carousel (decision `section-models-hero-slides`): on a light model the arrows and the dots
    sit in a row under the slide, in the ink colour, instead of over a dark banner. */
-.sf-hero--model .sf-hero__slider .sf-hm {
+.sf-sm-hero .sf-sm-hero__slider .sf-hm {
   padding-bottom: 5.5rem;
 }
 
-.sf .sf-hero--model .sf-hero__arrow {
+.sf-sm.sf-sm-hero .sf-sm-hero__arrow {
   top: auto;
   bottom: 1.25rem;
   transform: none;
 }
 
-.sf-hero--model .sf-hero__arrow--prev {
-  left: max(1rem, calc((100% - var(--sf-container)) / 2 + 1rem));
+.sf-sm-hero .sf-sm-hero__arrow--prev {
+  left: max(1rem, calc((100% - var(--sm-container)) / 2 + 1rem));
 }
 
-.sf-hero--model .sf-hero__arrow--next {
-  right: max(1rem, calc((100% - var(--sf-container)) / 2 + 1rem));
+.sf-sm-hero .sf-sm-hero__arrow--next {
+  right: max(1rem, calc((100% - var(--sm-container)) / 2 + 1rem));
 }
 
-.sf .sf-hero--model .sf-hero__dots {
+.sf-sm.sf-sm-hero .sf-sm-hero__dots {
   bottom: 1.25rem;
 }
 
-.sf-hero--model .sf-hero__dots .sf-slider__dot::before,
-.sf-hero--model .sf-hero__dots .sf-slider__dot[aria-current='true']::before {
-  background: var(--sf-ink);
+.sf-sm-hero .sf-sm-hero__dots .sf-slider__dot::before,
+.sf-sm-hero .sf-sm-hero__dots .sf-slider__dot[aria-current='true']::before {
+  background: var(--sm-ink);
 }
 
 @media (min-width: 992px) {
-  .sf .sf-hero--model .sf-hero__arrow {
+  .sf-sm.sf-sm-hero .sf-sm-hero__arrow {
     bottom: 1.5rem;
   }
 }
@@ -115,45 +115,45 @@
    carousel's dots back in the surface colour. Every palette colour has 4.5:1 against the theme's
    surfaces (the contrast rule), so the surface colour reads on the primary and secondary. */
 .sf-hm--dark {
-  color: var(--sf-surface);
+  color: var(--sm-surface);
 }
 
 .sf-hm--dark .sf-hm__title,
 .sf-hm--dark .sf-hm__lead,
-.sf-hm--dark .sf-eyebrow {
-  color: var(--sf-surface);
+.sf-hm--dark .sf-sm-eyebrow {
+  color: var(--sm-surface);
 }
 
-.sf .sf-hm-btn-light {
-  background: var(--sf-surface);
-  border-color: var(--sf-surface);
+.sf-sm .sf-hm-btn-light {
+  background: var(--sm-surface);
+  border-color: var(--sm-surface);
   color: var(--sf-primary);
 }
 
-.sf .sf-hm-btn-light:hover {
+.sf-sm .sf-hm-btn-light:hover {
   background: transparent;
-  border-color: var(--sf-surface);
-  color: var(--sf-surface);
+  border-color: var(--sm-surface);
+  color: var(--sm-surface);
 }
 
-.sf .sf-hm-btn-ghost {
+.sf-sm .sf-hm-btn-ghost {
   background: transparent;
-  border-color: var(--sf-surface);
-  color: var(--sf-surface);
+  border-color: var(--sm-surface);
+  color: var(--sm-surface);
 }
 
-.sf .sf-hm-btn-ghost:hover {
-  background: var(--sf-surface);
-  color: var(--sf-ink);
+.sf-sm .sf-hm-btn-ghost:hover {
+  background: var(--sm-surface);
+  color: var(--sm-ink);
 }
 
-.sf-hm--dark .sf-btn:focus-visible {
-  outline-color: var(--sf-surface);
+.sf-hm--dark .sf-sm-btn:focus-visible {
+  outline-color: var(--sm-surface);
 }
 
-.sf-hero--model.sf-hero--model-dark .sf-hero__dots .sf-slider__dot::before,
-.sf-hero--model.sf-hero--model-dark .sf-hero__dots .sf-slider__dot[aria-current='true']::before {
-  background: var(--sf-surface);
+.sf-sm-hero.sf-sm-hero--dark .sf-sm-hero__dots .sf-slider__dot::before,
+.sf-sm-hero.sf-sm-hero--dark .sf-sm-hero__dots .sf-slider__dot[aria-current='true']::before {
+  background: var(--sm-surface);
 }
 
 /* Pictures and the no-photo art fill their box. */

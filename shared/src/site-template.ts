@@ -173,15 +173,11 @@ function variantUse(nodes: readonly Node[]): { names: Set<string>; readsVariant:
  * never shown to clients): a missing required part, an unknown part, a missing or unknown define,
  * a variant block naming an unknown variant, or a variant no block handles. A define handles every
  * variant when it has no variant block (one layout for all) or reads `{{section.variant}}`
- * (a class modifier); otherwise each variant needs its `{{#variant}}` block, unless
- * `everyVariant` is false (a custom design, step 37: a section whose layout it has no block for
- * renders with its first block, `blockVariant()` in `template.ts`, so layouts added later, step 51,
- * never break a stored design).
+ * (a class modifier); otherwise each variant needs its `{{#variant}}` block.
  */
 export function checkSiteTemplate(
   template: ParsedTemplate,
   optionalDefines: readonly string[] = [],
-  everyVariant = true,
 ): string[] {
   const problems: string[] = [];
   for (const part of REQUIRED_PARTS) {
@@ -215,7 +211,7 @@ export function checkSiteTemplate(
     for (const variant of names) {
       if (!known.includes(variant)) problems.push(`Unknown variant "${variant}" in "${name}"`);
     }
-    if (everyVariant && names.size && !readsVariant) {
+    if (names.size && !readsVariant) {
       for (const variant of known) {
         if (!names.has(variant))
           problems.push(`No block for the variant "${variant}" of "${name}"`);
@@ -270,14 +266,7 @@ export function siteTemplate(id: string = DEFAULT_TEMPLATE): SiteTemplate {
     const css = files[`themes/${theme}.css`];
     if (css !== undefined) themeCss[theme] = css;
   }
-  // Step 51 (T102): the section models' CSS, one `sections/<type>-<model>.css` each (`_hero.css`
-  // first: what the hero models share), after base.css.
-  const sectionCss = Object.keys(files)
-    .filter((name) => name.startsWith('sections/') && name.endsWith('.css'))
-    .sort()
-    .map((name) => files[name]);
-  const baseCss = [files['base.css'], ...sectionCss].join('\n');
-  const template: SiteTemplate = { id: key, page, baseCss, themeCss };
+  const template: SiteTemplate = { id: key, page, baseCss: files['base.css'], themeCss };
   cache.set(key, template);
   return template;
 }

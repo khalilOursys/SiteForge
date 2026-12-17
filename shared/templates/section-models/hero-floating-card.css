@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------- Hero model: floating-card */
 .sf-hm--floating {
   padding-block: 2rem;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
 }
 
 .sf-hm-float {
@@ -13,8 +13,8 @@
   margin-left: auto;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: calc(var(--sf-radius) * 1.5);
-  background: var(--sf-surface-alt);
+  border-radius: calc(var(--sm-radius) * 1.5);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm-float__art {
@@ -33,7 +33,7 @@
   width: 10rem;
   height: 10rem;
   border-radius: 9999px;
-  background: var(--sf-surface);
+  background: var(--sm-surface);
   opacity: 0.15;
 }
 
@@ -43,7 +43,7 @@
   bottom: 2rem;
   width: 6rem;
   height: 6rem;
-  border-radius: var(--sf-radius);
+  border-radius: var(--sm-radius);
   background: var(--sf-accent);
   opacity: 0.35;
 }
@@ -54,10 +54,10 @@
   min-width: 0;
   margin: -3rem 0.5rem 0;
   padding: 1.5rem;
-  border: 1px solid color-mix(in srgb, var(--sf-ink) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 12%, transparent);
   border-top: 4px solid var(--sf-primary);
-  border-radius: var(--sf-radius);
-  background: var(--sf-surface-alt);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
 }
 
 .sf-hm--floating .sf-hm__title {

@@ -61,53 +61,6 @@ ${reassurance(P)}
 </main>
 {{> footer}}
 
-{{#define hero}}
-<section class="nt-hero" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  {{#if section.multiple}}
-  <div class="nt-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
-    <div class="nt-hero__track" data-sf-track>
-      {{#each section.slides}}
-      <div class="nt-hero__slide" id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
-      {{/each}}
-    </div>
-    <div class="nt-hero__nav" data-sf-nav>
-      <button class="nt-round" type="button" data-sf-prev aria-label="Diapositive précédente">${PREV_ICON}</button>
-      <button class="nt-round" type="button" data-sf-next aria-label="Diapositive suivante">${NEXT_ICON}</button>
-    </div>
-    <div class="nt-dots" data-sf-dots></div>
-  </div>
-  {{else}}
-  {{#each section.slides}}{{> hero-slide}}{{/each}}
-  {{/if}}
-  {{#if section.highlights}}
-  <h2 class="sf-visually-hidden">Nos points forts</h2>
-  <ul class="nt-chips">
-    {{#each section.highlights}}
-    <li class="nt-chip">
-      <h3>{{this.title}}</h3>
-      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ul>
-  {{/if}}
-</section>
-{{/define}}
-
-{{#define hero-slide}}
-<div class="nt-slide">
-  <div class="nt-slide__media">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}</div>
-  <div class="nt-slide__body">
-    {{#if site.tagline}}<p class="nt-pill">{{site.tagline}}</p>{{/if}}
-    {{#if this.first}}<h1 class="nt-slide__title">{{this.title}}</h1>{{else}}<h2 class="nt-slide__title">{{this.title}}</h2>{{/if}}
-    {{#if this.subtitle}}<p class="nt-slide__lead">{{this.subtitle}}</p>{{/if}}
-    <div class="nt-actions">
-      {{#if this.ctaLabel}}<a class="nt-button" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
-      {{#if this.moreLabel}}<a class="nt-button nt-button--ghost" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
-    </div>
-  </div>
-</div>
-{{/define}}
-
 {{#define about}}
 <section class="nt-about" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
   <div class="nt-about__head" data-sf="reveal" data-sf-anim="fade">
@@ -129,26 +82,6 @@ ${reassurance(P)}
     {{/each}}
   </ul>
   {{/if}}
-</section>
-{{/define}}
-
-{{#define services}}
-<section class="nt-services" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <div class="nt-head2">
-    <p class="nt-pill">{{section.eyebrow}}</p>
-    <h2 class="nt-title">{{section.title}}</h2>
-    {{#if section.intro}}<p class="nt-head2__intro">{{section.intro}}</p>{{/if}}
-  </div>
-  <ul class="nt-tiles" data-sf="reveal" data-sf-anim="stagger">
-    {{#each section.items}}
-    <li class="nt-tile nt-tile--service">
-      <h3>{{this.title}}</h3>
-      {{#if this.description}}<p>{{this.description}}</p>{{/if}}
-      {{#if this.price}}<p class="nt-tile__price">{{this.price}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ul>
-  {{#if section.moreHref}}<div class="nt-center"><a class="nt-button" href="{{url section.moreHref}}">Voir toutes nos prestations</a></div>{{/if}}
 </section>
 {{/define}}
 
@@ -495,7 +428,7 @@ ${infoDefines(P)}
 </html>
 `;
 
-const ROOT = `--sf-surface:#111317;--sf-surface-alt:#1b1e24;--sf-ink:#f2f0eb;--sf-ink-muted:#b3b8c2;--sf-line:#3a404b;--dz-card:#1b1e24;--dz-field:#0b0c0f;--dz-radius:20px;--dz-btn-radius:999px;--dz-border:1px;--dz-btn-case:none;--nt-head:'Archivo Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--nt-body:'Inter Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--nt-wrap:min(76rem,100% - 2rem);`;
+const ROOT = `--sf-surface:#111317;--sf-surface-alt:#1b1e24;--sf-ink:#f2f0eb;--sf-ink-muted:#b3b8c2;--sf-line:#3a404b;--sf-font-heading:var(--nt-head);--sf-font-body:var(--nt-body);--sf-radius:20px;--sf-radius-button:999px;--sf-heading-weight:700;--sf-heading-case:none;--sf-heading-tracking:-0.02em;--sf-button-case:none;--dz-card:#1b1e24;--dz-field:#0b0c0f;--dz-radius:20px;--dz-btn-radius:999px;--dz-border:1px;--dz-btn-case:none;--nt-head:'Archivo Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--nt-body:'Inter Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--nt-wrap:min(76rem,100% - 2rem);`;
 
 const CSS = `*,*::before,*::after{box-sizing:border-box;}
 html{scroll-behavior:smooth;color-scheme:dark;}

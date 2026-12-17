@@ -4,7 +4,8 @@
 // filled with the view of `planToTemplateView()`; the platform adds the `<head>` (title,
 // description, Open Graph, fonts, CSS, palette, runtime) and its parts (contact form, cart…).
 import type { ShopCatalogue } from './catalogue.js';
-import { customSiteTemplate, type SiteDesignFiles } from './design-files.js';
+import { customSiteTemplate, sectionModelsCss, type SiteDesignFiles } from './design-files.js';
+import { sectionModel, type SitePlanV2 } from './plan.js';
 import { isLightColor, renderablePalette } from './palette.js';
 import type { SiteTheme } from './sector.js';
 import { sitePartials } from './site-parts.js';
@@ -195,6 +196,8 @@ export function renderSitePage(input: SitePageInput): SitePage {
     // Every shop has customer accounts (step 38, T080): its privacy policy covers them.
     hasAccounts: input.hasShop,
     pageSection: missing ? notFoundSection() : shopPage?.section,
+    // Step 51: a custom design's hero and services are the platform's section models.
+    sectionModels: input.design ? { siteId: input.siteId } : null,
   });
   const theme = view.theme;
   const origin = cleanOrigin(input.origin);
@@ -271,13 +274,26 @@ export function renderSitePage(input: SitePageInput): SitePage {
   if (assets.siteCssHref && template.designCss === undefined) {
     head.push(`<link rel="stylesheet" href="${escapeHtml(assets.siteCssHref)}">`);
   } else {
-    const css = rawText(siteCss(template, theme), 'style');
+    // Step 51: under a custom design, the CSS of the section models its hero and services use.
+    const models = input.design
+      ? sectionModelsCss(usedSectionModels(input.plan, input.siteId))
+      : '';
+    const css = rawText(
+      models ? `${siteCss(template, theme)}\n${models}` : siteCss(template, theme),
+      'style',
+    );
     inlineStyles.push(css);
     head.push(`<style>${css}</style>`);
   }
   // The palette, made readable by the contrast rule; validated hex colors only. After a design's
   // CSS, which may not set it (`cleanDesignCss()`), so the client's colors always apply.
-  const paletteCss = `:root{--sf-primary:${palette.primary};--sf-secondary:${palette.secondary};--sf-accent:${palette.accent};--sf-on-primary:${onPrimary}}`;
+  // Under a custom design, the section models' text and tint colours for a design that doesn't
+  // declare --sf-ink, --sf-ink-muted or --sf-surface-alt (step 51): readable on its surface.
+  const light = isLightColor(contrastSurface);
+  const modelColors = input.design
+    ? `;--sf-auto-ink:${light ? '#1a1a1a' : '#f5f5f5'};--sf-auto-ink-muted:${light ? '#555555' : '#c4c4c4'};--sf-auto-surface-alt:color-mix(in srgb,${contrastSurface} ${light ? '95%,#000000' : '90%,#ffffff'})`
+    : '';
+  const paletteCss = `:root{--sf-primary:${palette.primary};--sf-secondary:${palette.secondary};--sf-accent:${palette.accent};--sf-on-primary:${onPrimary}${modelColors}}`;
   inlineStyles.push(paletteCss);
   head.push(`<style>${paletteCss}</style>`);
   if (assets.runtimeSrc) {
@@ -303,6 +319,19 @@ export function renderSitePage(input: SitePageInput): SitePage {
     inlineScripts,
     status: missing ? 404 : (shopPage?.status ?? 200),
   };
+}
+
+/** The section models' CSS files (`hero-<model>`, `services-<model>`) a site's plan uses (step 51). */
+function usedSectionModels(plan: SitePlanV2, siteId?: string): string[] {
+  const files = new Set<string>();
+  for (const page of plan.pages) {
+    for (const section of page.sections) {
+      if (section.type === 'hero' || section.type === 'services') {
+        files.add(`${section.type}-${sectionModel(section, siteId)}`);
+      }
+    }
+  }
+  return [...files];
 }
 
 /**
