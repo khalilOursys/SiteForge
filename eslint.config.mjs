@@ -27,6 +27,9 @@ export default tseslint.config(
       // Reference site for step 38 (decision `standard-templates-html`): the user's HTML/CSS/JS
       // template (jQuery, Bootstrap), kept as is, not linted.
       'docs/reference-sites/**',
+      // Section models for step 51 (decision `section-models-step`): the user's files, kept as
+      // is, rewritten into the template by the step; not linted.
+      'docs/section-models/**',
     ],
   },
   js.configs.recommended,
