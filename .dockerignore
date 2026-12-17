@@ -1,0 +1,38 @@
+# Build context of the production image (step 14). Never secrets, dependencies, build outputs,
+# uploaded files or the repository's history.
+.git
+.gitignore
+.claude
+.vscode
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+
+# Generated at build time inside the image.
+backend/src/generated
+shared/src/generated
+
+# Local data and test output.
+backend/data
+e2e
+playwright.config.ts
+playwright.checklist.config.ts
+backend/test
+shared/test
+**/*.spec.ts
+
+# Docs and planning. (frontend/vanilla stays: the builder links to the demo at /vanilla/.)
+docs
+backlog.md
+*.xlsx
+*.pdf
+**/CLAUDE.md
+
+# Docker files themselves (the entrypoint is copied explicitly).
+Dockerfile
+.dockerignore
+docker-compose*.yml

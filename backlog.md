@@ -54,7 +54,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T001
 
 ### T036 : Dockerfile pour le backend et le build du frontend
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 1.0 jours | **Statut :** En cours
 - **Description :** Dockerfile du backend et étape de build du frontend React ; fonctionne de la même façon en local et sur le VPS.
 - **Critères d'acceptation :** docker build crée une image fonctionnelle ; le conteneur démarre et passe son contrôle de santé.
 - **Dépendances :** T001
@@ -254,7 +254,7 @@ Estimations en jours de développeur seul, à temps plein. Priorité : Indispens
 - **Dépendances :** T036
 
 ### T038 : Limites de mémoire et de processeur des conteneurs
-- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** À faire
+- **Phase :** MVP | **Priorité :** Indispensable | **Estimation :** 0.5 jours | **Statut :** En cours
 - **Description :** Définir des limites de mémoire et de processeur par conteneur pour qu'un site très fréquenté ne prive pas les autres.
 - **Critères d'acceptation :** Un conteneur qui dépasse sa limite de mémoire redémarre, et les autres continuent de fonctionner.
 - **Dépendances :** T036, T030
