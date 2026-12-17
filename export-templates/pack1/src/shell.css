@@ -1,0 +1,20 @@
+/* The React root and the page's wrapper take no box: the site's own CSS sees its blocks as if they
+   were the body's children, as on the published site. */
+#root,
+.sf-page-root {
+  display: contents;
+}
+
+.site-error {
+  max-width: 40rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  color: #1c1917;
+}
+
+.site-error code {
+  font-size: 0.9em;
+}

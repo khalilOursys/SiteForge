@@ -10,11 +10,13 @@ import {
   ADMIN_REASON_MAX_LENGTH,
   ADMIN_SEARCH_MAX_LENGTH,
   ADMIN_SITE_FILTERS,
+  SITE_EXPORT_SOURCES,
   TRIAL_EXTENSION_MAX_DAYS,
   type AdminActionKind,
   type AdminClientFilter,
   type AdminOrderFilter,
   type AdminSiteFilter,
+  type SiteExportSource,
 } from '@siteforge/shared';
 import {
   IsEmail,
@@ -137,6 +139,16 @@ export class AdminReasonDto {
   @IsString({ message: ADMIN_MESSAGES.reasonTooLong })
   @MaxLength(ADMIN_REASON_MAX_LENGTH, { message: ADMIN_MESSAGES.reasonTooLong })
   reason?: string;
+}
+
+/**
+ * « Exporter » `{ reason?, source? }` (step 31): `published` (default) or `draft`, the version of a
+ * showcase site to export; a shop is always exported from its published version.
+ */
+export class AdminSiteExportDto extends AdminReasonDto {
+  @IsOptional()
+  @IsIn(SITE_EXPORT_SOURCES, { message: ADMIN_ACTION_MESSAGES.exportSourceInvalid })
+  source?: SiteExportSource;
 }
 
 /** « Prolonger l'essai » `{ days: 1–30, reason }`: the reason is required here. */

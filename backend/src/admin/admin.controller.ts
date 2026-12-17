@@ -12,6 +12,8 @@ import type {
 } from '@siteforge/shared';
 import type { Response } from 'express';
 import type { AccountExport } from '../account/account.service';
+import { RateLimit } from '../rate-limit/rate-limit';
+import { writeZip } from '../site-export/zip';
 import { AdminActionsService, type AdminActor } from './admin-actions.service';
 import { AdminReadService } from './admin-read.service';
 import { AdminController, CurrentAdmin } from './admin.decorators';
@@ -22,6 +24,7 @@ import {
   AdminExtendTrialDto,
   AdminOrdersQuery,
   AdminReasonDto,
+  AdminSiteExportDto,
   AdminSitesQuery,
 } from './dto';
 
@@ -171,6 +174,39 @@ export class AdminPanelController {
     @Req() req: AdminRequest,
   ): Promise<AdminClientSite> {
     return this.actions.extendTrial(actorOf(admin, req, dto), id, dto.days);
+  }
+
+  /**
+   * « Exporter en projet React » (Pack 1) / « Exporter la boutique » (Pack 2) `{ reason?, source? }`
+   * (step 31, T061–T062, decision `export-admin-only`) → 200 a zip download,
+   * `<subdomain>-site-react.zip` or `<subdomain>-boutique.zip`, one project folder inside. A
+   * showcase site from its published version (`source` `published`, default) or its draft; a shop
+   * from its published version only. 404 unknown site; 409 deleted, not published (shop, or
+   * `published` asked), no content yet (draft); 400 bad `source` or reason; 429 after 20 an hour.
+   * Logged as `site.export` `{ pack, source, reason? }` before the files are read.
+   */
+  @Post('sites/:id/export')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit('admin-export')
+  async exportSite(
+    @CurrentAdmin() admin: AuthAdmin,
+    @Param('id') id: string,
+    @Body() dto: AdminSiteExportDto,
+    @Req() req: AdminRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    const prepared = await this.actions.exportSite(
+      actorOf(admin, req, dto),
+      id,
+      dto.source ?? 'published',
+    );
+    // Built in memory first (a few MB), so a failure still answers a JSON error.
+    const files = await prepared.build();
+    res
+      .status(HttpStatus.OK)
+      .type('application/zip')
+      .set('Content-Disposition', `attachment; filename="${prepared.fileName}"`);
+    await writeZip(res, prepared.folder, files);
   }
 
   /** « Journal des actions »: `?action=&adminId=&target=&page=`, newest first. */

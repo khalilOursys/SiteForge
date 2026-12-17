@@ -6,7 +6,7 @@ import type { AuthRequest } from '../auth/auth.types';
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
  * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site'
- * | 'admin-auth' | 'admin-password' | 'customer-auth' | 'billing')`, and then by
+ * | 'admin-auth' | 'admin-password' | 'admin-export' | 'customer-auth' | 'billing')`, and then by
  * every rule of that group. Counters are shared by all the routes of a group (register and login
  * draw on one budget).
  */
@@ -20,6 +20,7 @@ export type RateLimitGroup =
   | 'public-site'
   | 'admin-auth'
   | 'admin-password'
+  | 'admin-export'
   | 'customer-auth'
   | 'billing';
 
@@ -53,6 +54,8 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
     'Trop de requêtes. Veuillez patienter quelques secondes avant de recharger la page.',
   'admin-auth': ADMIN_MESSAGES.tooManyAttempts,
   'admin-password': ADMIN_MESSAGES.tooManyAttempts,
+  'admin-export':
+    'Trop d’exports demandés. Veuillez patienter quelques minutes avant de réessayer.',
   'customer-auth': CUSTOMER_MESSAGES.tooManyAttempts,
   billing: 'Trop de demandes de paiement. Veuillez patienter quelques minutes avant de réessayer.',
 };
@@ -195,6 +198,8 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
   'admin-password': [
     { name: 'admin-password', limit: 5, windowMs: 15 * MINUTE_MS, tracker: adminOrIp },
   ],
+  // The site export (step 31): each one reads and zips a whole project; 20 per hour per admin.
+  'admin-export': [{ name: 'admin-export', limit: 20, windowMs: HOUR_MS, tracker: adminOrIp }],
   // Shop customer accounts (step 38, T080): the `auth` limits of decision `rate-limits`, with
   // counters of their own (a shop's visitors never use up the builder's budget). Sign-up, login
   // and the routes that check a password (details, password change, account deletion).

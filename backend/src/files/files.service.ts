@@ -253,6 +253,21 @@ export class FilesService {
     return absolute.startsWith(this.root + sep) ? absolute : null;
   }
 
+  /**
+   * The bytes of a stored image or design file (`images/<siteId>/<uuid>.png`,
+   * `designs/<siteId>/<designId>/style.css`), or null when the path is malformed or the file is
+   * gone. For the site export (step 31).
+   */
+  async readStored(path: string): Promise<Buffer | null> {
+    const absolute = this.absolute(path) ?? this.designAbsolute(path);
+    if (!absolute) return null;
+    try {
+      return await readFile(absolute);
+    } catch {
+      return null;
+    }
+  }
+
   /** The absolute path of a well-formed stored path inside the root, or null. */
   absolute(path: string): string | null {
     if (!STORED_PATH.test(path)) return null;

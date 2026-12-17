@@ -41,6 +41,8 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
     const email = this.config.get<string>('ADMIN_EMAIL')?.trim().toLowerCase() ?? '';
     const password = this.config.get<string>('ADMIN_PASSWORD') ?? '';
     if (!email || !password) {
+      // The exported Pack 2 shop (step 31, single-site mode) has no platform admin: no warning.
+      if (this.config.get<string>('SINGLE_SITE_SUBDOMAIN')?.trim()) return 'missing';
       this.logger.warn(
         'No admin account yet: set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env, then restart the backend.',
       );

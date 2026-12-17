@@ -18,8 +18,10 @@ import {
 } from './published-snapshot';
 import { firstFreeSubdomain, subdomainBaseOf } from './publishing.service';
 
-const urls = (value?: string) =>
-  new SitesUrlService({ get: () => value } as unknown as ConfigService);
+const urls = (value?: string, singleSite?: string) =>
+  new SitesUrlService({
+    get: (key: string) => (key === 'SINGLE_SITE_SUBDOMAIN' ? singleSite : value),
+  } as unknown as ConfigService);
 
 describe('subdomain rules (step 13)', () => {
   it('slugs business names and domain labels', () => {
@@ -104,6 +106,20 @@ describe('SITES_BASE_URL', () => {
       'http://user:pw@localhost',
     ]) {
       expect(() => parseSitesBaseUrl(bad)).toThrow(/SITES_BASE_URL/);
+    }
+  });
+
+  it('single-site mode (step 31): every host is the exported shop, at SITES_BASE_URL', () => {
+    const shop = urls('https://www.maboutique.fr', 'les-bles-dor');
+    expect(shop.singleSiteSubdomain).toBe('les-bles-dor');
+    expect(shop.subdomainOf('www.maboutique.fr')).toBe('les-bles-dor');
+    expect(shop.subdomainOf('127.0.0.1:3000')).toBe('les-bles-dor');
+    expect(shop.subdomainOf(undefined)).toBe('les-bles-dor');
+    expect(shop.publicUrl('les-bles-dor')).toBe('https://www.maboutique.fr');
+    expect(shop.publicUrl(null)).toBeNull();
+    expect(urls(undefined, '  ').singleSiteSubdomain).toBeNull();
+    for (const bad of ['Les Blés', 'www', 'a--b']) {
+      expect(() => urls(undefined, bad)).toThrow(/SINGLE_SITE_SUBDOMAIN/);
     }
   });
 });

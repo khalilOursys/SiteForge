@@ -1,10 +1,11 @@
 import type { ApiSite } from '../lib/api';
-import { ApiError, fetchCurrentClient, type AuthClient } from '../lib/api';
+import { ApiError, fetchCurrentClient, logout, type AuthClient } from '../lib/api';
 import {
   ArrowLeft,
   ExternalLink,
   FolderTree,
   LayoutGrid,
+  LogOut,
   Package,
   ShoppingBag,
   Store,
@@ -21,10 +22,12 @@ import {
 import { AdminLink, hrefUnder, useLocationUnder, type AdminLocation } from '../admin/router';
 import { ErrorState, ICON, Loading } from '../admin/ui';
 import { manageHref, SITES_DASHBOARD_HREF } from '../lib/manageLinks';
+import { SINGLE_SITE } from '../lib/singleSite';
 import { CataloguePage } from './CataloguePage';
 import { CustomerPage } from './CustomerPage';
 import { CustomersPage } from './CustomersPage';
 import { fetchManagedSite } from './manageApi';
+import { ManageLogin } from './ManageLogin';
 import { OrderPage } from './OrderPage';
 import { OrdersPage } from './OrdersPage';
 import { OverviewPage } from './OverviewPage';
@@ -196,7 +199,8 @@ export default function ManageApp({ siteId }: { siteId: string }) {
   const title = state.status === 'in' ? (route?.title ?? 'Page introuvable') : 'Gérer la boutique';
 
   useEffect(() => {
-    document.title = `${title}${siteName ? ` · ${siteName}` : ''} — Atelier Web`;
+    // The exported shop (step 31) carries no SiteForge brand.
+    document.title = `${title}${siteName ? ` · ${siteName}` : ''}${SINGLE_SITE ? '' : ' — Atelier Web'}`;
   }, [title, siteName]);
 
   // Each page change moves the focus to the main content, as a new page load would.
@@ -214,6 +218,17 @@ export default function ManageApp({ siteId }: { siteId: string }) {
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-sm">
         <Loading label="Chargement de votre boutique…" />
       </div>
+    );
+  }
+  if (state.status === 'out' && SINGLE_SITE) {
+    // The exported shop (step 31): no builder to log in on, so the space has its own form.
+    return (
+      <ManageLogin
+        onLoggedIn={() => {
+          setState({ status: 'checking' });
+          probe();
+        }}
+      />
     );
   }
   if (state.status !== 'in') {
@@ -235,12 +250,14 @@ export default function ManageApp({ siteId }: { siteId: string }) {
               : state.message}
           </p>
         )}
-        <a
-          href={SITES_DASHBOARD_HREF}
-          className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline"
-        >
-          {state.status === 'out' ? 'Se connecter' : 'Retour à mes sites'}
-        </a>
+        {!SINGLE_SITE && (
+          <a
+            href={SITES_DASHBOARD_HREF}
+            className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline"
+          >
+            {state.status === 'out' ? 'Se connecter' : 'Retour à mes sites'}
+          </a>
+        )}
       </main>
     );
   }
@@ -310,13 +327,28 @@ export default function ManageApp({ siteId }: { siteId: string }) {
               <span className="sr-only">(nouvel onglet)</span>
             </a>
           )}
-          <a
-            href={SITES_DASHBOARD_HREF}
-            className="flex min-h-11 items-center gap-2.5 font-medium text-slate-300 no-underline hover:text-white focus-visible:outline-blue-300"
-          >
-            <ArrowLeft className={ICON} strokeWidth={1.8} aria-hidden="true" />
-            Retour à mes sites
-          </a>
+          {SINGLE_SITE ? (
+            <button
+              type="button"
+              onClick={() => {
+                void logout()
+                  .catch(() => undefined)
+                  .then(() => setState({ status: 'out' }));
+              }}
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left font-medium text-slate-300 hover:text-white focus-visible:outline-blue-300"
+            >
+              <LogOut className={ICON} strokeWidth={1.8} aria-hidden="true" />
+              Se déconnecter
+            </button>
+          ) : (
+            <a
+              href={SITES_DASHBOARD_HREF}
+              className="flex min-h-11 items-center gap-2.5 font-medium text-slate-300 no-underline hover:text-white focus-visible:outline-blue-300"
+            >
+              <ArrowLeft className={ICON} strokeWidth={1.8} aria-hidden="true" />
+              Retour à mes sites
+            </a>
+          )}
         </div>
       </aside>
 

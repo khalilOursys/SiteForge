@@ -247,6 +247,87 @@
       }
     },
     {
+      "name": "Export site (Pack 1, published)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/zip"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Le client héberge son site lui-même\",\n  \"source\": \"published\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/sites/{{siteId}}/export",
+        "description": "« Exporter en projet React » (step 31, T061, decision `export-admin-only`) on a **showcase** site: `{ reason?, source? }`, `source` = `published` (default: the published snapshot, as online) or `draft` (the draft as Step 6 shows it). 200 `application/zip`, `Content-Disposition: attachment; filename=\"<subdomain>-site-react.zip\"`: one folder `<subdomain>-site-react/` with a Vite + React + TypeScript project (`src/site.json`, the engine copied from the platform, the custom design, the pictures in `public/api/files/images/`); `npm install` then `npm run dev`. In Postman use « Send and Download ». Logged as `site.export` `{ pack: 'pack1', source, reason? }` before the files are read. 409 « Ce site n’est pas publié : exportez son brouillon. » for `published` on a draft; 409 « Ce site n’a pas encore de contenu à exporter. » for a draft never generated; 409 deleted site; 404 unknown; 429 after 20 exports an hour per admin."
+      }
+    },
+    {
+      "name": "Export site (Pack 1, draft)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/zip"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"source\": \"draft\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/sites/{{siteId}}/export",
+        "description": "The same on a showcase site's **draft** (edits not yet republished included; also a site never published). 200 the zip; logged `{ pack: 'pack1', source: 'draft' }`."
+      }
+    },
+    {
+      "name": "Export shop (Pack 2)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/zip"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Le client quitte la plateforme\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/admin/sites/{{siteId}}/export",
+        "description": "« Exporter la boutique » (step 31, T062) on a **published Pack 2** site (`{{siteId}}` of an `ecommerce` site): 200 `application/zip` `<subdomain>-boutique.zip`, one folder `<subdomain>-boutique/` with the whole application locked to the shop (`shared/`, `backend/`, `frontend/`, `package-lock.json`, `.env.example`, `seed/site.json` with the catalogue, orders and shop customer accounts, the files in `storage/`; never a `.env`, the client's account or a secret); `npm install` then `npm start` without Docker. Always the published version: `source` is ignored. Logged as `site.export` `{ pack: 'pack2', source: 'published', reason? }`. 409 « Cette boutique n’est pas publiée… » for a draft shop."
+      }
+    },
+    {
       "name": "Action log",
       "request": {
         "method": "GET",
@@ -667,6 +748,75 @@
             },
             "url": "{{baseUrl}}/admin/sites/{{siteId}}/extend-trial",
             "description": "With a site never published, or whose subscription runs: 409; nothing logged."
+          }
+        },
+        {
+          "name": "Export site - not published (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"published\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/export",
+            "description": "On a showcase site that isn't published (or after Unpublish site): 409 « Ce site n’est pas publié : exportez son brouillon. ». On a Pack 2 site that isn't published, any `source`: 409 « Cette boutique n’est pas publiée : le projet exporté sert sa version publiée. Elle doit être publiée pour être exportée. ». Nothing is logged."
+          }
+        },
+        {
+          "name": "Export site - invalid source (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"autre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/{{siteId}}/export",
+            "description": "400 `message: [\"Version à exporter invalide : « published » ou « draft ».\"]`. Nothing is logged."
+          }
+        },
+        {
+          "name": "Export site - unknown site (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/admin/sites/00000000-0000-4000-8000-000000000000/export",
+            "description": "404 « Site introuvable. » (also for a malformed id). On a deleted site: 409 « Ce site est supprimé : restaurez-le d’abord. ». Without an admin session, or with a client's `sf_session` only: 401. The client has no export route (`POST /api/sites/:id/export` is 404)."
           }
         }
       ]

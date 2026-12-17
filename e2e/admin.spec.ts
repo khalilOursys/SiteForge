@@ -280,6 +280,26 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
     '5 jours de plus',
   );
 
+  // « Exporter la boutique » (step 31): the whole shop as a zip download, logged.
+  await page.getByRole('button', { name: /^Exporter la boutique/ }).click();
+  const exportDialog = page.getByRole('dialog');
+  await expect(
+    exportDialog.getByRole('heading', { name: `Exporter la boutique ${subdomain} ?` }),
+  ).toBeVisible();
+  // A shop is always exported from its published version: no choice to make.
+  await expect(exportDialog.getByRole('radio')).toHaveCount(0);
+  await exportDialog
+    .getByLabel('Motif, inscrit dans le journal (facultatif)')
+    .fill('Le client héberge sa boutique (test)');
+  await audit(page, testInfo, 'a11-dialogue-exporter-boutique');
+  const zipping = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: 'Télécharger l’export' }).click();
+  expect((await zipping).suggestedFilename()).toBe(`${subdomain}-boutique.zip`);
+  await expect(page.getByRole('status').filter({ hasText: 'Export de' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Journal de ce client' })).toContainText(
+    'Boutique complète',
+  );
+
   // Unpublish, with a reason.
   await page.getByRole('button', { name: /^Dépublier/ }).click();
   const dialog = page.getByRole('dialog');
@@ -297,6 +317,18 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
   await page.getByRole('button', { name: new RegExp(`^Restaurer le site ${deletedName}`) }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Restaurer le site' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'restauré' })).toBeVisible();
+
+  // That showcase site was never generated: its export says why it can't be made.
+  await page
+    .getByRole('button', { name: new RegExp(`^Exporter en projet React ${deletedName}`) })
+    .click();
+  const draftDialog = page.getByRole('dialog');
+  await draftDialog.getByRole('button', { name: 'Télécharger l’export' }).click();
+  await expect(draftDialog.getByRole('alert')).toHaveText(
+    'Ce site n’a pas encore de contenu à exporter.',
+  );
+  await page.keyboard.press('Escape');
+  await expect(draftDialog).toBeHidden();
 
   // GDPR export: a JSON download.
   await exportButton.click();
@@ -353,6 +385,7 @@ test('panneau d’administration : connexion, vue d’ensemble, clients, fiche, 
     'Site dépublié',
     'Restauration du site',
     'Export RGPD',
+    'Export du site',
   ]) {
     await expect(table.getByText(label, { exact: true }).first()).toBeVisible();
   }

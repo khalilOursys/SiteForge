@@ -18,11 +18,17 @@ export interface ConfirmRequest {
   reasonRequired?: boolean;
   /** A whole number asked before the « Motif » (« Nombre de jours »). */
   number?: { label: string; min: number; max: number; initial: number };
+  /** One option among a few, asked before the « Motif » (the export's version, step 31). */
+  choice?: {
+    legend: string;
+    options: { value: string; label: string; hint?: string }[];
+    initial: string;
+  };
   /**
-   * Runs the action with the « Motif » (may be empty unless required) and the number asked;
-   * throws an `ApiError` to show its message.
+   * Runs the action with the « Motif » (may be empty unless required), the number asked and the
+   * option chosen; throws an `ApiError` to show its message.
    */
-  run: (reason: string, number: number) => Promise<void>;
+  run: (reason: string, number: number, choice: string) => Promise<void>;
 }
 
 /**
@@ -41,6 +47,7 @@ export function ConfirmDialog({
   const opener = useRef<HTMLElement | null>(null);
   const [reason, setReason] = useState('');
   const [number, setNumber] = useState('');
+  const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ids = useId();
@@ -52,6 +59,7 @@ export function ConfirmDialog({
       opener.current = document.activeElement as HTMLElement | null;
       setReason('');
       setNumber(String(request.number?.initial ?? ''));
+      setChoice(request.choice?.initial ?? '');
       setError('');
       setBusy(false);
       element.showModal();
@@ -77,7 +85,7 @@ export function ConfirmDialog({
     setBusy(true);
     setError('');
     try {
-      await request.run(reason.trim(), Number(number));
+      await request.run(reason.trim(), Number(number), choice);
       dialog.current?.close();
     } catch (err) {
       setError(apiErrorMessage(err, 'L’action a échoué. Veuillez réessayer.'));
@@ -141,6 +149,34 @@ export function ConfirmDialog({
                 className={`${INPUT} max-w-32`}
               />
             </div>
+          )}
+          {request.choice && (
+            <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+              <legend className="mb-1.5 p-0 text-[13px] font-semibold text-slate-900">
+                {request.choice.legend}
+              </legend>
+              {request.choice.options.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50"
+                >
+                  <input
+                    type="radio"
+                    name={`${ids}-choice`}
+                    value={option.value}
+                    checked={choice === option.value}
+                    onChange={() => setChoice(option.value)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700"
+                  />
+                  <span className="flex flex-col">
+                    <span className="font-semibold text-slate-900">{option.label}</span>
+                    {option.hint && (
+                      <span className="text-[13px] text-slate-600">{option.hint}</span>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
           )}
           {!request.noReason && (
             <div className="flex flex-col gap-1.5">
