@@ -1,0 +1,101 @@
+# Production stack (step 14, T036 + T038): the SiteForge image, PostgreSQL 16 and Caddy in front.
+#   cp .env.prod.example .env.prod   # then fill it in
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+# Memory and CPU limits are sized for a 2 vCPU / 4 GB VPS (decision vps-size: provisional until the
+# VPS is chosen in step 15). Reasoning and how to resize them: docs/ops/docker.md, « Limits ».
+# Its own project name, so it never touches the dev database (docker-compose.yml, project `siteforge`).
+name: siteforge-prod
+
+# Bounded logs, so a noisy container can't fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  app:
+    image: ${IMAGE_REPO:-siteforge}:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Everything else the API reads (SITES_BASE_URL, BUILDER_URL, ADMIN_*, GEMINI_*, STRIPE_*…).
+    env_file: .env.prod
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-siteforge}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}@db:5432/${POSTGRES_DB:-siteforge}?schema=public
+      # Caddy runs in its own container: one proxy hop, not loopback.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # V8's heap stays well under the container's limit: the rest is for Chromium (design checks),
+      # native buffers (uploads, zips) and Node itself.
+      NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-1024}
+    volumes:
+      - app-data:/data
+    # No host port: only Caddy reaches the app, on the compose network.
+    expose:
+      - '3001'
+    # The healthcheck is the image's (GET /api/health).
+    mem_limit: ${APP_MEM_LIMIT:-2g}
+    memswap_limit: ${APP_MEM_LIMIT:-2g}
+    cpus: ${APP_CPUS:-1.5}
+    # Node's threads plus Chromium's processes and threads during a design check.
+    pids_limit: 512
+    logging: *logging
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-siteforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:-siteforge}
+    # Tuned to its memory limit: shared_buffers ≈ a quarter of it, few connections (one app).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=192MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - max_connections=50
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # Docker's default /dev/shm (64 MB) is too small for PostgreSQL's parallel queries.
+    shm_size: 128mb
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    mem_limit: ${DB_MEM_LIMIT:-768m}
+    memswap_limit: ${DB_MEM_LIMIT:-768m}
+    cpus: ${DB_CPUS:-1.0}
+    pids_limit: 256
+    logging: *logging
+
+  # Placeholder until step 15 (base domain, wildcard DNS, HTTPS): plain HTTP to the app.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: ${CADDY_MEM_LIMIT:-128m}
+    memswap_limit: ${CADDY_MEM_LIMIT:-128m}
+    cpus: ${CADDY_CPUS:-0.5}
+    pids_limit: 128
+    logging: *logging
+
+volumes:
+  app-data:
+  db-data:
+  caddy-data:
+  caddy-config:

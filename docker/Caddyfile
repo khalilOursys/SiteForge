@@ -1,0 +1,10 @@
+# Placeholder (step 14): plain HTTP on :80 to the app container, every host (the builder and
+# every <sub>.<base> site). Step 15 replaces it: the base domain, the wildcard, HTTPS.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	reverse_proxy app:3001
+}

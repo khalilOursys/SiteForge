@@ -55,3 +55,41 @@ docker inspect --format '{{.State.Health.Status}}' siteforge-image   # healthy
 ```
 
 Then open http://localhost:8080/ (builder) and http://localhost:8080/admin. A published site answers on `http://<sub>.localhost:8080/`. Clean up with `docker rm -f siteforge-image`, `docker volume rm siteforge-image-data` and `docker compose exec db dropdb -U siteforge siteforge_image`.
+
+## Production stack: `docker-compose.prod.yml`
+
+```bash
+cp .env.prod.example .env.prod          # fill it in; never commit it
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --wait
+docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+```
+
+The Compose project is named `siteforge-prod`, so it never touches the dev database (`docker-compose.yml`, project `siteforge`). It runs three services, each with `restart: unless-stopped` and logs capped at 3 × 10 MB:
+
+- **`app`**: the image `${IMAGE_REPO}:${IMAGE_TAG}` (`siteforge:local` by default), its files in the volume `app-data` on `/data`, with no port on the host, since only Caddy reaches it. Its `DATABASE_URL` is built from the `POSTGRES_*` variables. `TRUST_PROXY=1`, because Caddy is one hop away in another container, not on loopback. Every other line of `.env.prod` is passed to it (`env_file`). It starts once `db` is healthy, and its health check is the image's.
+- **`db`**: `postgres:16`, the volume `db-data`, a `pg_isready` health check, no port on the host, `/dev/shm` at 128 MB (Docker's 64 MB default is too small for parallel queries), and settings tuned to its limit (`shared_buffers=192MB`, `effective_cache_size=512MB`, `max_connections=50`).
+- **`caddy`**: `caddy:2` on `${HTTP_PORT}` / `${HTTPS_PORT}` (80 / 443). For now it is a placeholder: `docker/Caddyfile` forwards plain HTTP on every host to `app:3001`. Step 15 adds the base domain, the wildcard and HTTPS.
+
+`IMAGE_TAG` picks the image version to run. Building and pushing tagged images comes with the deployment (step 16).
+
+## Limits (T038)
+
+Every hosted site is served by the **one `app` container**: the builder, the API, the admin panel and every published site. A very busy site therefore shares its limits with all the other sites. What the limits guarantee is that the app, whatever the load, can't starve the **database** and **Caddy**, and that they can't starve the app either. Each container has its own memory ceiling: when the app goes over its own, only the app is killed and restarted, while PostgreSQL and Caddy keep running. Per-site isolation would need one container per site, which isn't planned. Between sites, the app's own protections apply: the rate limits, and the design checks run one at a time.
+
+Sized for **2 vCPU / 4 GB** (decision `vps-size`, **provisional** until the VPS is chosen in step 15):
+
+| Service | Memory (`mem_limit` = `memswap_limit`) | CPU (`cpus`) | PIDs | Why |
+|---|---|---|---|---|
+| `app` | 2 GB | 1.5 | 512 | Node at rest ≈ 200–250 MB. During a custom design's browser check (headless Chromium at 375 and 1280 px), measured at **568 MB and 104 PIDs** in this stack. The checks run one at a time (`DesignQualityService`'s queue). The rest is headroom for uploads, zips (site exports) and many requests at once. |
+| `db` | 768 MB | 1.0 | 256 | `shared_buffers` 192 MB (a quarter), connections capped at 50: one app, whose pool (node-postgres through Prisma's adapter) holds at most 10. |
+| `caddy` | 128 MB | 0.5 | 128 | A reverse proxy at ≈ 10 MB, with room for TLS and many connections (step 15). |
+| **Total** | **≈ 2.9 GB** | | | ≈ 1 GB left for the system, `dockerd` and the page cache, which also speeds up PostgreSQL. |
+
+- **Node's heap**: `NODE_OPTIONS=--max-old-space-size=1024` (`APP_HEAP_MB`) keeps V8's heap at half the container's limit. When the heap is full, Node itself stops with an error that names the cause, before the kernel kills the container. The other half is for Chromium, which runs outside Node's heap, for native buffers, and for Node itself.
+- **No swap**: `memswap_limit` equals `mem_limit`. A container over its limit is OOM-killed (exit code 137) and restarted by `restart: unless-stopped`, rather than slowing the whole VPS down by swapping.
+- **CPU** limits are ceilings, not reservations, so their sum (3.0) may exceed the 2 vCPUs. What matters is that the app alone can never take the whole machine: at least half a core always stays free for PostgreSQL and Caddy.
+- **PIDs**: a leak of processes or threads (Chromium starts several) stops at the limit instead of exhausting the host.
+- **Chromium and `/dev/shm`**: Playwright starts Chromium with `--disable-dev-shm-usage`, so the app's 64 MB default `/dev/shm` is enough. Chromium writes to `/tmp` instead.
+- **Resizing**: each limit is a variable in `.env.prod` (`APP_MEM_LIMIT`, `APP_HEAP_MB`, `APP_CPUS`, `DB_MEM_LIMIT`, `DB_CPUS`, `CADDY_MEM_LIMIT`, `CADDY_CPUS`). Keep `APP_HEAP_MB` at about half of `APP_MEM_LIMIT`, keep the memory total about 1 GB under the VPS's RAM, and on a bigger `db` raise `shared_buffers` with it (in `docker-compose.prod.yml`). Then run `up -d` again.
+
+Check them on a running stack: `docker stats`, or `docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}' siteforge-prod-app-1`. The memory test, which shows that an over-limit container restarts while the others keep running, is recorded in [`limits-test.md`](limits-test.md).

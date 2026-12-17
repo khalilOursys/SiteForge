@@ -36,3 +36,5 @@ backlog.md
 Dockerfile
 .dockerignore
 docker-compose*.yml
+docker/Caddyfile
+docker/*.compose.yml

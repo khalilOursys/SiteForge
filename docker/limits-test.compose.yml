@@ -1,0 +1,22 @@
+# Memory limit test (step 14, T038), never deployed: a throwaway service in the production compose
+# project with a 64 MB limit, which allocates memory until the kernel kills it, then restarts.
+#   docker compose -f docker-compose.prod.yml -f docker/limits-test.compose.yml --env-file .env.prod up -d memhog
+# Commands and recorded output: docs/ops/limits-test.md.
+services:
+  memhog:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
+    # 4 MB more every 100 ms, written to (so the pages are really used), outside V8's heap.
+    command:
+      - node
+      - -e
+      - |
+        const kept = [];
+        console.log('memhog: start, limit 64 MB');
+        setInterval(() => {
+          kept.push(Buffer.alloc(4 * 1024 * 1024, 1));
+          console.log('memhog: ' + kept.length * 4 + ' MB');
+        }, 100);
