@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import cookieParser from 'cookie-parser';
 import type { Express } from 'express';
+import { builderApp, serveBuilderEnabled } from './builder-app';
 import { DEFAULT_PUBLIC_SITE_DIR, publicSitePages } from './publishing/public-site-pages';
 import { PublicSiteResolver } from './publishing/public-site.resolver';
 import { SitesUrlService } from './sites/sites-url.service';
@@ -28,12 +29,12 @@ export function configureApp(app: INestApplication): void {
   // Published sites' pages on `<sub>.<base>` hosts, outside /api (step 13; server-rendered HTML
   // since step 38), with the runtime and fonts built by Vite (PUBLIC_SITE_DIR, default
   // ../frontend/dist), or the French 404 page.
-  app.use(
-    publicSitePages(
-      app.get(PublicSiteResolver),
-      app.get(SitesUrlService),
-      config.get<string>('PUBLIC_SITE_DIR')?.trim() || DEFAULT_PUBLIC_SITE_DIR,
-    ),
-  );
+  const bundleDir = config.get<string>('PUBLIC_SITE_DIR')?.trim() || DEFAULT_PUBLIC_SITE_DIR;
+  app.use(publicSitePages(app.get(PublicSiteResolver), app.get(SitesUrlService), bundleDir));
+  // In production (the Docker image, step 14) the builder's own build on the other hosts too:
+  // the React app, `/admin`, `/sites/<id>/gerer`. In dev Vite serves it on :3000.
+  if (serveBuilderEnabled(config.get<string>('SERVE_BUILDER'), process.env.NODE_ENV)) {
+    app.use(builderApp(bundleDir));
+  }
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 }

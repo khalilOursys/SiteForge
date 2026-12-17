@@ -26,7 +26,7 @@ Step 03 is `done` since 2026-12-16 (decision `step03-now`), but the second group
 | 11 | Real Gemini key and prompts | T027 | MVP | 07 | None | done |
 | 12 | Replace localStorage and mocks with the API | T028 | MVP | 04, 05, 07, 09 | Everything is in localStorage | done |
 | 13 | Publish on a subdomain, unpublish, drafts | T021, T022, T023 | MVP | 06, 09, 12 | Simulated publishing viewer | done |
-| 14 | Dockerfile and container limits | T036, T038 | MVP | 01, 02, 03 | None | todo |
+| 14 | Dockerfile and container limits (started on 2026-12-17 ahead of 33, 30, 46 and 34, decision `step14-now`) | T036, T038 | MVP | 01, 02, 03 | None | done |
 | 15 | VPS + Caddy, serving sites, runbook | T030, T039, T031 | MVP | 13, 14 | None | todo |
 | 16 | CI: Docker Hub and deploy over SSH | T037, T035 | MVP | 14, 15 | None | todo |
 | 17 | Backups, restore test, alerts | T032, T040, T033 | MVP | 15 | None | todo |
