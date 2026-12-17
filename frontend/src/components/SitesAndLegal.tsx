@@ -366,8 +366,18 @@ const PRIVACY_SECTIONS: LegalSection[] = [
             ;
           </li>
           <li>
-            plus tard, à un prestataire d’envoi d’e-mails (notifications) :{' '}
-            <ToComplete what="nom du prestataire, lorsqu’il sera choisi" />.
+            à Stripe (Stripe Connect), lorsque votre boutique accepte le paiement en ligne : Stripe
+            ouvre votre propre compte de paiement, vérifie lui-même votre identité et votre
+            entreprise sur ses pages, puis encaisse directement sur ce compte les paiements de vos
+            clients ; nous lui transmettons le nom de votre boutique, l’adresse de votre site et le
+            détail de chaque commande payée en ligne, et n’accédons jamais aux données de carte ;
+          </li>
+          <li>
+            à Brevo (Sendinblue SAS, France), notre prestataire d’envoi d’e-mails : il reçoit
+            l’adresse du destinataire et le contenu des e-mails que la plateforme envoie pour vos
+            sites (nouvelles commandes et messages de contact pour vous ; confirmations de commande,
+            de paiement, d’annulation et de remboursement, et liens de nouveau mot de passe pour vos
+            clients).
           </li>
         </ul>
       </>
@@ -413,6 +423,10 @@ const PRIVACY_SECTIONS: LegalSection[] = [
           <ToComplete what="durée de conservation du journal d’administration" />.
         </li>
         <li>Vérifications de noms de domaine : 10 minutes.</li>
+        <li>
+          E-mails envoyés par la plateforme : leur contenu est effacé dès l’envoi ; l’adresse du
+          destinataire, l’objet et la date sont gardés 90 jours pour suivre les envois.
+        </li>
         <li>
           Sauvegardes : les données effacées définitivement restent dans les sauvegardes de la base
           de données et des fichiers jusqu’à leur renouvellement, soit au plus{' '}

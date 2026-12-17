@@ -198,6 +198,39 @@ export class ShopAccountController {
   }
 
   /**
+   * `POST …/account/password-reset` `{ email }` → 202 with the same message whether an account
+   * uses the address or not (step 28); the link goes by e-mail. 400 for a malformed address.
+   */
+  @RateLimit('customer-reset')
+  @Post('password-reset')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async requestPasswordReset(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @ViewerClient() viewer: AuthClient | null,
+  ): Promise<{ message: string }> {
+    const shop = await this.catalogue.findShop(id, viewer?.id ?? null);
+    await this.customers.requestPasswordReset(shop, body);
+    return { message: CUSTOMER_MESSAGES.resetSent };
+  }
+
+  /**
+   * `POST …/account/password-reset/confirm` `{ token, password }` → 204; 400 `resetInvalid` for a
+   * link that no longer works. Every session of the customer ends; they log in with the new one.
+   */
+  @RateLimit('customer-auth')
+  @Post('password-reset/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @ViewerClient() viewer: AuthClient | null,
+  ): Promise<void> {
+    const shop = await this.catalogue.findShop(id, viewer?.id ?? null);
+    await this.customers.resetPassword(shop.id, body);
+  }
+
+  /**
    * The shop (404 rules of the public routes), then the customer of the cookie on it: 401 without
    * one, 403 while the password is temporary unless the route allows it.
    */

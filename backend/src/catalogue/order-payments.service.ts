@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { SHOP_PAYMENT_MESSAGES, type ShopOrder } from '@siteforge/shared';
+import { SiteEmailsService } from '../email/site-emails.service';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -54,6 +55,7 @@ export class OrderPaymentsService {
     private readonly gateway: ShopPaymentsGateway,
     private readonly urls: SitesUrlService,
     private readonly catalogue: CatalogueService,
+    private readonly emails: SiteEmailsService,
   ) {}
 
   /** Online payment can be offered for this shop right now (Stripe set up, account, address). */
@@ -208,17 +210,26 @@ export class OrderPaymentsService {
    */
   async markRefunded(accountId: string | null, paymentIntentId: string | null): Promise<boolean> {
     if (!accountId || !paymentIntentId) return false;
-    const { count } = await this.prisma.order.updateMany({
-      where: {
-        stripePaymentIntentId: paymentIntentId,
-        paymentMethod: 'online',
-        paymentStatus: 'paid',
-        site: { is: { stripeAccountId: accountId } },
-      },
-      data: { paymentStatus: 'refunded' },
-    });
-    if (count > 0) this.logger.log(`Payment ${paymentIntentId} refunded`);
-    return count > 0;
+    const where = {
+      stripePaymentIntentId: paymentIntentId,
+      paymentMethod: 'online',
+      paymentStatus: 'paid',
+      site: { is: { stripeAccountId: accountId } },
+    } as const;
+    const orders = await this.prisma.order.findMany({ where, select: { id: true } });
+    let refunded = 0;
+    for (const order of orders) {
+      // Filtered again on the status: a replay running alongside changes it once.
+      const { count } = await this.prisma.order.updateMany({
+        where: { ...where, id: order.id },
+        data: { paymentStatus: 'refunded' },
+      });
+      if (count === 0) continue;
+      refunded++;
+      await this.emails.orderRefunded(order.id);
+    }
+    if (refunded > 0) this.logger.log(`Payment ${paymentIntentId} refunded`);
+    return refunded > 0;
   }
 
   /**
@@ -276,7 +287,11 @@ export class OrderPaymentsService {
       where: { id: orderId, paymentMethod: 'online', paymentStatus: { in: ['pending', 'failed'] } },
       data: { paymentStatus: 'paid', paidAt: new Date(), stripePaymentIntentId: paymentIntentId },
     });
-    if (count > 0) this.logger.log(`Order ${orderId} paid online`);
+    if (count > 0) {
+      this.logger.log(`Order ${orderId} paid online`);
+      // « Paiement reçu » and « Nouvelle commande payée », once (never throws).
+      await this.emails.orderPaid(orderId);
+    }
     return count > 0;
   }
 

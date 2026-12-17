@@ -40,7 +40,7 @@ Step 03 is `done` since 2026-12-16 (decision `step03-now`), but the second group
 | 25 | Shop sections in the generator (T054, the orders, moved to step 49; decision `shop-management-panel`) | T055 | V1 | 24, 49 | None | done |
 | 26 | Custom domains with verification and TLS | T045 | V1 | 15 | None | todo |
 | 27 | Choose the payment provider and VAT (taken off hold on 2026-12-17, decision `step27-now`: the shops offer both online payment and payment at delivery or pickup, decision `shop-payment-modes`; chosen: Stripe Connect, no commission, decisions `payment-provider` and `shop-vat-display`, `docs/spec/paiement-tva.md`; the custom designs past the 3 free ones are now priced by step 47, decision `paid-designs-step`) | T056 | Later | 10 | None | done |
-| 28 | Hosted payment, webhooks, emails | T057, T058 | Later | 24, 25, 27, 40, 49 | « Bientôt disponible » placeholder | in progress |
+| 28 | Hosted payment, webhooks, emails | T057, T058 | Later | 24, 25, 27, 40, 49 | « Bientôt disponible » placeholder | blocked (real Brevo sending: key and sender domain) |
 | 29 | Object storage for files | T059 | Later | 05, 17 | None | todo |
 | 30 | English interface | T060 | Later | none | None | todo |
 | 31 | Site export without Docker by the platform admin: Pack 1 as a React project, Pack 2 shop with `npm start` (admin panel button, logged; decisions `export-admin-only`, `pack2-export-no-docker`) | T061, T062 | Later | 06, 22, 24, 25, 40, 49 | None | done |

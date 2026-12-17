@@ -13,6 +13,7 @@ import {
   type VatStatus,
 } from '@siteforge/shared';
 import { Prisma } from '../generated/prisma/client';
+import { SiteEmailsService } from '../email/site-emails.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { toShopOrder } from './catalogue.mappers';
 import { CatalogueService } from './catalogue.service';
@@ -67,6 +68,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly catalogue: CatalogueService,
     private readonly payments: OrderPaymentsService,
+    private readonly emails: SiteEmailsService,
   ) {}
 
   /** A site's orders, newest first, for the account export (site ownership already checked). */
@@ -168,6 +170,8 @@ export class OrdersService {
           });
         });
         const checkoutUrl = online ? await this.payments.startCheckout(shop, order) : null;
+        // In person: confirmed now (an online order's e-mails wait for its payment). Never throws.
+        if (!online) await this.emails.orderPlaced(order.id);
         return { ...toShopOrder(order), checkoutUrl };
       } catch (error) {
         // A reference already used on this site (40 random bits: very rare): try a new one.

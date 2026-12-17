@@ -277,7 +277,7 @@ panneau d’administration) et l’API (`backend/test/manage.e2e-spec.ts`,
 | 13.8 | « Produits » et « Catégories » : les mêmes formulaires qu’à l’étape 7, sur les mêmes données. | OK | OK | Écran `49-manage-products`. |
 | 13.9 | Aux deux tailles, sur tous les écrans de l’espace : pas de défilement horizontal, aucune cible sous 44 px, aucune violation axe grave ou critique ; rien sur les clients ou les commandes n’est gardé dans le navigateur. | OK | OK | Écrans `49-manage-…`. |
 
-## 14. Paiement et TVA d’une boutique (étape 28, T057 et T058, parties A et B)
+## 14. Paiement et TVA d’une boutique, e-mails (étape 28, T057 et T058)
 
 Ajouté à l’étape 28. Réglages dans l’onglet **« Paiement et TVA »** de l’étape 7 ; le paiement en
 ligne passe par le compte Stripe du commerçant (Stripe Connect, mode test en développement), le
@@ -285,7 +285,8 @@ paiement à la livraison ou au retrait reste possible. Vérifié par `e2e/shop-p
 (`npm run e2e`, écrans `28-…`) et l’API (`backend/test/shop-payments.e2e-spec.ts`, Stripe
 remplacé par un faux). Les webhooks Stripe Connect (partie B) : `backend/test/shop-payment-webhooks.e2e-spec.ts`
 (événements signés comme Stripe) et le panneau d’administration (`e2e/admin.spec.ts`). Les e-mails
-(partie C) viendront ensuite.
+(partie C) : `backend/test/shop-emails.e2e-spec.ts` (envoi remplacé par un faux) et
+`e2e/shop-emails.spec.ts` (sans clé Brevo, les e-mails sont écrits dans `e2e/.data/emails/`).
 
 | # | Point à vérifier | Ordinateur | Mobile (375 px) | Note / ticket |
 |---|---|---|---|---|
@@ -298,6 +299,10 @@ remplacé par un faux). Les webhooks Stripe Connect (partie B) : `backend/test/s
 | 14.7 | Webhooks (API) : `POST /api/webhooks/shop-payments` refuse une signature absente, fausse ou d’un autre secret (400) ; un paiement réussi → « Payée » une seule fois, même rejoué ; une session d’un autre compte Stripe est ignorée ; paiement différé réussi → « Payée », échoué → commande annulée et stock remis une fois ; session expirée → annulée, stock remis une fois ; remboursement total → « Remboursée » (partiel : inchangé) ; `account.updated` relit le compte et la boutique cesse ou recommence à proposer le paiement en ligne ; un traitement en échec est rejoué par Stripe. | OK | — | `shop-payment-webhooks.e2e-spec.ts` (12 tests). |
 | 14.8 | « Gérer » : annuler une commande en ligne encore « Paiement en cours » expire sa session Stripe, passe le paiement à « Paiement non abouti » et remet le stock une seule fois. | OK | — | Même fichier. |
 | 14.9 | Administration, fiche client : sur la carte d’une boutique, « Paiements de la boutique », « Compte Stripe de la boutique » (état et `acct_…`) et la TVA ; dans les commandes, le statut de paiement sous le statut ; le détail affiche « Paiement » (mode, statut, date, « Référence Stripe » `pi_…`). Lecture seule, aucune donnée de carte ni clé. | OK | OK | Écrans `a04-fiche-client`, `a04b-fiche-client-commande`. |
+| 14.10 | E-mails de commande (API, faux envoi) : commande à régler en personne → « Votre commande CMD-… chez … » au client (lignes, total, TVA ou mention de franchise, moyens acceptés, coordonnées de la boutique, réponse à la boutique) et « Nouvelle commande … » au propriétaire (lien vers « Gérer », réponse au client) ; commande en ligne → rien tant que le paiement est en cours, puis « Paiement reçu » et « Nouvelle commande payée » une seule fois, même rejoués ; remboursement complet → « Remboursement » ; annulation dans « Gérer » d’une commande confirmée → « … a été annulée », pas pour une commande en ligne jamais payée. | OK | OK | `test/shop-emails.e2e-spec.ts`. |
+| 14.11 | Envoi fiable : un échec passager est réessayé (1, 5, 15, 60, 180 min), un refus définitif abandonné, la commande réussit toujours ; le contenu d’un e-mail envoyé est effacé, les lignes supprimées après 90 jours ; un message du formulaire de contact est envoyé au propriétaire. Sans `BREVO_API_KEY` / `EMAIL_FROM`, les e-mails sont écrits dans `DATA_DIR/emails/`. | OK | OK | `test/shop-emails.e2e-spec.ts`. |
+| 14.12 | « Mot de passe oublié ? » sur `/connexion` : la fenêtre reprend l’adresse saisie, « Recevoir le lien » affiche le même message que le compte existe ou non ; le lien de l’e-mail (`/connexion#reinitialiser=…`, retiré de la barre d’adresse) ouvre « Nouveau mot de passe » ; le nouveau mot de passe fonctionne, l’ancien non, le lien ne sert qu’une fois ; lien expiré, remplacé ou d’une autre boutique refusé ; 3 demandes par adresse et par quart d’heure. La fenêtre défile sur mobile. | OK | OK | Écrans `28-mot-de-passe-oublie`, `28-nouveau-mot-de-passe` ; `e2e/shop-emails.spec.ts`. |
+| 14.13 | Politiques de confidentialité : celle de la plateforme cite Stripe Connect et Brevo, et la conservation des e-mails ; celle des sites cite Brevo (et, pour une boutique, Stripe pour le paiement en ligne). | OK | OK | Relu dans le code (`SitesAndLegal.tsx`, `site-legal-text.ts`). |
 | 14.10 | Paiement réel en mode test Stripe, de bout en bout : commande en ligne sur une boutique publiée liée à un compte connecté de test (`?refresh=true` relit le compte chez Stripe : « Paiements en ligne actifs ») ; Stripe Checkout au nom du commerçant (paiement direct, 13,00 €), carte 4242 ; retour sur `/commande` « Paiement reçu — Merci, votre commande est payée » ; le webhook `checkout.session.completed` passe la commande à « Payée » (0,1 s avant la page de retour) ; un remboursement fait chez Stripe → `charge.refunded` → « Remboursée » ; `account.updated` relit le compte. | OK | OK | 2026-12-17, `stripe listen --forward-connect-to localhost:3001/api/webhooks/shop-payments`, compte de test Standard du bac à sable `acct_1UmdLWFyIozX0dMU` (l’inscription hébergée Stripe n’est pas refaite en réel : couverte par les tests avec un faux Stripe). Commande `CMD-X3Y2XLHQ` de la boutique de démonstration « Épicerie Test Stripe » (compte démo local). |
 
 ## Résultat du passage du 2026-12-16 (étape 49)

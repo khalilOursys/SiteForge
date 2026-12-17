@@ -25,6 +25,7 @@ import {
   type OrderStatus,
 } from '@siteforge/shared';
 import { createHash } from 'node:crypto';
+import { SiteEmailsService } from '../email/site-emails.service';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toShopOrder } from './catalogue.mappers';
@@ -129,6 +130,7 @@ export class ManageOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly payments: OrderPaymentsService,
+    private readonly emails: SiteEmailsService,
   ) {}
 
   /** `?q=&status=&sort=&page=`; 400 with a French message on a bad parameter. */
@@ -211,15 +213,15 @@ export class ManageOrdersService {
       });
       return toManageOrderDetail(updated);
     });
+    if (to !== 'cancelled') return detail;
     // An online order still waiting for its payment: its Checkout session can't be paid any more.
-    if (
-      to === 'cancelled' &&
-      detail.paymentMethod === 'online' &&
-      detail.paymentStatus === 'pending'
-    ) {
+    // Never confirmed to the customer, so no cancellation e-mail (a payment that slips in
+    // meanwhile sends « Paiement reçu » with the cancellation note instead).
+    if (detail.paymentMethod === 'online' && detail.paymentStatus === 'pending') {
       await this.payments.afterOwnerCancel(detail.id);
       return this.detail(siteId, detail.id);
     }
+    await this.emails.orderCancelled(detail.id);
     return detail;
   }
 

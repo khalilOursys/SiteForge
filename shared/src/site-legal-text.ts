@@ -208,6 +208,24 @@ function privacySection(input: LegalTextInput, name: string): Omit<LegalSection,
       ),
     );
   }
+  // Step 28: the e-mails go through Brevo, an online payment through the shop's own Stripe account.
+  const recipients: LegalParagraph[] = [
+    p(
+      `Vos données sont destinées à ${name} uniquement. Elles sont hébergées par le prestataire technique du site (voir les mentions légales), qui agit pour le compte de ${name}. Elles ne sont ni vendues ni cédées.`,
+    ),
+    p(
+      input.hasShop
+        ? 'Les e-mails de ce site (confirmation de commande, paiement, annulation, lien pour choisir un nouveau mot de passe, et la transmission de vos messages à la boutique) sont envoyés par Brevo (Sendinblue SAS, France), prestataire d’envoi d’e-mails, qui reçoit votre adresse e-mail et le contenu de ces messages.'
+        : `Vos messages sont transmis à ${name} par e-mail, envoyé par Brevo (Sendinblue SAS, France), prestataire d’envoi d’e-mails, qui reçoit votre nom, votre adresse e-mail et votre message.`,
+    ),
+  ];
+  if (input.hasShop) {
+    recipients.push(
+      p(
+        `Si vous payez en ligne, le paiement est traité par Stripe, prestataire de paiement de ${name} : vous saisissez les données de votre carte sur la page sécurisée de Stripe, qui les recueille lui-même ; ${name} ne les reçoit jamais. Stripe reçoit aussi votre adresse e-mail et le montant de la commande, et peut traiter des données hors de l’Union européenne dans le cadre de garanties appropriées.`,
+      ),
+    );
+  }
   const storage: LegalParagraph[] = [
     p('Ce site n’utilise pas de cookie publicitaire ni d’outil de mesure d’audience.'),
   ];
@@ -246,13 +264,7 @@ function privacySection(input: LegalTextInput, name: string): Omit<LegalSection,
         list: uses,
       }),
       article('Durée de conservation', { paragraphs: keep }),
-      article('Destinataires', {
-        paragraphs: [
-          p(
-            `Vos données sont destinées à ${name} uniquement. Elles sont hébergées par le prestataire technique du site (voir les mentions légales), qui agit pour le compte de ${name}. Elles ne sont ni vendues ni cédées.`,
-          ),
-        ],
-      }),
+      article('Destinataires', { paragraphs: recipients }),
       article('Cookies et stockage local', { paragraphs: storage }),
       article('Vos droits', {
         paragraphs: [

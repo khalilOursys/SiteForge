@@ -254,6 +254,52 @@
       }
     },
     {
+      "name": "Forgot password - ask for a link",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/password-reset",
+        "description": "Step 28. 202 `{ message }` « Si un compte existe avec cette adresse, vous allez recevoir un e-mail avec un lien valable une heure. », the same whether an account of this shop uses the address or not. For an account, the e-mail carries `<site>/connexion#reinitialiser=<token>` (valid 60 minutes, single use, replaces an earlier link). Without `BREVO_API_KEY` / `EMAIL_FROM` the e-mail is written to `backend/data/emails/`: copy the token from it into the `customerResetToken` environment variable. 400 malformed address; 429 after 3 requests per 15 minutes per IP + site + address (10 per IP).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{customerEmail}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Forgot password - choose the new password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/public/sites/{{siteId}}/account/password-reset/confirm",
+        "description": "Step 28. 204: the new password is saved, the link is used up, `mustChangePassword` lifted and every session of the customer ended (log in again). 400 « Ce lien n’est plus valable… » for an unknown, used, replaced, expired or other shop's token; 400 under 8 characters.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"{{customerResetToken}}\",\n  \"password\": \"{{customerPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "Delete account",
       "request": {
         "method": "DELETE",
@@ -419,6 +465,29 @@
             "header": [],
             "url": "{{baseUrl}}/sites/{{siteId}}/customers/00000000-0000-4000-8000-000000000000/temporary-password",
             "description": "Builder session. 404 « Client introuvable. »"
+          }
+        },
+        {
+          "name": "Forgot password - invalid link (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/public/sites/{{siteId}}/account/password-reset/confirm",
+            "description": "400 `message: [« Ce lien n’est plus valable. Demandez-en un nouveau depuis « Mot de passe oublié ? ». »]`: a well-formed token that no account holds.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\n  \"password\": \"nouveau-motdepasse\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]

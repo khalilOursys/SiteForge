@@ -6,7 +6,8 @@ import type { AuthRequest } from '../auth/auth.types';
 /**
  * Rate limits (decision `rate-limits`). Opt-in: a route is limited only when it's marked
  * `@RateLimit('auth' | 'generation' | 'contact' | 'domain' | 'catalogue' | 'order' | 'public-site'
- * | 'admin-auth' | 'admin-password' | 'admin-export' | 'customer-auth' | 'billing')`, and then by
+ * | 'admin-auth' | 'admin-password' | 'admin-export' | 'customer-auth' | 'customer-reset'
+ * | 'billing')`, and then by
  * every rule of that group. Counters are shared by all the routes of a group (register and login
  * draw on one budget).
  */
@@ -22,6 +23,7 @@ export type RateLimitGroup =
   | 'admin-password'
   | 'admin-export'
   | 'customer-auth'
+  | 'customer-reset'
   | 'billing';
 
 export interface RateLimitRule {
@@ -57,6 +59,8 @@ export const RATE_LIMIT_MESSAGES: Record<RateLimitGroup, string> = {
   'admin-export':
     'Trop d’exports demandés. Veuillez patienter quelques minutes avant de réessayer.',
   'customer-auth': CUSTOMER_MESSAGES.tooManyAttempts,
+  'customer-reset':
+    'Trop de demandes de lien. Veuillez patienter quelques minutes avant de réessayer.',
   billing: 'Trop de demandes de paiement. Veuillez patienter quelques minutes avant de réessayer.',
 };
 
@@ -214,6 +218,22 @@ export const RATE_LIMIT_RULES: Record<RateLimitGroup, RateLimitRule[]> = {
       name: 'customer-auth-ip',
       limit: 20,
       windowMs: MINUTE_MS,
+      tracker: (req) => normalizeIp(req.ip),
+    },
+  ],
+  // « Mot de passe oublié ? » (step 28): each request may send an e-mail, so 3 per 15 minutes per
+  // IP + shop + address (no mailbox flooded) and 10 per 15 minutes per IP.
+  'customer-reset': [
+    {
+      name: 'customer-reset-ip-email',
+      limit: 3,
+      windowMs: 15 * MINUTE_MS,
+      tracker: (req) => `${normalizeIp(req.ip)}|${siteIdOf(req)}|${emailOf(req)}`,
+    },
+    {
+      name: 'customer-reset-ip',
+      limit: 10,
+      windowMs: 15 * MINUTE_MS,
       tracker: (req) => normalizeIp(req.ip),
     },
   ],

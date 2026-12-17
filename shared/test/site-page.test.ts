@@ -1455,7 +1455,13 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(html.includes('<meta name="robots" content="noindex">'));
     assert.ok(!html.includes('rel="canonical"'));
     assert.ok(body.includes('data-sf="login-page" data-site="site-1"'));
-    assert.equal(body.match(/<h1[ >]/g)?.length, 1, 'one h1: « Connexion »');
+    // One h1 shown at a time: « Connexion », or « Nouveau mot de passe » that the runtime shows
+    // in place of the cards for an e-mailed link (step 28).
+    assert.equal(
+      body.match(/<h1[ >]/g)?.length,
+      2,
+      'h1: « Connexion » and « Nouveau mot de passe »',
+    );
     assert.ok(body.includes('id="sf-login-title">Connexion</h1>'));
     assert.ok(body.includes('id="sf-signup-title">Créer un compte</h2>'));
     assert.ok(body.includes('<p class="sf-eyebrow">Les Blés d’Or</p>'));
@@ -1466,7 +1472,15 @@ describe('shop pages (Pack 2)', () => {
     assert.ok(body.includes('name="privacyVersion" value="2026-12-08"'));
     assert.ok(body.includes('data-sf-password-change tabindex="-1"'));
     assert.ok(/data-sf-password-change[^>]*hidden>/.test(body));
-    // « Mot de passe oublié ? »: the shop's phone and e-mail, and its contact page.
+    // The new password from the e-mailed link (step 28), hidden until the runtime shows it.
+    assert.ok(/data-sf-password-reset[^>]*hidden>/.test(body));
+    assert.ok(body.includes('id="sf-reset-title">Nouveau mot de passe</h1>'));
+    assert.ok(body.includes('id="sf-reset-newPassword" name="newPassword" type="password"'));
+    // « Mot de passe oublié ? »: a link by e-mail (step 28), and the shop's phone, e-mail and
+    // contact page for the owner's temporary password.
+    assert.ok(body.includes('data-sf-forgot-form novalidate'));
+    assert.ok(body.includes('id="sf-forgot-email" name="email" type="email"'));
+    assert.ok(body.includes('>Recevoir le lien</button>'));
     assert.ok(body.includes('data-sf-open="sf-forgot">Mot de passe oublié ?</button>'));
     assert.ok(body.includes('id="sf-forgot" data-sf="menu" data-sf-any-width hidden'));
     assert.ok(body.includes('href="tel:0478123456">'));

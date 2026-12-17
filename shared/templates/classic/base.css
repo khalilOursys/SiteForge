@@ -780,6 +780,15 @@ main:focus {
   opacity: 1;
 }
 
+/* A window with a form (« Mot de passe oublié ? », step 28): it scrolls inside on a short screen
+   instead of pushing its last buttons out of reach. */
+.sf-menu--dialog .sf-menu__panel {
+  max-height: calc(100vh - 2 * clamp(1rem, 10vh, 6rem));
+  max-height: calc(100dvh - 2 * clamp(1rem, 10vh, 6rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .sf-searchform {
   display: flex;
   gap: 0.5rem;

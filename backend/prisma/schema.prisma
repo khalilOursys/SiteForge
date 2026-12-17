@@ -274,9 +274,9 @@ model Site {
   stripeDetailsSubmitted Boolean   @default(false) @map("stripe_details_submitted")
   /// Soft deletion (step 22, T047): set by « Supprimer », hidden from every query, restorable for
   /// `RECOVERY_DAYS` (shared), then erased with its files by the daily purge. Null otherwise.
-  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   client          Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
   pages           Page[]
@@ -286,6 +286,7 @@ model Site {
   orders          Order[]
   customers       ShopCustomer[]
   designs         SiteDesign[]     @relation("SiteDesigns")
+  emails          OutgoingEmail[]
   subscription    Subscription?
   activeDesign    SiteDesign?      @relation("SiteActiveDesign", fields: [activeDesignId], references: [id], onDelete: SetNull)
 
@@ -486,8 +487,8 @@ model Order {
   /// When an open Checkout session stops holding the stock (its `expires_at`).
   paymentExpiresAt        DateTime?     @map("payment_expires_at") @db.Timestamptz(3)
   paidAt                  DateTime?     @map("paid_at") @db.Timestamptz(3)
-  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt               DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   /// The shop customer logged in when the order was placed (step 38, T080); null for a guest order
   /// (decision `customer-account-optional`: never linked afterwards) and once the account is deleted.
@@ -627,28 +628,32 @@ model AdminAction {
 /// the same e-mail on two shops is two accounts. Deleted with the site; deleting the account keeps
 /// its orders for the shop, unlinked.
 model ShopCustomer {
-  id                 String   @id @default(uuid()) @db.Uuid
-  siteId             String   @map("site_id") @db.Uuid
-  firstName          String   @map("first_name")
-  lastName           String   @map("last_name")
+  id                 String    @id @default(uuid()) @db.Uuid
+  siteId             String    @map("site_id") @db.Uuid
+  firstName          String    @map("first_name")
+  lastName           String    @map("last_name")
   /// Lowercased; unique per site.
   email              String
   /// French number, stored as « 06 12 34 56 78 ».
   phone              String
   /// Argon2id hash (PHC string). Never the raw password.
-  passwordHash       String   @map("password_hash")
+  passwordHash       String    @map("password_hash")
   /// Set by the owner's temporary password (decision `customer-password-reset`): the customer must
   /// choose a new one before using the account.
-  mustChangePassword Boolean  @default(false) @map("must_change_password")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  /// « Mot de passe oublié ? » (step 28): hex SHA-256 of the single-use token e-mailed to the
+  /// customer, never the token itself; cleared when used or replaced by a newer request.
+  resetTokenHash     String?   @unique @map("reset_token_hash")
+  resetExpiresAt     DateTime? @map("reset_expires_at") @db.Timestamptz(3)
   /// Saved delivery address: the three are set together or all null.
   address            String?
-  postalCode         String?  @map("postal_code")
+  postalCode         String?   @map("postal_code")
   city               String?
   /// When the customer accepted the shop's privacy policy, and which version (`SHOP_PRIVACY_VERSION`).
-  privacyAcceptedAt  DateTime @map("privacy_accepted_at") @db.Timestamptz(3)
-  privacyVersion     String   @map("privacy_version")
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  privacyAcceptedAt  DateTime  @map("privacy_accepted_at") @db.Timestamptz(3)
+  privacyVersion     String    @map("privacy_version")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   site     Site                  @relation(fields: [siteId], references: [id], onDelete: Cascade)
   sessions ShopCustomerSession[]
@@ -738,34 +743,34 @@ model SiteDesign {
 /// outlives the site's purge (`site_id` set to null) so that recreating a site under the same
 /// business name doesn't give a new trial (`trial_key`, decision `billing-scope`).
 model Subscription {
-  id                   String    @id @default(uuid()) @db.Uuid
+  id                      String    @id @default(uuid()) @db.Uuid
   /// Null once the site is purged (step 22): the row only keeps the trial then.
-  siteId               String?   @unique @map("site_id") @db.Uuid
-  clientId             String    @map("client_id") @db.Uuid
+  siteId                  String?   @unique @map("site_id") @db.Uuid
+  clientId                String    @map("client_id") @db.Uuid
   /// Shared `trialKeyOf(business name)`: one trial per client account and business name.
-  trialKey             String    @map("trial_key")
-  trialStartedAt       DateTime  @map("trial_started_at") @db.Timestamptz(3)
-  trialEndsAt          DateTime  @map("trial_ends_at") @db.Timestamptz(3)
+  trialKey                String    @map("trial_key")
+  trialStartedAt          DateTime  @map("trial_started_at") @db.Timestamptz(3)
+  trialEndsAt             DateTime  @map("trial_ends_at") @db.Timestamptz(3)
   /// Stripe subscription (`sub_…`), set by the first paid Checkout; replaced if the client pays
   /// again after the subscription ended.
-  stripeSubscriptionId String?   @unique @map("stripe_subscription_id")
+  stripeSubscriptionId    String?   @unique @map("stripe_subscription_id")
   /// Stripe price (`price_…`) and its period (`month` | `year`).
-  stripePriceId        String?   @map("stripe_price_id")
-  interval             String?
+  stripePriceId           String?   @map("stripe_price_id")
+  interval                String?
   /// Stripe `Subscription.Status` as last read from Stripe (`active`, `past_due`, `canceled`…).
-  status               String?
+  status                  String?
   /// End of the paid period (the subscription item's `current_period_end`).
-  currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(3)
+  currentPeriodEnd        DateTime? @map("current_period_end") @db.Timestamptz(3)
   /// Cancelled in the portal: ends at `current_period_end`.
-  cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  cancelAtPeriodEnd       Boolean   @default(false) @map("cancel_at_period_end")
   /// That cancellation came from deleting the site or the account (step 22), not from the portal:
   /// restoring it within the recovery window takes the cancellation back.
-  canceledByDeletion   Boolean   @default(false) @map("canceled_by_deletion")
+  canceledByDeletion      Boolean   @default(false) @map("canceled_by_deletion")
   /// The last Checkout session « Payer » opened for the site (`cs_…`, step 50): the next « Payer »
   /// expires it if still open, so closing and reopening the payment form never bills twice.
-  stripeCheckoutSessionId String? @map("stripe_checkout_session_id")
-  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stripeCheckoutSessionId String?   @map("stripe_checkout_session_id")
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   site   Site?  @relation(fields: [siteId], references: [id], onDelete: SetNull)
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
@@ -798,4 +803,49 @@ model ShopPaymentEvent {
   receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
 
   @@map("evenement_paiement")
+}
+
+enum EmailStatus {
+  pending
+  sent
+  failed
+
+  @@map("email_status")
+}
+
+/// The e-mails the platform sends for a site (step 28, decision `email-provider`): an outbox, so an
+/// order never waits for or fails with the provider. Sent at once, retried with a back-off by
+/// `EmailOutboxService`; the body is wiped once sent and the rows deleted after 90 days.
+model OutgoingEmail {
+  id            String      @id @default(uuid()) @db.Uuid
+  siteId        String      @map("site_id") @db.Uuid
+  /// `order-placed`, `order-paid`, `password-reset`…
+  kind          String
+  /// Unique per message to send (e.g. `order-paid:<order id>:customer`): a replayed webhook or a
+  /// double click never sends twice.
+  dedupeKey     String      @unique @map("dedupe_key")
+  toEmail       String      @map("to_email")
+  toName        String?     @map("to_name")
+  fromName      String      @map("from_name")
+  replyTo       String?     @map("reply_to")
+  subject       String
+  /// Emptied once sent (data minimisation; a reset link must not stay readable).
+  textBody      String      @map("text_body")
+  htmlBody      String      @map("html_body")
+  status        EmailStatus @default(pending)
+  attempts      Int         @default(0)
+  /// When the next try may start; also a lease while one is under way.
+  nextAttemptAt DateTime    @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError     String?     @map("last_error")
+  /// The provider's message id.
+  providerId    String?     @map("provider_id")
+  sentAt        DateTime?   @map("sent_at") @db.Timestamptz(3)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([siteId])
+  @@index([createdAt])
+  @@map("email_sortant")
 }
