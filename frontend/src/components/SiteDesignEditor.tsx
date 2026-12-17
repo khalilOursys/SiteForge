@@ -19,9 +19,9 @@ import { SECTION_LABELS } from './SectionContentEditor';
 export const VARIANT_LABELS: {
   [T in SectionType]: Record<(typeof SECTION_VARIANTS)[T][number], string>;
 } = {
-  hero: { centered: 'Bandeau' },
+  hero: { centered: 'Bandeau', 'arch-showcase': 'Arche' },
   about: { split: 'Côte à côte', stacked: 'Empilé' },
-  services: { cards: 'Cartes', list: 'Liste' },
+  services: { cards: 'Cartes', list: 'Liste', 'alternating-rows': 'Rangées alternées' },
   gallery: { grid: 'Grille', mosaic: 'Mosaïque' },
   hours: { table: 'Tableau', cards: 'Cartes' },
   map: { card: 'Carte', band: 'Bandeau' },

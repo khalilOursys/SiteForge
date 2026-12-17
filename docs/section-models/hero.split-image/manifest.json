@@ -1,0 +1,16 @@
+{
+  "id": "hero.split-image",
+  "type": "hero",
+  "name": "Hero scindé avec image à droite",
+  "description": "Mise en page asymétrique en deux colonnes avec texte aligné à gauche et visuel encadré sur fond décalé à droite.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["moderne", "sobre"],
+  "sectors": ["*"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

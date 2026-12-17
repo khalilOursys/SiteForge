@@ -1,0 +1,14 @@
+{
+  "id": "features.numbered-steps",
+  "type": "features",
+  "name": "Parcours numéroté en étapes",
+  "description": "Frise structurée en étapes numérotées reliées par un fil conducteur, verticale sur mobile et en colonnes alignées sur grand écran.",
+  "packs": ["VITRINE"],
+  "styles": ["sobre", "moderne"],
+  "sectors": ["conseil", "artisan", "immobilier", "sante-bien-etre"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

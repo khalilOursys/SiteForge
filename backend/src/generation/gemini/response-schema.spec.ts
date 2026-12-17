@@ -2,6 +2,7 @@ import {
   planJsonSchema,
   REASSURANCE_ICONS,
   GENERATED_SECTION_TYPES,
+  SECTION_MODEL_VARIANTS,
   SECTION_VARIANTS,
   SECTORS,
   STYLE_PRESETS,
@@ -196,8 +197,13 @@ describe('buildGeminiPrompt (T027)', () => {
     }
     expect(GEMINI_SYSTEM_INSTRUCTION).toContain('sector :');
     expect(GEMINI_SYSTEM_INSTRUCTION).toContain('variant :');
+    // Step 51: the section models' layouts come into the prompt in part C (decision `section-models-ai`).
+    const models: readonly string[] = [
+      ...SECTION_MODEL_VARIANTS.hero,
+      ...SECTION_MODEL_VARIANTS.services,
+    ];
     for (const type of GENERATED_SECTION_TYPES) {
-      for (const variant of SECTION_VARIANTS[type]) {
+      for (const variant of SECTION_VARIANTS[type].filter((name) => !models.includes(name))) {
         expect(GEMINI_SYSTEM_INSTRUCTION).toContain(`« ${variant} »`);
       }
     }

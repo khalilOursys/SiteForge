@@ -1,0 +1,16 @@
+{
+  "id": "hero.centered-gradient",
+  "type": "hero",
+  "name": "Hero centré sur fond dégradé",
+  "description": "Composition verticale centrée sur un fond dégradé aux couleurs principales avec appel à l'action contrasté et aperçu visuel en dessous.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["moderne", "ludique"],
+  "sectors": ["conseil", "commerce", "mode", "sante-bien-etre"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

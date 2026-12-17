@@ -136,7 +136,7 @@
 {{! Lina's hero carousel (decision `lina-hero-slides`): 1 to 3 slides, each a fragment hero-slide }}
 {{! in the section's variant. Several: a native scroll-snap track (swipe works without the       }}
 {{! script) that the runtime's slider drives with round arrows and bar dots, looping.            }}
-<section class="sf-hero sf-hero--{{section.variant}}" id="{{section.anchor}}">
+<section class="sf-hero sf-hero--{{section.variant}}{{#variant arch-showcase}} sf-hero--model{{/variant}}" id="{{section.anchor}}">
   {{#if section.multiple}}
   <div class="sf-slider sf-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
     <div class="sf-slider__track sf-hero__track" data-sf-track>
@@ -174,6 +174,7 @@
 {{! One hero slide, in the scope of section.slides' item: Boutique Lina's full-width banner, the }}
 {{! text over the photo, or over the theme's dark band and faint motif without one (decision    }}
 {{! `lina-hero-banner`: the only hero layout since 2026-12-10).                                 }}
+{{#variant centered}}
 <div class="sf-hero__banner{{#if this.image}} sf-hero--photo{{/if}}">
   <div class="sf-hero__bg">
     {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
@@ -188,6 +189,31 @@
     </div>
   </div>
 </div>
+{{/variant}}
+{{#variant arch-showcase}}
+{{! Model hero.arch-showcase (step 51, T102): the photo in an arch with a thin accent outline on the }}
+{{! left, the text on the right (centred on phones); the model's gradient arch without a photo.     }}
+<div class="sf-hm sf-hm--arch">
+  <div class="sf-container sf-hm__grid">
+    <div class="sf-hm__media">
+      <div class="sf-hm-arch__frame" aria-hidden="true"></div>
+      <div class="sf-hm-arch__picture">
+        {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}<div class="sf-hm-arch__art" aria-hidden="true"><span class="sf-hm-arch__disc"></span><span class="sf-hm-arch__bar"></span></div>{{/if}}
+      </div>
+    </div>
+    <div class="sf-hm__text">
+      {{#if site.tagline}}<p class="sf-eyebrow">{{site.tagline}}</p>{{/if}}
+      {{#if this.first}}<h1 class="sf-hm__title">{{this.title}}</h1>{{else}}<h2 class="sf-hm__title">{{this.title}}</h2>{{/if}}
+      <span class="sf-hm-arch__rule" aria-hidden="true"></span>
+      {{#if this.subtitle}}<p class="sf-hm__lead">{{this.subtitle}}</p>{{/if}}
+      <div class="sf-hm__actions">
+        {{#if this.ctaLabel}}<a class="sf-btn sf-btn--solid" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
+        {{#if this.moreLabel}}<a class="sf-btn sf-btn--outline" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
+      </div>
+    </div>
+  </div>
+</div>
+{{/variant}}
 {{/define}}
 
 {{#define categories}}
@@ -691,6 +717,26 @@
           {{#if this.description}}<p class="sf-pricelist__desc">{{this.description}}</p>{{/if}}
         </div>
         {{#if this.price}}<p class="sf-pricelist__price">{{this.price}}</p>{{/if}}
+      </li>
+      {{/each}}
+    </ul>
+    {{/variant}}
+    {{#variant alternating-rows}}
+    {{! Model features.alternating-rows (step 51, T102): one row per item, the picture and the text }}
+    {{! side by side, swapping sides every other row; the model's numbered gradient tile until    }}
+    {{! items have pictures.                                                                       }}
+    <ul class="sf-fm-rows">
+      {{#each section.items}}
+      <li class="sf-fm-rows__item">
+        <div class="sf-fm-rows__media" aria-hidden="true">
+          <div class="sf-fm-rows__art"><span class="sf-fm-rows__square"></span><span class="sf-fm-rows__big">{{@number}}</span></div>
+        </div>
+        <div class="sf-fm-rows__text">
+          <span class="sf-fm-rows__badge" aria-hidden="true">{{@number}}</span>
+          <h3 class="sf-fm-rows__title">{{this.title}}</h3>
+          {{#if this.description}}<p class="sf-fm-rows__desc">{{this.description}}</p>{{/if}}
+          {{#if this.price}}<p class="sf-chip">{{this.price}}</p>{{/if}}
+        </div>
       </li>
       {{/each}}
     </ul>

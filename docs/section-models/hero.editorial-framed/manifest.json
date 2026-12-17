@@ -1,0 +1,16 @@
+{
+  "id": "hero.editorial-framed",
+  "type": "hero",
+  "name": "Hero éditorial encadré",
+  "description": "Mise en page magazine haut de gamme avec titre monumental pleine largeur au-dessus d'un bandeau divisé entre texte à gauche et portrait encadré à droite.",
+  "packs": ["VITRINE"],
+  "styles": ["luxe", "sobre"],
+  "sectors": ["mode", "beaute", "immobilier", "artisan"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

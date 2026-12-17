@@ -478,11 +478,12 @@ describe('renderSitePage', () => {
     assert.ok(html.includes('sf-hero sf-hero--centered'));
     assert.ok(html.includes('sf-hero__banner'));
     assert.ok(!html.includes('sf-hero--split'));
-    // The AI is offered the banner only; « split » stays a valid layout of about and contact.
+    // The AI is never offered the retired hero « split »; it stays a valid layout of about and contact.
     const variants = (JSON.stringify(planJsonSchema).match(/"variant":\{[^}]*\}/g) ?? []).map(
       (text) => (JSON.parse(`{${text}}`) as { variant: { enum: string[] } }).variant.enum,
     );
-    assert.deepEqual(variants[0], ['centered']);
+    // Step 51: the hero's list grows with the section models; the retired « split » never comes back.
+    assert.ok(!variants[0].includes('split'));
     assert.ok(variants.slice(1).some((names) => names.includes('split')));
   });
 

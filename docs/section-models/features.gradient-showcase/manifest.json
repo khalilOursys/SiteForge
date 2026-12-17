@@ -1,0 +1,14 @@
+{
+  "id": "features.gradient-showcase",
+  "type": "features",
+  "name": "Vitrine sur fond dégradé",
+  "description": "Section pleine largeur sur dégradé aux couleurs du thème accueillant des cartes translucides contrastées pour un rendu moderne et marquant.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["moderne", "ludique"],
+  "sectors": ["commerce", "conseil", "sante-bien-etre", "mode"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

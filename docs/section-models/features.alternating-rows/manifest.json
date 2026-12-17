@@ -1,0 +1,14 @@
+{
+  "id": "features.alternating-rows",
+  "type": "features",
+  "name": "Rangées alternées image et texte",
+  "description": "Présentation narrative en rangées pleines alternant visuel à gauche puis à droite pour valoriser chaque service ou savoir-faire en détail.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["chaleureux", "luxe"],
+  "sectors": ["artisan", "restaurant", "immobilier", "sante-bien-etre"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

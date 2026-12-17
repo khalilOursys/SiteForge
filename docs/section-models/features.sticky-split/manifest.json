@@ -1,0 +1,14 @@
+{
+  "id": "features.sticky-split",
+  "type": "features",
+  "name": "Liste scindée avec en-tête fixe",
+  "description": "Mise en page en deux colonnes avec titre et introduction fixes à gauche sur grand écran et liste numérotée aérée à droite.",
+  "packs": ["VITRINE"],
+  "styles": ["sobre", "luxe"],
+  "sectors": ["conseil", "immobilier", "artisan", "mode"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

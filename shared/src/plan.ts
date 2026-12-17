@@ -38,6 +38,17 @@ export const GENERATED_SECTION_TYPES = ['hero', 'about', 'services', 'contact', 
 export type GeneratedSectionType = (typeof GENERATED_SECTION_TYPES)[number];
 
 /**
+ * The layouts made from the user's section models (step 51, T102, decision `section-models-step`;
+ * `docs/section-models/`, table in `docs/steps/site-design-plan.md` « Étape 51 »): the `hero.*`
+ * models for the hero, the `features.*` ones for the services (decision `section-models-features`).
+ * A new site's hero and services take one of these only (decision `section-models-ai`).
+ */
+export const SECTION_MODEL_VARIANTS = {
+  hero: ['arch-showcase'],
+  services: ['alternating-rows'],
+} as const;
+
+/**
  * Layout variants of each section type (step 35, T070, decision `site-variants`: 2 per type). The
  * AI picks one per section; the first is the default for sections saved before step 35. What each
  * variant looks like is in `docs/steps/site-design-plan.md` and the section components. Since
@@ -45,9 +56,10 @@ export type GeneratedSectionType = (typeof GENERATED_SECTION_TYPES)[number];
  * banner: a type with one variant has no choice in Step 6 (see `RETIRED_VARIANTS`).
  */
 export const SECTION_VARIANTS = {
-  hero: ['centered'],
+  // Step 51 (T102): the section models after the existing layouts, which keep the default.
+  hero: ['centered', ...SECTION_MODEL_VARIANTS.hero],
   about: ['split', 'stacked'],
-  services: ['cards', 'list'],
+  services: ['cards', 'list', ...SECTION_MODEL_VARIANTS.services],
   // Step 21 (T044): the photo grid or a mosaic with a large first photo; the week as a table or
   // as day cards; the map link as a card or a full-width band.
   gallery: ['grid', 'mosaic'],

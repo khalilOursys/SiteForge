@@ -1,0 +1,16 @@
+{
+  "id": "hero.typo-minimal",
+  "type": "hero",
+  "name": "Hero typographique minimaliste",
+  "description": "Composition suisse très aérée dominée par une grande typographie, une barre d'action horizontale et un ruban panoramique épuré en pied de section.",
+  "packs": ["VITRINE"],
+  "styles": ["sobre", "luxe"],
+  "sectors": ["conseil", "immobilier", "artisan", "mode"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

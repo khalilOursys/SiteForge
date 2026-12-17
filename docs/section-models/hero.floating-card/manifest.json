@@ -1,0 +1,16 @@
+{
+  "id": "hero.floating-card",
+  "type": "hero",
+  "name": "Hero carte flottante superposée",
+  "description": "Composition en couches avec un grand bandeau visuel en arrière-plan chevauché par une carte de contenu lumineuse ancrée en bas à gauche.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["chaleureux", "moderne"],
+  "sectors": ["restaurant", "artisan", "sante-bien-etre", "immobilier"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

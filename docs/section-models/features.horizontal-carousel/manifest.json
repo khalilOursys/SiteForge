@@ -1,0 +1,14 @@
+{
+  "id": "features.horizontal-carousel",
+  "type": "features",
+  "name": "Carrousel statique horizontal",
+  "description": "Rangée défilable horizontalement à aimantation présentant chaque élément dans une grande carte illustrée adaptée à la navigation mobile et e-commerce.",
+  "packs": ["ECOMMERCE", "VITRINE"],
+  "styles": ["moderne", "chaleureux"],
+  "sectors": ["mode", "restaurant", "beaute", "commerce"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

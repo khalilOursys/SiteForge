@@ -285,3 +285,53 @@ Hundreds of shops of one sector must not draw the same custom design (T087 went 
 - **A design at creation** (T090): Step 5 offers « Design standard » / « Design sur mesure par l'IA » (the AI choice pre-selected) before the first plan only; the custom choice generates the plan, then requests a design, with a waiting panel, a ready line, and the standard design plus a French reason when Gemini is busy or the limits are used. After the plan, Step 5 names the design and points to the « Design » tab.
 - **Longer brief** (T090): up to 2,000 characters, with 4 example prompts (`DESIGN_BRIEF_EXAMPLES`), in the Design tab and Step 5 (`DesignBriefField`). The prompt quotes the brief as data that cannot change any rule (`<` `>` become ‹ ›); a Jest test shows that a brief asking for a script, an outside image and an `@import` leaves no trace in the saved files.
 - **Checks** (stub): `npm run lint`, `npm test` (526 backend tests), `npm test -w shared` (217), `npm run e2e` (22, with `e2e/design-at-creation.spec.ts`), all green on 2026-12-14.
+
+# Étape 51 (T102): Modèles de sections
+
+The user's 20 section models (`docs/section-models/<type>.<name>/`, made in another Claude account) become layouts of the standard template `classic`. Decisions `section-models-features` (the `features.*` models are layouts of **services**), `section-models-picker` (miniature tiles in the « Design » tab), `section-models-ai` (generation picks hero and services layouts only among the new models, Gemini first, then the server by style, sector and site id), `section-models-hero-slides` (the hero models show the 3 slides).
+
+## Modèles de sections (étape 51): inventory (2026-12-17)
+
+**What a model is made of.** Each folder holds one React component `index.tsx` (one `import { useId } from "react"`, no state, no effect, no script, no external font, image, CDN or URL) styled with Tailwind v4 classes, and a `manifest.json` (`id`, `type`, French `name` and `description`, `packs`, `styles`, `sectors`, `slots` with maximum lengths). The colours, fonts and radius come from CSS variables, mapped to the theme's:
+
+| Model variable | Theme variable |
+|---|---|
+| `--color-primary` / `--color-secondary` / `--color-accent` | `--sf-primary` / `--sf-secondary` / `--sf-accent` (the site's palette, after the contrast rule) |
+| `--color-background` | `--sf-surface` |
+| `--color-surface` | `--sf-surface-alt` |
+| `--color-text` / `--color-text-muted` | `--sf-ink` / `--sf-ink-muted` |
+| `--font-heading` / `--font-body` | `--sf-font-heading` / `--sf-font-body` |
+| `--radius` | `--sf-radius` |
+
+**Content.** Hero models take `title`, `subtitle`, `ctaLabel`, `ctaTarget`, `imageUrl`: the hero slide's title, subtitle, button and photo (`ctaTarget` becomes the platform's `ctaHref`). Every hero model also keeps what the banner shows and the models don't have a slot for: the eyebrow (`site.tagline`), the second button « Découvrir » and the highlights strip under the hero. Features models take `title`, `subtitle`, `items[]` (`title`, `description`, `imageUrl?`, at most 6): the services' title, intro and items; the services' eyebrow, price hint (`priceHint`, as the chip) and « Voir toutes nos prestations » are kept; all the items are shown (a services section has up to 12; the models cut at 6). **Services items have no picture**, so the models' no-picture art is what shows (see the open question below).
+
+**Behaviour.** None needs JavaScript: hover changes only (`transition`), no animation (nothing for `prefers-reduced-motion` beyond the hover transition). `features.horizontal-carousel` is a native scroll-snap row (`role="region"`, focusable, scrolls with the keyboard); `features.sticky-split` has a `position: sticky` heading at ≥ 1024 px. The hero's 3 slides (decision `section-models-hero-slides`) use the existing slider (`data-sf="slider"`) around each model's slide; on the light models the arrows and dots sit in a row under the slide (`.sf-hero--model`).
+
+**Breakpoints.** Tailwind's `sm` 640, `md` 768, `lg` 1024 become the template's 576, 768 and 992.
+
+| Model | Variant id | French label (proposed) | Fields used | Notes |
+|---|---|---|---|---|
+| hero.arch-showcase | `arch-showcase` | Arche | title, subtitle, ctaLabel, image | **Prototype, part A.** Photo in an arch with an accent outline, text on the right (centred on phones); gradient arch without a photo. |
+| hero.bento-mosaic | `bento-mosaic` | Mosaïque bento | title, subtitle, ctaLabel, image | Tiles: text, a coloured action tile, the photo full height. |
+| hero.centered-gradient | `centered-gradient` | Dégradé centré | title, subtitle, ctaLabel, image | Centred on a palette gradient, photo preview under it; blur decoration. Text on the gradient: contrast to check per palette. |
+| hero.diagonal-split | `diagonal-split` | Diagonale | title, subtitle, ctaLabel, image | Text and photo split by a diagonal (`clip-path`) at ≥ 992 px. |
+| hero.editorial-framed | `editorial-framed` | Éditorial encadré | title, subtitle, ctaLabel, image | Very large title full width above text + framed portrait. |
+| hero.floating-card | `floating-card` | Carte flottante | title, subtitle, ctaLabel, image | Photo band behind a light card anchored bottom left. |
+| hero.fullbleed-overlay | `fullbleed-overlay` | Plein écran voilé | title, subtitle, ctaLabel, image | Photo full width under a gradient veil, text bottom left (closest to today's banner). |
+| hero.playful-blobs | `playful-blobs` | Formes ludiques | title, subtitle, ctaLabel, image | Tilted photo among coloured shapes, button with a hard shadow. |
+| hero.split-image | `split-image` | Image à droite | title, subtitle, ctaLabel, image | Text left, framed photo on an offset block right. Not `split` (the retired hero layout of decision `lina-hero-banner`, still parsed). |
+| hero.typo-minimal | `typo-minimal` | Typographie | title, subtitle, ctaLabel, image | Large type, a horizontal action bar, a panoramic photo strip at the bottom. |
+| features.alternating-rows | `alternating-rows` | Rangées alternées | title, intro, items (title, description, priceHint) | **Prototype, part A.** Picture and text side by side, swapping every row; numbered gradient tile without a picture. Container 72 rem. |
+| features.arch-gallery | `arch-gallery` | Galerie en arches | title, intro, items | Columns, each item under an arch medallion, centred text. |
+| features.bento-asymmetric | `bento-asymmetric` | Bento asymétrique | title, intro, items | Tiles of different widths, the first on the primary colour (contrast to check). |
+| features.cards-grid | `cards-grid` | Grille de cartes | title, intro, items | Cards on the surface with an accent bar and optional thumbnail. Not `cards` (the existing layout). |
+| features.gradient-showcase | `gradient-showcase` | Vitrine dégradée | title, intro, items | Full-width palette gradient with translucent cards (contrast to check); blur. |
+| features.horizontal-carousel | `horizontal-carousel` | Carrousel horizontal | title, intro, items | Native scroll-snap row, focusable region; no JS. |
+| features.minimal-table | `minimal-table` | Tableau épuré | title, intro, items | Full-width rows with thin rules, no cards. Pack « VITRINE » only in the manifest. |
+| features.numbered-steps | `numbered-steps` | Étapes numérotées | title, intro, items | Numbered steps joined by a line, vertical on phones. |
+| features.playful-stickers | `playful-stickers` | Stickers ludiques | title, intro, items | Bordered cards with offset shadows, coloured dots, background shapes. |
+| features.sticky-split | `sticky-split` | Colonne fixe | title, intro, items | Heading sticky on the left at ≥ 992 px, numbered list on the right. |
+
+**Styles and sectors (for `section-models-ai`, part C).** The manifests use the styles `moderne`, `sobre`, `luxe`, `chaleureux`, `ludique` and their own sector names; the step 4 styles are `moderne`, `editorial`, `chaleureux`, `minimaliste`. Proposed mapping: `moderne` → moderne (+ ludique), `chaleureux` → chaleureux (+ ludique), `editorial` → luxe, `minimaliste` → sobre. Sectors: restaurant → food, mode → fashion, artisan → craft, beaute → beauty, conseil and immobilier → advisory, sante-bien-etre → health, commerce → general; `*` is every sector; sport, tourism and auto take the style's models with no sector filter.
+
+**Prototype (part A).** `hero.arch-showcase` and `features.alternating-rows` in `classic` (`site.html`: the hero slide's `#variant` blocks, the services' `#variant alternating-rows`; `base.css`: « Section models (step 51) »). `npx tsx e2e/section-models-51.ts [--themes]` renders the originals (React server render + a Tailwind build of their classes, variables mapped as above) next to ours with the bakery (theme food) and the clothing shop (theme fashion), at 375 and 1280 px, into `e2e/.output/section-models-51/index.html`; with `--themes`, ours in the 10 themes. 104 screens on 2026-12-17: no overflow, no text under 12 px, no tap target under 44 px, no serious or critical axe violation. Deliberate differences: the theme's heading weight and case instead of the model's bold, the theme's buttons (`.sf-btn`, contrast-checked) instead of the model's.

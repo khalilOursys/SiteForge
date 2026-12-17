@@ -1,0 +1,14 @@
+{
+  "id": "features.cards-grid",
+  "type": "features",
+  "name": "Grille de cartes équilibrée",
+  "description": "En-tête centré suivi d'une grille responsive de cartes sur fond surface avec barre d'accent, vignette optionnelle et texte structuré.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["moderne", "sobre"],
+  "sectors": ["*"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}
