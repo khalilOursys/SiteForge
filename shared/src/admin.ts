@@ -11,6 +11,12 @@ import {
 } from './billing.js';
 import { ORDER_STATUSES, type OrderStatus } from './catalogue.js';
 import type { ManageOrderDetail } from './shop-manage.js';
+import type {
+  PaymentMethod,
+  PaymentStatus,
+  StripeAccountState,
+  VatStatus,
+} from './shop-payment.js';
 
 /** Minimum admin password length: for the first admin from `backend/.env` and for a new password. */
 export const ADMIN_PASSWORD_MIN_LENGTH = 12;
@@ -219,12 +225,38 @@ export interface AdminOrderRow {
   /** Euros. */
   total: number;
   status: OrderStatus;
+  /** Step 28: how the customer pays, and the payment's status (separate from `status`). */
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
 }
 
 /** One order's detail on the client page (step 49): the buyer's fields, lines and status history. */
 export interface AdminOrderDetail extends ManageOrderDetail {
   siteId: string;
   siteName: string;
+  /**
+   * Step 28: the online payment's Stripe reference (the PaymentIntent `pi_…`, on the shop's own
+   * Stripe account), null for a payment in person or one not made. Never card data.
+   */
+  paymentReference: string | null;
+}
+
+/**
+ * A shop's payments on the admin panel (step 28, read-only): the methods its owner turned on, its
+ * VAT status and its Stripe connected account's onboarding. Never a key nor a secret.
+ */
+export interface AdminShopPayments {
+  onlineEnabled: boolean;
+  inPersonEnabled: boolean;
+  vatStatus: VatStatus;
+  stripe: {
+    state: StripeAccountState;
+    /** The connected account (`acct_…`), null before the onboarding started. */
+    accountReference: string | null;
+    chargesEnabled: boolean;
+    payoutsEnabled: boolean;
+    detailsSubmitted: boolean;
+  };
 }
 
 /**
@@ -259,6 +291,8 @@ export interface AdminClientSite {
   /** Custom designs made for the site (never decremented, step 37). */
   customDesignCount: number;
   billing: AdminSiteBilling;
+  /** A shop's payments (step 28); null for a showcase site. */
+  shopPayments: AdminShopPayments | null;
   deletedAt: string | null;
   purgeAt: string | null;
   /** Deleted and still within the recovery window. */

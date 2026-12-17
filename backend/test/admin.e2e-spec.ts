@@ -96,7 +96,10 @@ describe('Admin panel routes (e2e)', () => {
     return { siteId, subdomain: res.body.subdomain as string };
   }
 
-  /** Orders written straight to the database, the newest last, two items of 6.25 € each. */
+  /**
+   * Orders written straight to the database, the newest last, two items of 6.25 € each; the
+   * newest one paid online (step 28).
+   */
   async function addOrders(siteId: string, count: number) {
     const base = Date.now() - count * 60_000;
     for (let i = 0; i < count; i++) {
@@ -112,6 +115,14 @@ describe('Admin panel routes (e2e)', () => {
           customerCity: 'Paris',
           totalCents: 1250,
           createdAt: new Date(base + i * 60_000),
+          ...(i === count - 1
+            ? {
+                paymentMethod: 'online' as const,
+                paymentStatus: 'paid' as const,
+                stripePaymentIntentId: `pi_admin_${run}`,
+                paidAt: new Date(base + i * 60_000),
+              }
+            : {}),
           items: {
             create: [
               {
@@ -286,6 +297,19 @@ describe('Admin panel routes (e2e)', () => {
       activeDesignNumber: null,
       customDesignCount: 0,
       restorable: false,
+      // Step 28: the shop's payments, read-only; no Stripe account yet.
+      shopPayments: {
+        onlineEnabled: false,
+        inPersonEnabled: true,
+        vatStatus: 'franchise',
+        stripe: {
+          state: 'none',
+          accountReference: null,
+          chargesEnabled: false,
+          payoutsEnabled: false,
+          detailsSubmitted: false,
+        },
+      },
     });
     expect(draftCard).toMatchObject({
       status: 'draft',
@@ -293,6 +317,7 @@ describe('Admin panel routes (e2e)', () => {
       orderCount: 0,
       activeDesignNumber: 2,
       customDesignCount: 2,
+      shopPayments: null,
     });
 
     expect(page.orders.total).toBe(ADMIN_CLIENT_PAGE_ORDERS + 1);
@@ -306,6 +331,12 @@ describe('Admin panel routes (e2e)', () => {
       itemCount: 2,
       total: 12.5,
       status: 'new',
+      paymentMethod: 'online',
+      paymentStatus: 'paid',
+    });
+    expect(page.orders.items[1]).toMatchObject({
+      paymentMethod: 'in_person',
+      paymentStatus: 'unpaid',
     });
 
     // « Afficher les N autres »: every order, each page read logged as a view of the orders.
@@ -315,6 +346,11 @@ describe('Admin panel routes (e2e)', () => {
     const views2 = await entriesOf({ clientId: client.id, action: 'client.view' });
     expect(views2).toHaveLength(2);
     expect(views2[1].details).toEqual({ part: 'orders', page: 1 });
+    // The order's detail shows the payment's Stripe reference, never card data.
+    const paid = await get(
+      `/api/admin/clients/${client.id}/orders/${page.orders.items[0].id}`,
+    ).expect(200);
+    expect(paid.body).toMatchObject({ paymentReference: `pi_admin_${run}`, paymentStatus: 'paid' });
 
     await get(`/api/admin/clients/${randomUUID()}`).expect(404);
     const malformed = await get('/api/admin/clients/pas-un-id').expect(404);

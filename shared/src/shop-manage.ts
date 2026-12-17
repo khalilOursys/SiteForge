@@ -4,6 +4,7 @@
 // strings, amounts in euros. Messages are French.
 import { z } from 'zod';
 import { ORDER_STATUSES, type OrderStatus, type ShopOrder } from './catalogue.js';
+import type { PaymentMethod, PaymentStatus } from './shop-payment.js';
 
 /** Rows per page of the space's lists. */
 export const MANAGE_PAGE_SIZE = 25;
@@ -143,6 +144,9 @@ export interface ManageOrderRow {
   itemCount: number;
   /** Euros. */
   total: number;
+  /** Step 28: how the customer pays and where the payment stands (separate from `status`). */
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
 }
 
 export interface ManageOrderList extends ManagePage<ManageOrderRow> {

@@ -7,7 +7,13 @@ import {
 } from '@siteforge/shared';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { ORDER_STATUS_TONES, formatDateTime, plural } from '../admin/format';
+import {
+  ORDER_STATUS_TONES,
+  PAYMENT_STATUS_TONES,
+  formatDateTime,
+  paymentSummary,
+  plural,
+} from '../admin/format';
 import { AdminLink } from '../admin/router';
 import {
   Badge,
@@ -237,9 +243,15 @@ export function OrdersTable({
                 {formatEur(order.total)}
               </td>
               <td className={TD}>
-                <Badge tone={ORDER_STATUS_TONES[order.status]}>
-                  {ORDER_STATUS_LABELS[order.status]}
-                </Badge>
+                <span className="flex flex-col items-start gap-1">
+                  <Badge tone={ORDER_STATUS_TONES[order.status]}>
+                    {ORDER_STATUS_LABELS[order.status]}
+                  </Badge>
+                  {/* Step 28: the payment, separate from the processing status. */}
+                  <Badge tone={PAYMENT_STATUS_TONES[order.paymentStatus]}>
+                    {paymentSummary(order)}
+                  </Badge>
+                </span>
               </td>
             </tr>
           ))}

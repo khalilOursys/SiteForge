@@ -496,8 +496,8 @@ export function Step2Pack({
           Choisissez le pack adapté à votre activité
         </h1>
         <p className="max-w-2xl text-sm text-slate-600">
-          Le pack 2 inclut l’intégralité du pack 1 ainsi que les outils e-commerce complets. Le
-          paiement en ligne est indiqué comme « Bientôt disponible » en version 1.
+          Le pack 2 inclut l’intégralité du pack 1 ainsi que les outils e-commerce complets, avec le
+          paiement en ligne par carte (Stripe) ou à la livraison et au retrait.
         </p>
       </MotionBlock>
 
@@ -525,8 +525,8 @@ export function Step2Pack({
                 'Catalogue produits avec catégories et sous-catégories (2 niveaux)',
                 'Tri (prix, nouveauté) et filtres sur les pages boutique',
                 'Panier d’achat conservé dans le navigateur (localStorage)',
-                'Formulaire de commande sans paiement en v1',
-                'Paiement en ligne : Bientôt disponible',
+                'Formulaire de commande avec choix du règlement',
+                'Paiement en ligne par carte (compte Stripe) ou à la livraison',
               ],
             },
           ] as const
@@ -600,8 +600,8 @@ export function Step2Pack({
                 ['Catalogue produits (données locales en v1)', 'Non', 'Oui'],
                 ['Catégories, sous-catégories et filtres', 'Non', 'Oui'],
                 ['Panier d’achat (localStorage)', 'Non', 'Oui'],
-                ['Formulaire de commande (sans paiement en v1)', 'Non', 'Oui'],
-                ['Paiement en ligne', 'Non', 'Bientôt disponible'],
+                ['Formulaire de commande', 'Non', 'Oui'],
+                ['Paiement en ligne par carte (Stripe)', 'Non', 'Oui'],
               ].map(([feat, p1, p2]) => (
                 <tr key={feat} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3 text-slate-800">{feat}</td>

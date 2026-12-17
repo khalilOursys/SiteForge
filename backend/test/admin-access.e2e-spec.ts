@@ -182,6 +182,7 @@ describe('Admin access, route by route (e2e)', () => {
   let owner: { id: string; email: string; cookie: string };
   let draftShopId: string;
   let orderId: string;
+  let checkoutSessionId: string;
   let publishedSiteId: string;
   let deletedSiteId: string;
   let deletedClient: { id: string; email: string };
@@ -235,6 +236,7 @@ describe('Admin access, route by route (e2e)', () => {
     const defaults: Record<string, string> = {
       id: route.path.startsWith('/api/admin/clients') ? owner.id : draftShopId,
       orderId,
+      sessionId: checkoutSessionId,
     };
     return route.path
       .replace(/:(\w+)/g, (_match, name: string) => ids[name] ?? defaults[name] ?? randomUUID())
@@ -276,6 +278,10 @@ describe('Admin access, route by route (e2e)', () => {
           customerPostalCode: '75001',
           customerCity: 'Paris',
           totalCents: 0,
+          // Paid online (step 28): the owner reaches its Stripe return routes without Stripe.
+          paymentMethod: 'online',
+          paymentStatus: 'paid',
+          stripeCheckoutSessionId: (checkoutSessionId = `cs_test_${run}`),
         },
       })
     ).id;

@@ -134,7 +134,29 @@ function passwordChangeHtml(): string {
   </section>`;
 }
 
-/** « Mot de passe oublié ? »: the shop's contact details (decision `customer-password-reset`). */
+/**
+ * The new password from the e-mailed link (`/connexion#reinitialiser=<token>`, step 28): shown by
+ * the runtime in place of the two cards.
+ */
+function passwordResetHtml(): string {
+  return `<section class="sf-card sf-auth__card sf-auth__change" data-sf-password-reset tabindex="-1" aria-labelledby="sf-reset-title" hidden>
+    <div class="sf-auth__head">
+      <h1 class="sf-auth__title" id="sf-reset-title">Nouveau mot de passe</h1>
+      <p class="sf-auth__intro">Choisissez le mot de passe de votre compte. Vous vous connecterez ensuite avec lui.</p>
+    </div>
+    <form class="sf-auth__form" data-sf-reset-form novalidate>
+      ${accountField('reset', 'newPassword', 'Nouveau mot de passe', `type="password" autocomplete="new-password" required minlength="${L.passwordMin}" maxlength="${L.passwordMax}"`, { password: true, hint: PASSWORD_HINT })}
+      <button class="sf-btn sf-btn--solid sf-auth__submit" type="submit">Enregistrer le mot de passe</button>
+      <div class="sf-form__status" role="status" aria-live="polite"></div>
+    </form>
+    <p class="sf-auth__switch"><button class="sf-textlink" type="button" data-sf-reset-cancel>Retour à la connexion</button></p>
+  </section>`;
+}
+
+/**
+ * « Mot de passe oublié ? » (decision `customer-password-reset`): since step 28 a link by e-mail;
+ * the shop's contact details stay for the owner's temporary password.
+ */
 function forgotDialogHtml(help: AccountHelp): string {
   const page = help.contactHref
     ? `<a class="sf-btn sf-btn--outline" href="${escapeHtml(help.contactHref)}">Page contact</a>`
@@ -150,8 +172,14 @@ function forgotDialogHtml(help: AccountHelp): string {
     </div>
     <div class="sf-dialog__body">
       <p id="sf-forgot-text">${CUSTOMER_MESSAGES.forgotPassword}</p>
+      <form class="sf-auth__form" data-sf-forgot-form novalidate>
+        ${accountField('forgot', 'email', 'Adresse e-mail', `type="email" autocomplete="email" required maxlength="${L.emailMax}"`)}
+        <button class="sf-btn sf-btn--solid sf-auth__submit" type="submit">Recevoir le lien</button>
+        <div class="sf-form__status" role="status" aria-live="polite"></div>
+      </form>
+      <p>${CUSTOMER_MESSAGES.forgotPasswordFallback}</p>
       ${contactWaysHtml(help)}
-      <div class="sf-dialog__actions">${page}<button class="sf-btn sf-btn--solid" type="button" data-sf-close>J’ai compris</button></div>
+      <div class="sf-dialog__actions">${page}<button class="sf-btn sf-btn--outline" type="button" data-sf-close>Fermer</button></div>
     </div>
   </div>
 </div>`;
@@ -258,6 +286,7 @@ export function loginPageHtml(
   </section>
   </div>
   ${passwordChangeHtml()}
+  ${passwordResetHtml()}
 </div>
 ${forgotDialogHtml(help)}`;
 }

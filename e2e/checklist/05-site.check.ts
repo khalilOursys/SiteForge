@@ -1301,10 +1301,10 @@ test('5–8 et 2. Site e-commerce de bout en bout', async ({ page, context, brow
     await expect(v).toHaveURL(/\/commande$/);
     await expect(
       v
-        .getByText(/Paiement en ligne : bientôt disponible/i)
+        .getByRole('radio', { name: /Paiement à la livraison ou au retrait/i })
         .filter({ visible: true })
         .first(),
-    ).toBeVisible();
+    ).toBeChecked();
     await v.locator('#sf-order-name').fill('Camille Durand');
     await v.locator('#sf-order-email').fill('camille@exemple.fr');
     await v.locator('#sf-order-phone').fill('06 12 34 56 78');

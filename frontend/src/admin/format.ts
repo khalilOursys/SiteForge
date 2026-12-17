@@ -4,6 +4,9 @@ import {
   type AdminActionRow,
   type BillingState,
   type OrderStatus,
+  PAYMENT_STATUS_LABELS,
+  type PaymentMethod,
+  type PaymentStatus,
 } from '@siteforge/shared';
 
 /** French display helpers of the admin panel. */
@@ -165,6 +168,24 @@ export function actionDetails(entry: AdminActionRow): string {
     parts.push(plural(details.sites, 'site exporté', 'sites exportés', 'Aucun site exporté'));
   }
   return parts.join(' · ') || '—';
+}
+
+/** An order's payment status's badge colour (step 28), in the admin panel and « Gérer ». */
+export const PAYMENT_STATUS_TONES: Record<PaymentStatus, BadgeTone> = {
+  unpaid: 'slate',
+  pending: 'amber',
+  paid: 'green',
+  refunded: 'blue',
+  failed: 'rose',
+};
+
+/** « Payée », « À régler (à la livraison ou au retrait) »… */
+export function paymentSummary(order: {
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+}): string {
+  const status = PAYMENT_STATUS_LABELS[order.paymentStatus];
+  return order.paymentMethod === 'online' ? `${status} (en ligne)` : `${status} (en personne)`;
 }
 
 /** An order status's badge colour (step 49), in the admin panel and the « Gérer » space. */

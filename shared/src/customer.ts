@@ -105,6 +105,18 @@ export const customerPasswordSchema = z
   });
 export type CustomerPasswordChange = z.output<typeof customerPasswordSchema>;
 
+/** `POST …/account/password-reset` (« Mot de passe oublié ? », step 28). */
+export const customerResetRequestSchema = z.object({ email: emailSchema });
+
+/** `POST …/account/password-reset/confirm`: the token of the e-mailed link and the new password. */
+export const customerResetSchema = z.object({
+  token: z
+    .string({ error: CUSTOMER_MESSAGES.resetInvalid })
+    .regex(/^[A-Za-z0-9_-]{43}$/, CUSTOMER_MESSAGES.resetInvalid),
+  password: newPasswordSchema,
+});
+export type CustomerReset = z.output<typeof customerResetSchema>;
+
 /** `DELETE …/account` (« Supprimer mon compte »). */
 export const customerDeleteSchema = z.object({ password: givenPasswordSchema });
 

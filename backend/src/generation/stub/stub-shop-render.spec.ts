@@ -78,6 +78,7 @@ function product(id: string, extra: Partial<ShopProduct> = {}): ShopProduct {
     price: 39.9,
     compareAtPrice: null,
     stock: 4,
+    vatRateBp: 2000,
     status: 'active',
     images: [],
     createdAt: at,

@@ -594,8 +594,8 @@ function relatedProducts(shop: ReturnType<typeof shopIndex>, product: ShopProduc
 }
 
 /**
- * The product page's information accordion after the description (platform texts: payment is not
- * online yet, so delivery, pick-up and returns are agreed with the business).
+ * The product page's information accordion after the description (platform texts: delivery,
+ * pick-up and returns are agreed with the business; the payment methods show at checkout, step 28).
  */
 export const PRODUCT_INFO = [
   {
@@ -604,7 +604,7 @@ export const PRODUCT_INFO = [
   },
   {
     title: 'Paiement',
-    text: 'Le paiement en ligne sera bientôt disponible. Votre commande est enregistrée sans règlement : rien n’est débité.',
+    text: 'Les modes de paiement proposés par la boutique s’affichent au moment de commander : paiement en ligne sécurisé par carte, ou paiement à la livraison ou au retrait.',
   },
   {
     title: 'Échanges et retours',

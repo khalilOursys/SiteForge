@@ -19,6 +19,12 @@ import {
   type SiteExportSource,
   ADMIN_ORDER_FILTERS,
   ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  STRIPE_ACCOUNT_STATE_LABELS,
+  VAT_FRANCHISE_MENTION,
+  VAT_STATUS_LABELS,
+  type StripeAccountState,
 } from '@siteforge/shared';
 import {
   CalendarPlus,
@@ -58,6 +64,7 @@ import {
   formatTime,
   formatWhen,
   ORDER_STATUS_TONES,
+  PAYMENT_STATUS_TONES,
   PACK_LABELS,
   plural,
   shortId,
@@ -555,6 +562,7 @@ function SiteCard({
           )}
         </Row>
         {site.pack === 'ecommerce' && <Row label="Commandes">{site.orderCount}</Row>}
+        {site.shopPayments && <ShopPaymentsRows payments={site.shopPayments} />}
         <BillingRows billing={site.billing} />
         {site.deletedAt && site.purgeAt && (
           <Row label="Supprimé le">
@@ -670,6 +678,51 @@ function BillingRows({ billing }: { billing: AdminClientSite['billing'] }) {
           </span>
         </Row>
       )}
+    </>
+  );
+}
+
+const STRIPE_STATE_TONES: Record<StripeAccountState, 'slate' | 'amber' | 'blue' | 'green'> = {
+  none: 'slate',
+  incomplete: 'amber',
+  pending: 'blue',
+  active: 'green',
+};
+
+/**
+ * A shop's payments, read-only (step 28): the methods turned on, the VAT status and its Stripe
+ * connected account's onboarding, with the account's reference. Never a key nor a secret.
+ */
+function ShopPaymentsRows({
+  payments,
+}: {
+  payments: NonNullable<AdminClientSite['shopPayments']>;
+}) {
+  const { stripe } = payments;
+  const methods = [
+    payments.onlineEnabled && 'En ligne',
+    payments.inPersonEnabled && 'À la livraison ou au retrait',
+  ].filter(Boolean);
+  return (
+    <>
+      <Row label="Paiements de la boutique">{methods.join(', ') || 'Aucun'}</Row>
+      <Row label="Compte Stripe de la boutique">
+        <Badge tone={STRIPE_STATE_TONES[stripe.state]}>
+          {STRIPE_ACCOUNT_STATE_LABELS[stripe.state]}
+        </Badge>
+        {stripe.accountReference && (
+          <span className="block font-mono text-xs font-normal text-slate-600">
+            {stripe.accountReference}
+          </span>
+        )}
+        {stripe.accountReference && (
+          <span className="block font-normal text-slate-600">
+            Paiements {stripe.chargesEnabled ? 'acceptés' : 'pas encore acceptés'}, virements{' '}
+            {stripe.payoutsEnabled ? 'actifs' : 'pas encore actifs'}
+          </span>
+        )}
+      </Row>
+      <Row label="TVA">{VAT_STATUS_LABELS[payments.vatStatus]}</Row>
     </>
   );
 }
@@ -834,9 +887,17 @@ function OrdersSection({
                         {formatEur(order.total)}
                       </td>
                       <td className={TD}>
-                        <Badge tone={ORDER_STATUS_TONES[order.status]}>
-                          {ORDER_STATUS_LABELS[order.status]}
-                        </Badge>
+                        <span className="flex flex-col items-start gap-1">
+                          <Badge tone={ORDER_STATUS_TONES[order.status]}>
+                            {ORDER_STATUS_LABELS[order.status]}
+                          </Badge>
+                          <Badge tone={PAYMENT_STATUS_TONES[order.paymentStatus]}>
+                            {PAYMENT_STATUS_LABELS[order.paymentStatus]}
+                            <span className="sr-only">
+                              {order.paymentMethod === 'online' ? ' (en ligne)' : ' (en personne)'}
+                            </span>
+                          </Badge>
+                        </span>
                       </td>
                     </tr>
                     {expanded && (
@@ -912,6 +973,24 @@ function OrderDetail({ detail }: { detail: AdminOrderDetail }) {
           ))}
         </ul>
         <span className="font-semibold text-slate-900">Total : {formatEur(detail.total)}</span>
+        <span className="text-xs text-slate-600">
+          {detail.vatStatus === 'subject'
+            ? `dont TVA ${formatEur(detail.vatTotal)}`
+            : VAT_FRANCHISE_MENTION}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <h3 className="m-0 text-[15px] font-bold text-slate-900">Paiement</h3>
+        <span>{PAYMENT_METHOD_LABELS[detail.paymentMethod]}</span>
+        <Badge tone={PAYMENT_STATUS_TONES[detail.paymentStatus]}>
+          {PAYMENT_STATUS_LABELS[detail.paymentStatus]}
+        </Badge>
+        {detail.paidAt && <span>Payée le {formatDateTime(detail.paidAt)}</span>}
+        {detail.paymentReference && (
+          <span className="[overflow-wrap:anywhere]">
+            Référence Stripe : <span className="font-mono text-xs">{detail.paymentReference}</span>
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="m-0 text-[15px] font-bold text-slate-900">Historique du statut</h3>

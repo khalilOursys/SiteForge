@@ -39,6 +39,7 @@ const product = (
   compareAtPrice: extra.compareAtPrice ?? null,
   stock: extra.stock ?? 8,
   status: 'active' as const,
+  vatRateBp: 2000,
   images: [],
   createdAt: extra.createdAt ?? AT,
   updatedAt: AT,

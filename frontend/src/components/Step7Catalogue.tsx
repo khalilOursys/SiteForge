@@ -2,9 +2,13 @@ import {
   CATALOGUE_LIMITS,
   CATALOGUE_MESSAGES,
   compareAtPriceError,
+  DEFAULT_VAT_RATE_BP,
   formatEuroInput,
   parseEuroInput,
   PRODUCT_IMAGE_ACCEPT,
+  VAT_RATE_HINTS,
+  VAT_RATES_BP,
+  vatRateLabel,
 } from '@siteforge/shared';
 import { ArrowDown, ArrowUp, Store, Users } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
@@ -37,6 +41,7 @@ import {
 } from '../lib/storefront';
 import { manageHref } from '../lib/manageLinks';
 import { MotionBlock } from './MotionBlock';
+import { ShopPaymentsPanel } from './ShopPaymentsPanel';
 
 interface Step7CatalogueProps {
   site: SiteProject;
@@ -58,9 +63,12 @@ interface Step7CatalogueProps {
    * lists, without the wizard's header, tabs and step buttons (the space has its own).
    */
   manageTab?: CatalogueTab;
+  /** Back from Stripe's onboarding (step 28, `?stripe=retour|relancer`): opens « Paiement et TVA ». */
+  stripeReturn?: string | null;
 }
 
 export type CatalogueTab = 'categories' | 'produits';
+type WizardTab = CatalogueTab | 'paiement';
 
 /** An image in the product form: already on the API (`id`), or a file to upload on save. */
 interface DraftImage {
@@ -98,8 +106,9 @@ export function Step7Catalogue({
   onToast,
   onConfirmAction,
   manageTab,
+  stripeReturn = null,
 }: Step7CatalogueProps) {
-  const [wizardTab, setTab] = useState<CatalogueTab>('categories');
+  const [wizardTab, setTab] = useState<WizardTab>(stripeReturn ? 'paiement' : 'categories');
   const tab = manageTab ?? wizardTab;
   const [busy, setBusy] = useState(false);
 
@@ -122,6 +131,7 @@ export function Step7Catalogue({
   const [prodCompare, setProdCompare] = useState('');
   const [prodStock, setProdStock] = useState('10');
   const [prodStatus, setProdStatus] = useState<ShopProduct['status']>('active');
+  const [prodVat, setProdVat] = useState<number>(DEFAULT_VAT_RATE_BP);
   const [prodDesc, setProdDesc] = useState('');
   const [prodImages, setProdImages] = useState<DraftImage[]>([]);
   /** The product form's last error (local check or API, French), shown above its button. */
@@ -375,6 +385,7 @@ export function Step7Catalogue({
     setProdCompare('');
     setProdStock('10');
     setProdStatus('active');
+    setProdVat(DEFAULT_VAT_RATE_BP);
     setProdDesc('');
     setProdImages([]);
     setProdError(null);
@@ -388,6 +399,7 @@ export function Step7Catalogue({
     setProdCompare(p.compareAtPrice !== null ? formatEuroInput(p.compareAtPrice) : '');
     setProdStock(String(p.stock));
     setProdStatus(p.status);
+    setProdVat(p.vatRateBp);
     setProdDesc(p.description);
     setProdImages(p.images.map((i) => ({ id: i.id, url: i.url, alt: i.alt })));
     setProdError(null);
@@ -520,6 +532,7 @@ export function Step7Catalogue({
       description: prodDesc.trim(),
       stock: Number(prodStock),
       status: prodStatus,
+      vatRateBp: prodVat,
     };
     const drafts = prodImages.map((image) => ({ ...image }));
     const ok = await run(
@@ -611,6 +624,7 @@ export function Step7Catalogue({
                 [
                   { id: 'categories', label: `Catégories (${site.categories.length})` },
                   { id: 'produits', label: `Produits (${site.products.length})` },
+                  { id: 'paiement', label: 'Paiement et TVA' },
                 ] as const
               ).map((t) => (
                 <button
@@ -652,11 +666,15 @@ export function Step7Catalogue({
                 Gérer la boutique
               </a>
               <span className="text-xs text-slate-500">
-                Paiement en ligne : <strong>Bientôt disponible</strong> · Variantes hors v1
+                Paiement et TVA : onglet « Paiement et TVA » · Variantes hors v1
               </span>
             </div>
           </MotionBlock>
         </>
+      )}
+
+      {tab === 'paiement' && (
+        <ShopPaymentsPanel siteId={site.id} stripeReturn={stripeReturn} onToast={onToast} />
       )}
 
       {tab === 'categories' && (
@@ -1127,6 +1145,29 @@ export function Step7Catalogue({
                       <option value="draft">Brouillon (masqué)</option>
                     </select>
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="rp-vat" className="text-xs font-semibold">
+                    Taux de TVA *
+                  </label>
+                  <select
+                    id="rp-vat"
+                    value={prodVat}
+                    onChange={(e) => setProdVat(Number(e.target.value))}
+                    aria-describedby="rp-vat-hint"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  >
+                    {VAT_RATES_BP.map((rate) => (
+                      <option key={rate} value={rate}>
+                        {vatRateLabel(rate)} ({VAT_RATE_HINTS[rate]})
+                      </option>
+                    ))}
+                  </select>
+                  <p id="rp-vat-hint" className="text-xs text-slate-600">
+                    Utilisé seulement si la boutique est assujettie à la TVA (carte « Paiement et
+                    TVA »). Le prix saisi reste le prix TTC payé par le client.
+                  </p>
                 </div>
 
                 <div className="space-y-1">

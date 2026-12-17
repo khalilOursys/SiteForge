@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { contactMessageSchema } from '@siteforge/shared';
+import { SiteEmailsService } from '../email/site-emails.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { isPubliclyReachable, reachableSelect } from '../publishing/published-snapshot';
 import { SITE_NOT_FOUND_MESSAGE } from '../sites/sites.service';
@@ -16,7 +17,10 @@ export interface ContactReceipt {
  */
 @Injectable()
 export class ContactService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emails: SiteEmailsService,
+  ) {}
 
   /**
    * Validates the message with the shared `contactMessageSchema` (400 with its French messages)
@@ -51,14 +55,17 @@ export class ContactService {
     const { name, email, message, website } = parsed.data;
     if (website?.trim()) return { status: 'received' };
 
-    await this.prisma.contactMessage.create({
+    const saved = await this.prisma.contactMessage.create({
       data: {
         siteId,
         name: name.trim(),
         email: email.trim().toLowerCase(),
         message: message.trim(),
       },
+      select: { id: true },
     });
+    // Step 28: the owner is told by e-mail (never throws; the message is saved either way).
+    await this.emails.contactMessage(saved.id);
     return { status: 'received' };
   }
 }

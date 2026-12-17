@@ -3,14 +3,21 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import {
   CATALOGUE_LIMITS,
   CATALOGUE_MESSAGES,
+  SHOP_PAYMENT_MESSAGES,
+  checkoutSettingsOf,
   orderRequestSchema,
+  vatOfLine,
   type OrderRequest,
+  type PlacedShopOrder,
   type ShopOrder,
+  type VatStatus,
 } from '@siteforge/shared';
 import { Prisma } from '../generated/prisma/client';
+import { SiteEmailsService } from '../email/site-emails.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { toShopOrder } from './catalogue.mappers';
 import { CatalogueService } from './catalogue.service';
+import { CHECKOUT_HOLD_MS, OrderPaymentsService } from './order-payments.service';
 import { parseBody } from './parse-body';
 
 /** The account export and a customer's « Mes commandes » return at most this many orders. */
@@ -43,10 +50,13 @@ interface PricedLine {
   unitPriceCents: number;
   quantity: number;
   lineTotalCents: number;
+  vatRateBp: number;
+  /** 0 under the franchise. */
+  vatCents: number;
 }
 
 /**
- * Orders of a Pack 2 shop (step 12), without payment. The visitor's cart stays in the browser
+ * Orders of a Pack 2 shop (step 12); since step 28 paid in person or online (`OrderPaymentsService`). The visitor's cart stays in the browser
  * (decision `cart-storage`); the order only carries product ids and quantities, and the server
  * reads names, prices and stock from the database.
  */
@@ -57,6 +67,8 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalogue: CatalogueService,
+    private readonly payments: OrderPaymentsService,
+    private readonly emails: SiteEmailsService,
   ) {}
 
   /** A site's orders, newest first, for the account export (site ownership already checked). */
@@ -84,20 +96,31 @@ export class OrdersService {
     body: unknown,
     viewerClientId: string | null,
     customerId: string | null = null,
-  ): Promise<ShopOrder> {
+  ): Promise<PlacedShopOrder> {
     const shop = await this.catalogue.findShop(siteId, viewerClientId);
     const input = parseBody(orderRequestSchema, body);
     const quantities = this.mergeLines(input.items);
+    const vatStatus = shop.payment.vatStatus;
 
     if (input.website?.trim()) {
-      const lines = await this.priceLines(this.prisma, shop.id, quantities);
-      return this.receipt(lines, input.customer);
+      const lines = await this.priceLines(this.prisma, shop.id, quantities, vatStatus);
+      return { ...this.receipt(lines, input.customer, vatStatus), checkoutUrl: null };
+    }
+
+    // Step 28: only a method the shop offers right now (decision `shop-payment-modes`).
+    const offered = checkoutSettingsOf(shop.payment);
+    const online = input.paymentMethod === 'online';
+    if (online ? !offered.online : !offered.inPerson) {
+      throw new ConflictException([SHOP_PAYMENT_MESSAGES.methodUnavailable]);
+    }
+    if (online && !this.payments.canTakeOnline(shop)) {
+      throw new ConflictException([SHOP_PAYMENT_MESSAGES.onlineUnavailable]);
     }
 
     for (let attempt = 1; ; attempt++) {
       try {
         const order = await this.prisma.$transaction(async (tx) => {
-          const lines = await this.priceLines(tx, shop.id, quantities);
+          const lines = await this.priceLines(tx, shop.id, quantities, vatStatus);
           for (const line of lines) {
             const { count } = await tx.product.updateMany({
               where: { id: line.productId, stock: { gte: line.quantity } },
@@ -120,6 +143,16 @@ export class OrdersService {
               customerCity: input.customer.city,
               customerNotes: input.customer.notes,
               totalCents: lines.reduce((sum, line) => sum + line.lineTotalCents, 0),
+              vatStatus,
+              vatTotalCents: lines.reduce((sum, line) => sum + line.vatCents, 0),
+              paymentMethod: input.paymentMethod,
+              // Online: the stock is held while the Checkout session is open.
+              ...(online
+                ? {
+                    paymentStatus: 'pending' as const,
+                    paymentExpiresAt: new Date(Date.now() + CHECKOUT_HOLD_MS),
+                  }
+                : { paymentStatus: 'unpaid' as const }),
               items: {
                 create: lines.map((line, position) => ({
                   productId: line.productId,
@@ -127,6 +160,8 @@ export class OrdersService {
                   unitPriceCents: line.unitPriceCents,
                   quantity: line.quantity,
                   lineTotalCents: line.lineTotalCents,
+                  vatRateBp: line.vatRateBp,
+                  vatCents: line.vatCents,
                   position,
                 })),
               },
@@ -134,7 +169,10 @@ export class OrdersService {
             include: { items: true },
           });
         });
-        return toShopOrder(order);
+        const checkoutUrl = online ? await this.payments.startCheckout(shop, order) : null;
+        // In person: confirmed now (an online order's e-mails wait for its payment). Never throws.
+        if (!online) await this.emails.orderPlaced(order.id);
+        return { ...toShopOrder(order), checkoutUrl };
       } catch (error) {
         // A reference already used on this site (40 random bits: very rare): try a new one.
         const duplicate =
@@ -169,6 +207,7 @@ export class OrdersService {
     db: Prisma.TransactionClient,
     siteId: string,
     quantities: Map<string, number>,
+    vatStatus: VatStatus,
   ): Promise<PricedLine[]> {
     const products = await db.product.findMany({
       where: { siteId, id: { in: [...quantities.keys()] } },
@@ -194,12 +233,16 @@ export class OrdersService {
       else if (product.stock < quantity) {
         problems.push(ORDER_MESSAGES.notEnoughStock(product.name, product.stock));
       } else {
+        const lineTotalCents = product.priceCents * quantity;
         lines.push({
           productId: product.id,
           name: product.name,
           unitPriceCents: product.priceCents,
           quantity,
-          lineTotalCents: product.priceCents * quantity,
+          lineTotalCents,
+          vatRateBp: product.vatRateBp,
+          // VAT per line from the TTC amount (spec § 4.6); none under the franchise.
+          vatCents: vatStatus === 'subject' ? vatOfLine(lineTotalCents, product.vatRateBp) : 0,
         });
       }
     }
@@ -208,7 +251,11 @@ export class OrdersService {
   }
 
   /** The honeypot's answer: looks like a saved order, but nothing was written. */
-  private receipt(lines: PricedLine[], customer: OrderRequest['customer']): ShopOrder {
+  private receipt(
+    lines: PricedLine[],
+    customer: OrderRequest['customer'],
+    vatStatus: VatStatus,
+  ): ShopOrder {
     return toShopOrder({
       id: randomUUID(),
       siteId: '',
@@ -223,6 +270,14 @@ export class OrdersService {
       customerNotes: customer.notes,
       customerId: null,
       totalCents: lines.reduce((sum, line) => sum + line.lineTotalCents, 0),
+      paymentMethod: 'in_person',
+      paymentStatus: 'unpaid',
+      vatStatus,
+      vatTotalCents: lines.reduce((sum, line) => sum + line.vatCents, 0),
+      stripeCheckoutSessionId: null,
+      stripePaymentIntentId: null,
+      paymentExpiresAt: null,
+      paidAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
       items: lines.map((line, position) => ({
@@ -233,6 +288,8 @@ export class OrdersService {
         unitPriceCents: line.unitPriceCents,
         quantity: line.quantity,
         lineTotalCents: line.lineTotalCents,
+        vatRateBp: line.vatRateBp,
+        vatCents: line.vatCents,
         position,
         createdAt: new Date(),
         updatedAt: new Date(),

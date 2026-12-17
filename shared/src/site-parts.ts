@@ -253,7 +253,7 @@ export function addToCartHtml(siteId: string, product: unknown): string {
     ? `\n  <button class="sf-btn sf-btn--outline sf-buy__now" type="submit" data-sf-buy-now>Commander maintenant</button>`
     : '';
   return `<form class="sf-buy" data-sf="add-to-cart" data-site="${escapeHtml(siteId)}" data-product="${escapeHtml(id)}" data-stock="${stock}" novalidate>
-  <div class="sf-buy__note">${TRUCK_ICON}<p><strong>${SHOP_MESSAGES.paymentSoon}</strong> ${SHOP_MESSAGES.paymentLater}</p></div>
+  <div class="sf-buy__note">${TRUCK_ICON}<p><strong>${SHOP_MESSAGES.paymentAtCheckout}</strong> ${SHOP_MESSAGES.paymentWays}</p></div>
   <div class="sf-buy__row">
     <div class="sf-qty">
       <label class="sf-visually-hidden" for="sf-buy-qty">Quantité</label>
@@ -385,7 +385,8 @@ function summaryRowsHtml(): string {
       <div class="sf-summary__row"><dt>Sous-total articles</dt><dd data-sf-sum="subtotal">—</dd></div>
       <div class="sf-summary__row"><dt>Livraison ou retrait<span class="sf-summary__hint">Convenu avec l’entreprise</span></dt><dd>À convenir</dd></div>
       <div class="sf-summary__row sf-summary__row--total"><dt>Total TTC</dt><dd data-sf-sum="total">—</dd></div>
-    </dl>`;
+    </dl>
+    <div class="sf-summary__vat" data-sf-vat hidden></div>`;
 }
 
 /**
@@ -403,10 +404,10 @@ export function cartPageHtml(siteId = ''): string {
     <h2 class="sf-summary__title" id="sf-cart-summary-title">Résumé de la commande</h2>
     ${summaryRowsHtml()}
     <a class="sf-btn sf-btn--solid sf-summary__cta" href="${CHECKOUT_PATH}">Passer la commande</a>
-    <div class="sf-buy__note">${TRUCK_ICON}<p><strong>${SHOP_MESSAGES.paymentSoon}</strong> ${SHOP_MESSAGES.paymentLater}</p></div>
+    <div class="sf-buy__note">${TRUCK_ICON}<p><strong>${SHOP_MESSAGES.paymentAtCheckout}</strong> ${SHOP_MESSAGES.paymentWays}</p></div>
     <ul class="sf-summary__assure">
       <li>${CHECK_ICON}<span>Livraison ou retrait convenus avec l’entreprise</span></li>
-      <li>${CHECK_ICON}<span>Rien n’est débité en ligne</span></li>
+      <li>${CHECK_ICON}<span>Prix et stock vérifiés à la commande</span></li>
       <li>${CHECK_ICON}<span>Panier conservé dans ce navigateur</span></li>
     </ul>
   </aside>
@@ -469,7 +470,7 @@ export function checkoutPageHtml(siteId = ''): string {
   <p class="sf-cartpage__loading" data-sf-checkout-loading>Chargement de la commande…</p>
   <noscript><p class="sf-alert sf-alert--info">La commande a besoin de JavaScript : activez-le dans votre navigateur pour commander.</p></noscript>
   <div class="sf-checkoutpage__body" data-sf-checkout hidden>
-    <div class="sf-notice">${TRUCK_ICON}<p><strong>Commande sans paiement en ligne.</strong> Remplissez vos coordonnées : l’entreprise vous recontacte pour convenir de la livraison ou du retrait, et du règlement.</p></div>
+    <div class="sf-notice">${TRUCK_ICON}<p><strong>Livraison ou retrait convenus avec l’entreprise.</strong> Remplissez vos coordonnées, puis choisissez comment payer.</p></div>
     ${checkoutAccountHtml()}
     <div class="sf-checkoutpage__grid">
       <form class="sf-order" id="sf-order" data-sf-order novalidate>
@@ -487,10 +488,7 @@ export function checkoutPageHtml(siteId = ''): string {
       </section>
       <section class="sf-card" aria-labelledby="sf-order-step-3">
         <h2 class="sf-card__title" id="sf-order-step-3"><span class="sf-card__num" aria-hidden="true">3</span>Règlement</h2>
-        <ul class="sf-payopts">
-          <li class="sf-payopt is-selected"><span class="sf-payopt__mark" aria-hidden="true"></span><div><p class="sf-payopt__title">À convenir avec l’entreprise <span class="sf-tag sf-tag--ok">Choisi</span></p><p class="sf-payopt__text">L’entreprise vous recontacte pour convenir du règlement, à la livraison ou au retrait.</p></div></li>
-          <li class="sf-payopt is-disabled"><span class="sf-payopt__mark" aria-hidden="true"></span><div><p class="sf-payopt__title">Paiement en ligne <span class="sf-tag">Bientôt disponible</span></p><p class="sf-payopt__text">Le paiement par carte bancaire n’est pas encore proposé.</p></div></li>
-        </ul>
+        <ul class="sf-payopts" aria-labelledby="sf-order-step-3" data-sf-payopts></ul>
       </section>
       <div class="sf-form__honeypot" aria-hidden="true">
         <label for="sf-order-website">Site web</label>
@@ -506,7 +504,7 @@ export function checkoutPageHtml(siteId = ''): string {
         ${summaryRowsHtml()}
         <button class="sf-btn sf-btn--solid sf-summary__cta" type="submit" form="sf-order">Valider la commande</button>
         <div class="sf-form__status" data-sf-order-status role="status" aria-live="polite"></div>
-        <p class="sf-summary__fine">${SHOP_MESSAGES.paymentNote}</p>
+        <p class="sf-summary__fine" data-sf-paynote>${SHOP_MESSAGES.paymentInPersonNote}</p>
         <a class="sf-summary__back" href="${CART_PATH}">Modifier le panier</a>
       </aside>
     </div>

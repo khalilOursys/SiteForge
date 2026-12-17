@@ -63,6 +63,8 @@ export default defineConfig({
         // Stripe's return links (step 45): back to this run's builder, not to :3000.
         BUILDER_URL: `http://localhost:${E2E_WEB_PORT}`,
         DATA_DIR: path.join(root, 'e2e', '.data'),
+        // Step 28: e-mails are written to e2e/.data/emails/, never sent, whatever backend/.env says.
+        BREVO_API_KEY: '',
       },
     },
     {

@@ -768,8 +768,24 @@ describe('Catalogue and orders (e2e)', () => {
       expect(placed.reference).toMatch(/^CMD-[2-9A-HJ-NP-Z]{8}$/);
       expect(placed.status).toBe('new');
       expect(placed.items).toEqual([
-        { productId: tshirt.id, name: 'T-shirt Écru', unitPrice: 39, quantity: 3, lineTotal: 117 },
-        { productId: robe.id, name: 'Robe lin', unitPrice: 115, quantity: 1, lineTotal: 115 },
+        {
+          productId: tshirt.id,
+          name: 'T-shirt Écru',
+          unitPrice: 39,
+          quantity: 3,
+          lineTotal: 117,
+          vatRateBp: 2000,
+          vat: 0,
+        },
+        {
+          productId: robe.id,
+          name: 'Robe lin',
+          unitPrice: 115,
+          quantity: 1,
+          lineTotal: 115,
+          vatRateBp: 2000,
+          vat: 0,
+        },
       ]);
       expect(placed.total).toBe(232);
       expect(placed.customer).toEqual({
@@ -794,7 +810,10 @@ describe('Catalogue and orders (e2e)', () => {
         .get(`/api/sites/${shopId}/orders/${placed.id}`)
         .set('Cookie', cookie)
         .expect(200);
-      expect(owner.body).toMatchObject({ ...placed, customerId: null, history: [] });
+      // `checkoutUrl` (step 28) is only in the answer to the visitor who placed it.
+      const { checkoutUrl, ...shown } = placed as ShopOrder & { checkoutUrl: string | null };
+      expect(checkoutUrl).toBeNull();
+      expect(owner.body).toMatchObject({ ...shown, customerId: null, history: [] });
     });
 
     it('refuses short stock, drafts and hidden products with 409, saving nothing', async () => {
@@ -862,6 +881,8 @@ describe('Catalogue and orders (e2e)', () => {
         unitPrice: 115,
         quantity: 1,
         lineTotal: 115,
+        vatRateBp: 2000,
+        vat: 0,
       });
     });
 

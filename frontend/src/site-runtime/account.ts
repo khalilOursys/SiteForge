@@ -14,8 +14,11 @@ import {
   customerDetailsErrors,
   customerLoginErrors,
   customerPasswordErrors,
+  customerResetErrors,
+  customerResetRequestErrors,
   customerSignupErrors,
   LOGIN_PATH,
+  RESET_FRAGMENT_KEY,
   RETURN_PARAM,
   safeReturnPath,
   type AccountTab,
@@ -230,6 +233,75 @@ export function initLoginPage(root: HTMLElement): void {
     );
   }
 
+  // « Mot de passe oublié ? » (step 28): the link by e-mail, from the window outside `root`.
+  const forgot = document.getElementById('sf-forgot');
+  const forgotForm = forgot?.querySelector<HTMLFormElement>('[data-sf-forgot-form]') ?? null;
+  if (forgotForm) {
+    const email = () => fieldValue(forgotForm, 'email');
+    // The address already typed in « Connexion » fills the window's field.
+    document
+      .querySelector<HTMLButtonElement>('[data-sf-open="sf-forgot"]')
+      ?.addEventListener('click', () => {
+        const field = forgotForm.elements.namedItem('email');
+        const typed = login ? fieldValue(login, 'email') : '';
+        if (field instanceof HTMLInputElement && !field.value && typed) field.value = typed;
+        forgotForm.querySelector('.sf-form__status')?.replaceChildren();
+      });
+    handleAccountForm(
+      forgotForm,
+      ['email'],
+      () => customerResetRequestErrors({ email: email() }),
+      () => accountFetch(siteId, '/password-reset', 'POST', { email: email() }),
+      () =>
+        showStatus(forgotForm.querySelector('.sf-form__status'), 'success', [
+          CUSTOMER_MESSAGES.resetSent,
+        ]),
+      ACCOUNT_TEXTS.saveFailed,
+    );
+  }
+
+  // The e-mailed link: `#reinitialiser=<token>`, removed from the address bar at once.
+  const reset = root.querySelector<HTMLElement>('[data-sf-password-reset]');
+  const resetForm = root.querySelector<HTMLFormElement>('[data-sf-reset-form]');
+  const token = new URLSearchParams(window.location.hash.slice(1)).get(RESET_FRAGMENT_KEY);
+  const showCards = () => {
+    if (reset) reset.hidden = true;
+    if (cards) cards.hidden = false;
+    const card = document.getElementById('sf-login');
+    if (card) focusCard(card);
+  };
+  if (token) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  // The link pasted into this page already open only changes the fragment: load it afresh.
+  window.addEventListener('hashchange', () => {
+    if (new URLSearchParams(window.location.hash.slice(1)).has(RESET_FRAGMENT_KEY)) {
+      window.location.reload();
+    }
+  });
+  if (token && reset && resetForm && cards) {
+    cards.hidden = true;
+    reset.hidden = false;
+    reset.focus();
+    const password = () => fieldValue(resetForm, 'newPassword');
+    handleAccountForm(
+      resetForm,
+      ['newPassword'],
+      () => customerResetErrors({ newPassword: password() }),
+      () =>
+        accountFetch(siteId, '/password-reset/confirm', 'POST', { token, password: password() }),
+      () => {
+        resetForm.reset();
+        showCards();
+        showStatus(notice, 'success', [CUSTOMER_MESSAGES.resetDone]);
+      },
+      ACCOUNT_TEXTS.saveFailed,
+    );
+    root
+      .querySelector<HTMLButtonElement>('[data-sf-reset-cancel]')
+      ?.addEventListener('click', showCards);
+  }
+
   root.querySelector<HTMLButtonElement>('[data-sf-logout]')?.addEventListener('click', () => {
     void (async () => {
       if (!preview) await accountFetch(siteId, '/logout', 'POST').catch(() => undefined);
@@ -248,7 +320,8 @@ export function initLoginPage(root: HTMLElement): void {
     showStatus(notice, 'info', [ACCOUNT_TEXTS.preview]);
     return;
   }
-  if (!siteId) return;
+  // A reset link stays on this page even for a customer still logged in elsewhere in the browser.
+  if (!siteId || token) return;
   void (async () => {
     try {
       const response = await accountFetch(siteId, '/me');
@@ -312,9 +385,22 @@ const SAMPLE_ORDERS: ShopOrder[] = [
       notes: '',
     },
     items: [
-      { productId: null, name: 'Article exemple', unitPrice: 24.5, quantity: 2, lineTotal: 49 },
+      {
+        productId: null,
+        name: 'Article exemple',
+        unitPrice: 24.5,
+        quantity: 2,
+        lineTotal: 49,
+        vatRateBp: 2000,
+        vat: 0,
+      },
     ],
     total: 49,
+    paymentMethod: 'in_person',
+    paymentStatus: 'unpaid',
+    vatStatus: 'franchise',
+    vatTotal: 0,
+    paidAt: null,
     createdAt: '2026-12-01T15:30:00.000Z',
   },
   {
@@ -330,8 +416,23 @@ const SAMPLE_ORDERS: ShopOrder[] = [
       city: 'Lyon',
       notes: 'Sonner deux fois.',
     },
-    items: [{ productId: null, name: 'Autre article', unitPrice: 18, quantity: 1, lineTotal: 18 }],
+    items: [
+      {
+        productId: null,
+        name: 'Autre article',
+        unitPrice: 18,
+        quantity: 1,
+        lineTotal: 18,
+        vatRateBp: 2000,
+        vat: 0,
+      },
+    ],
     total: 18,
+    paymentMethod: 'in_person',
+    paymentStatus: 'unpaid',
+    vatStatus: 'franchise',
+    vatTotal: 0,
+    paidAt: null,
     createdAt: '2026-11-12T09:10:00.000Z',
   },
 ];

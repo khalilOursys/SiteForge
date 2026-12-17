@@ -9,6 +9,8 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
+import { ShopPaymentsWebhookModule } from './shop-payments/shop-payments-webhook.module';
+import { ShopPaymentsModule } from './shop-payments/shop-payments.module';
 import { ContactModule } from './contact/contact.module';
 import { CustomersModule } from './customers/customers.module';
 import { DeletionModule } from './deletion/deletion.module';
@@ -40,6 +42,8 @@ import { SitesModule } from './sites/sites.module';
     GenerationModule,
     DomainsModule,
     CatalogueModule,
+    ShopPaymentsModule,
+    ShopPaymentsWebhookModule,
     CustomersModule,
     AccountModule,
     PublishingModule,

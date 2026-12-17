@@ -28,7 +28,17 @@ export const CUSTOMER_LIMITS = {
   postalCodeMax: 10,
   /** Length of the temporary password the owner gets (decision `customer-password-reset`). */
   temporaryPasswordLength: 12,
+  /** How long a « Mot de passe oublié ? » link works (step 28). */
+  resetLinkMinutes: 60,
+  /** The reset token's length in the link (32 random bytes, base64url). */
+  resetTokenLength: 43,
 } as const;
+
+/**
+ * The fragment of the reset link: `/connexion#reinitialiser=<token>`. A fragment never reaches a
+ * server log or a `Referer`; the runtime reads it and removes it from the address bar.
+ */
+export const RESET_FRAGMENT_KEY = 'reinitialiser';
 
 /** A customer's session lasts 30 days, pushed back while it is used (like the builder's). */
 export const CUSTOMER_SESSION_DAYS = 30;
@@ -63,8 +73,17 @@ export const CUSTOMER_MESSAGES = {
   customerNotFound: 'Client introuvable.',
   tooManyAttempts: 'Trop de tentatives. Veuillez patienter une minute avant de réessayer.',
   /** « Mot de passe oublié ? » until step 28 sends e-mails (decision `customer-password-reset`). */
+  /** « Mot de passe oublié ? » (step 28: a link by e-mail; the owner's temporary password stays). */
   forgotPassword:
-    'Contactez la boutique : elle peut vous donner un mot de passe temporaire, que vous changerez à la connexion.',
+    'Saisissez l’adresse e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.',
+  forgotPasswordFallback:
+    'Pas d’e-mail reçu ? Vérifiez vos courriers indésirables, ou contactez la boutique : elle peut vous donner un mot de passe temporaire.',
+  /** The same answer whether an account uses the address or not. */
+  resetSent:
+    'Si un compte existe avec cette adresse, vous allez recevoir un e-mail avec un lien valable une heure.',
+  resetInvalid:
+    'Ce lien n’est plus valable. Demandez-en un nouveau depuis « Mot de passe oublié ? ».',
+  resetDone: 'Votre mot de passe a été changé. Connectez-vous avec le nouveau.',
 } as const;
 
 /**
@@ -279,6 +298,20 @@ export function customerPasswordErrors(input: {
   if (!errors.length && input.newPassword === input.currentPassword) {
     errors.push({ field: 'newPassword', message: CUSTOMER_MESSAGES.newPasswordSame });
   }
+  return errors;
+}
+
+/** « Mot de passe oublié ? »: the address the link goes to (step 28). */
+export function customerResetRequestErrors(input: { email: string }): CustomerFieldError[] {
+  const errors: CustomerFieldError[] = [];
+  emailError(errors, input.email);
+  return errors;
+}
+
+/** The new password chosen from the e-mailed link (step 28). */
+export function customerResetErrors(input: { newPassword: string }): CustomerFieldError[] {
+  const errors: CustomerFieldError[] = [];
+  newPasswordError(errors, 'newPassword', input.newPassword);
   return errors;
 }
 

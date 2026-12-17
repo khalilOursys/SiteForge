@@ -2,12 +2,16 @@ import {
   ORDER_STATUS_ACTIONS,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TRANSITIONS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  VAT_FRANCHISE_MENTION,
+  vatShareLabel,
   type ManageOrderDetail,
   type OrderStatus,
 } from '@siteforge/shared';
 import { ArrowLeft } from 'lucide-react';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ORDER_STATUS_TONES, formatDateTime } from '../admin/format';
+import { ORDER_STATUS_TONES, PAYMENT_STATUS_TONES, formatDateTime } from '../admin/format';
 import { AdminLink } from '../admin/router';
 import {
   BTN_DANGER,
@@ -87,6 +91,9 @@ export function OrderPage({ context, orderId }: { context: ManageContext; orderI
                 </span>
                 <Badge tone={ORDER_STATUS_TONES[data.status]}>
                   {ORDER_STATUS_LABELS[data.status]}
+                </Badge>
+                <Badge tone={PAYMENT_STATUS_TONES[data.paymentStatus]}>
+                  {PAYMENT_STATUS_LABELS[data.paymentStatus]}
                 </Badge>
               </h1>
             </div>
@@ -250,24 +257,70 @@ export function OrderPage({ context, orderId }: { context: ManageContext; orderI
                   ))}
                   <tr>
                     <th scope="row" colSpan={3} className={`${TD} text-right text-slate-900`}>
-                      Total de la commande
+                      Total de la commande TTC
                     </th>
                     <td className={`${TD} font-bold whitespace-nowrap text-slate-900 tabular-nums`}>
                       {formatEur(data.total)}
                     </td>
                   </tr>
+                  {/* Step 28 (decision `shop-vat-display`): the VAT per rate, or the 293 B mention. */}
+                  {data.vatStatus === 'subject' ? (
+                    orderVatShares(data).map((share) => (
+                      <tr key={share.rateBp}>
+                        <th scope="row" colSpan={3} className={`${TD} text-right text-slate-700`}>
+                          {vatShareLabel(share.rateBp)}
+                        </th>
+                        <td className={`${TD} whitespace-nowrap text-slate-700 tabular-nums`}>
+                          {formatEur(share.vat)}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={4} className={`${TD} text-right text-xs text-slate-600`}>
+                        {VAT_FRANCHISE_MENTION}
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </TableBox>
             <p className="m-0 px-5 py-3 text-xs text-slate-600">
-              Sans paiement en ligne : réglez la commande avec le client au retrait ou à la
-              livraison.
+              {data.paymentMethod === 'online'
+                ? paymentOnlineNote(data)
+                : `${PAYMENT_METHOD_LABELS.in_person} : réglez la commande avec le client au retrait ou à la livraison.`}
             </p>
           </section>
         </>
       )}
     </>
   );
+}
+
+/** The order's VAT per rate (euros), highest rate first, from its frozen lines. */
+function orderVatShares(order: ManageOrderDetail) {
+  const byRate = new Map<number, number>();
+  for (const item of order.items) {
+    byRate.set(item.vatRateBp, (byRate.get(item.vatRateBp) ?? 0) + Math.round(item.vat * 100));
+  }
+  return [...byRate]
+    .filter(([, cents]) => cents > 0)
+    .sort(([a], [b]) => b - a)
+    .map(([rateBp, cents]) => ({ rateBp, vat: cents / 100 }));
+}
+
+/** The online payment's line under the table (refunds are made in Stripe, decision `shop-refunds`). */
+function paymentOnlineNote(order: ManageOrderDetail): string {
+  switch (order.paymentStatus) {
+    case 'paid':
+      return `Payée en ligne par carte${order.paidAt ? ` le ${formatDateTime(order.paidAt)}` : ''}. Le paiement est versé sur votre compte Stripe ; un remboursement se fait depuis votre tableau de bord Stripe.`;
+    case 'pending':
+      return 'Paiement en ligne en cours : le client est sur la page de paiement. Sans paiement, la commande s’annule d’elle-même et le stock revient.';
+    case 'refunded':
+      return 'Paiement en ligne remboursé depuis votre tableau de bord Stripe.';
+    default:
+      return 'Le paiement en ligne n’a pas abouti : la commande a été annulée et le stock remis en vente.';
+  }
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

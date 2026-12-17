@@ -158,6 +158,8 @@ describe('« Gérer » space: orders (e2e)', () => {
       customerId: null,
       itemCount: 3,
       total: 19.5,
+      paymentMethod: 'in_person',
+      paymentStatus: 'unpaid',
     });
 
     // Search: e-mail, name (case and accents as typed), reference; counts follow the search.
@@ -418,6 +420,10 @@ describe('« Gérer » space: orders (e2e)', () => {
       siteId: shop,
       siteName: 'Épicerie test',
       customer: { email: 'claire@exemple.fr', phone: '06 12 34 56 78', city: 'Paris' },
+      // Step 28: paid in person, so no Stripe reference.
+      paymentMethod: 'in_person',
+      paymentStatus: 'unpaid',
+      paymentReference: null,
     });
     expect(detail.history).toEqual([{ from: 'new', to: 'confirmed', at: expect.any(String) }]);
 
