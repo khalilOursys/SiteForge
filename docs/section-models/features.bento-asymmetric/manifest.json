@@ -1,0 +1,14 @@
+{
+  "id": "features.bento-asymmetric",
+  "type": "features",
+  "name": "Mosaïque bento asymétrique",
+  "description": "Grille modulaire aux tuiles de largeurs variées mettant en valeur le premier atout sur fond primaire coloré et les suivants sur fond surface.",
+  "packs": ["ECOMMERCE", "VITRINE"],
+  "styles": ["moderne", "ludique"],
+  "sectors": ["commerce", "mode", "conseil", "artisan"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

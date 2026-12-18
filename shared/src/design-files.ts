@@ -1005,7 +1005,42 @@ export function checkDesignTemplate(files: SiteDesignFiles): string[] {
       `style.css: "${declaration}" is invalid CSS, so the browser ignores it and the grid becomes one column: repeat(auto-fill|auto-fit, …) can only sit next to fixed sizes (18rem, minmax(12rem, 1fr)), never next to fr, auto or content sizes; use e.g. minmax(16rem, 1.4fr) repeat(auto-fit, minmax(11rem, 1fr)) or a plain column count in a media query`,
     );
   }
-  return [...problems, ...checkSiteTemplate(design, OPTIONAL_DESIGN_DEFINES)];
+  return [
+    ...problems,
+    ...checkSiteTemplate(design, [...OPTIONAL_DESIGN_DEFINES, ...MODEL_DEFINES]),
+  ];
+}
+
+/**
+ * The blocks the platform's section models draw under every custom design (step 51, decision
+ * `section-models-design`, `section-models.html`): a design no longer writes them, and those
+ * written before stay unused.
+ */
+export const MODEL_DEFINES: readonly string[] = ['hero', 'services'];
+
+/** The section models' blocks (`section-models.html`), parsed once. */
+let sectionModels: ParsedTemplate | undefined;
+function sectionModelDefines(): ParsedTemplate['defines'] {
+  sectionModels ??= parseTemplate(PLATFORM_FILES['section-models.html'] ?? '');
+  return sectionModels.defines;
+}
+
+/**
+ * The section models' CSS (step 51, `section-models/*.css`): what every model shares (`_base`,
+ * `_hero`, `_services`), then the files of `models` only (e.g. `hero-arch-showcase`), so a page
+ * carries the CSS of the two models its site uses. Self-contained: classes `sf-sm-*`, `sf-hm-*`,
+ * `sf-fm-*`, the design's `--sf-*` variables with fallbacks.
+ */
+export function sectionModelsCss(models: readonly string[]): string {
+  return Object.keys(PLATFORM_FILES)
+    .filter((name) => name.startsWith('section-models/') && name.endsWith('.css'))
+    .sort()
+    .filter((name) => {
+      const file = name.slice('section-models/'.length, -'.css'.length);
+      return file.startsWith('_') || models.includes(file);
+    })
+    .map((name) => PLATFORM_FILES[name])
+    .join('\n');
 }
 
 /**
@@ -1018,16 +1053,19 @@ function platformSectionDefines(): ParsedTemplate['defines'] {
   return platformSections.defines;
 }
 
-/** The design with the platform's block for each optional section type it doesn't define. */
+/**
+ * The design with the platform's block for each optional section type it doesn't define, and the
+ * section models' hero and services (with their slide fragment) in place of its own (step 51).
+ */
 function withPlatformSections(design: ParsedTemplate): ParsedTemplate {
   const missing = OPTIONAL_DESIGN_DEFINES.filter((name) => !design.defines.has(name));
-  if (!missing.length) return design;
   const defines = new Map(design.defines);
   const fallback = platformSectionDefines();
   for (const name of missing) {
     const define = fallback.get(name);
     if (define) defines.set(name, define);
   }
+  for (const [name, define] of sectionModelDefines()) defines.set(name, define);
   return { ...design, defines };
 }
 

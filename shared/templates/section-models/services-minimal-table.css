@@ -1,0 +1,101 @@
+/* ---------------------------------------------------------------- Services model: minimal-table */
+.sf-sm.sf-sm-services--minimal-table {
+  background: var(--sm-surface);
+}
+
+.sf-sm-services--minimal-table .sf-sm-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.5rem;
+  max-width: none;
+  margin-bottom: 2.5rem;
+  text-align: left;
+}
+
+.sf-sm-services--minimal-table .sf-sm-heading__intro {
+  margin-top: 1.25rem;
+}
+
+.sf-fm-table {
+  border-block: 1px solid color-mix(in srgb, var(--sm-ink) 18%, transparent);
+}
+
+.sf-fm-table__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 1.75rem;
+}
+
+.sf-fm-table__item + .sf-fm-table__item {
+  border-top: 1px solid color-mix(in srgb, var(--sm-ink) 18%, transparent);
+}
+
+.sf-fm-table__lead {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.sf-fm-table__num {
+  font-family: var(--sf-font-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--sf-accent);
+}
+
+.sf-fm-table__picture {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
+}
+
+.sf-fm-table .sf-fm__title {
+  font-size: 1.25rem;
+}
+
+.sf-fm-table .sf-fm__desc {
+  margin-top: 0;
+}
+
+.sf-fm-table__text {
+  min-width: 0;
+}
+
+@media (min-width: 576px) {
+  .sf-fm-table__item {
+    padding-block: 2.25rem;
+  }
+
+  .sf-fm-table .sf-fm__title {
+    font-size: 1.5rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-sm-services--minimal-table .sf-sm-heading {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
+  }
+
+  .sf-sm-services--minimal-table .sf-sm-eyebrow,
+  .sf-sm-services--minimal-table .sf-sm-title {
+    grid-column: 1;
+  }
+
+  .sf-sm-services--minimal-table .sf-sm-heading__intro {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .sf-fm-table__item {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 4fr) minmax(0, 6fr);
+    align-items: center;
+    gap: 2rem;
+  }
+}

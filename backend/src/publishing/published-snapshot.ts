@@ -84,11 +84,17 @@ function designField(design: SnapshotDesign | null | undefined): { design?: Snap
  * items.
  */
 export function sectionImagesOf(content: unknown): string[] {
-  const record = content as { image?: unknown; extraSlides?: unknown; images?: unknown } | null;
+  const record = content as {
+    image?: unknown;
+    extraSlides?: unknown;
+    images?: unknown;
+    items?: unknown;
+  } | null;
   const list = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
   return [
     record?.image,
-    ...[...list(record?.extraSlides), ...list(record?.images)].map(
+    // The hero's slides, the gallery's photos, the services items' pictures (step 51).
+    ...[...list(record?.extraSlides), ...list(record?.images), ...list(record?.items)].map(
       (item) => (item as { image?: unknown } | null)?.image,
     ),
   ].filter((image): image is string => typeof image === 'string' && image !== '');

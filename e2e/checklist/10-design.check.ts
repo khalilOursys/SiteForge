@@ -194,13 +194,25 @@ async function scrollThrough(page: Page): Promise<void> {
 }
 
 async function expectNoOverflow(page: Page, where: string): Promise<void> {
-  const { scroll, client } = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
-  }));
-  expect(scroll, `${where} : défilement horizontal (${scroll} > ${client} px)`).toBeLessThanOrEqual(
-    client,
-  );
+  const { scroll, client, wide } = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    // The innermost elements past the right edge, to name the culprit in the failure.
+    const past = [...document.querySelectorAll<HTMLElement>('body *')].filter(
+      (el) => el.getBoundingClientRect().right > width + 1,
+    );
+    return {
+      scroll: document.documentElement.scrollWidth,
+      client: width,
+      wide: past
+        .filter((el) => !past.some((other) => other !== el && el.contains(other)))
+        .slice(0, 4)
+        .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`),
+    };
+  });
+  expect(
+    scroll,
+    `${where} : défilement horizontal (${scroll} > ${client} px ; ${wide.join(', ')})`,
+  ).toBeLessThanOrEqual(client);
 }
 
 /** Visible buttons and links of the generated site under 44 × 44 px. */

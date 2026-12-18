@@ -1,0 +1,203 @@
+/* ---------------------------------------------------------------- Hero model: bento-mosaic */
+.sf-hm--bento {
+  background: var(--sm-surface);
+  padding-block: 2rem;
+}
+
+.sf-hm-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.sf-hm-bento__tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.sf-hm-bento__card {
+  min-width: 0;
+  padding: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 10%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sm-surface-alt);
+}
+
+.sf-hm-bento__card .sf-hm__title {
+  font-size: clamp(1.875rem, 4.5vw, 3rem);
+}
+
+.sf-hm-bento__card .sf-hm__lead {
+  margin: 1rem 0 0;
+  max-width: 42rem;
+}
+
+.sf-hm-bento__action {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-width: 0;
+  padding: 1.5rem;
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sf-primary);
+  color: var(--sf-on-primary);
+}
+
+.sf-hm-bento__dash {
+  display: block;
+  width: 2.5rem;
+  height: 0.5rem;
+  border-radius: var(--sm-radius);
+  background: var(--sf-accent);
+}
+
+.sf-hm-bento__links {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sf-sm .sf-hm-bento__links .sf-sm-btn {
+  width: 100%;
+}
+
+.sf-sm .sf-hm-bento__cta {
+  justify-content: space-between;
+  text-align: left;
+}
+
+.sf-hm-bento__dots {
+  display: grid;
+  grid-template-columns: repeat(3, 1.25rem);
+  place-content: center;
+  gap: 0.625rem;
+  min-height: 8rem;
+  padding: 1.5rem;
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: linear-gradient(135deg, var(--sf-secondary) 0%, var(--sf-accent) 100%);
+}
+
+.sf-hm-bento__dots span {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: calc(var(--sm-radius) * 0.5);
+  background: var(--sm-surface);
+  opacity: 0.8;
+}
+
+.sf-hm-bento__dots span:nth-child(even) {
+  border-radius: 9999px;
+  opacity: 0.45;
+}
+
+.sf-hm-bento__strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 6rem;
+  padding: 1.5rem;
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: linear-gradient(
+    90deg,
+    var(--sf-primary) 0%,
+    var(--sf-secondary) 55%,
+    var(--sf-accent) 100%
+  );
+}
+
+.sf-hm-bento__strip span:first-child {
+  width: 4rem;
+  height: 0.75rem;
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface);
+  opacity: 0.75;
+}
+
+.sf-hm-bento__strip span:last-child {
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--sm-surface);
+  border-radius: 9999px;
+  opacity: 0.75;
+}
+
+.sf-hm-bento__media {
+  min-width: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 10%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sm-surface-alt);
+}
+
+.sf-hm-bento__art {
+  background: radial-gradient(
+    circle at 70% 25%,
+    var(--sf-accent) 0%,
+    var(--sf-primary) 50%,
+    var(--sf-secondary) 100%
+  );
+}
+
+.sf-hm-bento__art span:first-child {
+  width: 9rem;
+  height: 9rem;
+  border: 2px solid color-mix(in srgb, var(--sm-surface) 45%, transparent);
+  border-radius: var(--sm-radius);
+}
+
+.sf-hm-bento__art span:last-child {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 1.5rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 9999px;
+  background: var(--sm-surface);
+  opacity: 0.25;
+}
+
+@media (min-width: 576px) {
+  .sf-hm--bento {
+    padding-block: 3rem;
+  }
+
+  .sf-hm-bento__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sf-hm-bento__card,
+  .sf-hm-bento__strip {
+    grid-column: span 2;
+  }
+
+  .sf-hm-bento__card {
+    padding: 2rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-hm--bento {
+    padding-block: 4rem;
+  }
+
+  .sf-hm-bento {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 1.25rem;
+  }
+
+  .sf-hm-bento__tiles {
+    gap: 1.25rem;
+  }
+
+  .sf-hm-bento__card {
+    padding: 2.5rem;
+  }
+
+  .sf-hm-bento__media {
+    aspect-ratio: auto;
+    min-height: 26rem;
+  }
+}

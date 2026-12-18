@@ -523,7 +523,7 @@ Consignés par le test complet du frontend sur le backend (T029, `docs/qa/checkl
 - **Dépendances :** T071
 
 ### T102 : Modèles de sections au choix du client
-- **Phase :** V1 | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** À faire
+- **Phase :** V1 | **Priorité :** Important | **Estimation :** 4.0 jours | **Statut :** Terminé
 - **Description :** Ajouté le 2026-12-17 (décision `section-models-step`, étape 51). Le client a créé 20 modèles de sections dans un autre compte Claude : 10 pour le bandeau d’accueil (`hero.arch-showcase`, `hero.bento-mosaic`, `hero.centered-gradient`, `hero.diagonal-split`, `hero.editorial-framed`, `hero.floating-card`, `hero.fullbleed-overlay`, `hero.playful-blobs`, `hero.split-image`, `hero.typo-minimal`) et 10 pour un bloc « atouts / services » (`features.alternating-rows`, `features.arch-gallery`, `features.bento-asymmetric`, `features.cards-grid`, `features.gradient-showcase`, `features.horizontal-carousel`, `features.minimal-table`, `features.numbered-steps`, `features.playful-stickers`, `features.sticky-split`), déposés tels quels dans `docs/section-models/<type>.<nom>/`. Chaque modèle devient une mise en page (`variant`) de sa section dans le modèle standard `shared/templates/classic/`, au même format et avec les mêmes marqueurs que les mises en page existantes, avec seulement le contenu existant de la section et les variables du thème. Dans l’onglet « Design » de l’étape 6, le client choisit pour chaque section entre les mises en page déjà créées et ces nouveaux modèles.
 - **Critères d'acceptation :** Le client valide chaque modèle dans le modèle standard, en regard de l’original, sur les sites d’exemple ; le choix de mise en page de chaque section (anciennes et nouvelles) se fait dans l’étape 6, est enregistré et publié ; chaque mise en page passe à 375 px et 1280 px dans les 10 thèmes sans débordement, sans cible de moins de 44 px, avec un contraste WCAG AA et sans violation axe grave ou critique ; le sélecteur s’utilise au clavier ; les sites et instantanés publiés existants s’affichent comme avant ; sous un design sur mesure (étape 37), le sélecteur indique que les mises en page appartiennent au design standard.
 - **Dépendances :** T072, T044
@@ -715,3 +715,13 @@ Ajouté le 2026-12-14 (décision `subscription-billing-step`, étape 45). Le cli
 - **Critères d'acceptation :** la fenêtre couvre la page à 375 et 1280 px depuis l’étape 8 et « Mes sites » ; `pay-modal.spec.ts` clique tous ses boutons.
 - **Correction :** 2026-12-16, la fenêtre est rendue dans `body` par un portail React (`createPortal`, `frontend/src/components/PaymentModal.tsx`).
 - **Dépendances :** T100
+
+### T103 : Confirmation de commande : la mention de franchise de TVA déborde à 375 px
+- **Phase :** MVP | **Priorité :** Important | **Estimation :** 0.1 jours | **Statut :** À faire
+- **Gravité :** Mineure (page de confirmation d’une boutique au design standard, sur mobile ; trouvé par l’étape 51, partie E, le 2026-12-17 ; présent depuis l’étape 28, partie A)
+- **Étapes :** À 375 px, sur une boutique Pack 2 en franchise de TVA, passer une commande puis lire la page de confirmation. C’est l’élément 7.6 de la liste de tests (`e2e/checklist/10-design.check.ts`).
+- **Résultat attendu :** Pas de défilement horizontal ; la mention « TVA non applicable, art. 293 B du CGI » passe à la ligne.
+- **Résultat obtenu :** La page fait 383 px de large (3 essais sur 3). La ligne de la mention, ajoutée au pied du tableau « Détails des articles commandés » par `confirmationOf()` (`frontend/src/site-runtime/shop.ts`), est une cellule `th.is-num` sur 4 colonnes ; `.sf-ordertable .is-num` (`shared/templates/classic/base.css`) met `white-space: nowrap`, donc la phrase ne se coupe pas.
+- **Critères d'acceptation :** l’élément 7.6 passe aux deux largeurs ; la mention se coupe sur mobile, les montants restent sur une ligne.
+- **Dépendances :** T057
+

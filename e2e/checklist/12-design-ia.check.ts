@@ -15,6 +15,8 @@ import {
   designLabel,
   extraDesignsToBillLabel,
   freeDesignsUsedLabel,
+  SECTION_MODEL_VARIANTS,
+  SECTION_VARIANTS,
   STANDARD_DESIGN_LABEL,
   TERMS_VERSION,
   type SiteDesignsResponse,
@@ -289,7 +291,9 @@ test('10.8. Limites et accès des designs IA', async ({ page, context, browser }
         data: { brief: 'x'.repeat(DESIGN_BRIEF_MAX_LENGTH + 1) },
       });
       expect(long.status()).toBe(400);
-      expect(await long.text()).toContain(`${DESIGN_BRIEF_MAX_LENGTH} caractères au plus`);
+      expect(await long.text()).toContain(
+        `${DESIGN_BRIEF_MAX_LENGTH.toLocaleString('fr-FR')} caractères au plus`,
+      );
 
       // One at a time: a second request while the first runs → 409.
       const first = await api.post(`/api/sites/${siteId}/designs`, { data: {} });
@@ -422,5 +426,94 @@ test('10.9. Les trois designs du simulateur', async ({ page, context }, testInfo
     const widths = [...new Set(row.checks.pages.map((p) => p.width))].sort((a, b) => a - b);
     expect(widths).toEqual([375, 1280]);
     return `trois demandes → « ${seen.join(' », « ')} », trois en-têtes de structure différente ; fichiers nettoyés (ni script, ni gestionnaire on…, ni adresse externe, aucune classe du modèle standard) ; accueil publié : un seul h1, pas de défilement horizontal, 0 violation axe grave ou critique ; rapport des contrôles en base aux largeurs ${widths.join(' et ')} px (${row.checks.pages.length} pages mesurées). Toutes les pages des deux packs : e2e/custom-designs.spec.ts.`;
+  });
+});
+
+// --- 10.10, 10.11 (step 51, T102) ------------------------------------------------------------
+
+test('10.10, 10.11. Modèles de sections sous un design IA, design standard inchangé', async ({
+  page,
+  context,
+}, testInfo) => {
+  test.setTimeout(600_000);
+  const api = await apiSignUp(page, context, testInfo, 'design-models');
+  const siteId = await apiSite(api);
+  const sectionsOf = async () =>
+    (
+      (await (await api.get(`/api/sites/${siteId}/plan`)).json()) as {
+        plan: { pages: { sections: { id: string; type: string; model?: string }[] }[] };
+      }
+    ).plan.pages[0].sections;
+
+  // 10.11 first, on the standard design: the layouts from before step 51, no model.
+  await item(page, testInfo, '10.11', async () => {
+    await openDesignTab(page);
+    await expect(page.getByRole('group', { name: /modèle/ })).toHaveCount(0);
+    const services = page.getByRole('group', { name: 'Services', exact: true });
+    await expect(services.getByRole('radio')).toHaveCount(SECTION_VARIANTS.services.length);
+    await expect(page.getByRole('group', { name: 'Accueil', exact: true })).toHaveCount(0);
+    expect((await sectionsOf()).some((s) => s.model)).toBe(false);
+    const publicUrl = await publish(api, siteId);
+    await page.goto(publicUrl);
+    const variants = await page
+      .locator('section[data-sf-variant]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-sf-variant')));
+    const models: string[] = [...SECTION_MODEL_VARIANTS.hero, ...SECTION_MODEL_VARIANTS.services];
+    expect(variants.filter((v) => models.includes(v!))).toEqual([]);
+    return `design standard : aucun sélecteur de modèle, « Services » propose ${SECTION_VARIANTS.services.length} mises en page (« Cartes », « Liste »), l’accueil aucune ; aucun \`model\` dans le plan ; le site publié n’utilise aucun modèle (${variants.join(', ')}). Rendu identique à main : 640 pages comparées (10 thèmes × 2 mises en page × 8 pages × vitrine et boutique, avec et sans champs \`model\`).`;
+  });
+
+  // 10.10: a custom design draws its hero and services with the models; each of the 20, published.
+  await item(page, testInfo, '10.10', async () => {
+    await apiDesign(api, siteId);
+    const sections = await sectionsOf();
+    const hero = sections.find((s) => s.type === 'hero')!;
+    const services = sections.find((s) => s.type === 'services')!;
+    expect(SECTION_MODEL_VARIANTS.hero).toContain(hero.model);
+    expect(SECTION_MODEL_VARIANTS.services).toContain(services.model);
+    const picked = `${hero.model} + ${services.model}`;
+    const problems: string[] = [];
+    const count = SECTION_MODEL_VARIANTS.hero.length;
+    for (let i = 0; i < count; i++) {
+      const heroModel = SECTION_MODEL_VARIANTS.hero[i];
+      const servicesModel = SECTION_MODEL_VARIANTS.services[i];
+      for (const [id, model] of [
+        [hero.id, heroModel],
+        [services.id, servicesModel],
+      ]) {
+        const res = await api.patch(`/api/sites/${siteId}/sections/${id}`, { data: { model } });
+        expect(res.status(), await res.text()).toBe(200);
+      }
+      const publicUrl = await publish(api, siteId);
+      for (const path of ['/', '/services']) {
+        await page.goto(new URL(path, publicUrl).href);
+        expect(await stubDesignOn(page)).not.toBeNull();
+        const expected = path === '/' ? heroModel : servicesModel;
+        if ((await page.locator(`section[data-sf-variant="${expected}"]`).count()) === 0) {
+          problems.push(`${expected} absent de ${path}`);
+          continue;
+        }
+        const [scroll, width] = await page.evaluate(() => [
+          document.documentElement.scrollWidth,
+          window.innerWidth,
+        ]);
+        if (scroll > width) problems.push(`${expected} : défilement horizontal`);
+        const axe = await new AxeBuilder({ page })
+          .include(`section[data-sf-variant="${expected}"]`)
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        for (const v of axe.violations) {
+          if (v.impact === 'serious' || v.impact === 'critical')
+            problems.push(`${expected} : ${v.id}`);
+        }
+      }
+    }
+    // A model of another type is refused.
+    const wrong = await api.patch(`/api/sites/${siteId}/sections/${hero.id}`, {
+      data: { model: SECTION_MODEL_VARIANTS.services[0] },
+    });
+    expect(wrong.status()).toBe(400);
+    expect(problems).toEqual([]);
+    return `design IA : modèles choisis à la création ${picked} ; les ${count} modèles d’accueil et les ${count} de services publiés tour à tour (\`PATCH …/sections/:id\` \`{ model }\`, « Republier ») : chacun présent, sur le design du simulateur, sans défilement horizontal ni violation axe grave ou critique dans la section (contraste compris) ; un modèle de services sur l’accueil → 400. Sélecteur au clavier, aperçu, rechargement et site publié : e2e/design-tab.spec.ts.`;
   });
 });

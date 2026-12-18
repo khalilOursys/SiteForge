@@ -1,0 +1,16 @@
+{
+  "id": "hero.fullbleed-overlay",
+  "type": "hero",
+  "name": "Hero plein écran avec voile immersif",
+  "description": "Bannière immersive pleine largeur où l'image occupe tout le fond sous un voile progressif avec le contenu ancré en bas à gauche.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["luxe", "chaleureux"],
+  "sectors": ["restaurant", "immobilier", "mode", "beaute"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

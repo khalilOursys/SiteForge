@@ -1,0 +1,110 @@
+/* ---------------------------------------------------------------- Services model: sticky-split
+   The heading on the left, in view while the list scrolls (position: sticky at ≥ 992 px, under the
+   sticky site header), the items as a ruled list on the right. */
+.sf-sm.sf-sm-services--sticky-split {
+  background: var(--sm-surface);
+}
+
+.sf-sm-services--sticky-split .sf-sm-heading {
+  max-width: 42rem;
+  margin-inline: 0;
+  text-align: left;
+}
+
+.sf-sm-services--sticky-split .sf-sm-heading::after {
+  content: '';
+  display: block;
+  width: 5rem;
+  height: 0.25rem;
+  margin-top: 2rem;
+  border-radius: var(--sm-radius);
+  background: linear-gradient(90deg, var(--sf-primary) 0%, var(--sf-accent) 100%);
+}
+
+.sf-fm-sticky {
+  min-width: 0;
+  border-block: 1px solid color-mix(in srgb, var(--sm-ink) 14%, transparent);
+}
+
+.sf-fm-sticky__item {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-block: 1.75rem;
+}
+
+.sf-fm-sticky__item + .sf-fm-sticky__item {
+  border-top: 1px solid color-mix(in srgb, var(--sm-ink) 14%, transparent);
+}
+
+.sf-fm-sticky__lead {
+  flex: none;
+}
+
+.sf-fm-sticky__num {
+  display: block;
+  font-family: var(--sf-font-heading);
+  font-size: 1.5rem;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--sf-primary);
+}
+
+.sf-fm-sticky__picture {
+  width: 4rem;
+  height: 4rem;
+  overflow: hidden;
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
+}
+
+.sf-fm-sticky__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.sf-fm-sticky .sf-fm__desc {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 576px) {
+  .sf-fm-sticky__item {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.5rem;
+    padding-block: 2rem;
+  }
+
+  .sf-fm-sticky__num {
+    font-size: 1.875rem;
+  }
+
+  .sf-fm-sticky__picture {
+    width: 5rem;
+    height: 5rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-sm-services--sticky-split > .sf-sm-container {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: 0 4rem;
+  }
+
+  .sf-sm-services--sticky-split .sf-sm-heading {
+    position: sticky;
+    top: 7rem;
+    grid-row: 1 / span 2;
+    margin-bottom: 0;
+  }
+
+  .sf-sm-services--sticky-split .sf-sm-services__more {
+    grid-column: 2;
+    text-align: left;
+  }
+}

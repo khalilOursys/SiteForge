@@ -144,57 +144,10 @@
 
 {{! ================================================================================== }}
 {{! Showcase blocks. Every block's root carries id="{{section.anchor}}".                 }}
+{{! No hero and no services (step 51): the platform's section models draw them with the }}
+{{! design's :root variables (--sf-surface, --sf-surface-alt, --sf-ink, --sf-ink-muted, }}
+{{! --sf-line, --sf-font-heading, --sf-font-body, --sf-radius, --sf-heading-weight…).   }}
 {{! ================================================================================== }}
-
-{{#define hero}}
-{{! The home page's opening: 1 to 3 slides (section.slides, each the fragment hero-slide). With
-    several (section.multiple) a data-sf="slider" carousel: [data-sf-track] holds the slides (it
-    scrolls sideways with snap points), [data-sf-nav] the arrows [data-sf-prev] / [data-sf-next],
-    [data-sf-dots] the dots the script writes (buttons of class sf-slider__dot, aria-current on
-    the current one); data-sf-loop goes round. Then the optional highlights (2 to 4). }}
-<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  {{#if section.multiple}}
-  <div data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
-    <div data-sf-track>
-      {{#each section.slides}}
-      <div id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
-      {{/each}}
-    </div>
-    <div data-sf-nav>
-      <button type="button" data-sf-prev aria-label="Diapositive précédente"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg></button>
-      <button type="button" data-sf-next aria-label="Diapositive suivante"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6" /></svg></button>
-    </div>
-    <div data-sf-dots></div>
-  </div>
-  {{else}}
-  {{#each section.slides}}{{> hero-slide}}{{/each}}
-  {{/if}}
-  {{#if section.highlights}}
-  <h2 class="sf-visually-hidden">Nos points forts</h2>
-  <ul>
-    {{#each section.highlights}}
-    <li>
-      <h3>{{this.title}}</h3>
-      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ul>
-  {{/if}}
-</section>
-{{/define}}
-
-{{#define hero-slide}}
-{{! One slide, in the scope of a slide: its picture (or the platform placeholder), the tagline,
-    the title (h1 on the first slide, h2 on the others), the subtitle and up to two buttons. }}
-<div>
-  {{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}
-  {{#if site.tagline}}<p>{{site.tagline}}</p>{{/if}}
-  {{#if this.first}}<h1>{{this.title}}</h1>{{else}}<h2>{{this.title}}</h2>{{/if}}
-  {{#if this.subtitle}}<p>{{this.subtitle}}</p>{{/if}}
-  {{#if this.ctaLabel}}<a href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
-  {{#if this.moreLabel}}<a href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
-</div>
-{{/define}}
 
 {{#define about}}
 {{! The story: on the home page a teaser (section.teaser: one paragraph and « En savoir plus » to
@@ -216,26 +169,6 @@
   </ul>
   {{/if}}
   {{#if section.moreHref}}<a href="{{url section.moreHref}}">En savoir plus</a>{{/if}}
-</section>
-{{/define}}
-
-{{#define services}}
-{{! The services (on the home page the first ones and « Voir toutes nos prestations »): title,
-    description and an optional price hint each. }}
-<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <p>{{section.eyebrow}}</p>
-  <h2>{{section.title}}</h2>
-  {{#if section.intro}}<p>{{section.intro}}</p>{{/if}}
-  <ul data-sf="reveal" data-sf-anim="stagger">
-    {{#each section.items}}
-    <li>
-      <h3>{{this.title}}</h3>
-      {{#if this.description}}<p>{{this.description}}</p>{{/if}}
-      {{#if this.price}}<p>{{this.price}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ul>
-  {{#if section.moreHref}}<a href="{{url section.moreHref}}">Voir toutes nos prestations</a>{{/if}}
 </section>
 {{/define}}
 

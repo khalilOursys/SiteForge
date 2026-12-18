@@ -34,6 +34,9 @@ import {
   type SiteDesignSource,
   type SiteDesignsResponse,
   type StylePreset,
+  sectionModelsOrPick,
+  suitableSectionModels,
+  type SectionModelPick,
 } from '@siteforge/shared';
 import { Prisma, type Site, type SiteDesign } from '../generated/prisma/client';
 import { ExtraDesignsService, type ExtraDesignQuote } from '../billing/extra-designs.service';
@@ -181,6 +184,7 @@ export function toDesignInput(
     sector,
     theme: isSiteTheme(site.theme) ? site.theme : themeForSector(sector),
     palette: palette.success ? palette.data : { ...STYLE_PALETTES[style] },
+    style,
     brief,
     previousDesigns,
     recipe,
@@ -416,7 +420,8 @@ export class DesignsService {
         );
         return;
       }
-      const charged = await this.save(design, result.files, attempts, checks, extraPrice);
+      const models = await this.pickModels(input, label);
+      const charged = await this.save(design, result.files, attempts, checks, extraPrice, models);
       // With a running subscription, the extra design goes on its next invoice now (never throws).
       if (charged) await this.extra.pushPending(design.siteId);
       this.logger.log(
@@ -430,6 +435,42 @@ export class DesignsService {
       );
       await this.fail(design.id, attempts, 'The design could not be saved').catch(() => undefined);
     }
+  }
+
+  /**
+   * The hero's and services' section models of a new design (step 51, decisions
+   * `section-models-design` and `section-models-ai`): the generator's choice among the models that
+   * suit the site (`suitableSectionModels()`), else the server's pick by style, sector and site id.
+   */
+  private async pickModels(input: DesignInput, label: string): Promise<SectionModelPick> {
+    const pickInput = {
+      siteId: input.siteId,
+      style: input.style,
+      sector: input.sector,
+      pack: input.pack,
+    };
+    let answer: unknown = null;
+    if (this.generator.pickModels) {
+      try {
+        answer = await this.generator.pickModels(input, {
+          hero: suitableSectionModels('hero', pickInput),
+          services: suitableSectionModels('services', pickInput),
+        });
+      } catch (error) {
+        this.logger.warn(
+          `${label}: no section models from ${this.generator.name} (${
+            error instanceof GeneratorError ? error.message : 'unexpected error'
+          }), the server picks them`,
+        );
+      }
+    }
+    const { fromAnswer, ...models } = sectionModelsOrPick(answer, pickInput);
+    this.logger.log(
+      `${label}: section models hero ${models.hero}, services ${models.services} (${
+        fromAnswer.length ? `${this.generator.name}: ${fromAnswer.join(', ')}` : 'server pick'
+      })`,
+    );
+    return models;
   }
 
   /** Cleans and checks one raw answer. */
@@ -464,7 +505,9 @@ export class DesignsService {
   /**
    * Writes the files, then the one transaction of `design-storage` (4); removes them if it fails.
    * An extra design (the free ones used, a price quoted at the request) becomes `pending`, « à
-   * facturer », at the price shown in the modal (step 47). Returns whether it is charged.
+   * facturer », at the price shown in the modal (step 47). The site's hero and services take the
+   * design's section models (step 51), in the same transaction as the activation. Returns whether
+   * it is charged.
    */
   private async save(
     design: SiteDesign,
@@ -472,6 +515,7 @@ export class DesignsService {
     attempts: number,
     checks: DesignCheckReport | null,
     extraPrice: ExtraDesignPrice | null,
+    models: SectionModelPick,
   ): Promise<boolean> {
     const paths = await this.files.saveDesign(design.siteId, design.id, files.html, files.css);
     const template = parseTemplate(files.html);
@@ -515,6 +559,12 @@ export class DesignsService {
           where: { id: design.siteId },
           data: { customDesignCount: { increment: 1 }, activeDesignId: design.id },
         });
+        for (const type of ['hero', 'services'] as const) {
+          await tx.section.updateMany({
+            where: { type, page: { siteId: design.siteId } },
+            data: { model: models[type] },
+          });
+        }
         return charged;
       });
     } catch (error) {

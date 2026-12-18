@@ -33,7 +33,10 @@ import {
   sectionContentSchemas,
   sitePlanSchema,
   SECTION_TYPES,
+  SECTION_MODEL_VARIANTS,
   SECTION_VARIANTS,
+  isSectionModel,
+  type SectionModelType,
   themeForSector,
   type FaqItem,
   type PlanMeta,
@@ -62,6 +65,7 @@ export const SECTION_NOT_FOUND_MESSAGE = 'Section introuvable.';
 export const INVALID_SECTION_MESSAGE =
   'Le contenu de la section est invalide : vérifiez les champs obligatoires et leur longueur.';
 export const INVALID_VARIANT_MESSAGE = 'Cette mise en page n’existe pas pour ce type de section.';
+export const INVALID_MODEL_MESSAGE = 'Ce modèle n’existe pas pour ce type de section.';
 export const INVALID_THEME_MESSAGE = 'Ce thème n’existe pas.';
 export const INVALID_REASSURANCE_MESSAGE = `Le bandeau de réassurance doit compter de ${REASSURANCE_LIMITS.minItems} à ${REASSURANCE_LIMITS.maxItems} arguments, chacun avec une icône de la liste, un titre (${REASSURANCE_LIMITS.title} caractères au plus) et une précision facultative (${REASSURANCE_LIMITS.text} caractères au plus).`;
 
@@ -90,7 +94,7 @@ export const ORPHAN_IMAGE_MIN_AGE_MS = 60 * 60 * 1000;
  * Stores a site plan v2 (`shared/src/plan.ts`) as Page and Section rows, and rebuilds it.
  * The plan header lives on the site: `businessName` is `site.name`, `palette` is `site.palette`,
  * `tagline`, `sector`, `theme`, `reassurance` (step 38) and `meta` have their own columns; a section's `variant` is a
- * column of its row (step 35). A null sector, theme or variant (saved before step 35) is filled in
+ * column of its row (step 35), and so is a hero's or services' section `model` (step 51). A null sector, theme or variant (saved before step 35) is filled in
  * on load by `resolvePlanDesign`, the sector from the site's activity and description. Callers check site ownership first
  * (`SitesService.findOwned()`).
  */
@@ -123,9 +127,14 @@ export class PlanService {
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.section.findMany({
         where: { page: { siteId } },
-        select: { id: true },
+        select: { id: true, type: true, model: true },
       });
       const ownIds = new Set(existing.map((section) => section.id));
+      // A new plan without models (the generator's, step 51) keeps the ones the design or the
+      // client picked for its hero and services.
+      const keptModels = new Map(
+        existing.flatMap((section) => (section.model ? [[section.type, section.model]] : [])),
+      );
 
       await tx.site.update({
         where: { id: siteId },
@@ -156,6 +165,10 @@ export class PlanService {
                 id: ownIds.has(section.id) ? section.id : randomUUID(),
                 type: section.type,
                 variant: section.variant ?? null,
+                model:
+                  ('model' in section ? section.model : undefined) ??
+                  keptModels.get(section.type) ??
+                  null,
                 position: sectionIndex,
                 content: section.content,
               })),
@@ -173,19 +186,20 @@ export class PlanService {
   /**
    * Edits one section from Step 6: replaces its content (T015), validated against the shared
    * schema of that section's type (`sectionContentSchemas`, unknown keys dropped), and/or sets its
-   * layout variant (step 35, one of `SECTION_VARIANTS` of its type). The section must belong to the
+   * layout variant (step 35, one of `SECTION_VARIANTS` of its type) and/or its section model (step
+   * 51, one of `SECTION_MODEL_VARIANTS` of a hero or services). The section must belong to the
    * site (404 otherwise, also for a malformed id). Also bumps the site's `updatedAt`.
    * 400 with the French message first, then one line per problem.
    */
   async updateSection(
     siteId: string,
     sectionId: string,
-    changes: { content?: unknown; variant?: string },
+    changes: { content?: unknown; variant?: string; model?: string },
   ): Promise<PlanSection> {
     if (!UUID_PATTERN.test(sectionId)) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
     const section = await this.prisma.section.findFirst({
       where: { id: sectionId, page: { siteId } },
-      select: { id: true, type: true, content: true, variant: true },
+      select: { id: true, type: true, content: true, variant: true, model: true },
     });
     if (!section) throw new NotFoundException(SECTION_NOT_FOUND_MESSAGE);
     if (!isSectionType(section.type)) {
@@ -199,6 +213,19 @@ export class PlanService {
         statusCode: 400,
         error: 'Bad Request',
         message: [INVALID_VARIANT_MESSAGE, `variant: expected one of ${variants.join(', ')}`],
+      });
+    }
+    if (
+      changes.model !== undefined &&
+      !(isSectionModelType(section.type) && isSectionModel(section.type, changes.model))
+    ) {
+      const models: readonly string[] = isSectionModelType(section.type)
+        ? SECTION_MODEL_VARIANTS[section.type]
+        : [];
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: [INVALID_MODEL_MESSAGE, `model: expected one of ${models.join(', ') || 'none'}`],
       });
     }
     let content: unknown = section.content;
@@ -221,6 +248,7 @@ export class PlanService {
         data: {
           ...(changes.content !== undefined ? { content: content as Prisma.InputJsonValue } : {}),
           ...(changes.variant !== undefined ? { variant: changes.variant } : {}),
+          ...(changes.model !== undefined ? { model: changes.model } : {}),
         },
       }),
       this.prisma.site.update({ where: { id: siteId }, data: { updatedAt: new Date() } }),
@@ -233,6 +261,9 @@ export class PlanService {
       id: section.id,
       type: section.type,
       variant: variants.includes(variant ?? '') ? variant : variants[0],
+      ...(section.type === 'hero' || section.type === 'services'
+        ? modelOf(section.type, changes.model ?? section.model)
+        : {}),
       content,
     } as PlanSection;
   }
@@ -628,6 +659,8 @@ export class PlanService {
           id: section.id,
           type: section.type,
           ...(section.variant ? { variant: section.variant } : {}),
+          // Hero and services only; an unknown value (never written through the API) is dropped.
+          ...(isSectionModelType(section.type) ? modelOf(section.type, section.model) : {}),
           content: section.content,
         })),
       })),
@@ -642,4 +675,13 @@ export class PlanService {
     }
     return resolvePlanDesign(parsed.data, site);
   }
+}
+
+/** `{ model }` when `model` is one of `type`'s section models (step 51), else nothing. */
+function modelOf(type: SectionModelType, model: string | null | undefined): { model?: string } {
+  return isSectionModel(type, model) ? { model } : {};
+}
+
+function isSectionModelType(type: string): type is SectionModelType {
+  return Object.hasOwn(SECTION_MODEL_VARIANTS, type);
 }

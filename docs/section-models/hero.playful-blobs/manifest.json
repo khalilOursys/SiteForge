@@ -1,0 +1,16 @@
+{
+  "id": "hero.playful-blobs",
+  "type": "hero",
+  "name": "Hero ludique aux formes organiques",
+  "description": "Mise en page dynamique avec visuel incliné entouré de formes géométriques colorées à gauche et texte rythmé avec bouton à ombre franche à droite.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["ludique", "chaleureux"],
+  "sectors": ["commerce", "restaurant", "artisan", "sante-bien-etre", "beaute"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

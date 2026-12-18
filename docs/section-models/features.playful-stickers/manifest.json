@@ -1,0 +1,14 @@
+{
+  "id": "features.playful-stickers",
+  "type": "features",
+  "name": "Cartes ludiques à bordures franches",
+  "description": "Grille dynamique au style graphique affirmé avec cartes encadrées à ombres décalées, pastilles colorées alternées et formes décoratives en fond.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["ludique", "chaleureux"],
+  "sectors": ["commerce", "restaurant", "artisan", "beaute"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

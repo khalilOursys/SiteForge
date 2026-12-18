@@ -58,55 +58,6 @@ ${reassurance(P)}
 </main>
 {{> footer}}
 
-{{#define hero}}
-<section class="bk-hero" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  {{#if section.multiple}}
-  <div class="bk-hero__slider" data-sf="slider" data-sf-loop data-sf-dot-label="Diapositive" role="region" aria-roledescription="carrousel" aria-label="À la une">
-    <div class="bk-hero__track" data-sf-track>
-      {{#each section.slides}}
-      <div class="bk-hero__slide" id="{{this.anchor}}" role="group" aria-roledescription="diapositive" aria-label="{{this.label}}">{{> hero-slide}}</div>
-      {{/each}}
-    </div>
-    <div class="bk-hero__bar">
-      <div class="bk-dots" data-sf-dots></div>
-      <div class="bk-arrows" data-sf-nav>
-        <button class="bk-square" type="button" data-sf-prev aria-label="Diapositive précédente">${PREV_ICON}</button>
-        <button class="bk-square" type="button" data-sf-next aria-label="Diapositive suivante">${NEXT_ICON}</button>
-      </div>
-    </div>
-  </div>
-  {{else}}
-  {{#each section.slides}}{{> hero-slide}}{{/each}}
-  {{/if}}
-  {{#if section.highlights}}
-  <h2 class="sf-visually-hidden">Nos points forts</h2>
-  <ol class="bk-boxes">
-    {{#each section.highlights}}
-    <li class="bk-box">
-      <h3>{{this.title}}</h3>
-      {{#if this.text}}<p>{{this.text}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ol>
-  {{/if}}
-</section>
-{{/define}}
-
-{{#define hero-slide}}
-<div class="bk-slide">
-  <div class="bk-slide__text">
-    {{#if site.tagline}}<p class="bk-tag">{{site.tagline}}</p>{{/if}}
-    {{#if this.first}}<h1 class="bk-slide__title">{{this.title}}</h1>{{else}}<h2 class="bk-slide__title">{{this.title}}</h2>{{/if}}
-    {{#if this.subtitle}}<p class="bk-slide__lead">{{this.subtitle}}</p>{{/if}}
-    <div class="bk-actions">
-      {{#if this.ctaLabel}}<a class="bk-button" href="{{url this.ctaHref}}">{{this.ctaLabel}}</a>{{/if}}
-      {{#if this.moreLabel}}<a class="bk-button bk-button--ghost" href="{{url this.moreHref}}">{{this.moreLabel}}</a>{{/if}}
-    </div>
-  </div>
-  <div class="bk-frame bk-slide__media">{{#if this.image}}<img src="{{url this.image}}" alt="{{this.imageAlt}}" loading="{{this.loading}}">{{else}}{{> placeholder}}{{/if}}</div>
-</div>
-{{/define}}
-
 {{#define about}}
 <section class="bk-about" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
   <div class="bk-frame bk-about__media" data-sf="reveal" data-sf-anim="slide-left">{{#if section.image}}<img src="{{url section.image}}" alt="{{section.imageAlt}}">{{else}}{{> placeholder}}{{/if}}</div>
@@ -126,26 +77,6 @@ ${reassurance(P)}
     {{/each}}
   </ol>
   {{/if}}
-</section>
-{{/define}}
-
-{{#define services}}
-<section class="bk-services" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">
-  <div class="bk-heading">
-    <p class="bk-tag">{{section.eyebrow}}</p>
-    <h2 class="bk-title">{{section.title}}</h2>
-    {{#if section.intro}}<p class="bk-heading__intro">{{section.intro}}</p>{{/if}}
-  </div>
-  <ul class="bk-services__grid" data-sf="reveal" data-sf-anim="stagger">
-    {{#each section.items}}
-    <li class="bk-service">
-      <h3>{{this.title}}</h3>
-      {{#if this.description}}<p>{{this.description}}</p>{{/if}}
-      {{#if this.price}}<p class="bk-service__price">{{this.price}}</p>{{/if}}
-    </li>
-    {{/each}}
-  </ul>
-  {{#if section.moreHref}}<a class="bk-button" href="{{url section.moreHref}}">Voir toutes nos prestations</a>{{/if}}
 </section>
 {{/define}}
 
@@ -496,7 +427,7 @@ ${infoDefines(P)}
 </html>
 `;
 
-const ROOT = `--sf-surface:#fffdf5;--sf-surface-alt:#f1ecdc;--sf-ink:#111111;--sf-ink-muted:#404040;--sf-line:#111111;--dz-card:#ffffff;--dz-field:#ffffff;--dz-radius:0;--dz-btn-radius:0;--dz-border:3px;--dz-btn-case:uppercase;--bk-head:'Lexend Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bk-body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bk-shadow:6px 6px 0 #111111;--bk-wrap:min(78rem,100% - 2rem);`;
+const ROOT = `--sf-surface:#fffdf5;--sf-surface-alt:#f1ecdc;--sf-ink:#111111;--sf-ink-muted:#404040;--sf-line:#111111;--sf-font-heading:var(--bk-head);--sf-font-body:var(--bk-body);--sf-radius:0px;--sf-radius-button:0px;--sf-heading-weight:800;--sf-heading-case:uppercase;--sf-heading-tracking:0;--sf-button-case:uppercase;--dz-card:#ffffff;--dz-field:#ffffff;--dz-radius:0;--dz-btn-radius:0;--dz-border:3px;--dz-btn-case:uppercase;--bk-head:'Lexend Variable',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bk-body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bk-shadow:6px 6px 0 #111111;--bk-wrap:min(78rem,100% - 2rem);`;
 
 const CSS = `*,*::before,*::after{box-sizing:border-box;}
 html{scroll-behavior:smooth;}

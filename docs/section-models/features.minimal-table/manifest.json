@@ -1,0 +1,14 @@
+{
+  "id": "features.minimal-table",
+  "type": "features",
+  "name": "Liste éditoriale en tableau épuré",
+  "description": "Mise en page minimaliste inspirée du design suisse en lignes pleines largeur sans cartes, structurées par des filets fins et une typographie sobre.",
+  "packs": ["VITRINE"],
+  "styles": ["sobre", "luxe"],
+  "sectors": ["mode", "beaute", "conseil", "immobilier"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

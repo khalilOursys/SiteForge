@@ -19,6 +19,7 @@ import {
   GALLERY_TEASER_IMAGES,
   heroSlides,
   resolvePlanDesign,
+  sectionModel,
   type PlanSection,
   type SectionType,
   type SitePlanV2,
@@ -161,6 +162,12 @@ export interface SiteViewInput {
   socials?: SiteSocials | null;
   /** The time today's opening hours are highlighted at (tests); now by default. */
   now?: Date;
+  /**
+   * Under a custom design (step 51, decision `section-models-design`): the hero and the services
+   * render in their section model (`sectionModel()`, picked by `siteId` when they name none), the
+   * variant of the platform's model blocks (`templates/section-models.html`).
+   */
+  sectionModels?: { siteId?: string } | null;
 }
 
 /** `04 78 12 34 56` → `+33478123456`-style digits for a `tel:` link. */
@@ -391,6 +398,11 @@ function sectionView(
           title: item.title,
           description: item.description,
           price: item.priceHint,
+          // Step 51 (decision `section-models-item-images`): the client's picture, shown by the
+          // section models only; below the fold, so always lazy.
+          image: item.image?.trim() ?? '',
+          imageAlt: item.imageAlt ?? '',
+          loading: 'lazy',
         })),
         moreHref: teaser ? (links.services ?? '') : '',
       };
@@ -475,8 +487,28 @@ function sectionView(
  * with their variant resolved (plans saved before step 35 have none). Old plans of every v2 shape
  * go through.
  */
+/** The plan with each hero and services section's variant set to its section model (step 51). */
+function withSectionModels<P extends SitePlanV2>(plan: P, siteId = ''): P {
+  return {
+    ...plan,
+    pages: plan.pages.map((page) => ({
+      ...page,
+      sections: page.sections.map((section): PlanSection => {
+        if (section.type === 'hero') return { ...section, variant: sectionModel(section, siteId) };
+        if (section.type === 'services') {
+          return { ...section, variant: sectionModel(section, siteId) };
+        }
+        return section;
+      }),
+    })),
+  };
+}
+
 export function planToTemplateView(input: SiteViewInput, pageSlug?: string) {
-  const plan = resolvePlanDesign(input.plan);
+  const resolved = resolvePlanDesign(input.plan);
+  const plan = input.sectionModels
+    ? withSectionModels(resolved, input.sectionModels.siteId)
+    : resolved;
   const planPage = plan.pages.find((p) => p.slug === pageSlug) ?? plan.pages[0];
   const content = planPage.sections.filter((s) => s.type !== 'footer');
   // The first section of each showcase type has its page (a gallery once it has a photo).

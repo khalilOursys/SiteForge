@@ -1,0 +1,14 @@
+{
+  "id": "features.arch-gallery",
+  "type": "features",
+  "name": "Galerie chaleureuse en arches",
+  "description": "Présentation douce et raffinée en colonnes où chaque élément est coiffé d'un médaillon visuel en arche avec texte centré en dessous.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["chaleureux", "luxe"],
+  "sectors": ["beaute", "sante-bien-etre", "restaurant", "artisan", "mode"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": false },
+    "items": { "maxLength": 6, "required": true }
+  }
+}

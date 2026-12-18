@@ -126,8 +126,9 @@ test('paiement et TVA : réglages, panier, commande, confirmation, « Gérer »'
   await expect(page.getByRole('checkbox', { name: 'Espèces' })).toBeChecked();
   await page.getByRole('checkbox', { name: 'Carte bancaire' }).check();
   await expect(page.getByRole('checkbox', { name: 'Carte bancaire' })).toBeChecked();
-  // At least one method stays on.
-  await page.getByRole('checkbox', { name: /Paiement à la livraison ou au retrait/ }).uncheck();
+  // At least one method stays on. A click, not uncheck(): the box shows the click at once and the
+  // server's refusal puts it back, sometimes before uncheck() reads it (a race seen in step 51).
+  await page.getByRole('checkbox', { name: /Paiement à la livraison ou au retrait/ }).click();
   await expect(page.getByRole('alert')).toContainText('Activez au moins un mode de paiement.');
   await expect(
     page.getByRole('checkbox', { name: /Paiement à la livraison ou au retrait/ }),

@@ -11,6 +11,10 @@ import {
   removeHeroSlide,
   updateHeroSlide,
   planJsonSchema,
+  defaultSectionModel,
+  SECTION_MODEL_LABELS,
+  SECTION_MODEL_VARIANTS,
+  sectionModel,
   SECTION_TYPES,
   SECTION_VARIANTS,
   sitePlanSchema,
@@ -20,6 +24,12 @@ import {
 import { SITE_THEMES, type SiteTheme } from '../src/sector.js';
 import type { ShopCatalogue, ShopCategory, ShopProduct } from '../src/catalogue.js';
 import { renderSitePage, sitePath } from '../src/site-page.js';
+import {
+  cleanDesignCss,
+  cleanDesignHtml,
+  designContractSource,
+  type SiteDesignFiles,
+} from '../src/design-files.js';
 import { brandInitials } from '../src/brands.js';
 import {
   isInfoRoute,
@@ -493,6 +503,167 @@ describe('renderSitePage', () => {
         assert.ok(html.includes('</html>'), theme);
       }
     }
+  });
+});
+
+describe('section models (step 51, T102)', () => {
+  /** The bare design (the contract) declaring only its page background. */
+  const bare: SiteDesignFiles = {
+    html: cleanDesignHtml(designContractSource()).text,
+    css: cleanDesignCss(':root { --sf-surface: #ffffff; }').text,
+  };
+  const withModel = (type: 'hero' | 'services', model: string, photos = false) => {
+    const p = plan();
+    for (const section of p.pages[0].sections) {
+      if (section.type === type) (section as { model?: string }).model = model;
+      if (section.type === 'services' && photos) {
+        section.content.items.forEach((item, i) => {
+          item.image = `/api/files/sites/s1/item-${i}.jpg`;
+          item.imageAlt = `Photo ${i}`;
+        });
+      }
+    }
+    return p;
+  };
+
+  it('has 20 models, and the standard layouts of before step 51', () => {
+    assert.equal(SECTION_MODEL_VARIANTS.hero.length, 10);
+    assert.equal(SECTION_MODEL_VARIANTS.services.length, 10);
+    assert.deepEqual(SECTION_VARIANTS.hero, ['centered']);
+    assert.deepEqual(SECTION_VARIANTS.services, ['cards', 'list']);
+    for (const type of ['hero', 'services'] as const) {
+      assert.deepEqual(Object.keys(SECTION_MODEL_LABELS[type]), [...SECTION_MODEL_VARIANTS[type]]);
+    }
+  });
+
+  for (const model of SECTION_MODEL_VARIANTS.hero) {
+    it(`draws a custom design's hero with « ${model} », one h1, with and without slides`, () => {
+      const p = withModel('hero', model);
+      assert.ok(sitePlanSchema.safeParse(p).success);
+      const page = renderSitePage({ plan: p, design: bare, siteId: 's1' });
+      assert.ok(page.html.includes(`sf-sm-hero sf-sm-hero--${model}`), model);
+      assert.ok(page.html.includes('class="sf-hm '), model);
+      assert.equal(page.html.match(/<h1[ >]/g)?.length, 1, model);
+      // Only the CSS of the site's two models.
+      assert.ok(page.inlineStyles[0].includes(`.sf-hm--`), model);
+      const hero = p.pages[0].sections.find((section) => section.type === 'hero');
+      if (hero?.type === 'hero') {
+        hero.content.extraSlides = [
+          { title: 'Deux', subtitle: '', ctaLabel: '', image: '', imageAlt: '' },
+        ];
+      }
+      const slides = renderSitePage({ plan: p, design: bare, siteId: 's1' }).html;
+      assert.ok(slides.includes('data-sf="slider"'), model);
+      assert.equal(slides.match(/<h1[ >]/g)?.length, 1, model);
+      assert.ok(slides.includes('<h2 class="sf-hm__title'), model);
+    });
+  }
+
+  for (const model of SECTION_MODEL_VARIANTS.services) {
+    it(`draws a custom design's services with « ${model} », with and without item pictures`, () => {
+      const without = renderSitePage({
+        plan: withModel('services', model),
+        design: bare,
+        route: { page: 'services' },
+      }).html;
+      assert.ok(without.includes(`sf-sm-services--${model}`), model);
+      assert.ok(without.includes('class="sf-fm-list'), model);
+      assert.ok(!without.includes('item-0.jpg'), model);
+      const p = withModel('services', model, true);
+      assert.ok(sitePlanSchema.safeParse(p).success);
+      const photos = renderSitePage({ plan: p, design: bare, route: { page: 'services' } }).html;
+      assert.ok(
+        photos.includes('src="/api/files/sites/s1/item-0.jpg" alt="Photo 0" loading="lazy"'),
+        model,
+      );
+      // The home page's teaser uses the same model.
+      const home = renderSitePage({ plan: p, design: bare }).html;
+      assert.ok(home.includes(`sf-sm-services--${model}`), model);
+    });
+  }
+
+  it('loads only the CSS of the models the site uses', () => {
+    const p = withModel('hero', 'arch-showcase');
+    const css = renderSitePage({ plan: p, design: bare, siteId: 's1' }).inlineStyles[0];
+    assert.ok(css.includes('.sf-hm--arch'));
+    assert.ok(!css.includes('.sf-hm--bento'));
+    assert.ok(css.includes('.sf-sm-container'));
+  });
+
+  it('gives the models readable colours on a design that declares only its surface', () => {
+    const light = renderSitePage({ plan: plan(), design: bare }).inlineStyles[1];
+    assert.ok(light.includes('--sf-auto-ink:#1a1a1a'), light);
+    const dark = renderSitePage({
+      plan: plan(),
+      design: { ...bare, css: cleanDesignCss(':root { --sf-surface: #111317; }').text },
+    }).inlineStyles[1];
+    assert.ok(dark.includes('--sf-auto-ink:#f5f5f5'), dark);
+    // The standard template has none.
+    assert.ok(!renderSitePage({ plan: plan() }).inlineStyles[1].includes('--sf-auto-ink'));
+  });
+
+  it('picks a model by site id when the section names none (designs made before step 51)', () => {
+    assert.equal(defaultSectionModel('hero', 'site-a'), defaultSectionModel('hero', 'site-a'));
+    const picks = new Set(
+      Array.from({ length: 40 }, (_, i) => defaultSectionModel('services', `site-${i}`)),
+    );
+    assert.ok(picks.size >= 5, String(picks.size));
+    const model = defaultSectionModel('hero', 'site-a');
+    assert.equal(sectionModel({ type: 'hero' }, 'site-a'), model);
+    assert.equal(sectionModel({ type: 'hero', model: 'typo-minimal' }, 'site-a'), 'typo-minimal');
+    assert.ok(
+      renderSitePage({ plan: plan(), design: bare, siteId: 'site-a' }).html.includes(
+        `sf-sm-hero--${model}`,
+      ),
+    );
+  });
+
+  it('never shows a model nor item pictures under the standard design', () => {
+    const p = withModel('hero', 'arch-showcase');
+    const services = p.pages[0].sections.find((section) => section.type === 'services');
+    if (services?.type === 'services') {
+      services.model = 'cards-grid';
+      services.content.items[0].image = '/api/files/sites/s1/item-0.jpg';
+    }
+    const { html } = renderSitePage({ plan: p, route: { page: 'home' } });
+    assert.ok(html.includes('sf-hero sf-hero--centered'));
+    assert.ok(!html.includes('sf-sm') && !html.includes('sf-hm') && !html.includes('item-0.jpg'));
+  });
+
+  it('reads a section model saved as a variant (part B data) as the default layout', () => {
+    const p = plan();
+    for (const section of p.pages[0].sections) {
+      if (section.type === 'hero') (section as { variant?: string }).variant = 'arch-showcase';
+      if (section.type === 'services') (section as { variant?: string }).variant = 'cards-grid';
+    }
+    assert.ok(sitePlanSchema.safeParse(p).success);
+    const { html } = renderSitePage({ plan: p, route: { page: 'home' } });
+    assert.ok(html.includes('sf-hero sf-hero--centered'));
+    assert.ok(html.includes('sf-services--cards'));
+  });
+
+  it('keeps the model and the item pictures out of the AI’s schema', () => {
+    const json = JSON.stringify(planJsonSchema);
+    assert.ok(!json.includes('"model"'));
+    assert.ok(!json.includes('arch-showcase') && !json.includes('cards-grid'));
+    const items: Record<string, unknown>[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== 'object') return;
+      const props = (node as { properties?: Record<string, unknown> }).properties;
+      if (props && 'priceHint' in props) items.push(props);
+      Object.values(node).forEach(walk);
+    };
+    walk(planJsonSchema);
+    assert.ok(items.length > 0);
+    for (const props of items) assert.ok(!('image' in props) && !('imageAlt' in props));
+  });
+
+  it('parses services items saved before step 51 (no picture)', () => {
+    const p = plan();
+    const services = p.pages[0].sections.find((section) => section.type === 'services');
+    assert.ok(services?.type === 'services');
+    assert.equal(services.content.items[0].image, undefined);
+    assert.ok(sitePlanSchema.safeParse(p).success);
   });
 });
 

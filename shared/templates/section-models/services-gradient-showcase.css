@@ -1,0 +1,122 @@
+/* ---------------------------------------------------------------- Services model: gradient-showcase
+   The section on the palette's gradient (primary and secondary: 4.5:1 with the surface colour,
+   the contrast rule), its text in the surface colour, two soft glows behind. */
+.sf-sm.sf-sm-services--gradient-showcase {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 0;
+  background: linear-gradient(135deg, var(--sf-primary) 0%, var(--sf-secondary) 100%);
+}
+
+.sf-sm-services--gradient-showcase::before,
+.sf-sm-services--gradient-showcase::after {
+  content: '';
+  position: absolute;
+  width: 20rem;
+  height: 20rem;
+  border-radius: 9999px;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.sf-sm-services--gradient-showcase::before {
+  top: 0;
+  right: -6rem;
+  background: var(--sf-accent);
+  opacity: 0.25;
+}
+
+.sf-sm-services--gradient-showcase::after {
+  bottom: -6rem;
+  left: -6rem;
+  background: var(--sm-surface);
+  opacity: 0.1;
+}
+
+.sf-sm-services--gradient-showcase > .sf-sm-container {
+  position: relative;
+  z-index: 1;
+}
+
+.sf-sm-services--gradient-showcase .sf-sm-heading {
+  max-width: 48rem;
+}
+
+.sf-sm-services--gradient-showcase .sf-sm-eyebrow,
+.sf-sm-services--gradient-showcase .sf-sm-title,
+.sf-sm-services--gradient-showcase .sf-sm-heading__intro,
+.sf-fm-glass .sf-fm__title,
+.sf-fm-glass .sf-fm__desc {
+  color: var(--sm-surface);
+}
+
+.sf-sm.sf-sm-services--gradient-showcase .sf-sm-services__more .sf-sm-btn--outline {
+  border-color: var(--sm-surface);
+  color: var(--sm-surface);
+}
+
+.sf-sm.sf-sm-services--gradient-showcase .sf-sm-services__more .sf-sm-btn--outline:hover {
+  background: var(--sm-surface);
+  color: var(--sm-ink);
+}
+
+.sf-sm-services--gradient-showcase .sf-sm-btn:focus-visible {
+  outline-color: var(--sm-surface);
+}
+
+.sf-fm-glass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.sf-fm-glass__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--sm-surface) 22%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: color-mix(in srgb, var(--sm-surface) 12%, transparent);
+}
+
+.sf-fm-glass__picture {
+  width: 100%;
+  margin-bottom: 1.25rem;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--sm-radius);
+}
+
+.sf-fm-glass__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--sm-radius);
+  background: var(--sf-accent);
+  font-family: var(--sf-font-heading);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--sm-surface);
+}
+
+@media (min-width: 576px) {
+  .sf-fm-glass {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sf-fm-glass__item {
+    padding: 1.75rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-fm-glass {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}

@@ -1,0 +1,144 @@
+/* ---------------------------------------------------------------- Services model: horizontal-carousel
+   The platform's slider (data-sf="slider": swipe, the focusable row scrolls with the keyboard,
+   arrows and dots from the script) with the model's wide cards; the heading on the left. */
+.sf-sm.sf-sm-services--horizontal-carousel {
+  background: var(--sm-surface-alt);
+}
+
+.sf-sm-services--horizontal-carousel .sf-sm-heading {
+  max-width: 42rem;
+  margin-inline: 0;
+  margin-bottom: 1.5rem;
+  text-align: left;
+}
+
+.sf-fm-scroll__bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.sf-fm-scroll__marks {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sf-fm-scroll__marks span {
+  height: 0.5rem;
+  border-radius: var(--sm-radius);
+}
+
+.sf-fm-scroll__marks span:nth-child(1) {
+  width: 2.5rem;
+  background: var(--sf-primary);
+}
+
+.sf-fm-scroll__marks span:nth-child(2) {
+  width: 1rem;
+  background: var(--sf-accent);
+  opacity: 0.7;
+}
+
+.sf-fm-scroll__marks span:nth-child(3) {
+  width: 0.5rem;
+  border-radius: 9999px;
+  background: var(--sf-secondary);
+  opacity: 0.5;
+}
+
+.sf-sm .sf-fm-scroll__track {
+  grid-auto-columns: min(82vw, 22rem);
+  gap: 1.25rem;
+  padding-bottom: 1rem;
+}
+
+.sf-fm-scroll__item {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 10%, transparent);
+  border-radius: calc(var(--sm-radius) * 1.25);
+  background: var(--sm-surface);
+}
+
+.sf-fm-scroll__picture {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--sm-surface-alt);
+}
+
+.sf-fm-scroll__art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 100%;
+  padding: 1.25rem;
+  background: linear-gradient(
+    135deg,
+    var(--sf-primary) 0%,
+    var(--sf-secondary) 65%,
+    var(--sf-accent) 100%
+  );
+}
+
+.sf-fm-scroll__art .sf-fm-num {
+  font-family: var(--sf-font-heading);
+  font-size: 1.875rem;
+  font-weight: 700;
+  color: var(--sm-surface);
+  opacity: 0.85;
+}
+
+.sf-fm-scroll__ring {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid color-mix(in srgb, var(--sm-surface) 45%, transparent);
+  border-radius: 9999px;
+}
+
+.sf-fm-scroll__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+.sf-fm-scroll__body .sf-fm__title {
+  font-size: 1.125rem;
+}
+
+@media (min-width: 576px) {
+  .sf-sm .sf-fm-scroll__track {
+    grid-auto-columns: 21rem;
+    gap: 1.5rem;
+  }
+
+  .sf-fm-scroll__body .sf-fm__title {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .sf-fm-scroll__marks {
+    display: flex;
+  }
+}
+
+/* The marks and the arrows on the heading's row, at its right (the heading is at most 42rem). */
+@media (min-width: 992px) {
+  .sf-fm-scroll__bar {
+    min-height: 44px;
+    margin-top: calc(-44px - 1.5rem);
+    margin-left: calc(42rem + 2rem);
+    margin-bottom: 1.5rem;
+  }
+
+  .sf-sm .sf-fm-scroll__track {
+    grid-auto-columns: 23rem;
+  }
+}

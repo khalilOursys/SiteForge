@@ -1,0 +1,16 @@
+{
+  "id": "hero.arch-showcase",
+  "type": "hero",
+  "name": "Hero vitrine en arche organique",
+  "description": "Mise en page chaleureuse avec visuel découpé en arche architecturale à gauche et contenu éditorial équilibré à droite.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["chaleureux", "luxe"],
+  "sectors": ["beaute", "sante-bien-etre", "restaurant", "artisan", "mode"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

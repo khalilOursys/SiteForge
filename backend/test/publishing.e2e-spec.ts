@@ -798,9 +798,12 @@ describe('Publishing on a subdomain (e2e)', () => {
     // Its CSS is inlined over the platform's behaviour CSS alone (no standard stylesheet, decision
     // `design-full`), and allowed by its hash only.
     const designCss = `${platformCss()}\n\n${DESIGN_CSS}`;
-    expect(home.text).toContain(`<style>${designCss}</style>`);
+    // Then the section models' CSS (step 51), in the same style element.
+    const inlined = /<style>([\s\S]*?)<\/style>/.exec(home.text)?.[1] ?? '';
+    expect(inlined.startsWith(`${designCss}\n`)).toBe(true);
+    expect(inlined).toContain('.sf-sm-container');
     expect(home.text).not.toContain('/_sf/');
-    const cssHash = createHash('sha256').update(designCss).digest('base64');
+    const cssHash = createHash('sha256').update(inlined).digest('base64');
     expect(home.headers['content-security-policy']).toContain(`'sha256-${cssHash}'`);
     // It names the « food » theme's font: that stylesheet is linked too.
     expect(home.text).toContain('href="/assets/site-fonts-food-abc123.css"');

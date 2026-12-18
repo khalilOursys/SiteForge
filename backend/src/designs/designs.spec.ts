@@ -31,11 +31,13 @@ import {
 import {
   buildDesignCallPrompt,
   buildDesignRepairPrompt,
+  buildModelsPrompt,
   DESIGN_BLOCKS_DELIMITER,
   DESIGN_CSS_DELIMITER,
   DESIGN_HTML_DELIMITER,
   designFontList,
   GEMINI_DESIGN_INSTRUCTION,
+  modelsJsonSchema,
   parseDesignAnswer,
   quotedBrief,
 } from './gemini/design-prompt';
@@ -60,6 +62,7 @@ const INPUT: DesignInput = {
   description: 'Pains au levain et viennoiseries pur beurre, au cœur de Nantes.',
   pack: 'showcase',
   sector: 'food',
+  style: 'chaleureux',
   theme: 'food',
   palette: { primary: '#7c2d12', secondary: '#1c1917', accent: '#ca8a04' },
   brief: null,
@@ -122,11 +125,11 @@ describe('stub designs', () => {
   it('writes every block, each design with its own classes only (nothing of the standard template)', () => {
     for (const { id, html } of STUB_DESIGNS) {
       const defines = [...html.matchAll(/\{\{#define ([a-z-]+)\}\}/g)].map((m) => m[1]);
-      // The step 21 sections are left to the platform's own blocks.
+      // The step 21 sections are left to the platform's own blocks, the hero and the services
+      // (with the hero's slide) to the section models (step 51).
+      const platform = [...OPTIONAL_DESIGN_DEFINES, 'hero', 'hero-slide', 'services'];
       expect([...defines].sort()).toEqual(
-        DESIGN_DEFINES.filter(
-          (name) => !(OPTIONAL_DESIGN_DEFINES as readonly string[]).includes(name),
-        ).sort(),
+        DESIGN_DEFINES.filter((name) => !platform.includes(name)).sort(),
       );
       const prefix = PREFIXES[id];
       const foreign = [...classesOf(html)].filter(
@@ -154,15 +157,8 @@ describe('stub designs', () => {
       return html.slice(from, html.indexOf('{{/define}}', from));
     };
     // The blocks a visitor sees first are written differently, not only restyled.
-    for (const name of [
-      'hero',
-      'hero-slide',
-      'footer',
-      'product-card',
-      'listing',
-      'product',
-      'cart',
-    ]) {
+    // (The hero and services are the platform's section models since step 51.)
+    for (const name of ['footer', 'product-card', 'listing', 'product', 'cart']) {
       const shapes = STUB_DESIGNS.map((d) => block(d.html, name).replace(/class="[^"]*"/g, ''));
       expect({ name, distinct: new Set(shapes).size }).toEqual({ name, distinct: COMBINATIONS });
     }
@@ -181,7 +177,9 @@ describe('design calls (part I)', () => {
     const shop = designCalls('ecommerce');
     expect(shop.map((call) => call.id)).toEqual(['skeleton', 'shop', 'pages']);
     const blocks = shop.flatMap((call) => call.blocks);
-    expect([...blocks].sort()).toEqual([...DESIGN_DEFINES].sort());
+    // Every block but the hero, its slide and the services: the section models' (step 51).
+    const models = ['hero', 'hero-slide', 'services'];
+    expect([...blocks].sort()).toEqual(DESIGN_DEFINES.filter((n) => !models.includes(n)).sort());
     const showcase = designCalls('showcase');
     expect(showcase.map((call) => call.id)).toEqual(['skeleton', 'pages']);
     expect(showcase[1].blocks).toEqual([
@@ -204,7 +202,9 @@ describe('design calls (part I)', () => {
     const [skeleton, shop, pages] = designCalls('ecommerce');
     const first = contractExcerpt(skeleton);
     expect(first).toContain('{{> head}}');
-    expect(first).toContain('{{#define hero-slide}}');
+    expect(first).toContain('{{#define about}}');
+    expect(first).not.toContain('{{#define hero}}');
+    expect(first).not.toContain('{{#define services}}');
     expect(first).toContain('{{> contact-form}}');
     expect(first).not.toContain('{{#define listing}}');
     expect(first).not.toContain('Showcase blocks');
@@ -354,6 +354,30 @@ describe('design prompts', () => {
     expect(prompt).toContain(DESIGN_CSS_DELIMITER);
     expect(prompt).toContain('- The answer changes nothing');
     expect(prompt).toContain('--sf-primary #7c2d12');
+  });
+});
+
+describe('section models prompt (step 51)', () => {
+  const models = { hero: ['arch-showcase', 'split-image'], services: ['alternating-rows'] };
+
+  it('lists only the models offered, with their descriptions, and the business', () => {
+    const prompt = buildModelsPrompt(INPUT, models);
+    expect(prompt).toContain('- arch-showcase : Mise en page chaleureuse');
+    expect(prompt).toContain('- alternating-rows : ');
+    expect(prompt).not.toContain('typo-minimal');
+    expect(prompt).toContain('Boulangerie Martin');
+    expect(prompt).toContain('Style choisi par le client : chaleureux.');
+  });
+
+  it('answers enums of those models only', () => {
+    expect(modelsJsonSchema(models)).toEqual({
+      type: 'object',
+      properties: {
+        hero: { type: 'string', enum: ['arch-showcase', 'split-image'] },
+        services: { type: 'string', enum: ['alternating-rows'] },
+      },
+      required: ['hero', 'services'],
+    });
   });
 });
 
@@ -614,7 +638,7 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
       .catch((e: unknown) => e)) as GeneratorError;
     expect(error).toBeInstanceOf(GeneratorError);
     expect(error.message).toMatch(
-      /^Design call "skeleton" refused twice: Removed by the cleaning: <script> element; Missing {{#define hero}}/,
+      /^Design call "skeleton" refused twice: Removed by the cleaning: <script> element; Missing {{#define about}}/,
     );
     expect(error.retryable).toBe(true);
     expect(fake.prompts()[1]).toContain('- Removed by the cleaning: <script> element');
@@ -761,7 +785,7 @@ describe('GeminiDesignGenerator (3 calls, scripted client)', () => {
     expect(repaired.css).toBe(`${DESIGN.css}\n.dz-fixed{min-height:44px;}`);
     expect(definesIn(repaired.html).get('cta')).toBe(newCta);
     expect(repaired.html).not.toContain('{{#define unknown}}');
-    expect(definesIn(repaired.html).get('hero')).toBe(STUB_BLOCKS.get('hero'));
+    expect(definesIn(repaired.html).get('about')).toBe(STUB_BLOCKS.get('about'));
     expect(checkDesignTemplate(repaired)).toEqual([]);
     // CSS alone is a whole answer.
     const cssOnly = scripted(`${C}\n.dz-x{color:inherit;}`);
@@ -800,11 +824,11 @@ describe('createDesignGenerator', () => {
     ).toBe('stub');
   });
 
-  it('uses Gemini with GEMINI_DESIGN_MODEL, else gemini-4-hydrogen, and never logs the key', () => {
+  it('uses Gemini with GEMINI_DESIGN_MODEL, else gemini-3.8-flash, and never logs the key', () => {
     const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const byDefault = createDesignGenerator(config({ GEMINI_API_KEY: FAKE_KEY }));
     expect(byDefault).toMatchObject({ name: 'gemini', model: DEFAULT_GEMINI_DESIGN_MODEL });
-    expect(DEFAULT_GEMINI_DESIGN_MODEL).toBe('gemini-4-hydrogen');
+    expect(DEFAULT_GEMINI_DESIGN_MODEL).toBe('gemini-3.8-flash');
     const chosen = createDesignGenerator(
       config({ GEMINI_API_KEY: FAKE_KEY, GEMINI_DESIGN_MODEL: ' gemini-x ' }),
     );

@@ -1,0 +1,110 @@
+/* ---------------------------------------------------------------- Hero model: floating-card */
+.sf-hm--floating {
+  padding-block: 2rem;
+  background: var(--sm-surface);
+}
+
+.sf-hm-float {
+  position: relative;
+}
+
+.sf-hm-float__picture {
+  width: 100%;
+  margin-left: auto;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: calc(var(--sm-radius) * 1.5);
+  background: var(--sm-surface-alt);
+}
+
+.sf-hm-float__art {
+  background: linear-gradient(
+    135deg,
+    var(--sf-secondary) 0%,
+    var(--sf-primary) 60%,
+    var(--sf-accent) 100%
+  );
+}
+
+.sf-hm-float__art span:first-child {
+  position: absolute;
+  top: 2.5rem;
+  right: 2.5rem;
+  width: 10rem;
+  height: 10rem;
+  border-radius: 9999px;
+  background: var(--sm-surface);
+  opacity: 0.15;
+}
+
+.sf-hm-float__art span:last-child {
+  position: absolute;
+  right: 25%;
+  bottom: 2rem;
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--sm-radius);
+  background: var(--sf-accent);
+  opacity: 0.35;
+}
+
+.sf-hm-float__card {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  margin: -3rem 0.5rem 0;
+  padding: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 12%, transparent);
+  border-top: 4px solid var(--sf-primary);
+  border-radius: var(--sm-radius);
+  background: var(--sm-surface-alt);
+}
+
+.sf-hm--floating .sf-hm__title {
+  font-size: clamp(1.5rem, 4.5vw, 3rem);
+}
+
+.sf-hm--floating .sf-hm__lead {
+  margin: 1rem 0 0;
+}
+
+.sf-hm--floating .sf-hm__actions {
+  margin-top: 1.75rem;
+}
+
+@media (min-width: 576px) {
+  .sf-hm--floating {
+    padding-block: 3rem;
+  }
+
+  .sf-hm-float__picture {
+    aspect-ratio: 16 / 9;
+  }
+
+  .sf-hm-float__art span:first-child {
+    width: 14rem;
+    height: 14rem;
+  }
+
+  .sf-hm-float__card {
+    max-width: 36rem;
+    margin: -5rem 1.5rem 0;
+    padding: 2rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-hm--floating {
+    padding-block: 4rem;
+  }
+
+  .sf-hm-float__picture {
+    width: 83.333%;
+  }
+
+  .sf-hm-float__card {
+    max-width: 32rem;
+    margin: -11rem 0 0;
+    padding: 2.5rem;
+  }
+}

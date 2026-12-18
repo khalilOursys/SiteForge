@@ -1,0 +1,55 @@
+/* ---------------------------------------------------------------- Services models: shared
+   The features.* models (decision `section-models-features`): their item title and text, the
+   item pictures (decision `section-models-item-images`) and the « 01 » numbers, a CSS counter. */
+.sf-fm__title {
+  margin: 0;
+  font-family: var(--sf-font-heading);
+  font-weight: var(--sm-heading-weight);
+  letter-spacing: var(--sm-heading-tracking);
+  text-transform: var(--sm-heading-case);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  color: var(--sm-ink);
+  overflow-wrap: break-word;
+}
+
+.sf-fm__desc {
+  margin: 0.625rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--sm-ink-muted);
+  overflow-wrap: break-word;
+}
+
+/* Every model's list has the class sf-fm-list. */
+.sf-fm-list {
+  counter-reset: sf-fm;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-fm-list > li {
+  counter-increment: sf-fm;
+}
+
+.sf-fm-list .sf-sm-chip {
+  margin-top: 1rem;
+}
+
+.sf-fm-list img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sf-fm-num::before {
+  content: counter(sf-fm, decimal-leading-zero);
+}
+
+@media (min-width: 576px) {
+  .sf-fm__desc {
+    font-size: 1rem;
+  }
+}

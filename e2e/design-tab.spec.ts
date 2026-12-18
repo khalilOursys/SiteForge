@@ -5,7 +5,10 @@ import {
   designLabel,
   extraDesignsToBillLabel,
   freeDesignsUsedLabel,
+  SECTION_MODEL_LABELS,
+  SECTION_MODEL_VARIANTS,
   STANDARD_DESIGN_LABEL,
+  type SectionModel,
   TERMS_VERSION,
   type SiteDesignsResponse,
 } from '@siteforge/shared';
@@ -113,6 +116,103 @@ test('Step 6 « Design »: a custom design on request, used, and back (T071)', a
   await expect(page.getByText(freeDesignsUsedLabel(1))).toBeVisible();
   await expect.poll(() => previewHasCustomDesign(page)).toBe(true);
   await auditScreen(page, testInfo, '37-design-ready');
+
+  // Step 51 (T102): under the design, the hero and services are drawn by section models, picked
+  // from tiles (a radio group); the design set one of each. Arrow keys move the choice, the
+  // preview follows at once, the autosave keeps it.
+  const heroModel = async () => {
+    const plan = (await (await api.get(`/api/sites/${site.id}/plan`)).json()) as {
+      plan: { pages: { sections: { type: string; model?: string }[] }[] };
+    };
+    return plan.plan.pages[0].sections.find((s) => s.type === 'hero')?.model ?? null;
+  };
+  const picked = await heroModel();
+  expect(SECTION_MODEL_VARIANTS.hero).toContain(picked);
+  const heroPicker = page.getByRole('group', { name: /^Accueil : modèle/ });
+  await expect(heroPicker.getByRole('radio')).toHaveCount(SECTION_MODEL_VARIANTS.hero.length);
+  await expect(
+    page.getByRole('group', { name: /^Services : modèle/ }).getByRole('radio'),
+  ).toHaveCount(SECTION_MODEL_VARIANTS.services.length);
+  const current = heroPicker.getByRole('radio', {
+    name: SECTION_MODEL_LABELS.hero[picked as SectionModel<'hero'>],
+  });
+  await expect(current).toBeChecked();
+  const index = SECTION_MODEL_VARIANTS.hero.indexOf(picked as SectionModel<'hero'>);
+  const next = SECTION_MODEL_VARIANTS.hero[(index + 1) % SECTION_MODEL_VARIANTS.hero.length];
+  await current.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    heroPicker.getByRole('radio', { name: SECTION_MODEL_LABELS.hero[next] }),
+  ).toBeChecked();
+  await expect(heroPicker).toHaveAccessibleName(
+    `Accueil : modèle « ${SECTION_MODEL_LABELS.hero[next]} »`,
+  );
+  await expect
+    .poll(() =>
+      sitePreview(page)
+        .locator('section[data-sf-variant]')
+        .first()
+        .getAttribute('data-sf-variant')
+        .catch(() => null),
+    )
+    .toBe(next);
+  await expect.poll(heroModel, { timeout: 10_000 }).toBe(next);
+  await auditScreen(page, testInfo, '51-section-models');
+
+  // The services' model, picked with a click on its tile.
+  const servicesModel = async () => {
+    const plan = (await (await api.get(`/api/sites/${site.id}/plan`)).json()) as {
+      plan: { pages: { sections: { type: string; model?: string }[] }[] };
+    };
+    return plan.plan.pages[0].sections.find((s) => s.type === 'services')?.model ?? null;
+  };
+  const servicesBefore = await servicesModel();
+  expect(SECTION_MODEL_VARIANTS.services).toContain(servicesBefore);
+  const service = SECTION_MODEL_VARIANTS.services.find((m) => m !== servicesBefore)!;
+  const servicesPicker = page.getByRole('group', { name: /^Services : modèle/ });
+  await servicesPicker
+    .locator('label')
+    .filter({ hasText: SECTION_MODEL_LABELS.services[service] })
+    .click();
+  await expect(
+    servicesPicker.getByRole('radio', { name: SECTION_MODEL_LABELS.services[service] }),
+  ).toBeChecked();
+  await expect
+    .poll(() =>
+      sitePreview(page)
+        .locator(`section[data-sf-variant="${service}"]`)
+        .count()
+        .catch(() => 0),
+    )
+    .toBeGreaterThan(0);
+  await expect.poll(servicesModel, { timeout: 10_000 }).toBe(service);
+
+  // Both kept after a reload, and in the published site (the publish snapshot).
+  await page.reload();
+  await openDesignTab(page);
+  await expect(
+    page
+      .getByRole('group', { name: /^Accueil : modèle/ })
+      .getByRole('radio', { name: SECTION_MODEL_LABELS.hero[next] }),
+  ).toBeChecked();
+  await expect(
+    page
+      .getByRole('group', { name: /^Services : modèle/ })
+      .getByRole('radio', { name: SECTION_MODEL_LABELS.services[service] }),
+  ).toBeChecked();
+  const pub = await api.post(`/api/sites/${site.id}/publish`);
+  expect(pub.status(), await pub.text()).toBeLessThan(300);
+  const { publicUrl } = (await (await api.get(`/api/sites/${site.id}`)).json()) as {
+    publicUrl: string;
+  };
+  const published = await context.newPage();
+  expect((await published.goto(publicUrl))?.status()).toBe(200);
+  await expect(published.locator('section[data-sf-variant]').first()).toHaveAttribute(
+    'data-sf-variant',
+    next,
+  );
+  await expect(published.locator(`section[data-sf-variant="${service}"]`).first()).toBeVisible();
+  await published.close();
 
   // Back to the standard template, then to the design: the preview follows at once.
   await page.getByRole('button', { name: 'Utiliser le design standard du secteur' }).click();

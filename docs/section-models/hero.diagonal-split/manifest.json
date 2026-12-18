@@ -1,0 +1,16 @@
+{
+  "id": "hero.diagonal-split",
+  "type": "hero",
+  "name": "Hero coupé en diagonale",
+  "description": "Division dynamique en deux moitiés séparées par une découpe diagonale sur grand écran, alliant zone de texte structurée et visuel plein cadre.",
+  "packs": ["VITRINE", "ECOMMERCE"],
+  "styles": ["moderne", "ludique"],
+  "sectors": ["commerce", "artisan", "conseil"],
+  "slots": {
+    "title": { "maxLength": 80, "required": true },
+    "subtitle": { "maxLength": 200, "required": true },
+    "ctaLabel": { "maxLength": 30, "required": false },
+    "ctaTarget": { "maxLength": 60, "required": false },
+    "imageUrl": { "maxLength": 500, "required": false }
+  }
+}

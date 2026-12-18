@@ -14,6 +14,7 @@ import {
   designFontThemes,
   DESIGN_ANIMATIONS,
   invalidGridTemplates,
+  MODEL_DEFINES,
   platformCss,
   renameReservedClasses,
   themeFontFamilies,
@@ -29,20 +30,21 @@ import type { SiteRoute } from '../src/shop-view.js';
 
 /**
  * A complete design (decision `design-full`): the neutral contract with a few classes of its own on
- * the header, the hero, the footer and the product cards.
+ * the header, the about section (the first showcase block since step 51), the footer and the
+ * product cards.
  */
 const DESIGN_HTML = designContractSource()
   .replace('<header data-sf="header">', '<header class="dz-header" data-sf="header">')
   .replace(
     '<section id="{{section.anchor}}" data-sf-variant="{{section.variant}}">',
-    '<section class="dz-hero" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">',
+    '<section class="dz-about" id="{{section.anchor}}" data-sf-variant="{{section.variant}}">',
   )
   .replace('<footer id="{{section.anchor}}"', '<footer class="dz-footer" id="{{section.anchor}}"')
   .replace('<li data-sf-card>', '<li class="dz-card" data-sf-card>');
 
 const DESIGN_CSS = `:root { --sf-surface: #fbf7f0; --sf-ink: #1d1a16; }
 .dz-header { display: flex; gap: 1rem; }
-.dz-hero h1 { font-family: 'Fraunces Variable', Georgia, serif; }
+.dz-about h2 { font-family: 'Fraunces Variable', Georgia, serif; }
 @media (min-width: 992px) { .dz-services ul { display: grid; grid-template-columns: repeat(3, 1fr); } }`;
 
 function design(html = DESIGN_HTML, css = DESIGN_CSS): SiteDesignFiles {
@@ -525,18 +527,31 @@ describe('checkDesignTemplate', () => {
 
   it('checks the variants of the blocks', () => {
     const html = DESIGN_HTML.replace(
-      '{{#each section.items}}',
-      '{{#variant cards}}<p>c</p>{{/variant}}{{#variant grid}}<p>g</p>{{/variant}}{{#each section.items}}',
-    ).replace(
-      /(\{\{#define services\}\}[\s\S]*?) data-sf-variant="\{\{section\.variant\}\}"/,
-      '$1',
-    );
+      '{{#each section.paragraphs}}',
+      '{{#variant split}}<p>s</p>{{/variant}}{{#variant grid}}<p>g</p>{{/variant}}{{#each section.paragraphs}}',
+    ).replace(/(\{\{#define about\}\}[\s\S]*?) data-sf-variant="\{\{section\.variant\}\}"/, '$1');
     const problems = checkDesignTemplate({ html, css: DESIGN_CSS });
-    assert.ok(problems.includes('Unknown variant "grid" in "services"'), problems.join(' | '));
+    assert.ok(problems.includes('Unknown variant "grid" in "about"'), problems.join(' | '));
     assert.ok(
-      problems.includes('No block for the variant "list" of "services"'),
+      problems.includes('No block for the variant "stacked" of "about"'),
       problems.join(' | '),
     );
+  });
+
+  it('needs no hero nor services block, and never uses one (step 51, section models)', () => {
+    assert.ok(!DESIGN_HTML.includes('{{#define hero}}'));
+    assert.ok(!DESIGN_HTML.includes('{{#define services}}'));
+    assert.deepEqual(checkDesignTemplate(design()), []);
+    // A design made before step 51 keeps its own blocks: they still pass, unused.
+    const old = DESIGN_HTML.replace(
+      '{{#define about}}',
+      '{{#define hero}}<section class="dz-old-hero" id="{{section.anchor}}">{{section.title}}</section>{{/define}}\n{{#define services}}<section class="dz-old-services" id="{{section.anchor}}">{{section.title}}</section>{{/define}}\n{{#define about}}',
+    );
+    assert.deepEqual(checkDesignTemplate(design(old)), []);
+    const home = renderSitePage({ plan: plan(), design: design(old), siteId: 's1' }).html;
+    assert.ok(!home.includes('dz-old-hero') && !home.includes('dz-old-services'));
+    assert.ok(home.includes('class="sf-sm sf-sm-hero sf-sm-hero--'));
+    assert.ok(home.includes('class="sf-sm sf-sm-section sf-sm-services sf-sm-services--'));
   });
 });
 
@@ -550,9 +565,10 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
     assert.deepEqual(template.themeCss, {});
     assert.equal(siteCss(template, 'food'), `${platformCss()}\n\n${files.css}`);
     for (const name of TEMPLATE_DEFINES) assert.ok(template.page.defines.has(name), name);
+    // Plus the section models' slide fragment (step 51), which a design never writes.
     assert.deepEqual(
       [...template.page.defines.keys()].filter((name) => !DESIGN_DEFINES.includes(name)),
-      [],
+      ['model-hero-slide'],
     );
     assert.equal(customSiteTemplate(files), template, 'cached');
     assert.throws(() => customSiteTemplate({ html: '<p>x</p>', css: '' }), /Custom design/);
@@ -666,7 +682,8 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
         assert.ok(page.html.includes('Mentions légales'), name);
         assert.equal(page.html.includes('data-sf="cart"'), pack === 'ecommerce', name);
         assert.ok(!page.html.includes('/_sf/'), `${name}: no standard stylesheet`);
-        assert.equal(page.inlineStyles[0], `${platformCss()}\n\n${files.css}`, name);
+        // Then the section models' CSS (step 51).
+        assert.ok(page.inlineStyles[0].startsWith(`${platformCss()}\n\n${files.css}\n`), name);
         assert.ok(!page.inlineStyles.some((css) => css.includes(standardCss)), name);
         // No class of the standard template's own markup: only the platform's parts (forms, cart,
         // dialogs, icons) write `sf-` classes.
@@ -680,8 +697,9 @@ describe('customSiteTemplate and renderSitePage with a design', () => {
 
   it('uses the design’s blocks on the home, contact and shop pages', () => {
     const home = renderSitePage({ plan: plan(), design: files }).html;
-    assert.ok(home.includes('class="dz-hero"'));
-    assert.ok(home.includes('<h1>Le bon pain du quartier</h1>'));
+    assert.ok(home.includes('class="dz-about"'));
+    // The hero is the platform's section model (step 51), its first title the page's h1.
+    assert.ok(home.includes('<h1 class="sf-hm__title">Le bon pain du quartier</h1>'));
     const contact = renderSitePage({ plan: plan(), design: files, route: { page: 'contact' } });
     assert.ok(contact.html.includes('data-sf="contact-form"'));
     const shop = renderSitePage({
@@ -733,7 +751,11 @@ describe('designContractSource (the Gemini reference)', () => {
     const source = designContractSource();
     assert.ok(source.startsWith('<!doctype html>'));
     assert.ok(source.includes('{{!'));
-    for (const name of DESIGN_DEFINES) assert.ok(source.includes(`{{#define ${name}}}`), name);
+    // Every block but the hero, its slide and the services, the section models' (step 51).
+    for (const name of DESIGN_DEFINES) {
+      const model = [...MODEL_DEFINES, 'hero-slide'].includes(name);
+      assert.equal(source.includes(`{{#define ${name}}}`), !model, name);
+    }
     const html = cleanDesignHtml(source);
     assert.deepEqual(html.removed, []);
     assert.equal(html.text, source);

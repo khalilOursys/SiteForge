@@ -37,7 +37,7 @@ const arg = (name: string) =>
 const pack = arg('pack') === 'ecommerce' ? 'ecommerce' : 'showcase';
 const generator = new GeminiDesignGenerator(
   new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }),
-  env.GEMINI_DESIGN_MODEL || 'gemini-4-hydrogen',
+  env.GEMINI_DESIGN_MODEL || 'gemini-3.8-flash',
 );
 const started = Date.now();
 const siteId = arg('site') ?? crypto.randomUUID();

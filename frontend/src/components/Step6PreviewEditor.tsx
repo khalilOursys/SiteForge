@@ -32,6 +32,7 @@ import {
   apiErrorMessage,
   deleteSiteSection,
   draftSiteFaq,
+  fetchSitePlan,
   reorderSiteSections,
   uploadSectionImage,
 } from '../lib/api';
@@ -271,6 +272,47 @@ export function Step6PreviewEditor({
   const autosave = usePlanAutosave(site.id, site.plan, onToast);
   // The site's custom designs (step 37): the « Design » tab lists them, the preview uses the active one.
   const designs = useSiteDesigns(site.id, onToast);
+  // A new custom design sets the hero's and services' section models on the server (step 51):
+  // read them back into the local plan when Step 6 opens and after each new design, so the picker
+  // and the preview show what the published site will.
+  const newestDesignId = designs.data?.designs.at(-1)?.id ?? null;
+  useEffect(() => {
+    if (!newestDesignId) return;
+    let cancelled = false;
+    void fetchSitePlan(site.id)
+      .then((saved) => {
+        if (cancelled || !saved) return;
+        const models = new Map(
+          saved.pages
+            .flatMap((page) => page.sections)
+            .flatMap((section) =>
+              'model' in section && section.model ? [[section.id, section.model] as const] : [],
+            ),
+        );
+        if (models.size === 0) return;
+        onPatchSite((current) => {
+          if (!current.plan) return current;
+          const stale = current.plan.pages.some((page) =>
+            page.sections.some(
+              (section) =>
+                models.has(section.id) &&
+                ('model' in section ? section.model : undefined) !== models.get(section.id),
+            ),
+          );
+          if (!stale) return current;
+          const plan = structuredClone(current.plan);
+          for (const section of plan.pages.flatMap((page) => page.sections)) {
+            const model = models.get(section.id);
+            if (model) (section as { model?: string }).model = model;
+          }
+          return { ...current, plan };
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [newestDesignId, site.id, onPatchSite]);
 
   if (!site.plan) {
     return (
@@ -356,6 +398,32 @@ export function Step6PreviewEditor({
       return '';
     }
   };
+  /**
+   * A section model's miniature under the custom design (step 51): the home page with the hero or
+   * services drawn by `model` and placed first, no script.
+   */
+  const renderModelThumbnail = (sectionId: string, model: string): string => {
+    if (!customDesign) return '';
+    const thumbPlan = structuredClone(plan);
+    const home = thumbPlan.pages[0];
+    const target = home?.sections.find((s) => s.id === sectionId);
+    if (!home || !target) return '';
+    (target as { model?: string }).model = model;
+    home.sections = [target, ...home.sections.filter((s) => s !== target && s.type !== 'hero')];
+    try {
+      const { fontStylesheets } = sitePreviewAssets(theme, customDesign.css);
+      return renderSitePage({
+        ...pageInput,
+        plan: thumbPlan,
+        route: { page: 'home' },
+        design: customDesign,
+        assets: { fontStylesheets },
+      }).html;
+    } catch (err) {
+      console.error('Step 6: a section model miniature could not be rendered', err);
+      return '';
+    }
+  };
   let previewHtml = '';
   try {
     previewHtml = renderSitePage({
@@ -379,6 +447,7 @@ export function Step6PreviewEditor({
   const editedSection = sections.find((s) => s.id === editedSectionId) ?? sections[0];
   const hero = findSection(plan, 'hero');
   const about = findSection(plan, 'about');
+  const services = findSection(plan, 'services');
 
   /** The preview page that shows this section (or the strip), at its anchor (decision `showcase-pages`). */
   const pagePathOf = (id: string) =>
@@ -528,6 +597,9 @@ export function Step6PreviewEditor({
     updateSection(id, (d) => {
       if (d.type === 'hero') updateHeroSlide(d.content, slide, patch);
       else if (d.type === 'about') Object.assign(d.content, patch);
+      // A services item's picture (step 51): `slide` is the item's index.
+      else if (d.type === 'services' && d.content.items[slide])
+        Object.assign(d.content.items[slide], patch);
     });
     if (id === hero?.id) showHeroSlide(slide);
   };
@@ -696,6 +768,19 @@ export function Step6PreviewEditor({
                 updateSection(sectionId, (d) => {
                   (d as { variant?: string }).variant = variant;
                 })
+              }
+              models={
+                customDesign
+                  ? {
+                      siteId: site.id,
+                      designKey: designs.activeId ?? 'design',
+                      renderThumbnail: renderModelThumbnail,
+                      onChange: (sectionId, model) =>
+                        updateSection(sectionId, (d) => {
+                          (d as { model?: string }).model = model;
+                        }),
+                    }
+                  : null
               }
             />
           )}
@@ -1062,6 +1147,30 @@ export function Step6PreviewEditor({
                   onUpload={(e) => handleSectionImageUpload(about.id, e)}
                   onChange={(patch) => setSectionImage(about.id, patch)}
                 />
+              )}
+
+              {/* The services items' pictures (step 51, decision `section-models-item-images`):
+                  only the section models of a custom design show them. */}
+              {customDesign && services && services.content.items.length > 0 && (
+                <>
+                  <hr className="border-slate-200" />
+                  <p className="text-xs text-slate-600">
+                    Photos des services : facultatives, affichées par le modèle de la section
+                    Services du design sur mesure (sinon son illustration).
+                  </p>
+                  {services.content.items.map((item, idx) => (
+                    <SectionImageField
+                      key={`img-service-${idx}`}
+                      idPrefix={`img-service-${idx + 1}`}
+                      label={`Photo du service ${idx + 1} (${item.title || 'sans titre'})`}
+                      sectionName={`Service ${idx + 1}`}
+                      image={item.image ?? ''}
+                      imageAlt={item.imageAlt ?? ''}
+                      onUpload={(e) => handleSectionImageUpload(services.id, e, idx)}
+                      onChange={(patch) => setSectionImage(services.id, patch, idx)}
+                    />
+                  ))}
+                </>
               )}
             </div>
           )}

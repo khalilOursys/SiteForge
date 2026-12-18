@@ -1,0 +1,95 @@
+/* ---------------------------------------------------------------- Hero model: fullbleed-overlay */
+.sf-hm--fullbleed {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 72vh;
+  padding-block: 0;
+  background: var(--sm-ink);
+}
+
+.sf-hm-full__bg {
+  position: absolute;
+  inset: 0;
+}
+
+.sf-hm-full__art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    125deg,
+    var(--sf-primary) 0%,
+    var(--sf-secondary) 50%,
+    var(--sm-ink) 100%
+  );
+}
+
+.sf-hm-full__glow {
+  position: absolute;
+  top: -5rem;
+  right: -5rem;
+  width: 24rem;
+  height: 24rem;
+  border-radius: 9999px;
+  background: var(--sf-accent);
+  opacity: 0.3;
+  filter: blur(40px);
+}
+
+.sf-hm-full__diamond {
+  position: absolute;
+  bottom: 25%;
+  left: 33%;
+  width: 16rem;
+  height: 16rem;
+  border: 1px solid color-mix(in srgb, var(--sm-surface) 25%, transparent);
+  border-radius: var(--sm-radius);
+  transform: rotate(45deg);
+}
+
+.sf-hm-full__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    var(--sm-ink) 0%,
+    color-mix(in srgb, var(--sm-ink) 78%, transparent) 45%,
+    color-mix(in srgb, var(--sm-ink) 30%, transparent) 100%
+  );
+}
+
+.sf-hm-full {
+  position: relative;
+  z-index: 1;
+  padding-top: 7rem;
+  padding-bottom: 3rem;
+}
+
+.sf-hm-full__text {
+  max-width: 48rem;
+  min-width: 0;
+  padding-left: 1.25rem;
+  border-left: 4px solid var(--sf-accent);
+}
+
+.sf-hm--fullbleed .sf-hm__lead {
+  max-width: 42rem;
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 576px) {
+  .sf-hm-full {
+    padding-bottom: 4rem;
+  }
+
+  .sf-hm-full__text {
+    padding-left: 1.75rem;
+  }
+}
+
+@media (min-width: 992px) {
+  .sf-hm-full {
+    padding-bottom: 5rem;
+  }
+}
