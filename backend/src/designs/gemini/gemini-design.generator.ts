@@ -39,7 +39,7 @@ import {
 } from './design-prompt';
 
 /** Used when `GEMINI_DESIGN_MODEL` is unset (decision `design-model`). */
-export const DEFAULT_GEMINI_DESIGN_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_GEMINI_DESIGN_MODEL = 'gemini-3.8-flash';
 /**
  * Every call of one `generate()` together (3 calls and their retries, or the repair): past it the
  * attempt fails without retry, so a generation (two attempts and their browser checks) stays well

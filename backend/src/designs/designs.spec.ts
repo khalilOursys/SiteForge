@@ -824,11 +824,11 @@ describe('createDesignGenerator', () => {
     ).toBe('stub');
   });
 
-  it('uses Gemini with GEMINI_DESIGN_MODEL, else gemini-4-hydrogen, and never logs the key', () => {
+  it('uses Gemini with GEMINI_DESIGN_MODEL, else gemini-3.8-flash, and never logs the key', () => {
     const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const byDefault = createDesignGenerator(config({ GEMINI_API_KEY: FAKE_KEY }));
     expect(byDefault).toMatchObject({ name: 'gemini', model: DEFAULT_GEMINI_DESIGN_MODEL });
-    expect(DEFAULT_GEMINI_DESIGN_MODEL).toBe('gemini-4-hydrogen');
+    expect(DEFAULT_GEMINI_DESIGN_MODEL).toBe('gemini-3.8-flash');
     const chosen = createDesignGenerator(
       config({ GEMINI_API_KEY: FAKE_KEY, GEMINI_DESIGN_MODEL: ' gemini-x ' }),
     );
